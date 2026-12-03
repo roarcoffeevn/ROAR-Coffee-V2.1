@@ -687,6 +687,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                 !isAllGrid &&
                 p.category !== 'green_bean' &&
                 p.category !== 'pepper' &&
+                p.category !== 'instant' &&
                 !isGiftOrVoucherOrMerchProduct(p);
               const miniSensory = showSensoryMini ? deriveMiniSensory(p) : null;
               return (

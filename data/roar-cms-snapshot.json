@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "exportedAt": "2026-12-03T11:03:35.807Z",
+  "exportedAt": "2026-12-03T12:21:38.806Z",
   "tables": {
     "products": [
       {
@@ -30,7 +30,7 @@
         "packaging_options_json": "[\"250g\",\"500g\",\"1kg\"]",
         "price_vnd": 185000,
         "price_usd": 7.5,
-        "inventory": 119,
+        "inventory": 117,
         "moq": "1 bag (Demo)",
         "status": "active",
         "is_demo_data": 1,
@@ -5113,7 +5113,7 @@
         "sort_order": 1,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 2,
@@ -5143,7 +5143,7 @@
         "sort_order": 2,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 3,
@@ -5173,7 +5173,7 @@
         "sort_order": 3,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 4,
@@ -5203,7 +5203,7 @@
         "sort_order": 4,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 5,
@@ -5233,7 +5233,7 @@
         "sort_order": 5,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 6,
@@ -5263,7 +5263,7 @@
         "sort_order": 6,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 7,
@@ -5293,7 +5293,7 @@
         "sort_order": 7,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 8,
@@ -5323,7 +5323,7 @@
         "sort_order": 8,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 9,
@@ -5353,7 +5353,7 @@
         "sort_order": 9,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 10,
@@ -5383,7 +5383,7 @@
         "sort_order": 10,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 11,
@@ -5413,7 +5413,7 @@
         "sort_order": 11,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 12,
@@ -5443,7 +5443,7 @@
         "sort_order": 12,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 13,
@@ -5473,7 +5473,7 @@
         "sort_order": 13,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 14,
@@ -5503,7 +5503,7 @@
         "sort_order": 14,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 15,
@@ -5533,7 +5533,7 @@
         "sort_order": 15,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 16,
@@ -5563,7 +5563,7 @@
         "sort_order": 16,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 17,
@@ -5593,7 +5593,7 @@
         "sort_order": 17,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 18,
@@ -5623,7 +5623,7 @@
         "sort_order": 18,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 19,
@@ -5653,7 +5653,7 @@
         "sort_order": 19,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 20,
@@ -5683,7 +5683,7 @@
         "sort_order": 20,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 21,
@@ -5713,7 +5713,7 @@
         "sort_order": 21,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 22,
@@ -5743,7 +5743,7 @@
         "sort_order": 22,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 23,
@@ -5773,7 +5773,7 @@
         "sort_order": 23,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 24,
@@ -5803,7 +5803,7 @@
         "sort_order": 24,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       },
       {
         "id": 25,
@@ -5833,7 +5833,7 @@
         "sort_order": 25,
         "cms_edited": 0,
         "published": 1,
-        "updated_at": "2026-12-03 11:03:34"
+        "updated_at": "2026-12-03 12:21:35"
       }
     ],
     "promotions": [
@@ -6367,7 +6367,7 @@
         "expiration_days": 365,
         "max_redeem_percent": 30,
         "policy_status": "Proposed / Configurable Policy",
-        "updated_at": "2026-12-03 11:03:35"
+        "updated_at": "2026-12-03 12:21:35"
       }
     ],
     "site_settings": [
@@ -6420,6 +6420,22 @@
         "value": "TP. Hồ Chí Minh, Việt Nam "
       },
       {
+        "key": "ops_alert_cancel_return",
+        "value": "1"
+      },
+      {
+        "key": "ops_alert_low_stock",
+        "value": "1"
+      },
+      {
+        "key": "ops_alert_new_order",
+        "value": "1"
+      },
+      {
+        "key": "ops_alert_wallet_topup",
+        "value": "1"
+      },
+      {
         "key": "primary_color",
         "value": "#00552B"
       },
@@ -6458,6 +6474,22 @@
       {
         "key": "vcb_usd_updated_at",
         "value": "12/3/2026 5:27:14 PM"
+      },
+      {
+        "key": "vietqr_auto_approve_orders",
+        "value": "1"
+      },
+      {
+        "key": "vietqr_auto_approve_wallet",
+        "value": "1"
+      },
+      {
+        "key": "vietqr_webhook_provider",
+        "value": "sepay"
+      },
+      {
+        "key": "vietqr_webhook_secret",
+        "value": "roar_e2e_secret_9876543210"
       },
       {
         "key": "wallet_approval_mode",
@@ -14324,8 +14356,8 @@
         "active": 1,
         "is_featured": 1,
         "sort_order": 1,
-        "created_at": "2026-12-03 11:03:35",
-        "updated_at": "2026-12-03 11:03:35",
+        "created_at": "2026-12-03 12:21:35",
+        "updated_at": "2026-12-03 12:21:35",
         "season_tag": "all",
         "starts_at": "",
         "ends_at": "",
@@ -14347,8 +14379,8 @@
         "active": 1,
         "is_featured": 1,
         "sort_order": 2,
-        "created_at": "2026-12-03 11:03:35",
-        "updated_at": "2026-12-03 11:03:35",
+        "created_at": "2026-12-03 12:21:35",
+        "updated_at": "2026-12-03 12:21:35",
         "season_tag": "all",
         "starts_at": "",
         "ends_at": "",
@@ -14370,8 +14402,8 @@
         "active": 1,
         "is_featured": 1,
         "sort_order": 3,
-        "created_at": "2026-12-03 11:03:35",
-        "updated_at": "2026-12-03 11:03:35",
+        "created_at": "2026-12-03 12:21:35",
+        "updated_at": "2026-12-03 12:21:35",
         "season_tag": "all",
         "starts_at": "",
         "ends_at": "",
@@ -14393,8 +14425,8 @@
         "active": 1,
         "is_featured": 1,
         "sort_order": 4,
-        "created_at": "2026-12-03 11:03:35",
-        "updated_at": "2026-12-03 11:03:35",
+        "created_at": "2026-12-03 12:21:35",
+        "updated_at": "2026-12-03 12:21:35",
         "season_tag": "autumn_harvest",
         "starts_at": "2026-09-01",
         "ends_at": "2026-12-31",
@@ -14416,8 +14448,8 @@
         "active": 1,
         "is_featured": 1,
         "sort_order": 5,
-        "created_at": "2026-12-03 11:03:35",
-        "updated_at": "2026-12-03 11:03:35",
+        "created_at": "2026-12-03 12:21:35",
+        "updated_at": "2026-12-03 12:21:35",
         "season_tag": "summer_coldbrew",
         "starts_at": "2026-04-01",
         "ends_at": "2026-12-31",
@@ -14439,8 +14471,8 @@
         "active": 1,
         "is_featured": 1,
         "sort_order": 6,
-        "created_at": "2026-12-03 11:03:35",
-        "updated_at": "2026-12-03 11:03:35",
+        "created_at": "2026-12-03 12:21:35",
+        "updated_at": "2026-12-03 12:21:35",
         "season_tag": "winter_festive",
         "starts_at": "2026-11-01",
         "ends_at": "2027-02-28",
@@ -14462,8 +14494,8 @@
         "active": 1,
         "is_featured": 1,
         "sort_order": 7,
-        "created_at": "2026-12-03 11:03:35",
-        "updated_at": "2026-12-03 11:03:35",
+        "created_at": "2026-12-03 12:21:35",
+        "updated_at": "2026-12-03 12:21:35",
         "season_tag": "all",
         "starts_at": "",
         "ends_at": "",
@@ -14485,8 +14517,8 @@
         "active": 1,
         "is_featured": 1,
         "sort_order": 8,
-        "created_at": "2026-12-03 11:03:35",
-        "updated_at": "2026-12-03 11:03:35",
+        "created_at": "2026-12-03 12:21:35",
+        "updated_at": "2026-12-03 12:21:35",
         "season_tag": "autumn_harvest",
         "starts_at": "2026-09-01",
         "ends_at": "2027-03-31",
@@ -14508,8 +14540,8 @@
         "active": 1,
         "is_featured": 1,
         "sort_order": 9,
-        "created_at": "2026-12-03 11:03:35",
-        "updated_at": "2026-12-03 11:03:35",
+        "created_at": "2026-12-03 12:21:35",
+        "updated_at": "2026-12-03 12:21:35",
         "season_tag": "winter_festive",
         "starts_at": "2026-10-01",
         "ends_at": "2027-03-31",
@@ -14543,7 +14575,7 @@
         "tasting_notes_en": "Commanding caffeine kick · Clean dark cocoa · Roasted malt · Bold full body",
         "coa_ref": "COA-RC-2026-DAM-031",
         "active": 1,
-        "created_at": "2026-12-03 11:03:35"
+        "created_at": "2026-12-03 12:21:35"
       },
       {
         "id": 2,
@@ -14569,7 +14601,7 @@
         "tasting_notes_en": "Dark chocolate · Roasted hazelnut · Dense caramel · Ideal for iced milk coffee",
         "coa_ref": "COA-RC-2026-PHN-019",
         "active": 1,
-        "created_at": "2026-12-03 11:03:35"
+        "created_at": "2026-12-03 12:21:35"
       },
       {
         "id": 6,
@@ -14595,7 +14627,7 @@
         "tasting_notes_en": "White jasmine · Peach tea · Bright citrus acidity · Clean lingering sweetness",
         "coa_ref": "COA-RC-2026-ARA-088",
         "active": 1,
-        "created_at": "2026-12-03 11:03:35"
+        "created_at": "2026-12-03 12:21:35"
       },
       {
         "id": 5,
@@ -14621,7 +14653,7 @@
         "tasting_notes_en": "Sweet orange zest · Coffee blossom · Wildflower honey · Silky milk chocolate",
         "coa_ref": "COA-RC-2026-ESG-014",
         "active": 1,
-        "created_at": "2026-12-03 11:03:35"
+        "created_at": "2026-12-03 12:21:35"
       },
       {
         "id": 1,
@@ -14647,7 +14679,7 @@
         "tasting_notes_en": "Pure dark cacao · Warm vanilla bean · Dried fig · Silky lingering finish",
         "coa_ref": "COA-RC-2026-SIG-048",
         "active": 1,
-        "created_at": "2026-12-03 11:03:35"
+        "created_at": "2026-12-03 12:21:35"
       },
       {
         "id": 4,
@@ -14673,35 +14705,22 @@
         "tasting_notes_en": "Tiger-stripe crema · Toasted almond · Brown sugar · Balanced for Espresso & Latte",
         "coa_ref": "COA-RC-2026-ESP-022",
         "active": 1,
-        "created_at": "2026-12-03 11:03:35"
+        "created_at": "2026-12-03 12:21:35"
       }
     ],
     "inventory_logs": [
-      {
-        "id": 2,
-        "product_id": 1,
-        "sku": "RC-RST-RHB",
-        "product_name": "ROAR COFFEE ROBUSTA HOUSE BLEND",
-        "delta": 2,
-        "previous_qty": 117,
-        "new_qty": 119,
-        "reason": "order_cancel_restock",
-        "note": "Hoàn kho tự động từ đơn RC-20261203-9352 (Cancelled)",
-        "actor_email": "e2e_1796295815345@roar.test",
-        "created_at": "2026-12-03 11:03:35"
-      },
       {
         "id": 1,
         "product_id": 1,
         "sku": "RC-RST-RHB",
         "product_name": "ROAR COFFEE ROBUSTA HOUSE BLEND",
-        "delta": -2,
-        "previous_qty": 119,
+        "delta": -1,
+        "previous_qty": 118,
         "new_qty": 117,
         "reason": "order_deduct",
         "note": "Xuất kho tự động cho đơn hàng mới",
-        "actor_email": "e2e_1796295815345@roar.test",
-        "created_at": "2026-12-03 11:03:35"
+        "actor_email": "member.e2e.1796300498217@roarcoffee.vn",
+        "created_at": "2026-12-03 12:21:38"
       }
     ],
     "crm_automation_rules": [

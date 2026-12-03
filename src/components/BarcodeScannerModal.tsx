@@ -39,9 +39,10 @@ function resolveRegionStampFromProduct(p: Product): { id: string; labelVi: strin
 interface BarcodeScannerModalProps {
   open: boolean;
   onClose: () => void;
+  onDetected?: (code: string) => void;
 }
 
-export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, onClose }) => {
+export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, onClose, onDetected }) => {
   const { lang, t, localePath } = useI18n();
   const { addToCart, setCartOpen, formatPrice, showToast } = useStore();
   const navigate = useNavigate();
@@ -92,6 +93,11 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, 
   const resolveCode = (rawInput: string) => {
     const clean = String(rawInput || '').trim();
     if (!clean) return;
+    if (onDetected) {
+      stopCamera();
+      onDetected(clean);
+      return;
+    }
     setNotFoundMsg('');
     setMatchedProduct(null);
     setMatchedBatchCode('');

@@ -45,6 +45,7 @@ import { AchievementsFramesHub } from '../components/AchievementsFramesHub';
 import { PostSaleNpsWidget } from '../components/PostSaleNpsWidget';
 import { BeanDepletionTracker } from '../components/BeanDepletionTracker';
 import { RmaTicketCenter } from '../components/RmaTicketCenter';
+import { SubscriptionSelfServicePanel } from '../components/SubscriptionSelfServicePanel';
 
 export const AccountPage: React.FC = () => {
   const { lang, t, localePath } = useI18n();
@@ -76,9 +77,10 @@ export const AccountPage: React.FC = () => {
   const [demoCodeHint, setDemoCodeHint] = useState('');
 
   const initialTab = (searchParams.get('tab') as any) || 'dashboard';
-  const [tab, setTab] = useState<'dashboard' | 'wallet' | 'affiliate' | 'achievements' | 'rma' | 'wishlist' | 'notifications' | 'vouchers' | 'orders' | 'rewards' | 'profile'>(
-    ['dashboard', 'wallet', 'affiliate', 'achievements', 'rma', 'wishlist', 'notifications', 'vouchers', 'orders', 'rewards', 'profile'].includes(initialTab) ? initialTab : 'dashboard'
+  const [tab, setTab] = useState<'dashboard' | 'wallet' | 'subscriptions' | 'affiliate' | 'achievements' | 'rma' | 'wishlist' | 'notifications' | 'vouchers' | 'orders' | 'rewards' | 'profile'>(
+    ['dashboard', 'wallet', 'subscriptions', 'affiliate', 'achievements', 'rma', 'wishlist', 'notifications', 'vouchers', 'orders', 'rewards', 'profile'].includes(initialTab) ? initialTab : 'dashboard'
   );
+  const [activeSubCount, setActiveSubCount] = useState<number>(0);
   const [notifFilter, setNotifFilter] = useState<'all' | 'unread' | 'order' | 'promo' | 'event' | 'system'>('all');
   const [confirmClearAllNotifs, setConfirmClearAllNotifs] = useState(false);
   const [notifBusy, setNotifBusy] = useState(false);
@@ -417,7 +419,10 @@ export const AccountPage: React.FC = () => {
     apiFetch('/api/subscriptions')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (Array.isArray(d?.subscriptions)) setMySubscriptions(d.subscriptions);
+        if (Array.isArray(d?.subscriptions)) {
+          setMySubscriptions(d.subscriptions);
+          setActiveSubCount(d.subscriptions.filter((s: any) => String(s.status || '').toLowerCase() === 'active').length);
+        }
       })
       .catch(() => {});
   };
@@ -441,7 +446,7 @@ export const AccountPage: React.FC = () => {
 
   useEffect(() => {
     const qTab = searchParams.get('tab');
-    if (qTab && ['dashboard', 'wallet', 'affiliate', 'wishlist', 'notifications', 'vouchers', 'orders', 'rewards', 'profile'].includes(qTab)) {
+    if (qTab && ['dashboard', 'wallet', 'subscriptions', 'affiliate', 'achievements', 'rma', 'wishlist', 'notifications', 'vouchers', 'orders', 'rewards', 'profile'].includes(qTab)) {
       setTab(qTab as any);
     }
   }, [searchParams]);
@@ -1108,6 +1113,7 @@ export const AccountPage: React.FC = () => {
         {[
           { id: 'dashboard', vi: 'Tổng quan', en: 'Dashboard' },
           { id: 'wallet', vi: 'Ví ROAR & Nạp tiền', en: 'ROAR Wallet' },
+          { id: 'subscriptions', vi: 'Giao định kỳ', en: 'Subscriptions', badge: activeSubCount },
           { id: 'achievements', vi: 'Thành tựu & Khung', en: 'Achievements & Frames' },
           { id: 'affiliate', vi: 'Đại Sứ 8%', en: 'Ambassador 8%' },
           { id: 'wishlist', vi: 'Đã lưu', en: 'Saved', badge: wishlist.length },
@@ -1149,6 +1155,10 @@ export const AccountPage: React.FC = () => {
           walletBalanceVnd={walletBalanceVnd}
           memberName={user.fullName}
         />
+      )}
+
+      {tab === 'subscriptions' && (
+        <SubscriptionSelfServicePanel onCountChange={setActiveSubCount} />
       )}
 
       {tab === 'rma' && (

@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AdminWalletPointsPanel } from '../components/AdminWalletPointsPanel';
 import { AdminProductionVaultPanel } from '../components/admin/AdminProductionVaultPanel';
+import { lazyNamedWithRetry } from '../lib/lazyWithRetry';
+import { AdminOrderReceiptModal, type PrintableOrder } from '../components/admin/AdminOrderReceiptModal';
 import {
   Archive,
   Bell,
@@ -34,6 +36,7 @@ import {
   PackageCheck,
   Plus,
   Printer,
+  QrCode,
   RefreshCw,
   RotateCcw,
   Search,
@@ -50,6 +53,7 @@ import {
   Truck,
   Upload,
   Users,
+  Webhook,
   X,
   XCircle,
 } from 'lucide-react';
@@ -112,7 +116,10 @@ import {
   subscribeFirebaseAuth,
 } from '../lib/firebaseClient';
 
-type CmsSection = AdminPermission | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact';
+const AdminMiniPosPanel = lazyNamedWithRetry(() => import('../components/admin/AdminMiniPosPanel'), 'AdminMiniPosPanel');
+const AdminOpsAutomationPanel = lazyNamedWithRetry(() => import('../components/admin/AdminOpsAutomationPanel'), 'AdminOpsAutomationPanel');
+
+type CmsSection = AdminPermission | 'mini_pos' | 'ops_automation' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact';
 
 const CATEGORY_LABELS_VI: Record<string, string> = {
   roasted: 'Cà phê Rang xay',
@@ -205,6 +212,7 @@ export const AdminCmsPage: React.FC = () => {
   const [orderPaymentFilter, setOrderPaymentFilter] = useState('all');
   const [trackingDrafts, setTrackingDrafts] = useState<Record<number, string>>({});
   const [resolvingOrder, setResolvingOrder] = useState<any | null>(null);
+  const [printingOrder, setPrintingOrder] = useState<PrintableOrder | null>(null);
   const [resStatus, setResStatus] = useState('Pending');
   const [resPayment, setResPayment] = useState('awaiting_payment');
   const [resCarrier, setResCarrier] = useState('Giao Hàng Nhanh (GHN)');
@@ -433,8 +441,10 @@ export const AdminCmsPage: React.FC = () => {
                     ? hasAdminPermission(user, 'customers')
                     : requestedSectionParam === 'b2b_credit' || requestedSectionParam === 'sample_pipeline' || requestedSectionParam === 'supply_contracts' || requestedSectionParam === 'partner_kit' || requestedSectionParam === 'esg_impact'
                       ? hasAdminPermission(user, 'b2b')
-                      : requestedSectionParam === 'delivery_pod'
+                      : requestedSectionParam === 'delivery_pod' || requestedSectionParam === 'mini_pos'
                         ? hasAdminPermission(user, 'orders')
+                        : requestedSectionParam === 'ops_automation'
+                          ? hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'settings')
                         : requestedSectionParam === 'roastery_pnl' || requestedSectionParam === 'audit_log'
                           ? hasAdminPermission(user, 'overview')
                         : requestedSectionParam === 'short_links'
@@ -1012,6 +1022,8 @@ export const AdminCmsPage: React.FC = () => {
         { id: 'products', label: t('Sản phẩm', 'Products'), icon: <Package className="w-4 h-4" />, count: products.length },
         { id: 'inventory', label: t('Quản lý Tồn kho', 'Inventory Control'), icon: <Boxes className="w-4 h-4" /> },
         { id: 'orders', label: t('Đơn hàng', 'Orders'), icon: <ShoppingCart className="w-4 h-4" />, count: orders.length },
+        { id: 'mini_pos', label: t('Mini POS Tại Quầy', 'Showroom Mini POS'), icon: <QrCode className="w-4 h-4" /> },
+        { id: 'ops_automation', label: t('Đối Soát VietQR & Cảnh Báo', 'VietQR & Ops Alerts'), icon: <Webhook className="w-4 h-4" /> },
         {
           id: 'customers',
           label: t('Khách hàng & Điểm', 'Customers & Points'),
@@ -1152,8 +1164,10 @@ export const AdminCmsPage: React.FC = () => {
                   ? hasAdminPermission(user, 'products')
                   : item.id === 'notifications' || item.id === 'crm' || item.id === 'rma_support'
                     ? hasAdminPermission(user, 'customers')
-                    : item.id === 'nps' || item.id === 'delivery_pod'
+                    : item.id === 'nps' || item.id === 'delivery_pod' || item.id === 'mini_pos'
                       ? hasAdminPermission(user, 'orders')
+                      : item.id === 'ops_automation'
+                        ? hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'settings')
                       : item.id === 'roastery_pnl' || item.id === 'audit_log'
                         ? hasAdminPermission(user, 'overview')
                         : item.id === 'growth'
@@ -2068,14 +2082,24 @@ export const AdminCmsPage: React.FC = () => {
                               )}
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => openResolutionModal(o)}
-                            className="px-3.5 py-1.5 border border-slate-300 dark:border-[#3E5C4E] bg-white dark:bg-[#16221D] hover:border-[#00552B] text-slate-800 dark:text-slate-100 font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5 text-[#00552B] dark:text-[#6EE7A8]" />
-                            {t('Xem & Giải quyết đơn', 'Inspect & Resolve')}
-                          </button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setPrintingOrder(o)}
+                              className="px-3 py-1.5 border border-slate-300 dark:border-[#3E5C4E] bg-white dark:bg-[#16221D] hover:border-[#00552B] text-slate-800 dark:text-slate-100 font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Printer className="w-3.5 h-3.5 text-[#00552B] dark:text-[#6EE7A8]" />
+                              {t('In 80mm / A5', 'Print 80mm / A5')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openResolutionModal(o)}
+                              className="px-3.5 py-1.5 border border-slate-300 dark:border-[#3E5C4E] bg-white dark:bg-[#16221D] hover:border-[#00552B] text-slate-800 dark:text-slate-100 font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-[#00552B] dark:text-[#6EE7A8]" />
+                              {t('Xem & Giải quyết đơn', 'Inspect & Resolve')}
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );
@@ -3521,6 +3545,35 @@ export const AdminCmsPage: React.FC = () => {
           {resolvedSection === 'esg_impact' && hasAdminPermission(user, 'b2b') && (
             <EsgImpactCertificateHub adminMode />
           )}
+
+          {/* 28. SHOWROOM COUNTER MINI POS */}
+          {resolvedSection === 'mini_pos' && hasAdminPermission(user, 'orders') && (
+            <Suspense
+              fallback={
+                <div className="bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-8 text-center text-xs text-slate-500">
+                  {t('Đang tải Mini POS Tại Quầy...', 'Loading Showroom Mini POS...')}
+                </div>
+              }
+            >
+              <AdminMiniPosPanel products={products} onOrderCompleted={loadAll} />
+            </Suspense>
+          )}
+
+          {/* 29. VIETQR AUTO-RECONCILE & OPS ALERTS */}
+          {resolvedSection === 'ops_automation' && (hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'settings')) && (
+            <Suspense
+              fallback={
+                <div className="bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-8 text-center text-xs text-slate-500">
+                  {t('Đang tải Trung tâm Đối Soát VietQR & Cảnh Báo...', 'Loading VietQR Auto-Reconcile & Alerts...')}
+                </div>
+              }
+            >
+              <AdminOpsAutomationPanel
+                onOpenCloudVault={() => selectSection('settings')}
+                onDataUpdated={loadAll}
+              />
+            </Suspense>
+          )}
         </main>
       </div>
 
@@ -3576,13 +3629,23 @@ export const AdminCmsPage: React.FC = () => {
                   {resolvingOrder.order_number} · {resolvingOrder.customer_name}
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={() => setResolvingOrder(null)}
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-[#2C4238] hover:bg-slate-100 dark:hover:bg-[#253930] dark:bg-[#22342C] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPrintingOrder(resolvingOrder)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-[#3E5C4E] hover:border-[#00552B] bg-white dark:bg-[#22342C] text-slate-800 dark:text-slate-100 font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 text-[#00552B] dark:text-[#6EE7A8]" />
+                  {t('In 80mm / A5', 'Print 80mm / A5')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResolvingOrder(null)}
+                  className="p-1.5 rounded-lg border border-slate-200 dark:border-[#2C4238] hover:bg-slate-100 dark:hover:bg-[#253930] dark:bg-[#22342C] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             <div className="p-6 space-y-6">
@@ -3961,6 +4024,13 @@ export const AdminCmsPage: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+
+      {printingOrder && (
+        <AdminOrderReceiptModal
+          order={printingOrder}
+          onClose={() => setPrintingOrder(null)}
+        />
       )}
 
       <ResetPasswordModal

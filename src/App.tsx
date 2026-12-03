@@ -81,6 +81,7 @@ const EquipmentCarePage = lazyNamedWithRetry(() => import('./pages/SpecialtySuit
 const CafeMenuQrPage = lazyNamedWithRetry(() => import('./pages/SpecialtySuitePages'), 'CafeMenuQrPage');
 const PartnerMediaKitPage = lazyNamedWithRetry(() => import('./pages/SpecialtySuitePages'), 'PartnerMediaKitPage');
 const EsgImpactPage = lazyNamedWithRetry(() => import('./pages/SpecialtySuitePages'), 'EsgImpactPage');
+const ToolsHubPage = lazyNamedWithRetry(() => import('./pages/ToolsHubPage'), 'ToolsHubPage');
 
 function RouteLoadingFallback() {
   return (
@@ -456,6 +457,8 @@ function renderPublicRoutes() {
     <Route path="rma" element={<RmaSupportPage />} />
     <Route path="sop-barista" element={<BaristaSopPage />} />
     <Route path="barista-sop" element={<BaristaSopPage />} />
+    <Route path="tools" element={<ToolsHubPage />} />
+    <Route path="tien-ich" element={<ToolsHubPage />} />
     <Route path="account" element={<AccountPage />} />
     <Route path="contact" element={<ContactPage />} />
     <Route path="privacy" element={<LegalPage doc="privacy" />} />

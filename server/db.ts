@@ -2180,6 +2180,33 @@ function seedInitialData(): void {
     CREATE INDEX IF NOT EXISTS idx_gift_voucher_order ON gift_voucher_dispatches(order_id);
     CREATE INDEX IF NOT EXISTS idx_gift_voucher_sender ON gift_voucher_dispatches(sender_user_id);
     CREATE INDEX IF NOT EXISTS idx_gift_voucher_code ON gift_voucher_dispatches(voucher_code);
+
+    CREATE TABLE IF NOT EXISTS webhook_reconcile_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      provider TEXT NOT NULL DEFAULT 'sepay',
+      external_tx_id TEXT NOT NULL UNIQUE,
+      raw_content TEXT NOT NULL DEFAULT '',
+      matched_ref TEXT NOT NULL DEFAULT '',
+      match_type TEXT NOT NULL DEFAULT 'unmatched',
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'unmatched',
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ops_alert_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL,
+      channel TEXT NOT NULL,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'sent',
+      detail TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_webhook_reconcile_created ON webhook_reconcile_logs(created_at);
+    CREATE INDEX IF NOT EXISTS idx_ops_alert_created ON ops_alert_logs(created_at);
   `);
 
   // Idempotent Gift Voucher products (50k, 100k, 500k, 1,000,000 VND)

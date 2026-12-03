@@ -32,6 +32,7 @@ import {
 import { registerRoarEnterpriseRoutes } from './src/server/roarEnterpriseRoutes.ts';
 import { registerRoarProSuiteRoutes } from './src/server/roarProSuiteRoutes.ts';
 import { registerRoarSpecialtySuiteRoutes } from './src/server/roarSpecialtySuiteRoutes.ts';
+import { dispatchOperationalAlert, registerOpsPosRoutes } from './serverOpsPosRoutes.ts';
 import { attachRealtimeWebSocketServer, registerRealtimeSagaRoutes } from './server/realtimeSaga.ts';
 import { hashBackupCode, verifyTotpCode } from './server/totp.ts';
 import { dispatchB2BInquiryEmail, dispatchOrderConfirmationEmail } from './server/mailer.ts';
@@ -1002,6 +1003,13 @@ app.post('/api/wallet/topup', requireAuth, (req: AuthedRequest, res) => {
       messageVi: `Yêu cầu nạp ${amountVnd.toLocaleString('vi-VN')}₫ (+${bonusPct}% thưởng = ${totalCreditVnd.toLocaleString('vi-VN')}₫) đang chờ kế toán ROAR xác nhận chuyển khoản.`,
       messageEn: `Your ${amountVnd.toLocaleString('en-US')} VND top-up request (+${bonusPct}% bonus) is pending bank transfer verification.`,
       linkUrl: '/account?tab=wallet',
+    });
+
+    void dispatchOperationalAlert(db, {
+      eventType: 'wallet_topup',
+      title: `Yêu cầu Nạp Ví ROAR mới (${refCode})`,
+      message: `${req.authUser!.email} yêu cầu nạp ${amountVnd.toLocaleString('vi-VN')}₫ (tổng cộng ${totalCreditVnd.toLocaleString('vi-VN')}₫ sau thưởng +${bonusPct}%).`,
+      meta: { referenceCode: refCode, amountVnd, totalCreditVnd },
     });
 
     const currentUserRow = db.prepare('SELECT wallet_balance_vnd FROM users WHERE id = ?').get(req.authUser!.userId) as any;
@@ -2786,6 +2794,34 @@ app.post('/api/orders', (req: AuthedRequest, res) => {
       insertItem.run(orderId, ri.productId, ri.sku, ri.nameVi, ri.nameEn, ri.variantLabel, ri.quantity, ri.unitPriceVnd, ri.lineTotalVnd);
     }
 
+    if (isSubscriptionOrder && effectiveUserId && resolvedItems.length > 0) {
+      const subItem = resolvedItems[0];
+      const subFreqDays = deliveryPlan === 'biweekly' ? 14 : 30;
+      const subDiscountPct = subFreqDays <= 14 ? 15 : 12;
+      const nextDate = new Date(Date.now() + subFreqDays * 86400000).toISOString().slice(0, 10);
+      const subProd = db.prepare('SELECT slug FROM products WHERE id = ?').get(subItem.productId) as any;
+      if (subProd?.slug) {
+        db.prepare(`
+          INSERT INTO coffee_subscriptions (
+            user_id, product_slug, product_name_vi, product_name_en, variant_label, grind_type,
+            quantity, frequency_days, unit_price_vnd, discount_pct, status, shipping_address, next_delivery_date, total_deliveries
+          ) VALUES (?, ?, ?, ?, ?, 'whole_bean', ?, ?, ?, ?, 'active', ?, ?, 1)
+        `).run(
+          effectiveUserId,
+          subProd.slug,
+          subItem.nameVi,
+          subItem.nameEn,
+          subItem.variantLabel,
+          Math.max(1, Math.min(20, Math.round(subItem.quantity))),
+          subFreqDays,
+          subItem.unitPriceVnd,
+          subDiscountPct,
+          String(shippingAddress || '').trim().slice(0, 300),
+          nextDate
+        );
+      }
+    }
+
     if (pointsRedeemed > 0 && req.authUser) {
       db.prepare(`
         INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en)
@@ -2881,6 +2917,12 @@ app.post('/api/orders', (req: AuthedRequest, res) => {
 
   try {
     const created = createOrderTx();
+    void dispatchOperationalAlert(db, {
+      eventType: 'new_order',
+      title: `Đơn hàng mới ${created.order.orderNumber} (${Number(created.order.total || 0).toLocaleString('vi-VN')}₫)`,
+      message: `Khách: ${String(req.body?.customerName || 'Khách ROAR').trim()} · Thanh toán: ${String(req.body?.paymentMethod || 'cod').toUpperCase()} · ${created.order.paymentStatus}`,
+      meta: { orderNumber: created.order.orderNumber, total: created.order.total },
+    });
     let authPayload: { token: string; user: any } | undefined;
     if (!req.authUser && created.newCustomerRecord) {
       const m = created.newCustomerRecord;
@@ -3711,11 +3753,23 @@ app.post('/api/orders/:orderNumber/request-action', requireAuth, (req: AuthedReq
       settleOrderCancellationOrReturn(order, 'Cancelled', req.authUser?.email || 'customer');
     })();
     scheduleSnapshotSync(db);
+    void dispatchOperationalAlert(db, {
+      eventType: 'cancel_return',
+      title: `Khách hủy đơn ${order.order_number}`,
+      message: `${req.authUser?.email || order.customer_email} vừa hủy đơn ${order.order_number} (${Number(order.total || 0).toLocaleString('vi-VN')}₫). Hệ thống đã tự động hoàn kho/ví/điểm.`,
+      meta: { orderNumber: order.order_number, action: 'cancel' },
+    });
     res.json({ ok: true, status: 'Cancelled' });
     return;
   }
   if (action === 'return' && order.order_status === 'Completed') {
     db.prepare("UPDATE orders SET notes = notes || ' [Return Requested]', updated_at = datetime('now') WHERE id = ?").run(order.id);
+    void dispatchOperationalAlert(db, {
+      eventType: 'cancel_return',
+      title: `Yêu cầu Đổi/Trả đơn ${order.order_number}`,
+      message: `${req.authUser?.email || order.customer_email} gửi yêu cầu đổi trả cho đơn ${order.order_number}.`,
+      meta: { orderNumber: order.order_number, action: 'return' },
+    });
     res.json({ ok: true, status: 'Return Requested' });
     return;
   }
@@ -9120,7 +9174,7 @@ app.patch('/api/subscriptions/:id', requireAuth, (req: AuthedRequest, res) => {
     res.status(404).json({ error: 'Subscription not found' });
     return;
   }
-  const { status, frequencyDays, grindType, quantity, shippingAddress, action } = req.body || {};
+  const { status, frequencyDays, grindType, quantity, shippingAddress, action, productSlug, variantLabel, nextDeliveryDate } = req.body || {};
   let nextStatus = existing.status;
   let nextFreq = existing.frequency_days;
   let nextDiscount = existing.discount_pct;
@@ -9128,7 +9182,27 @@ app.patch('/api/subscriptions/:id', requireAuth, (req: AuthedRequest, res) => {
   let nextQty = existing.quantity;
   let nextDelivery = existing.next_delivery_date;
   let totalDeliveries = Number(existing.total_deliveries || 0);
+  let nextSlug = existing.product_slug;
+  let nextNameVi = existing.product_name_vi;
+  let nextNameEn = existing.product_name_en;
+  let nextVariant = existing.variant_label;
+  let nextUnitPrice = existing.unit_price_vnd;
 
+  if (productSlug && String(productSlug).trim() !== existing.product_slug) {
+    const swapProd = db.prepare('SELECT slug, name_vi, name_en, price_vnd FROM products WHERE slug = ?').get(String(productSlug).trim()) as any;
+    if (swapProd) {
+      nextSlug = swapProd.slug;
+      nextNameVi = swapProd.name_vi;
+      nextNameEn = swapProd.name_en;
+      nextUnitPrice = Number(swapProd.price_vnd || existing.unit_price_vnd);
+    }
+  }
+  if (variantLabel !== undefined && String(variantLabel).trim()) {
+    nextVariant = String(variantLabel).trim().slice(0, 80);
+  }
+  if (nextDeliveryDate && /^\d{4}-\d{2}-\d{2}$/.test(String(nextDeliveryDate).trim())) {
+    nextDelivery = String(nextDeliveryDate).trim();
+  }
   if (['active', 'paused', 'cancelled'].includes(String(status))) {
     nextStatus = String(status);
   }
@@ -9149,21 +9223,27 @@ app.patch('/api/subscriptions/:id', requireAuth, (req: AuthedRequest, res) => {
     nextDelivery = addDaysIso(nextFreq);
     totalDeliveries += 1;
     createUserNotification(req.authUser!.userId, {
-      titleVi: `Đang chuẩn bị rang giao ngay: ${existing.product_name_vi}`,
-      titleEn: `Roasting Your Immediate Refill: ${existing.product_name_en}`,
+      titleVi: `Đang chuẩn bị rang giao ngay: ${nextNameVi}`,
+      titleEn: `Roasting Your Immediate Refill: ${nextNameEn}`,
       messageVi: `Yêu cầu giao kỳ tiếp theo sớm đã được ghi nhận. Kỳ định kỳ kế tiếp sẽ tự động dời sang ${nextDelivery}.`,
       messageEn: `Immediate delivery request confirmed. Next scheduled cycle shifts to ${nextDelivery}.`,
       category: 'order',
-      linkUrl: '/subscriptions',
+      linkUrl: '/account?tab=subscriptions',
     });
   }
 
   db.prepare(`
     UPDATE coffee_subscriptions
-    SET status = ?, frequency_days = ?, discount_pct = ?, grind_type = ?, quantity = ?,
+    SET product_slug = ?, product_name_vi = ?, product_name_en = ?, variant_label = ?, unit_price_vnd = ?,
+        status = ?, frequency_days = ?, discount_pct = ?, grind_type = ?, quantity = ?,
         shipping_address = ?, next_delivery_date = ?, total_deliveries = ?, updated_at = datetime('now')
     WHERE id = ?
   `).run(
+    nextSlug,
+    nextNameVi,
+    nextNameEn,
+    nextVariant,
+    nextUnitPrice,
     nextStatus,
     nextFreq,
     nextDiscount,
@@ -9667,6 +9747,13 @@ registerRoarProSuiteRoutes(app, db, {
 registerRoarSpecialtySuiteRoutes(app, db, {
   requireAuth,
   requirePermission,
+});
+registerOpsPosRoutes(app, db, {
+  requirePermission,
+  getPointsSummary,
+  syncUserTierInDb,
+  createUserNotification,
+  scheduleSnapshotSync,
 });
 
 app.post('/api/notify', async (req, res) => {

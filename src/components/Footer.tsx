@@ -118,6 +118,7 @@ const FOOTER_DIRECTORY: FooterTopGroup[] = [
         titleVi: 'Pha chế, Tương tác & Ưu đãi',
         titleEn: 'Brewing, Interactive & Perks',
         links: [
+          { to: '/tools', labelVi: 'Trung tâm Tiện ích theo vai trò', labelEn: 'Role-Based Tools Directory', highlight: true },
           { to: '/brewing', labelVi: 'Hướng dẫn pha chế', labelEn: 'Brewing Guide' },
           { to: '/brewing-handbook', labelVi: 'Cẩm nang pha chế (15 bài)', labelEn: 'Brewing Handbook (15 Guides)', highlight: true },
           { to: '/coffee-lab', labelVi: 'Coffee Lab · Tìm Gu & Phối Trộn', labelEn: 'Coffee Lab · Taste & Blend', highlight: true },
@@ -205,6 +206,8 @@ const FOOTER_DIRECTORY: FooterTopGroup[] = [
         titleEn: 'CMS, Warehouse & Dispatch',
         links: [
           { to: '/admin', labelVi: 'Bảng điều khiển Quản trị (CMS)', labelEn: 'Admin CMS Dashboard', highlight: true, rawPath: true },
+          { to: '/admin?section=mini_pos', labelVi: 'Mini POS Quét Mã Tại Quầy', labelEn: 'Showroom Counter Mini POS', highlight: true, rawPath: true },
+          { to: '/admin?section=ops_automation', labelVi: 'Đối Soát VietQR & Cảnh Báo Tự Động', labelEn: 'VietQR Auto-Reconcile & Alerts', rawPath: true },
           { to: '/hop-dong-khoa-gia', labelVi: 'Hợp Đồng Khóa Giá B2B', labelEn: 'B2B Price-Lock Contracts' },
           { to: '/giao-nhan-pod', labelVi: 'Điều Phối Giao Nhận & Ký POD', labelEn: 'Delivery Dispatch & Digital POD' },
           { to: '/cupping-lab', labelVi: 'Ghi Nhận QC Rang & Điểm SCA', labelEn: 'Roast QC & SCA Scoring' },
@@ -420,13 +423,21 @@ export const Footer: React.FC = () => {
                 : t('Bấm từng mục để mở danh sách 2 cấp', 'Select any category to expand')}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={handleToggleAll}
-            className="text-[11px] text-[#C6A667] hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            {anyExpanded ? t('Thu gọn tất cả', 'Collapse all') : t('Mở nhóm cấp 1', 'Expand groups')}
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            <Link
+              to={localePath('/tools')}
+              className="text-[11px] font-semibold text-[#C6A667] hover:text-white underline underline-offset-4 transition-colors whitespace-nowrap"
+            >
+              {t('Trung tâm Tiện ích →', 'Tools Directory →')}
+            </Link>
+            <button
+              type="button"
+              onClick={handleToggleAll}
+              className="text-[11px] text-[#C6A667] hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {anyExpanded ? t('Thu gọn tất cả', 'Collapse all') : t('Mở nhóm cấp 1', 'Expand groups')}
+            </button>
+          </div>
         </div>
 
         <div

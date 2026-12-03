@@ -5583,17 +5583,53 @@ export async function handleStaticApiFallback(
     const subId = Number(subPatchMatch[1]);
     const idx = (state.subscriptions || []).findIndex((s: any) => s.id === subId && s.user_id === u.id);
     if (idx === -1) return jsonResponse({ error: 'Not found' }, 404);
-    state.subscriptions![idx] = { ...state.subscriptions![idx], ...body };
+    const existing = state.subscriptions![idx];
+    const next = { ...existing };
+    if (body.status && ['active', 'paused', 'cancelled'].includes(String(body.status))) {
+      next.status = String(body.status);
+    }
+    if (body.grindType) next.grind_type = String(body.grindType);
+    if (body.grindPreference) next.grind_type = String(body.grindPreference);
+    if (body.quantity) next.quantity = Math.max(1, Math.min(20, Number(body.quantity)));
+    if (body.frequencyDays && [14, 30, 45].includes(Number(body.frequencyDays))) {
+      next.frequency_days = Number(body.frequencyDays);
+      next.discount_pct = next.frequency_days <= 14 ? 15 : next.frequency_days <= 30 ? 12 : 10;
+    }
+    if (body.productSlug) {
+      const prod = (snap?.tables?.products || []).find((p: any) => p.slug === String(body.productSlug));
+      if (prod) {
+        next.product_id = prod.id;
+        next.product_slug = prod.slug;
+        next.product_name_vi = prod.name_vi;
+        next.product_name_en = prod.name_en;
+        next.unit_price_vnd = Number(prod.price_vnd || next.unit_price_vnd);
+      }
+    }
+    if (body.variantLabel) next.variant_label = String(body.variantLabel);
+    if (body.nextDeliveryDate && /^\d{4}-\d{2}-\d{2}$/.test(String(body.nextDeliveryDate))) {
+      next.next_delivery_date = String(body.nextDeliveryDate);
+    }
+    if (body.action === 'skip_cycle' || body.action === 'skip') {
+      const base = new Date(next.next_delivery_date || Date.now());
+      base.setDate(base.getDate() + Number(next.frequency_days || 30));
+      next.next_delivery_date = base.toISOString().slice(0, 10);
+    } else if (body.action === 'deliver_now') {
+      const d = new Date();
+      d.setDate(d.getDate() + Number(next.frequency_days || 30));
+      next.next_delivery_date = d.toISOString().slice(0, 10);
+      next.total_deliveries = Number(next.total_deliveries || 0) + 1;
+    }
+    state.subscriptions![idx] = next;
     pushMemberNotification(state, u.id, {
-      title_vi: `Cập nhật Gói Giao Định Kỳ: ${state.subscriptions![idx].product_name_vi}`,
-      title_en: `Subscription Updated: ${state.subscriptions![idx].product_name_en}`,
-      message_vi: `Trạng thái gói định kỳ đã cập nhật (${state.subscriptions![idx].status}).`,
-      message_en: `Your coffee subscription status has been updated (${state.subscriptions![idx].status}).`,
+      title_vi: `Cập nhật Gói Giao Định Kỳ: ${next.product_name_vi}`,
+      title_en: `Subscription Updated: ${next.product_name_en}`,
+      message_vi: `Trạng thái gói định kỳ đã cập nhật (${next.status}).`,
+      message_en: `Your coffee subscription status has been updated (${next.status}).`,
       category: 'order',
-      link_url: '/account?tab=dashboard',
+      link_url: '/account?tab=subscriptions',
     });
     writeState(state);
-    return jsonResponse({ ok: true, subscription: state.subscriptions![idx] });
+    return jsonResponse({ ok: true, subscription: next });
   }
 
   // Referral Hub & Validation (Static Parity)
@@ -6154,6 +6190,217 @@ export async function handleStaticApiFallback(
       userEmail: me?.email,
     });
     if (specRes) return specRes;
+  }
+
+  // Admin Ops Automation & Showroom Mini POS static preview parity
+  if (pathname === '/api/admin/ops/automation' && method === 'GET') {
+    const admin = resolveTokenUser(headers, state);
+    if (!admin || admin.role !== 'admin') return jsonResponse({ error: 'Forbidden' }, 403);
+    const secret = String(state.settingsOverlay.vietqr_webhook_secret || '');
+    const reqs = state.settingsOverlay._wallet_requests ? JSON.parse(state.settingsOverlay._wallet_requests) : [];
+    const logs = state.settingsOverlay._ops_reconcile_logs ? JSON.parse(state.settingsOverlay._ops_reconcile_logs) : [];
+    const alertLogs = state.settingsOverlay._ops_alert_logs ? JSON.parse(state.settingsOverlay._ops_alert_logs) : [];
+    return jsonResponse({
+      webhook: {
+        endpointUrl: `${typeof window !== 'undefined' ? window.location.origin : ''}/api/webhooks/vietqr`,
+        provider: state.settingsOverlay.vietqr_webhook_provider || 'sepay',
+        hasSecret: Boolean(secret),
+        secretSource: secret ? 'settings' : 'none',
+        secretPreview: secret ? `${secret.slice(0, 4)}••••${secret.slice(-4)}` : '',
+        autoApproveWallet: state.settingsOverlay.vietqr_auto_approve_wallet !== '0',
+        autoApproveOrders: state.settingsOverlay.vietqr_auto_approve_orders !== '0',
+      },
+      alerts: {
+        telegramConfigured: Boolean(state.settingsOverlay.ops_telegram_bot_token && state.settingsOverlay.ops_telegram_chat_id),
+        telegramSource: state.settingsOverlay.ops_telegram_bot_token ? 'settings' : 'none',
+        telegramChatId: state.settingsOverlay.ops_telegram_chat_id || '',
+        customWebhookUrl: state.settingsOverlay.ops_custom_webhook_url || '',
+        events: {
+          new_order: state.settingsOverlay.ops_alert_new_order !== '0',
+          wallet_topup: state.settingsOverlay.ops_alert_wallet_topup !== '0',
+          low_stock: state.settingsOverlay.ops_alert_low_stock !== '0',
+          cancel_return: state.settingsOverlay.ops_alert_cancel_return !== '0',
+        },
+      },
+      reconcileLogs: logs.slice(0, 25),
+      alertLogs: alertLogs.slice(0, 25),
+      pendingTopups: reqs
+        .filter((r: any) => r.status === 'pending')
+        .slice(0, 10)
+        .map((r: any) => ({
+          id: r.id,
+          reference_code: r.reference_code,
+          amount_vnd: r.amount_vnd,
+          total_credit_vnd: r.total_credit_vnd,
+          full_name: r.full_name || r.user_name || '',
+          email: r.email || '',
+          created_at: r.created_at || '',
+        })),
+      unpaidOrders: (state.orders || [])
+        .filter((o: any) => o.payment_status !== 'paid' && !['Cancelled', 'Returned'].includes(o.order_status))
+        .slice(0, 10)
+        .map((o: any) => ({
+          id: o.id,
+          order_number: o.order_number,
+          customer_name: o.customer_name,
+          total: o.total,
+          payment_method: o.payment_method,
+          payment_status: o.payment_status,
+          created_at: o.created_at,
+        })),
+    });
+  }
+
+  if (pathname === '/api/admin/ops/automation' && method === 'PUT') {
+    const admin = resolveTokenUser(headers, state);
+    if (!admin || admin.role !== 'admin') return jsonResponse({ error: 'Forbidden' }, 403);
+    if (body.provider) state.settingsOverlay.vietqr_webhook_provider = String(body.provider);
+    if (body.webhookSecret) state.settingsOverlay.vietqr_webhook_secret = String(body.webhookSecret).trim();
+    if (typeof body.autoApproveWallet === 'boolean') state.settingsOverlay.vietqr_auto_approve_wallet = body.autoApproveWallet ? '1' : '0';
+    if (typeof body.autoApproveOrders === 'boolean') state.settingsOverlay.vietqr_auto_approve_orders = body.autoApproveOrders ? '1' : '0';
+    if (body.telegramBotToken) state.settingsOverlay.ops_telegram_bot_token = String(body.telegramBotToken).trim();
+    if (typeof body.telegramChatId === 'string') state.settingsOverlay.ops_telegram_chat_id = body.telegramChatId.trim();
+    if (typeof body.customWebhookUrl === 'string') {
+      const trimmed = body.customWebhookUrl.trim();
+      if (trimmed && !/^https:\/\//i.test(trimmed)) {
+        return jsonResponse({ error: 'Custom webhook URL must use HTTPS.' }, 400);
+      }
+      state.settingsOverlay.ops_custom_webhook_url = trimmed;
+    }
+    writeState(state);
+    return jsonResponse({ ok: true });
+  }
+
+  if (pathname === '/api/admin/ops/webhook-simulate' && method === 'POST') {
+    const admin = resolveTokenUser(headers, state);
+    if (!admin || admin.role !== 'admin') return jsonResponse({ error: 'Forbidden' }, 403);
+    const content = String(body.content || '').trim();
+    const amountVnd = Math.round(Number(body.amountVnd || 0));
+    const logs = state.settingsOverlay._ops_reconcile_logs ? JSON.parse(state.settingsOverlay._ops_reconcile_logs) : [];
+    const entry = {
+      id: Date.now(),
+      provider: String(body.provider || 'sepay'),
+      external_tx_id: `SIM-${Date.now()}`,
+      raw_content: content,
+      matched_ref: content.slice(0, 24),
+      match_type: 'simulated',
+      amount_vnd: amountVnd,
+      status: 'matched',
+      note: 'Simulated in static preview mode',
+      created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+    };
+    state.settingsOverlay._ops_reconcile_logs = JSON.stringify([entry, ...logs].slice(0, 30));
+    writeState(state);
+    return jsonResponse({ ok: true, result: { status: 'matched', note: entry.note } });
+  }
+
+  if (pathname === '/api/admin/ops/alert-test' && method === 'POST') {
+    const admin = resolveTokenUser(headers, state);
+    if (!admin || admin.role !== 'admin') return jsonResponse({ error: 'Forbidden' }, 403);
+    const alertLogs = state.settingsOverlay._ops_alert_logs ? JSON.parse(state.settingsOverlay._ops_alert_logs) : [];
+    alertLogs.unshift({
+      id: Date.now(),
+      event_type: 'test_alert',
+      channel: 'audit',
+      title: 'Kiểm tra kết nối cảnh báo ROAR COFFEE',
+      message: `Test alert bởi ${admin.email}`,
+      status: 'sent',
+      detail: 'Static preview logged',
+      created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+    });
+    state.settingsOverlay._ops_alert_logs = JSON.stringify(alertLogs.slice(0, 30));
+    writeState(state);
+    return jsonResponse({ ok: true });
+  }
+
+  if (pathname === '/api/admin/pos/member-lookup' && method === 'GET') {
+    const admin = resolveTokenUser(headers, state);
+    if (!admin || admin.role !== 'admin') return jsonResponse({ error: 'Forbidden' }, 403);
+    const q = String(searchParams.get('q') || '').trim().toLowerCase();
+    const m = state.users.find(
+      (u) =>
+        u.memberCode.toLowerCase() === q ||
+        u.email.toLowerCase() === q ||
+        normalizePhoneKey(u.phone) === normalizePhoneKey(q) ||
+        u.fullName.toLowerCase().includes(q)
+    );
+    if (!m) return jsonResponse({ member: null });
+    return jsonResponse({
+      member: {
+        id: m.id,
+        fullName: m.fullName,
+        email: m.email,
+        phone: m.phone,
+        memberCode: m.memberCode,
+        tier: m.tier,
+        walletBalanceVnd: Number(m.walletBalance || 0),
+        availablePoints: Number(m.points || 0),
+      },
+    });
+  }
+
+  if (pathname === '/api/admin/pos/checkout' && method === 'POST') {
+    const admin = resolveTokenUser(headers, state);
+    if (!admin || admin.role !== 'admin') return jsonResponse({ error: 'Forbidden' }, 403);
+    const items = Array.isArray(body.items) ? body.items : [];
+    if (items.length === 0) return jsonResponse({ error: 'Giỏ POS trống.' }, 400);
+    const catalog = (snap?.tables?.products || []) as any[];
+    let subtotal = 0;
+    const orderItems = items.map((it: any, idx: number) => {
+      const prod = catalog.find((p) => Number(p.id) === Number(it.productId));
+      const qty = Math.max(1, Number(it.quantity || 1));
+      const unitPrice = Number(prod?.price_vnd || 150000);
+      const lineTotal = unitPrice * qty;
+      subtotal += lineTotal;
+      return {
+        id: Date.now() + idx,
+        sku: prod?.sku || 'POS-SKU',
+        product_name_vi: prod?.name_vi || 'ROAR Coffee',
+        product_name_en: prod?.name_en || 'ROAR Coffee',
+        variant_label: String(it.variantLabel || '250g'),
+        quantity: qty,
+        unit_price_vnd: unitPrice,
+        line_total_vnd: lineTotal,
+      };
+    });
+    const paymentMethod = String(body.paymentMethod || 'cash');
+    const member = body.memberId ? state.users.find((u) => u.id === Number(body.memberId)) : null;
+    if (paymentMethod === 'wallet') {
+      if (!member) return jsonResponse({ error: 'Vui lòng chọn hội viên để trừ Ví ROAR.' }, 400);
+      if (Number(member.walletBalance || 0) < subtotal) {
+        return jsonResponse({ error: 'Số dư Ví ROAR không đủ.' }, 400);
+      }
+      member.walletBalance = Number(member.walletBalance || 0) - subtotal;
+    }
+    const pointsEarned = member ? Math.floor(subtotal / 10000) : 0;
+    if (member && pointsEarned > 0) {
+      member.points = Number(member.points || 0) + pointsEarned;
+    }
+    const orderNumber = `POS-${Date.now().toString().slice(-6)}`;
+    const newOrder: any = {
+      id: Date.now(),
+      order_number: orderNumber,
+      user_id: member?.id || null,
+      customer_name: member?.fullName || String(body.customerName || 'Khách mua tại Showroom'),
+      customer_phone: member?.phone || String(body.customerPhone || ''),
+      customer_email: member?.email || '',
+      shipping_address: 'Showroom Counter (Mini POS)',
+      subtotal,
+      discount_amount: 0,
+      points_discount: 0,
+      shipping_fee: 0,
+      total: subtotal,
+      payment_method: paymentMethod,
+      payment_status: 'paid',
+      order_status: 'Completed',
+      points_awarded: pointsEarned,
+      notes: String(body.notes || ''),
+      created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+      items: orderItems,
+    };
+    state.orders.unshift(newOrder);
+    writeState(state);
+    return jsonResponse({ ok: true, order: newOrder, pointsEarned }, 201);
   }
 
   // Fallback for purely static hosts without serverless functions
