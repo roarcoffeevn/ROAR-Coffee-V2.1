@@ -1926,52 +1926,67 @@ export async function handleStaticApiFallback(
         }
       }
     }
+    const isSubOrder = body.deliveryPlan === 'biweekly' || body.deliveryPlan === 'monthly';
+    const subscriptionDiscount = isSubOrder ? Math.round(subtotal * 0.1) : 0;
+    discountAmount = Math.min(subtotal, discountAmount + subscriptionDiscount);
+
     const refPolicy = getReferralPolicy(state);
     let pointsRedeemed = 0;
     let pointsDiscount = 0;
+    const paymentMethod = String(body.paymentMethod || 'vietqr');
     const requestedPoints = Math.max(0, Math.floor(Number(body.pointsToRedeem || 0)));
-    if (requestedPoints > 0 && u) {
-      const vndPerPt = refPolicy.vndPerPoint || 100;
-      const maxRedeemPct = refPolicy.maxPointRedeemOrderPct || 50;
-      const maxDiscountVnd = Math.floor((subtotal * maxRedeemPct) / 100);
+    if (requestedPoints > 0 && u && paymentMethod !== 'points') {
+      const vndPerPt = Math.max(1, refPolicy.vndPerPoint || 100);
+      const maxRedeemPct = refPolicy.maxPointRedeemOrderPct || 30;
+      const remainingSub = Math.max(0, subtotal - discountAmount);
+      const maxDiscountVnd = Math.min(Math.floor((subtotal * maxRedeemPct) / 100), remainingSub);
       const maxPts = Math.floor(maxDiscountVnd / vndPerPt);
       pointsRedeemed = Math.min(requestedPoints, u.points ?? 0, maxPts);
       pointsDiscount = pointsRedeemed * vndPerPt;
     }
 
     const total = Math.max(0, subtotal - discountAmount - pointsDiscount + shippingFee);
-    const paymentMethod = String(body.paymentMethod || 'vietqr');
-    let initialPaymentStatus = 'awaiting_payment';
+    let initialPaymentStatus = total === 0 ? 'paid' : 'awaiting_payment';
     const orderNumber = `RC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
     if (paymentMethod === 'wallet') {
       if (!u) return jsonResponse({ error: 'Vui lòng đăng nhập để thanh toán bằng Ví ROAR.' }, 401);
-      if ((u.walletBalance ?? 0) < total) {
-        return jsonResponse({ error: `Số dư Ví ROAR (${(u.walletBalance ?? 0).toLocaleString('vi-VN')}₫) không đủ.` }, 400);
+      if (total > 0) {
+        if ((u.walletBalance ?? 0) < total) {
+          return jsonResponse({ error: `Số dư Ví ROAR (${(u.walletBalance ?? 0).toLocaleString('vi-VN')}₫) không đủ.` }, 400);
+        }
+        u.walletBalance = (u.walletBalance ?? 0) - total;
+        state.walletTransactions.unshift({
+          id: Date.now(),
+          user_id: u.id,
+          tx_type: 'spend',
+          type: 'spend',
+          amount_vnd: -total,
+          amount: total,
+          bonus_vnd: 0,
+          bonus_amount: 0,
+          bonus_pct: 0,
+          points_delta: 0,
+          balance_after: u.walletBalance,
+          reference_code: orderNumber,
+          note: `Thanh toán đơn hàng ${orderNumber}`,
+          created_at: new Date().toISOString(),
+        });
       }
-      u.walletBalance = (u.walletBalance ?? 0) - total;
-      state.walletTransactions.unshift({
-        id: Date.now(),
-        user_id: u.id,
-        type: 'spend',
-        amount: total,
-        bonus_amount: 0,
-        points_delta: 0,
-        balance_after: u.walletBalance,
-        note: `Thanh toán đơn hàng ${orderNumber}`,
-        created_at: new Date().toISOString(),
-      });
+      if (pointsRedeemed > 0) {
+        u.points = Math.max(0, (u.points ?? 0) - pointsRedeemed);
+      }
       initialPaymentStatus = 'paid';
     } else if (paymentMethod === 'points') {
       if (!u) return jsonResponse({ error: 'Vui lòng đăng nhập để thanh toán bằng Điểm ROAR.' }, 401);
-      const vndPerPt = refPolicy.vndPerPoint || 100;
+      const vndPerPt = Math.max(1, refPolicy.vndPerPoint || 100);
       const needed = Math.ceil(total / vndPerPt);
       if ((u.points ?? 0) < needed) {
         return jsonResponse({ error: `Bạn cần ${needed.toLocaleString('vi-VN')} điểm để thanh toán đơn này.` }, 400);
       }
       u.points = Math.max(0, (u.points ?? 0) - needed);
-      pointsRedeemed += needed;
-      pointsDiscount += total;
+      pointsRedeemed = needed;
+      pointsDiscount = total;
       initialPaymentStatus = 'paid';
     } else if (pointsRedeemed > 0 && u) {
       u.points = Math.max(0, (u.points ?? 0) - pointsRedeemed);
@@ -2262,6 +2277,50 @@ export async function handleStaticApiFallback(
       shipping,
       order: { ...matched, shipping_tracking: shipping },
     });
+  }
+
+  const orderActionMatch = pathname.match(/^\/api\/orders\/([^/]+)\/request-action$/);
+  if (orderActionMatch && method === 'POST') {
+    const me = resolveTokenUser(headers, state);
+    if (!me) return jsonResponse({ error: 'Vui lòng đăng nhập.' }, 401);
+    const orderNo = decodeURIComponent(orderActionMatch[1]);
+    const order = state.orders.find((o) => o.order_number === orderNo && o.user_id === me.id);
+    if (!order) return jsonResponse({ error: 'Order not found' }, 404);
+    if (body?.action === 'cancel' && (order.order_status === 'Pending' || order.order_status === 'Confirmed')) {
+      order.order_status = 'Cancelled';
+      if (order.payment_method === 'wallet' && order.payment_status === 'paid' && Number(order.total || 0) > 0) {
+        const refundAmt = Number(order.total || 0);
+        me.walletBalance = (me.walletBalance ?? 0) + refundAmt;
+        order.payment_status = 'refunded';
+        state.walletTransactions.unshift({
+          id: Date.now(),
+          user_id: me.id,
+          tx_type: 'refund',
+          type: 'refund',
+          amount_vnd: refundAmt,
+          amount: refundAmt,
+          bonus_vnd: 0,
+          bonus_amount: 0,
+          bonus_pct: 0,
+          points_delta: 0,
+          balance_after: me.walletBalance,
+          reference_code: `REFUND-${order.order_number}`,
+          note: `Hoàn tiền Ví ROAR từ đơn ${order.order_number} (Cancelled)`,
+          created_at: new Date().toISOString(),
+        });
+      }
+      if (Number(order.points_redeemed || 0) > 0) {
+        me.points = (me.points ?? 0) + Number(order.points_redeemed);
+      }
+      writeState(state);
+      return jsonResponse({ ok: true, status: 'Cancelled' });
+    }
+    if (body?.action === 'return' && order.order_status === 'Completed') {
+      order.notes = `${order.notes || ''} [Return Requested]`.trim();
+      writeState(state);
+      return jsonResponse({ ok: true, status: 'Return Requested' });
+    }
+    return jsonResponse({ error: 'Action not allowed for current order status' }, 400);
   }
 
   // 6b. Gift Voucher Checkout, My Vouchers & Payment Confirmation (Static Fallback)
@@ -4416,8 +4475,15 @@ export async function handleStaticApiFallback(
     const me = resolveTokenUser(headers, state);
     if (!me) return jsonResponse({ error: 'Vui lòng đăng nhập.' }, 401);
     const currentPoints = Math.max(0, Math.floor(Number(me.points ?? 0)));
-    const requestedPoints = body?.points !== undefined ? Math.floor(Number(body.points)) : currentPoints;
-    const pointsToConvert = Math.min(currentPoints, Math.max(0, requestedPoints));
+    const hasExplicitRequest = body?.points !== undefined && body?.points !== null && body?.points !== '';
+    const requestedPoints = hasExplicitRequest ? Math.floor(Number(body.points)) : currentPoints;
+    if (hasExplicitRequest && (!Number.isFinite(requestedPoints) || requestedPoints < 10)) {
+      return jsonResponse({ error: 'Cần tối thiểu 10 Điểm ROAR (1.000₫) để quy đổi vào Ví ROAR.' }, 400);
+    }
+    if (hasExplicitRequest && requestedPoints > currentPoints) {
+      return jsonResponse({ error: `Số Điểm ROAR khả dụng không đủ (hiện có ${currentPoints.toLocaleString('vi-VN')} điểm).` }, 400);
+    }
+    const pointsToConvert = hasExplicitRequest ? requestedPoints : currentPoints;
     if (pointsToConvert < 10) {
       return jsonResponse({ error: 'Cần tối thiểu 10 Điểm ROAR (1.000₫) để quy đổi vào Ví ROAR.' }, 400);
     }
@@ -4428,7 +4494,7 @@ export async function handleStaticApiFallback(
     state.walletTransactions.unshift({
       id: Date.now(),
       user_id: me.id,
-      tx_type: 'points_convert',
+      tx_type: 'topup',
       amount_vnd: creditVnd,
       bonus_vnd: 0,
       bonus_pct: 0,
@@ -4536,11 +4602,16 @@ export async function handleStaticApiFallback(
     const tx = {
       id: Date.now(),
       user_id: me.id,
+      tx_type: 'topup',
       type: 'topup',
+      amount_vnd: amount,
       amount,
+      bonus_vnd: bonusAmount,
       bonus_amount: bonusAmount,
+      bonus_pct: bonusPct,
       points_delta: bonusPoints,
       balance_after: me.walletBalance,
+      reference_code: refCode,
       note: `Nạp ví ROAR +${bonusPct}% thưởng`,
       created_at: new Date().toISOString(),
     };
@@ -4590,17 +4661,26 @@ export async function handleStaticApiFallback(
     return DEFAULT_CHECKIN_SCHEDULE;
   };
 
+  const getVnDate = (offsetDays = 0) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(Date.now() + offsetDays * 86400000));
+
   if (pathname === '/api/checkin/status' && method === 'GET') {
     const me = resolveTokenUser(headers, state);
     if (!me) return jsonResponse({ error: 'Vui lòng đăng nhập.' }, 401);
     const schedule = resolveStaticCheckinSchedule();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getVnDate(0);
+    const yesterday = getVnDate(-1);
     const rec = state.checkins[me.id] || { streak: 0, lastCheckinDate: '', history: [] };
     const checkedInToday = rec.lastCheckinDate === today;
+    const effectiveStreak = rec.lastCheckinDate === today || rec.lastCheckinDate === yesterday ? rec.streak : 0;
+    const nextCycleDay = (effectiveStreak % 7) + 1;
     return jsonResponse({
+      today,
       checkedInToday,
-      currentStreak: rec.streak,
-      nextDay: checkedInToday ? rec.streak : (rec.streak % 7) + 1,
+      currentStreak: effectiveStreak,
+      nextCycleDay,
+      nextDay: checkedInToday ? effectiveStreak : nextCycleDay,
+      totalCheckins: rec.history.length,
       schedule,
       history: rec.history.slice(0, 14),
       points: me.points ?? 0,
@@ -4611,14 +4691,16 @@ export async function handleStaticApiFallback(
     const me = resolveTokenUser(headers, state);
     if (!me) return jsonResponse({ error: 'Vui lòng đăng nhập.' }, 401);
     const schedule = resolveStaticCheckinSchedule();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getVnDate(0);
+    const yesterday = getVnDate(-1);
     const rec = state.checkins[me.id] || { streak: 0, lastCheckinDate: '', history: [] };
     if (rec.lastCheckinDate === today) {
       return jsonResponse({ error: 'Bạn đã điểm danh hôm nay rồi!' }, 400);
     }
-    const nextDay = (rec.streak % 7) + 1;
+    const newStreak = rec.lastCheckinDate === yesterday ? rec.streak + 1 : 1;
+    const nextDay = ((newStreak - 1) % 7) + 1;
     const reward = schedule[nextDay - 1] || schedule[0];
-    rec.streak = nextDay;
+    rec.streak = newStreak;
     rec.lastCheckinDate = today;
     rec.history.unshift({
       date: today,

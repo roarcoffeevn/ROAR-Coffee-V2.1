@@ -383,10 +383,11 @@ export const AccountPage: React.FC = () => {
       });
       const d = await res.json().catch(() => ({}));
       if (res.ok) {
+        const converted = Number(d.convertedPoints ?? d.pointsConverted ?? points);
         showToast(
           t(
-            `Đã quy đổi ${Number(d.pointsConverted || points).toLocaleString()} điểm thành +${Number(d.creditedVnd || points * 100).toLocaleString('vi-VN')}₫ vào Ví ROAR!`,
-            `Converted ${Number(d.pointsConverted || points).toLocaleString()} pts into +${Number(d.creditedVnd || points * 100).toLocaleString('en-US')} VND in your ROAR Wallet!`
+            `Đã quy đổi ${converted.toLocaleString()} điểm thành +${Number(d.creditedVnd || converted * 100).toLocaleString('vi-VN')}₫ vào Ví ROAR!`,
+            `Converted ${converted.toLocaleString()} pts into +${Number(d.creditedVnd || converted * 100).toLocaleString('en-US')} VND in your ROAR Wallet!`
           )
         );
         await Promise.all([loadWallet(), loadDashboard(), refreshUser()]);
@@ -799,14 +800,21 @@ export const AccountPage: React.FC = () => {
   };
 
   const requestOrderAction = async (orderNumber: string, action: 'cancel' | 'return') => {
-    const res = await apiFetch(`/api/orders/${orderNumber}/request-action`, {
+    const res = await apiFetch(`/api/orders/${encodeURIComponent(orderNumber)}/request-action`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action }),
     });
+    const d = await res.json().catch(() => ({}));
     if (res.ok) {
-      await loadDashboard();
-      showToast(t('Đã cập nhật yêu cầu đơn hàng', 'Order updated'));
+      await Promise.all([loadDashboard(), loadWallet(), refreshUser()]);
+      showToast(
+        action === 'cancel'
+          ? t('Đã hủy đơn hàng và tự động hoàn ví / hoàn điểm (nếu có).', 'Order cancelled and wallet/points refunded.')
+          : t('Đã gửi yêu cầu đổi trả đơn hàng.', 'Return request submitted.')
+      );
+    } else {
+      showToast(d.error || t('Không thể thực hiện thao tác này.', 'Action could not be completed.'));
     }
   };
 
@@ -2523,26 +2531,32 @@ export const AccountPage: React.FC = () => {
               </p>
             ) : (
               <div className="divide-y divide-[#202020]/10 dark:divide-white/10">
-                {walletData.transactions.map((tx: any) => (
-                  <div key={tx.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
-                    <div>
-                      <p className="font-semibold text-[#202020] dark:text-[#F1EFEA]">{tx.note}</p>
-                      <p className="text-[11px] text-[#202020]/55 dark:text-[#F1EFEA]/55 font-mono">
-                        {tx.reference_code} · {tx.created_at}
-                      </p>
+                {walletData.transactions.map((tx: any) => {
+                  const txType = tx.tx_type || tx.type || 'topup';
+                  const amtVnd = Number(tx.amount_vnd ?? tx.amount ?? 0);
+                  const bonusVnd = Number(tx.bonus_vnd ?? tx.bonus_amount ?? 0);
+                  const isSpend = txType === 'spend';
+                  return (
+                    <div key={tx.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                      <div>
+                        <p className="font-semibold text-[#202020] dark:text-[#F1EFEA]">{tx.note}</p>
+                        <p className="text-[11px] text-[#202020]/55 dark:text-[#F1EFEA]/55 font-mono">
+                          {tx.reference_code || `#${tx.id}`} · {tx.created_at}
+                        </p>
+                      </div>
+                      <div className="text-right font-mono shrink-0">
+                        <p className={`font-bold ${isSpend ? 'text-rose-600 dark:text-rose-400' : 'text-[#00552B] dark:text-[#C6A667]'}`}>
+                          {isSpend
+                            ? `-${formatPrice(Math.abs(amtVnd))}`
+                            : `+${formatPrice(Math.abs(amtVnd) + Math.max(0, bonusVnd))}`}
+                        </p>
+                        {Number(tx.points_delta || 0) > 0 && (
+                          <p className="text-[10px] text-[#C6A667]">+{tx.points_delta} {t('điểm', 'pts')}</p>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-right font-mono shrink-0">
-                      <p className={`font-bold ${tx.tx_type === 'spend' ? 'text-rose-600 dark:text-rose-400' : 'text-[#00552B] dark:text-[#C6A667]'}`}>
-                        {tx.tx_type === 'spend'
-                          ? `-${formatPrice(Math.abs(tx.amount_vnd))}`
-                          : `+${formatPrice(tx.amount_vnd + (tx.bonus_vnd || 0))}`}
-                      </p>
-                      {tx.points_delta > 0 && (
-                        <p className="text-[10px] text-[#C6A667]">+{tx.points_delta} {t('điểm', 'pts')}</p>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -2551,7 +2565,11 @@ export const AccountPage: React.FC = () => {
 
       {tab === 'rewards' && dash && (
         <div className="space-y-8">
-          <DailyCheckinGame onRewardClaimed={loadDashboard} />
+          <DailyCheckinGame
+            onRewardClaimed={() => {
+              void Promise.all([loadDashboard(), loadWallet(), refreshUser()]);
+            }}
+          />
 
           {/* Mini-Game Arena CTA & Won Gifts / Vouchers */}
           <div className="bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-4">

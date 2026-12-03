@@ -972,11 +972,18 @@ app.post('/api/wallet/topup', requireAuth, (req: AuthedRequest, res) => {
     res.status(400).json({ error: 'Số tiền nạp tối thiểu là 50.000₫' });
     return;
   }
+  if (amountVnd > 500_000_000) {
+    res.status(400).json({ error: 'Số tiền nạp mỗi lần tối đa 500.000.000₫. Vui lòng liên hệ B2B để nạp hạn mức lớn hơn.' });
+    return;
+  }
   const bonusPct = resolveWalletBonusPct(amountVnd);
   const bonusVnd = Math.round((amountVnd * bonusPct) / 100);
   const totalCreditVnd = amountVnd + bonusVnd;
   const pointsDelta = Math.floor(totalCreditVnd / 10000);
-  const refCode = String(req.body?.referenceCode || `TOPUP-${Date.now().toString(36).toUpperCase()}`);
+  const refCode = String(req.body?.referenceCode || `TOPUP-${Date.now().toString(36).toUpperCase()}`)
+    .trim()
+    .replace(/[^A-Za-z0-9_-]/g, '')
+    .slice(0, 64) || `TOPUP-${Date.now().toString(36).toUpperCase()}`;
   const approvalMode = getWalletApprovalMode();
 
   if (approvalMode === 'manual') {
@@ -1079,67 +1086,86 @@ app.post('/api/wallet/topup', requireAuth, (req: AuthedRequest, res) => {
 
 app.post('/api/wallet/convert-points', requireAuth, (req: AuthedRequest, res) => {
   const userId = req.authUser!.userId;
-  const ptsSummary = getPointsSummary(userId);
-  const availablePts = Math.max(0, Math.floor(Number(ptsSummary.available || 0)));
   const requestedRaw = req.body?.points;
-  const pointsToConvert =
-    requestedRaw !== undefined && Number.isFinite(Number(requestedRaw))
-      ? Math.min(availablePts, Math.max(0, Math.floor(Number(requestedRaw))))
-      : availablePts;
-
-  if (pointsToConvert < 10) {
-    res.status(400).json({ error: 'Cần tối thiểu 10 Điểm ROAR (1.000₫) để quy đổi vào Ví ROAR.' });
-    return;
-  }
-
-  const creditVnd = pointsToConvert * 100;
   const refCode = `PTS2WAL-${Date.now().toString(36).toUpperCase()}`;
 
-  db.transaction(() => {
-    db.prepare(`
-      INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en)
-      VALUES (?, NULL, 'redeem', ?, ?, ?)
-    `).run(
-      userId,
-      -pointsToConvert,
-      `Quy đổi ${pointsToConvert.toLocaleString('vi-VN')} Điểm ROAR vào Ví ROAR (+${creditVnd.toLocaleString('vi-VN')}₫)`,
-      `Converted ${pointsToConvert.toLocaleString('en-US')} ROAR Points into ROAR Wallet (+${creditVnd.toLocaleString('en-US')} VND)`
-    );
+  try {
+    const result = db.transaction(() => {
+      const ptsSummary = getPointsSummary(userId);
+      const availablePts = Math.max(0, Math.floor(Number(ptsSummary.available || 0)));
+      const hasExplicitRequest = requestedRaw !== undefined && requestedRaw !== null && requestedRaw !== '';
+      const requestedPts = hasExplicitRequest ? Math.floor(Number(requestedRaw)) : availablePts;
+      if (hasExplicitRequest && (!Number.isFinite(requestedPts) || requestedPts < 10)) {
+        throw Object.assign(new Error('Cần tối thiểu 10 Điểm ROAR (1.000₫) để quy đổi vào Ví ROAR.'), { status: 400 });
+      }
+      if (hasExplicitRequest && requestedPts > availablePts) {
+        throw Object.assign(
+          new Error(`Số Điểm ROAR khả dụng không đủ (hiện có ${availablePts.toLocaleString('vi-VN')} điểm).`),
+          { status: 400 }
+        );
+      }
+      const pointsToConvert = hasExplicitRequest ? requestedPts : availablePts;
 
-    db.prepare('UPDATE users SET wallet_balance_vnd = wallet_balance_vnd + ? WHERE id = ?').run(creditVnd, userId);
+      if (pointsToConvert < 10) {
+        throw Object.assign(new Error('Cần tối thiểu 10 Điểm ROAR (1.000₫) để quy đổi vào Ví ROAR.'), { status: 400 });
+      }
 
-    db.prepare(`
-      INSERT INTO wallet_transactions (user_id, tx_type, amount_vnd, bonus_vnd, bonus_pct, points_delta, note, reference_code)
-      VALUES (?, 'points_convert', ?, 0, 0, ?, ?, ?)
-    `).run(
-      userId,
-      creditVnd,
-      -pointsToConvert,
-      `Quy đổi ${pointsToConvert.toLocaleString('vi-VN')} Điểm ROAR → +${creditVnd.toLocaleString('vi-VN')}₫ vào Ví ROAR thống nhất`,
-      refCode
-    );
+      const creditVnd = pointsToConvert * 100;
+      db.prepare(`
+        INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en)
+        VALUES (?, NULL, 'redeem', ?, ?, ?)
+      `).run(
+        userId,
+        -pointsToConvert,
+        `Quy đổi ${pointsToConvert.toLocaleString('vi-VN')} Điểm ROAR vào Ví ROAR (+${creditVnd.toLocaleString('vi-VN')}₫)`,
+        `Converted ${pointsToConvert.toLocaleString('en-US')} ROAR Points into ROAR Wallet (+${creditVnd.toLocaleString('en-US')} VND)`
+      );
 
-    createUserNotification(userId, {
-      category: 'loyalty',
-      titleVi: `Quy đổi Điểm → Ví ROAR thành công (+${creditVnd.toLocaleString('vi-VN')}₫)`,
-      titleEn: `ROAR Points Converted to Wallet (+${creditVnd.toLocaleString('en-US')} VND)`,
-      messageVi: `Đã hợp nhất ${pointsToConvert.toLocaleString('vi-VN')} điểm vào số dư Ví ROAR để thanh toán đơn hàng.`,
-      messageEn: `Merged ${pointsToConvert.toLocaleString('en-US')} points into your unified ROAR Wallet balance.`,
-      linkUrl: '/account?tab=wallet',
+      db.prepare('UPDATE users SET wallet_balance_vnd = wallet_balance_vnd + ? WHERE id = ?').run(creditVnd, userId);
+
+      db.prepare(`
+        INSERT INTO wallet_transactions (user_id, tx_type, amount_vnd, bonus_vnd, bonus_pct, points_delta, note, reference_code)
+        VALUES (?, 'topup', ?, 0, 0, ?, ?, ?)
+      `).run(
+        userId,
+        creditVnd,
+        -pointsToConvert,
+        `Quy đổi ${pointsToConvert.toLocaleString('vi-VN')} Điểm ROAR → +${creditVnd.toLocaleString('vi-VN')}₫ vào Ví ROAR thống nhất`,
+        refCode
+      );
+
+      createUserNotification(userId, {
+        category: 'loyalty',
+        titleVi: `Quy đổi Điểm → Ví ROAR thành công (+${creditVnd.toLocaleString('vi-VN')}₫)`,
+        titleEn: `ROAR Points Converted to Wallet (+${creditVnd.toLocaleString('en-US')} VND)`,
+        messageVi: `Đã hợp nhất ${pointsToConvert.toLocaleString('vi-VN')} điểm vào số dư Ví ROAR để thanh toán đơn hàng.`,
+        messageEn: `Merged ${pointsToConvert.toLocaleString('en-US')} points into your unified ROAR Wallet balance.`,
+        linkUrl: '/account?tab=wallet',
+      });
+
+      const updatedUser = db.prepare('SELECT wallet_balance_vnd FROM users WHERE id = ?').get(userId) as any;
+      const nextPoints = getPointsSummary(userId);
+      return {
+        pointsToConvert,
+        creditVnd,
+        walletBalanceVnd: Number(updatedUser?.wallet_balance_vnd || 0),
+        remainingPoints: Number(nextPoints.available || 0),
+      };
+    })();
+
+    scheduleSnapshotSync(db);
+    res.json({
+      ok: true,
+      convertedPoints: result.pointsToConvert,
+      pointsConverted: result.pointsToConvert,
+      creditedVnd: result.creditVnd,
+      walletBalanceVnd: result.walletBalanceVnd,
+      remainingPoints: result.remainingPoints,
+      referenceCode: refCode,
     });
-  })();
-
-  const updatedUser = db.prepare('SELECT wallet_balance_vnd FROM users WHERE id = ?').get(userId) as any;
-  const nextPoints = getPointsSummary(userId);
-  scheduleSnapshotSync(db);
-  res.json({
-    ok: true,
-    convertedPoints: pointsToConvert,
-    creditedVnd: creditVnd,
-    walletBalanceVnd: Number(updatedUser?.wallet_balance_vnd || 0),
-    remainingPoints: Number(nextPoints.available || 0),
-    referenceCode: refCode,
-  });
+  } catch (err: any) {
+    res.status(err?.status || 400).json({ error: err?.message || 'Không thể quy đổi điểm lúc này.' });
+  }
 });
 
 app.get('/api/admin/wallet/requests', requirePermission('customers', 'promotions', 'orders'), (_req, res) => {
@@ -1335,52 +1361,62 @@ app.post('/api/checkin', requireAuth, (req: AuthedRequest, res) => {
   const yesterday = getVietnamDateStr(-1);
   const schedule = getCheckinRewardSchedule();
 
-  const existing = db.prepare('SELECT id FROM daily_checkins WHERE user_id = ? AND checkin_date = ?').get(userId, today);
-  if (existing) {
-    res.status(400).json({ error: 'Bạn đã điểm danh hôm nay rồi! Hẹn gặp bạn vào ngày mai nhé.' });
-    return;
+  try {
+    const out = db.transaction(() => {
+      const existing = db.prepare('SELECT id FROM daily_checkins WHERE user_id = ? AND checkin_date = ?').get(userId, today);
+      if (existing) {
+        throw Object.assign(new Error('Bạn đã điểm danh hôm nay rồi! Hẹn gặp bạn vào ngày mai nhé.'), { status: 400 });
+      }
+
+      const prev = db.prepare('SELECT streak_day FROM daily_checkins WHERE user_id = ? AND checkin_date = ?').get(userId, yesterday) as any;
+      const newStreak = prev ? Number(prev.streak_day || 0) + 1 : 1;
+      const cycleDay = ((newStreak - 1) % 7) + 1;
+      const rule = schedule[cycleDay - 1] || schedule[0];
+
+      db.prepare(`
+        INSERT INTO daily_checkins (user_id, checkin_date, streak_day, points_awarded, bonus_reward)
+        VALUES (?, ?, ?, ?, ?)
+      `).run(userId, today, newStreak, rule.points, rule.bonusVi);
+
+      db.prepare(`
+        INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en, expires_at)
+        VALUES (?, NULL, 'earn_available', ?, ?, ?, datetime('now', '+365 days'))
+      `).run(
+        userId,
+        rule.points,
+        `Điểm danh ngày ${newStreak}${rule.bonusVi ? ` · ${rule.bonusVi}` : ''}`,
+        `Daily Check-in Day ${newStreak}${rule.bonusEn ? ` · ${rule.bonusEn}` : ''}`
+      );
+
+      createUserNotification(userId, {
+        titleVi: `Điểm danh ngày ${newStreak} thành công (+${rule.points} điểm ROAR)!`,
+        titleEn: `Day ${newStreak} Check-in Complete (+${rule.points} ROAR pts)!`,
+        messageVi: `Bạn vừa nhận +${rule.points} điểm ROAR cho chuỗi điểm danh ngày ${newStreak}${rule.bonusVi ? ` · Quà mốc: ${rule.bonusVi}` : ''}. Tiếp tục duy trì chuỗi để nhận thưởng lớn ngày 7!`,
+        messageEn: `You earned +${rule.points} ROAR points for Day ${newStreak} check-in${rule.bonusEn ? ` · Milestone: ${rule.bonusEn}` : ''}. Keep your streak going for the Day 7 bonus!`,
+        category: 'loyalty',
+        linkUrl: '/account?tab=rewards',
+      });
+
+      syncUserTierInDb(userId);
+      return { newStreak, cycleDay, rule };
+    })();
+
+    res.json({
+      ok: true,
+      checkinDate: today,
+      streakDay: out.newStreak,
+      cycleDay: out.cycleDay,
+      pointsAwarded: out.rule.points,
+      bonusVi: out.rule.bonusVi,
+      bonusEn: out.rule.bonusEn,
+      points: getPointsSummary(userId),
+    });
+  } catch (err: any) {
+    const isDup = String(err?.message || '').toLowerCase().includes('unique');
+    res.status(err?.status || 400).json({
+      error: isDup ? 'Bạn đã điểm danh hôm nay rồi! Hẹn gặp bạn vào ngày mai nhé.' : err?.message || 'Không thể điểm danh lúc này.',
+    });
   }
-
-  const prev = db.prepare('SELECT streak_day FROM daily_checkins WHERE user_id = ? AND checkin_date = ?').get(userId, yesterday) as any;
-  const newStreak = prev ? Number(prev.streak_day || 0) + 1 : 1;
-  const cycleDay = ((newStreak - 1) % 7) + 1;
-  const rule = schedule[cycleDay - 1] || schedule[0];
-
-  db.prepare(`
-    INSERT INTO daily_checkins (user_id, checkin_date, streak_day, points_awarded, bonus_reward)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(userId, today, newStreak, rule.points, rule.bonusVi);
-
-  db.prepare(`
-    INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en, expires_at)
-    VALUES (?, NULL, 'earn_available', ?, ?, ?, datetime('now', '+365 days'))
-  `).run(
-    userId,
-    rule.points,
-    `Điểm danh ngày ${newStreak}${rule.bonusVi ? ` · ${rule.bonusVi}` : ''}`,
-    `Daily Check-in Day ${newStreak}${rule.bonusEn ? ` · ${rule.bonusEn}` : ''}`
-  );
-
-  createUserNotification(userId, {
-    titleVi: `Điểm danh ngày ${newStreak} thành công (+${rule.points} điểm ROAR)!`,
-    titleEn: `Day ${newStreak} Check-in Complete (+${rule.points} ROAR pts)!`,
-    messageVi: `Bạn vừa nhận +${rule.points} điểm ROAR cho chuỗi điểm danh ngày ${newStreak}${rule.bonusVi ? ` · Quà mốc: ${rule.bonusVi}` : ''}. Tiếp tục duy trì chuỗi để nhận thưởng lớn ngày 7!`,
-    messageEn: `You earned +${rule.points} ROAR points for Day ${newStreak} check-in${rule.bonusEn ? ` · Milestone: ${rule.bonusEn}` : ''}. Keep your streak going for the Day 7 bonus!`,
-    category: 'loyalty',
-    linkUrl: '/account?tab=rewards',
-  });
-
-  syncUserTierInDb(userId);
-  res.json({
-    ok: true,
-    checkinDate: today,
-    streakDay: newStreak,
-    cycleDay,
-    pointsAwarded: rule.points,
-    bonusVi: rule.bonusVi,
-    bonusEn: rule.bonusEn,
-    points: getPointsSummary(userId),
-  });
 });
 
 app.get('/api/admin/wallets', requirePermission('customers', 'promotions', 'orders'), (_req, res) => {
@@ -2208,12 +2244,13 @@ app.post('/api/promotions/validate', (req: AuthedRequest, res) => {
   }
 
   let discount = 0;
-  const sub = Number(subtotal || 0);
+  const sub = Math.max(0, Number(subtotal || 0));
   if (promo.discount_type === 'percent') {
     discount = Math.round((sub * promo.discount_value) / 100);
     if (promo.max_discount > 0) discount = Math.min(discount, promo.max_discount);
+    discount = Math.min(sub, discount);
   } else if (promo.discount_type === 'fixed') {
-    discount = promo.discount_value;
+    discount = sub > 0 ? Math.min(sub, promo.discount_value) : promo.discount_value;
   } else if (promo.discount_type === 'free_shipping') {
     discount = promo.discount_value;
   }
@@ -2412,6 +2449,7 @@ app.post('/api/orders', (req: AuthedRequest, res) => {
     voucherCode,
     pointsToRedeem = 0,
     paymentMethod,
+    deliveryPlan = 'once',
     notes = '',
     invoiceInfo,
   } = req.body || {};
@@ -2569,22 +2607,30 @@ app.post('/api/orders', (req: AuthedRequest, res) => {
             appliedVoucher = gameGiftClaim.claim_code;
             redeemedGameClaimId = Number(gameGiftClaim.id);
             redeemedGameGiftNote = `[Quà tặng Mini-Game kèm đơn: ${gameGiftClaim.gift_product_name_vi || gameGiftClaim.reward_label_vi}${gameGiftClaim.gift_product_variant ? ` (${gameGiftClaim.gift_product_variant})` : ''} · Mã ${gameGiftClaim.claim_code}]`;
+          } else {
+            throw new Error(`Quà tặng Mini-Game áp dụng cho đơn từ ${minOrder.toLocaleString('vi-VN')} ₫ trở lên.`);
           }
         } else {
           const promo = db
             .prepare('SELECT * FROM promotions WHERE UPPER(code) = ? AND active = 1 AND start_date <= ? AND end_date >= ? AND used_count < usage_limit')
             .get(normalizedCode, today, today) as any;
           if (promo && subtotal >= promo.min_order_value && (!promo.member_only || req.authUser)) {
+            const promoUpd = db
+              .prepare('UPDATE promotions SET used_count = used_count + 1 WHERE id = ? AND used_count < usage_limit')
+              .run(promo.id);
+            if (promoUpd.changes !== 1) {
+              throw new Error('Mã khuyến mãi vừa hết lượt sử dụng.');
+            }
             appliedVoucher = promo.code;
             if (promo.discount_type === 'percent') {
               discountAmount = Math.round((subtotal * promo.discount_value) / 100);
               if (promo.max_discount > 0) discountAmount = Math.min(discountAmount, promo.max_discount);
+              discountAmount = Math.min(subtotal, discountAmount);
             } else if (promo.discount_type === 'fixed') {
               discountAmount = Math.min(subtotal, promo.discount_value);
             } else if (promo.discount_type === 'free_shipping') {
               shippingFee = 0;
             }
-            db.prepare('UPDATE promotions SET used_count = used_count + 1 WHERE id = ?').run(promo.id);
           } else {
             const cubeRule = resolveRoarCubeVoucherRule(normalizedCode);
             const alreadyUsed = cubeRule
@@ -2593,68 +2639,85 @@ app.post('/api/orders', (req: AuthedRequest, res) => {
             if (cubeRule && !alreadyUsed && subtotal >= cubeRule.minOrderVnd) {
               appliedVoucher = normalizedCode;
               if (cubeRule.discountType === 'percent') {
-                discountAmount = Math.min(cubeRule.maxDiscountVnd, Math.round((subtotal * cubeRule.discountValue) / 100));
+                discountAmount = Math.min(subtotal, cubeRule.maxDiscountVnd, Math.round((subtotal * cubeRule.discountValue) / 100));
               } else if (cubeRule.discountType === 'fixed') {
                 discountAmount = Math.min(subtotal, cubeRule.discountValue);
               } else if (cubeRule.discountType === 'free_shipping') {
                 shippingFee = 0;
               }
+            } else {
+              throw new Error(`Mã ưu đãi "${normalizedCode}" không hợp lệ, đã hết lượt hoặc chưa đủ giá trị đơn tối thiểu.`);
             }
           }
         }
       }
     }
 
+    const isSubscriptionOrder = deliveryPlan === 'biweekly' || deliveryPlan === 'monthly';
+    const subscriptionDiscount = isSubscriptionOrder ? Math.round(subtotal * 0.1) : 0;
+    const voucherDiscountOnly = discountAmount;
+    discountAmount = Math.min(subtotal, voucherDiscountOnly + subscriptionDiscount);
+
     let pointsRedeemed = 0;
     let pointsDiscount = 0;
     const requestedPoints = Math.max(0, Math.floor(Number(pointsToRedeem || 0)));
 
-    if (requestedPoints > 0 && req.authUser) {
+    if (requestedPoints > 0 && req.authUser && paymentMethod !== 'points') {
       const loyalty = db.prepare('SELECT * FROM loyalty_settings WHERE id = 1').get() as any;
+      const vndPerPoint = Math.max(1, Number(loyalty?.vnd_per_point || 100));
       const summary = getPointsSummary(req.authUser.userId);
-      const maxDiscountVnd = Math.floor((subtotal * (loyalty?.max_redeem_percent || 30)) / 100);
-      const maxPointsByRule = Math.floor(maxDiscountVnd / (loyalty?.vnd_per_point || 100));
+      const remainingSubtotal = Math.max(0, subtotal - discountAmount);
+      const maxDiscountByPct = Math.floor((subtotal * (loyalty?.max_redeem_percent || 30)) / 100);
+      const maxDiscountVnd = Math.min(maxDiscountByPct, remainingSubtotal);
+      const maxPointsByRule = Math.floor(maxDiscountVnd / vndPerPoint);
       pointsRedeemed = Math.min(requestedPoints, summary.available, maxPointsByRule);
-      pointsDiscount = pointsRedeemed * (loyalty?.vnd_per_point || 100);
+      pointsDiscount = pointsRedeemed * vndPerPoint;
     }
 
     const total = Math.max(0, subtotal - discountAmount - pointsDiscount + shippingFee);
     const orderNumber = `RC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    let initialPaymentStatus = 'awaiting_payment';
+    let initialPaymentStatus = total === 0 ? 'paid' : 'awaiting_payment';
     if (paymentMethod === 'wallet') {
       if (!req.authUser) {
         throw new Error('Vui lòng đăng nhập để thanh toán bằng Ví Thành viên ROAR.');
       }
-      const uWallet = db.prepare('SELECT wallet_balance_vnd FROM users WHERE id = ?').get(req.authUser.userId) as any;
-      const currentBal = Number(uWallet?.wallet_balance_vnd || 0);
-      if (currentBal < total) {
-        throw new Error(`Số dư Ví ROAR (${currentBal.toLocaleString('vi-VN')}₫) không đủ để thanh toán đơn hàng ${total.toLocaleString('vi-VN')}₫.`);
+      if (total > 0) {
+        const uWallet = db.prepare('SELECT wallet_balance_vnd FROM users WHERE id = ?').get(req.authUser.userId) as any;
+        const currentBal = Number(uWallet?.wallet_balance_vnd || 0);
+        if (currentBal < total) {
+          throw new Error(`Số dư Ví ROAR (${currentBal.toLocaleString('vi-VN')}₫) không đủ để thanh toán đơn hàng ${total.toLocaleString('vi-VN')}₫.`);
+        }
+        const debitRes = db
+          .prepare('UPDATE users SET wallet_balance_vnd = wallet_balance_vnd - ? WHERE id = ? AND wallet_balance_vnd >= ?')
+          .run(total, req.authUser.userId, total);
+        if (debitRes.changes !== 1) {
+          throw new Error(`Số dư Ví ROAR (${currentBal.toLocaleString('vi-VN')}₫) không đủ để thanh toán đơn hàng ${total.toLocaleString('vi-VN')}₫.`);
+        }
+        db.prepare(`
+          INSERT INTO wallet_transactions (user_id, tx_type, amount_vnd, bonus_vnd, bonus_pct, points_delta, note, reference_code)
+          VALUES (?, 'spend', ?, 0, 0, 0, ?, ?)
+        `).run(
+          req.authUser.userId,
+          -total,
+          `Thanh toán đơn hàng ${orderNumber}`,
+          orderNumber
+        );
       }
-      db.prepare('UPDATE users SET wallet_balance_vnd = wallet_balance_vnd - ? WHERE id = ?').run(total, req.authUser.userId);
-      db.prepare(`
-        INSERT INTO wallet_transactions (user_id, tx_type, amount_vnd, bonus_vnd, bonus_pct, points_delta, note, reference_code)
-        VALUES (?, 'spend', ?, 0, 0, 0, ?, ?)
-      `).run(
-        req.authUser.userId,
-        -total,
-        `Thanh toán đơn hàng ${orderNumber}`,
-        orderNumber
-      );
       initialPaymentStatus = 'paid';
     } else if (paymentMethod === 'points') {
       if (!req.authUser) {
         throw new Error('Vui lòng đăng nhập để mua hàng bằng Điểm thưởng ROAR.');
       }
       const loyalty = db.prepare('SELECT * FROM loyalty_settings WHERE id = 1').get() as any;
-      const vndPerPoint = Number(loyalty?.vnd_per_point || 100);
+      const vndPerPoint = Math.max(1, Number(loyalty?.vnd_per_point || 100));
       const summary = getPointsSummary(req.authUser.userId);
       const pointsNeeded = Math.ceil(total / vndPerPoint);
       if (summary.available < pointsNeeded) {
         throw new Error(`Bạn cần ${pointsNeeded.toLocaleString('vi-VN')} điểm để thanh toán đơn này (hiện có ${summary.available.toLocaleString('vi-VN')} điểm).`);
       }
-      pointsRedeemed += pointsNeeded;
-      pointsDiscount += total;
+      pointsRedeemed = pointsNeeded;
+      pointsDiscount = total;
       initialPaymentStatus = 'paid';
     }
 
@@ -2785,8 +2848,12 @@ app.post('/api/orders', (req: AuthedRequest, res) => {
         total,
         subtotal,
         discountAmount,
+        voucherDiscount: voucherDiscountOnly,
+        subscriptionDiscount,
+        pointsRedeemed,
         pointsDiscount,
         shippingFee,
+        paymentStatus: initialPaymentStatus,
         orderBonusPoints: orderGameBonusPoints,
         paymentMethod: String(paymentMethod || 'cod'),
         customerEmail: String(customerEmail).trim().toLowerCase(),
@@ -3063,13 +3130,15 @@ app.post('/api/gift-vouchers/checkout', (req: AuthedRequest, res) => {
     let pointsRedeemed = 0;
     let pointsDiscount = 0;
     const requestedPoints = Math.max(0, Math.floor(Number(pointsToRedeem || 0)));
-    if (requestedPoints > 0 && req.authUser) {
+    if (requestedPoints > 0 && req.authUser && finalMethod !== 'points') {
       const loyalty = db.prepare('SELECT * FROM loyalty_settings WHERE id = 1').get() as any;
+      const vndPerPoint = Math.max(1, Number(loyalty?.vnd_per_point || 100));
       const summary = getPointsSummary(req.authUser.userId);
-      const maxDiscountVnd = Math.floor((subtotal * (loyalty?.max_redeem_percent || 30)) / 100);
-      const maxPointsByRule = Math.floor(maxDiscountVnd / (loyalty?.vnd_per_point || 100));
+      const remainingSubtotal = Math.max(0, subtotal - discountAmount);
+      const maxDiscountVnd = Math.min(Math.floor((subtotal * (loyalty?.max_redeem_percent || 30)) / 100), remainingSubtotal);
+      const maxPointsByRule = Math.floor(maxDiscountVnd / vndPerPoint);
       pointsRedeemed = Math.min(requestedPoints, summary.available, maxPointsByRule);
-      pointsDiscount = pointsRedeemed * (loyalty?.vnd_per_point || 100);
+      pointsDiscount = pointsRedeemed * vndPerPoint;
     }
 
     const total = Math.max(0, subtotal - discountAmount - pointsDiscount);
@@ -3083,21 +3152,23 @@ app.post('/api/gift-vouchers/checkout', (req: AuthedRequest, res) => {
       if (!req.authUser) {
         throw new Error('Vui lòng đăng nhập để thanh toán bằng Ví Thành viên ROAR.');
       }
-      const uWallet = db.prepare('SELECT wallet_balance_vnd FROM users WHERE id = ?').get(req.authUser.userId) as any;
-      const currentBal = Number(uWallet?.wallet_balance_vnd || 0);
-      if (currentBal < total) {
-        throw new Error(`Số dư Ví ROAR (${currentBal.toLocaleString('vi-VN')}₫) không đủ để thanh toán (${total.toLocaleString('vi-VN')}₫).`);
+      if (total > 0) {
+        const uWallet = db.prepare('SELECT wallet_balance_vnd FROM users WHERE id = ?').get(req.authUser.userId) as any;
+        const currentBal = Number(uWallet?.wallet_balance_vnd || 0);
+        if (currentBal < total) {
+          throw new Error(`Số dư Ví ROAR (${currentBal.toLocaleString('vi-VN')}₫) không đủ để thanh toán (${total.toLocaleString('vi-VN')}₫).`);
+        }
+        const debitRes = db
+          .prepare('UPDATE users SET wallet_balance_vnd = wallet_balance_vnd - ? WHERE id = ? AND wallet_balance_vnd >= ?')
+          .run(total, req.authUser.userId, total);
+        if (debitRes.changes === 0) {
+          throw new Error(`Số dư Ví ROAR (${currentBal.toLocaleString('vi-VN')}₫) không đủ để thanh toán (${total.toLocaleString('vi-VN')}₫).`);
+        }
+        db.prepare(`
+          INSERT INTO wallet_transactions (user_id, tx_type, amount_vnd, bonus_vnd, bonus_pct, points_delta, note, reference_code)
+          VALUES (?, 'spend', ?, 0, 0, 0, ?, ?)
+        `).run(req.authUser.userId, -total, `Mua / Tặng Gift Voucher ${orderNumber}`, orderNumber);
       }
-      const debitRes = db
-        .prepare('UPDATE users SET wallet_balance_vnd = wallet_balance_vnd - ? WHERE id = ? AND wallet_balance_vnd >= ?')
-        .run(total, req.authUser.userId, total);
-      if (debitRes.changes === 0) {
-        throw new Error(`Số dư Ví ROAR (${currentBal.toLocaleString('vi-VN')}₫) không đủ để thanh toán (${total.toLocaleString('vi-VN')}₫).`);
-      }
-      db.prepare(`
-        INSERT INTO wallet_transactions (user_id, tx_type, amount_vnd, bonus_vnd, bonus_pct, points_delta, note, reference_code)
-        VALUES (?, 'spend', ?, 0, 0, 0, ?, ?)
-      `).run(req.authUser.userId, -total, `Mua / Tặng Gift Voucher ${orderNumber}`, orderNumber);
       initialPaymentStatus = 'paid';
       initialOrderStatus = 'Completed';
       dispatchStatus = 'active';
@@ -3106,14 +3177,14 @@ app.post('/api/gift-vouchers/checkout', (req: AuthedRequest, res) => {
         throw new Error('Vui lòng đăng nhập để đổi bằng Điểm thưởng ROAR.');
       }
       const loyalty = db.prepare('SELECT * FROM loyalty_settings WHERE id = 1').get() as any;
-      const vndPerPoint = Number(loyalty?.vnd_per_point || 100);
+      const vndPerPoint = Math.max(1, Number(loyalty?.vnd_per_point || 100));
       const summary = getPointsSummary(req.authUser.userId);
       const pointsNeeded = Math.ceil(total / vndPerPoint);
       if (summary.available < pointsNeeded) {
         throw new Error(`Bạn cần ${pointsNeeded.toLocaleString('vi-VN')} điểm để thanh toán (hiện có ${summary.available.toLocaleString('vi-VN')} điểm).`);
       }
-      pointsRedeemed += pointsNeeded;
-      pointsDiscount += total;
+      pointsRedeemed = pointsNeeded;
+      pointsDiscount = total;
       initialPaymentStatus = 'paid';
       initialOrderStatus = 'Completed';
       dispatchStatus = 'active';
@@ -3507,6 +3578,121 @@ app.get('/api/orders/shipping-status', (req, res) => {
   });
 });
 
+function settleOrderCancellationOrReturn(order: any, nextStatus: 'Cancelled' | 'Returned', actorEmail: string): void {
+  const id = Number(order.id);
+  const orderItems = db.prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ?').all(id) as Array<{
+    product_id: number;
+    quantity: number;
+  }>;
+  for (const item of orderItems) {
+    const prod = db.prepare('SELECT id, sku, name_vi, inventory FROM products WHERE id = ?').get(item.product_id) as any;
+    if (prod) {
+      const nextQty = Number(prod.inventory || 0) + item.quantity;
+      db.prepare('UPDATE products SET inventory = ? WHERE id = ?').run(nextQty, item.product_id);
+      db.prepare(`
+        INSERT INTO inventory_logs (product_id, sku, product_name, delta, previous_qty, new_qty, reason, note, actor_email)
+        VALUES (?, ?, ?, ?, ?, ?, 'order_cancel_restock', ?, ?)
+      `).run(
+        prod.id,
+        prod.sku,
+        prod.name_vi,
+        item.quantity,
+        Number(prod.inventory || 0),
+        nextQty,
+        `Hoàn kho tự động từ đơn ${order.order_number} (${nextStatus})`,
+        actorEmail
+      );
+    } else {
+      db.prepare('UPDATE products SET inventory = inventory + ? WHERE id = ?').run(item.quantity, item.product_id);
+    }
+  }
+
+  // Cancel unredeemed Gift Vouchers purchased in this order, and restore any Gift Voucher/Game Claim/Promo redeemed ON this order
+  db.prepare("UPDATE gift_voucher_dispatches SET status = 'cancelled' WHERE order_id = ? AND status IN ('pending_payment', 'active')").run(id);
+  db.prepare("UPDATE gift_voucher_dispatches SET status = 'active', redeemed_order_id = NULL, redeemed_at = NULL WHERE redeemed_order_id = ? AND status = 'redeemed'").run(id);
+  db.prepare("UPDATE game_reward_claims SET status = 'active', redeemed_order_id = NULL, redeemed_at = NULL WHERE redeemed_order_id = ? AND status = 'redeemed'").run(id);
+  if (order.voucher_code) {
+    db.prepare('UPDATE promotions SET used_count = MAX(0, used_count - 1) WHERE UPPER(code) = ?').run(
+      String(order.voucher_code).trim().toUpperCase()
+    );
+  }
+
+  // Remove pending points tied to this order
+  db.prepare("DELETE FROM points_ledger WHERE order_id = ? AND entry_type = 'earn_pending'").run(id);
+
+  // Refund ROAR Wallet payment idempotently
+  if (order.user_id && order.payment_method === 'wallet' && order.payment_status === 'paid' && Number(order.total || 0) > 0) {
+    const refundRef = `REFUND-${order.order_number}`;
+    const alreadyRefunded = db.prepare('SELECT id FROM wallet_transactions WHERE reference_code = ? LIMIT 1').get(refundRef);
+    if (!alreadyRefunded) {
+      const refundAmt = Number(order.total || 0);
+      db.prepare('UPDATE users SET wallet_balance_vnd = wallet_balance_vnd + ? WHERE id = ?').run(refundAmt, order.user_id);
+      db.prepare(`
+        INSERT INTO wallet_transactions (user_id, tx_type, amount_vnd, bonus_vnd, bonus_pct, points_delta, note, reference_code)
+        VALUES (?, 'refund', ?, 0, 0, 0, ?, ?)
+      `).run(
+        order.user_id,
+        refundAmt,
+        `Hoàn tiền Ví ROAR từ đơn ${order.order_number} (${nextStatus})`,
+        refundRef
+      );
+      db.prepare("UPDATE orders SET payment_status = 'refunded', updated_at = datetime('now') WHERE id = ?").run(id);
+      createUserNotification(order.user_id, {
+        titleVi: `Đã hoàn ${refundAmt.toLocaleString('vi-VN')}₫ vào Ví ROAR (Đơn ${order.order_number})`,
+        titleEn: `Refunded ${refundAmt.toLocaleString('en-US')} VND to ROAR Wallet (${order.order_number})`,
+        messageVi: `Số tiền thanh toán bằng Ví ROAR cho đơn ${order.order_number} đã được hoàn lại toàn bộ vào số dư ví của bạn.`,
+        messageEn: `Your ROAR Wallet payment for order ${order.order_number} has been fully refunded to your wallet.`,
+        category: 'order',
+        linkUrl: '/account?tab=wallet',
+      });
+    }
+  }
+
+  // Refund redeemed ROAR Points idempotently
+  if (order.user_id && Number(order.points_redeemed || 0) > 0) {
+    const refundDescVi = `Hoàn lại ${Number(order.points_redeemed)} điểm đã đổi cho đơn ${order.order_number}`;
+    const alreadyRefundedPts = db
+      .prepare("SELECT id FROM points_ledger WHERE order_id = ? AND entry_type = 'earn_available' AND description_vi = ? LIMIT 1")
+      .get(id, refundDescVi);
+    if (!alreadyRefundedPts) {
+      db.prepare(`
+        INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en, expires_at)
+        VALUES (?, ?, 'earn_available', ?, ?, ?, datetime('now', '+365 days'))
+      `).run(
+        order.user_id,
+        id,
+        Number(order.points_redeemed),
+        refundDescVi,
+        `Refunded ${Number(order.points_redeemed)} redeemed points from ${nextStatus.toLowerCase()} order ${order.order_number}`
+      );
+    }
+  }
+
+  // Reverse any awarded completion points OR instant +40 ROAR Play order bonus points idempotently
+  if (order.user_id) {
+    const earnedRows = db
+      .prepare("SELECT COALESCE(SUM(points), 0) as totalEarned FROM points_ledger WHERE order_id = ? AND entry_type = 'earn_available' AND points > 0 AND description_vi NOT LIKE 'Hoàn lại %'")
+      .get(id) as { totalEarned: number };
+    const totalToReverse = Math.max(Number(order.points_awarded || 0), Number(earnedRows?.totalEarned || 0));
+    if (totalToReverse > 0) {
+      const alreadyReversed = db.prepare("SELECT id FROM points_ledger WHERE order_id = ? AND entry_type = 'reverse' LIMIT 1").get(id);
+      if (!alreadyReversed) {
+        db.prepare(`
+          INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en)
+          VALUES (?, ?, 'reverse', ?, ?, ?)
+        `).run(
+          order.user_id,
+          id,
+          -totalToReverse,
+          `Hoàn trừ điểm thưởng do đơn hàng ${order.order_number} bị ${nextStatus}`,
+          `Reversed reward points for ${nextStatus.toLowerCase()} order ${order.order_number}`
+        );
+      }
+    }
+    syncUserTierInDb(order.user_id);
+  }
+}
+
 app.post('/api/orders/:orderNumber/request-action', requireAuth, (req: AuthedRequest, res) => {
   const { action } = req.body || {};
   const order = db
@@ -3517,8 +3703,14 @@ app.post('/api/orders/:orderNumber/request-action', requireAuth, (req: AuthedReq
     return;
   }
   if (action === 'cancel' && (order.order_status === 'Pending' || order.order_status === 'Confirmed')) {
-    db.prepare("UPDATE orders SET order_status = 'Cancelled', updated_at = datetime('now') WHERE id = ?").run(order.id);
-    db.prepare("DELETE FROM points_ledger WHERE order_id = ? AND entry_type = 'earn_pending'").run(order.id);
+    db.transaction(() => {
+      const upd = db
+        .prepare("UPDATE orders SET order_status = 'Cancelled', updated_at = datetime('now') WHERE id = ? AND order_status IN ('Pending', 'Confirmed')")
+        .run(order.id);
+      if (upd.changes !== 1) return;
+      settleOrderCancellationOrReturn(order, 'Cancelled', req.authUser?.email || 'customer');
+    })();
+    scheduleSnapshotSync(db);
     res.json({ ok: true, status: 'Cancelled' });
     return;
   }
@@ -4279,81 +4471,40 @@ app.patch('/api/admin/orders/:id', requirePermission('orders'), (req: AuthedRequ
       db.prepare("UPDATE gift_voucher_dispatches SET status = 'active' WHERE order_id = ? AND status = 'pending_payment'").run(id);
     }
 
-    // Restock inventory when cancelling or returning from an active order state
+    // Restock inventory + refund wallet/points + restore voucher when cancelling or returning from an active order state
     if (
       prevStatus !== nextStatus &&
       prevStatus !== 'Cancelled' &&
       prevStatus !== 'Returned' &&
       (nextStatus === 'Cancelled' || nextStatus === 'Returned')
     ) {
-      const orderItems = db.prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ?').all(id) as Array<{
-        product_id: number;
-        quantity: number;
-      }>;
-      for (const item of orderItems) {
-        const prod = db.prepare('SELECT id, sku, name_vi, inventory FROM products WHERE id = ?').get(item.product_id) as any;
-        if (prod) {
-          const nextQty = Number(prod.inventory || 0) + item.quantity;
-          db.prepare('UPDATE products SET inventory = ? WHERE id = ?').run(nextQty, item.product_id);
-          db.prepare(`
-            INSERT INTO inventory_logs (product_id, sku, product_name, delta, previous_qty, new_qty, reason, note, actor_email)
-            VALUES (?, ?, ?, ?, ?, ?, 'order_cancel_restock', ?, ?)
-          `).run(
-            prod.id,
-            prod.sku,
-            prod.name_vi,
-            item.quantity,
-            Number(prod.inventory || 0),
-            nextQty,
-            `Hoàn kho tự động từ đơn ${order.order_number} (${nextStatus})`,
-            req.authUser?.email || 'admin'
-          );
-        } else {
-          db.prepare('UPDATE products SET inventory = inventory + ? WHERE id = ?').run(item.quantity, item.product_id);
-        }
-      }
-      db.prepare("DELETE FROM points_ledger WHERE order_id = ? AND entry_type = 'earn_pending'").run(order.id);
-      db.prepare("UPDATE gift_voucher_dispatches SET status = 'cancelled' WHERE order_id = ? AND status IN ('pending_payment', 'active')").run(id);
+      settleOrderCancellationOrReturn(order, nextStatus, req.authUser?.email || 'admin');
     }
 
-    // Server-side loyalty points settlement: credit on Completed (prevent duplicate credits!), reverse on Cancelled/Returned
+    // Server-side loyalty points settlement: credit on Completed (prevent duplicate credits!)
     if (order.user_id && nextStatus === 'Completed' && !order.points_awarded) {
       const loyalty = db.prepare('SELECT * FROM loyalty_settings WHERE id = 1').get() as any;
       const syncedBuyerTier = syncUserTierInDb(order.user_id);
       const tier = db.prepare('SELECT point_multiplier FROM membership_tiers WHERE name = ?').get(syncedBuyerTier) as { point_multiplier: number } | undefined;
       const netEligible = Math.max(0, order.subtotal - order.discount_amount - order.points_discount);
       const pts = Math.floor((netEligible / 10000) * (loyalty?.points_per_10k_vnd || 1) * (tier?.point_multiplier || 1));
+      const expDays = Math.max(30, Math.floor(Number(loyalty?.expiration_days || 365)));
 
       db.prepare("DELETE FROM points_ledger WHERE order_id = ? AND entry_type = 'earn_pending'").run(order.id);
       if (pts > 0) {
         db.prepare(`
           INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en, expires_at)
-          VALUES (?, ?, 'earn_available', ?, ?, ?, datetime('now', '+${loyalty?.expiration_days || 365} days'))
+          VALUES (?, ?, 'earn_available', ?, ?, ?, datetime('now', ?))
         `).run(
           order.user_id,
           order.id,
           pts,
           `Tích điểm hoàn tất đơn hàng ${order.order_number}`,
-          `Earned points from completed order ${order.order_number}`
+          `Earned points from completed order ${order.order_number}`,
+          `+${expDays} days`
         );
       }
       db.prepare('UPDATE orders SET points_awarded = ? WHERE id = ?').run(pts, order.id);
-    }
-
-    if (order.user_id && (nextStatus === 'Cancelled' || nextStatus === 'Returned') && order.points_awarded > 0) {
-      const alreadyReversed = db.prepare("SELECT id FROM points_ledger WHERE order_id = ? AND entry_type = 'reverse'").get(order.id);
-      if (!alreadyReversed) {
-        db.prepare(`
-          INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en)
-          VALUES (?, ?, 'reverse', ?, ?, ?)
-        `).run(
-          order.user_id,
-          order.id,
-          -order.points_awarded,
-          `Hoàn trừ điểm do đơn hàng ${order.order_number} bị ${nextStatus}`,
-          `Reversed points for ${nextStatus.toLowerCase()} order ${order.order_number}`
-        );
-      }
     }
 
     // Automatically push bilingual notification to customer when order status or resolution changes

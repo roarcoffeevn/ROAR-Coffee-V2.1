@@ -105,9 +105,12 @@ export const BrewWaterChemistryLab: React.FC = () => {
     // 1 ppm KH (as CaCO3) from NaHCO3 requires ~1.68 mg/L
     const bakingSodaGrams = Number(((neededKh * 1.68 * tankLiters) / 1000).toFixed(2));
     // Dilution advice if too hard: blend ratio with pure RO water (10 ppm)
+    const khDilution = kh > targets.khMax ? 1 - targets.targetKh / Math.max(1, kh) : 0;
+    const ghDilution = gh > targets.ghMax ? 1 - targets.targetGh / Math.max(1, gh) : 0;
+    const maxDilution = Math.max(khDilution, ghDilution);
     const roBlendPct =
-      gh > targets.ghMax || kh > targets.khMax
-        ? Math.min(85, Math.max(20, Math.round((1 - targets.targetKh / Math.max(1, kh)) * 100)))
+      maxDilution > 0
+        ? Math.min(85, Math.max(20, Math.round(maxDilution * 100)))
         : 0;
     return { epsomGrams, bakingSodaGrams, roBlendPct, neededGh, neededKh };
   }, [gh, kh, tankLiters, targets]);

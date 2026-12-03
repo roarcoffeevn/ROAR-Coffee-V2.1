@@ -337,7 +337,7 @@ const VALID_GAME_KEYS: GameKey[] = [
 
 export const PlayGamesPage: React.FC = () => {
   const { lang, t, localePath } = useI18n();
-  const { user, cart, apiFetch, refreshUser, showToast, addToCart, setPendingVoucherCode, personalities, clearAuthSession } = useStore();
+  const { user, cart, apiFetch, refreshUser, refreshGameClaims, showToast, addToCart, setPendingVoucherCode, personalities, clearAuthSession } = useStore();
   const navigate = useNavigate();
   const { gameSlug } = useParams<{ gameSlug?: string }>();
   const [searchParams] = useSearchParams();
@@ -1262,7 +1262,7 @@ export const PlayGamesPage: React.FC = () => {
       return null;
     }
 
-    await Promise.all([loadGamesData(), refreshUser()]);
+    await Promise.all([loadGamesData(), refreshUser(), refreshGameClaims()]);
 
     // Credit bonus Tiền ROAR & consume armed 1-run consumables from ROAR Armory
     const resolvedPlayScore = Number(d.score ?? boostedScore ?? 0);

@@ -252,7 +252,7 @@ const PaymentQRPanel: React.FC<{
   const [confirming, setConfirming] = useState(false);
   const [qrImgFailed, setQrImgFailed] = useState(false);
 
-  const isBankTransfer = option.id === 'bank_transfer' || option.id === 'vnpay_qr';
+  const isBankTransfer = option.id === 'vietqr' || option.id === 'bank_transfer' || option.id === 'vnpay_qr';
   const activeBankLabel = isBankTransfer
     ? (lang === 'vi' ? bankCfg.bankNameVi : bankCfg.bankNameEn)
     : (lang === 'vi' ? option.bankOrWalletVi : option.bankOrWalletEn);
@@ -274,7 +274,55 @@ const PaymentQRPanel: React.FC<{
   const qrPayload = `${option.id.toUpperCase()}|${activeAccountNo}|${totalVnd}|${transferMemo}`;
   const matrix = useMemo(() => buildDeterministicQRMatrix(qrPayload, 21), [qrPayload]);
 
-  if (!option.isQR) {
+  if (!option.isQR || totalVnd <= 0) {
+    if (option.id === 'wallet') {
+      return (
+        <div className="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-300/60 dark:border-emerald-700/40 rounded-xl p-4 text-left text-xs space-y-1.5">
+          <div className="flex items-center gap-2 font-semibold text-[#00552B] dark:text-emerald-300">
+            <Wallet className="w-4 h-4 shrink-0" />
+            <span>{t('Đã thanh toán tức thì bằng Ví Thành viên ROAR', 'Paid Instantly via ROAR Member Wallet')}</span>
+          </div>
+          <p className="text-[#202020]/75 dark:text-[#F1EFEA]/75">
+            {t(
+              `Số tiền ${formatPrice(totalVnd)} đã được trừ trực tiếp từ Ví ROAR của bạn. Đơn hàng đã xác nhận thanh toán (0₫ cần thu khi giao).`,
+              `${formatPrice(totalVnd)} has been deducted from your ROAR Wallet. Payment is confirmed (0 VND due on delivery).`
+            )}
+          </p>
+        </div>
+      );
+    }
+    if (option.id === 'points') {
+      return (
+        <div className="bg-[#C6A667]/12 dark:bg-[#C6A667]/15 border border-[#C6A667]/40 rounded-xl p-4 text-left text-xs space-y-1.5">
+          <div className="flex items-center gap-2 font-semibold text-[#694f15] dark:text-[#E6C987]">
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>{t('Đã thanh toán 100% bằng Điểm thưởng ROAR', 'Paid 100% with ROAR Reward Points')}</span>
+          </div>
+          <p className="text-[#202020]/75 dark:text-[#F1EFEA]/75">
+            {t(
+              'Điểm thưởng đã được quy đổi hoàn tất cho toàn bộ đơn hàng. Quý khách không cần thanh toán thêm khi nhận hàng (0₫ thu hộ).',
+              'Your reward points have settled the full order amount. Nothing due on delivery.'
+            )}
+          </p>
+        </div>
+      );
+    }
+    if (totalVnd <= 0) {
+      return (
+        <div className="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-300/60 dark:border-emerald-700/40 rounded-xl p-4 text-left text-xs space-y-1.5">
+          <div className="flex items-center gap-2 font-semibold text-[#00552B] dark:text-emerald-300">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{t('Đơn hàng 0₫ đã thanh toán hoàn tất', 'Zero-Balance Order Settled')}</span>
+          </div>
+          <p className="text-[#202020]/75 dark:text-[#F1EFEA]/75">
+            {t(
+              'Ưu đãi / Voucher đã chi trả toàn bộ giá trị đơn hàng. Xưởng ROAR sẽ đóng gói và giao hàng sớm nhất.',
+              'Your voucher and discounts cover the full order total. ROAR will roast and dispatch shortly.'
+            )}
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 rounded-xl p-4 text-left text-xs space-y-1.5">
         <div className="flex items-center gap-2 font-semibold text-[#202020] dark:text-[#F1EFEA]">
@@ -1493,7 +1541,26 @@ export const CheckoutPage: React.FC = () => {
   }, [user, apiFetch]);
 
   const availablePoints = user?.points?.available || 0;
-  const maxRedeemPoints = Math.min(availablePoints, Math.floor((cartSubtotalVnd * 0.3) / 100));
+  const shippingCalc = calculateShippingFee(cartSubtotalVnd, settings);
+  const shippingFee = appliedVoucherType === 'free_shipping' ? 0 : shippingCalc.feeVnd;
+  const effectiveVoucherDiscount =
+    appliedVoucherType === 'free_shipping' || appliedVoucherType === 'product_gift' ? 0 : voucherDiscount;
+  const subscriptionDiscount = deliveryPlan === 'once' ? 0 : Math.round(cartSubtotalVnd * 0.1);
+  const remainingSubtotalAfterDiscounts = Math.max(0, cartSubtotalVnd - effectiveVoucherDiscount - subscriptionDiscount);
+  const maxRedeemPoints =
+    paymentMethod === 'points'
+      ? 0
+      : Math.min(
+          availablePoints,
+          Math.floor((cartSubtotalVnd * 0.3) / 100),
+          Math.floor(remainingSubtotalAfterDiscounts / 100)
+        );
+
+  useEffect(() => {
+    if (pointsToRedeem > maxRedeemPoints) {
+      setPointsToRedeem(maxRedeemPoints);
+    }
+  }, [maxRedeemPoints, pointsToRedeem]);
 
   useEffect(() => {
     if (pointsTouched || maxRedeemPoints <= 0) return;
@@ -1506,13 +1573,9 @@ export const CheckoutPage: React.FC = () => {
     }
   }, [maxRedeemPoints, pointsTouched]);
 
-  const pointsDiscount = pointsToRedeem * 100;
-  const shippingCalc = calculateShippingFee(cartSubtotalVnd, settings);
-  const shippingFee = appliedVoucherType === 'free_shipping' ? 0 : shippingCalc.feeVnd;
-  const effectiveVoucherDiscount =
-    appliedVoucherType === 'free_shipping' || appliedVoucherType === 'product_gift' ? 0 : voucherDiscount;
-  const subscriptionDiscount = deliveryPlan === 'once' ? 0 : Math.round(cartSubtotalVnd * 0.1);
-  const grandTotal = Math.max(0, cartSubtotalVnd - effectiveVoucherDiscount - subscriptionDiscount - pointsDiscount + shippingFee);
+  const effectivePointsToRedeem = paymentMethod === 'points' ? 0 : Math.min(pointsToRedeem, maxRedeemPoints);
+  const pointsDiscount = effectivePointsToRedeem * 100;
+  const grandTotal = Math.max(0, remainingSubtotalAfterDiscounts - pointsDiscount + shippingFee);
   const selectedPaymentOption = getPaymentOption(paymentMethod);
 
   const applyVoucher = useCallback(async (overrideCode?: string) => {
@@ -1631,7 +1694,7 @@ export const CheckoutPage: React.FC = () => {
             voucherDiscount > 0 || appliedVoucherType === 'free_shipping' || appliedVoucherType === 'product_gift'
               ? voucherCode.trim()
               : '',
-          pointsToRedeem,
+          pointsToRedeem: effectivePointsToRedeem,
           paymentMethod,
           deliveryPlan,
           subscriptionDiscount,
@@ -1676,10 +1739,10 @@ export const CheckoutPage: React.FC = () => {
           const isAwaiting =
             d.order.paymentStatus === 'awaiting_payment' ||
             (paymentMethod !== 'cod' && paymentMethod !== 'wallet' && paymentMethod !== 'points' && d.order.paymentStatus !== 'paid');
-          if (isAwaiting) {
+          if (isAwaiting && Number(d.order.total || 0) > 0) {
             saveUnfinishedOrderReminder({
               orderNumber: String(d.order.orderNumber),
-              totalVnd: Math.max(0, Number(d.order.total || 0) - subscriptionDiscount),
+              totalVnd: Math.max(0, Number(d.order.total || 0)),
               paymentMethod,
               createdAt: new Date().toISOString(),
             });
@@ -1688,7 +1751,7 @@ export const CheckoutPage: React.FC = () => {
           }
         }
         setConfirmedDeliveryPlan(deliveryPlan);
-        setConfirmedSubDiscount(subscriptionDiscount);
+        setConfirmedSubDiscount(Number(d.order?.subscriptionDiscount ?? subscriptionDiscount));
         setConfirmedMembership(d.membership || null);
         setPendingVoucherCode('');
         clearCart();
@@ -1720,7 +1783,7 @@ export const CheckoutPage: React.FC = () => {
   };
 
   if (confirmedOrder) {
-    const finalConfirmedTotal = Math.max(0, Number(confirmedOrder.total || 0) - confirmedSubDiscount);
+    const finalConfirmedTotal = Math.max(0, Number(confirmedOrder.total || 0));
     const confirmedDeliveryLabel =
       confirmedDeliveryPlan !== 'once' ? getDeliveryPlanLabel(confirmedDeliveryPlan, lang) : undefined;
     return (
