@@ -176,6 +176,7 @@ export const AdminCmsPage: React.FC = () => {
   const requestedPageSlug = searchParams.get('page');
   const [section, setSection] = useState<CmsSection>(requestedSectionParam || 'overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarQuery, setSidebarQuery] = useState('');
 
   // Core Admin Datasets
   const [overview, setOverview] = useState<any>(null);
@@ -1196,59 +1197,124 @@ export const AdminCmsPage: React.FC = () => {
     }, { replace: true });
   };
 
+  const normalizedSidebarQuery = sidebarQuery.trim().toLowerCase();
+  const filteredNavGroups = navGroups
+    .map((grp) => ({
+      ...grp,
+      items: normalizedSidebarQuery
+        ? grp.items.filter((item) => item.label.toLowerCase().includes(normalizedSidebarQuery) || item.id.toLowerCase().includes(normalizedSidebarQuery))
+        : grp.items,
+    }))
+    .filter((grp) => grp.items.length > 0);
+
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-[#1D2327] text-slate-200 select-none">
-      <div className="h-16 px-4 border-b border-white/10 flex items-center justify-between gap-2">
+      <div className="h-14 sm:h-16 px-4 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <AdaptiveLogo variant="horizontal" surface="dark" size="xs" />
         </div>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
-          className="lg:hidden p-1 rounded text-slate-400 hover:text-white cursor-pointer"
+          aria-label={t('Đóng menu quản trị', 'Close CMS menu')}
+          className="lg:hidden w-10 h-10 -mr-1.5 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto py-4 px-2.5 space-y-5">
-        {navGroups.map((grp) => (
-          <div key={grp.groupLabel} className="space-y-1">
-            <p className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">{grp.groupLabel}</p>
-            <div className="space-y-0.5">
-              {grp.items.map((item) => {
-                const active = resolvedSection === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => selectSection(item.id)}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                      active ? 'bg-[#00552B] text-white' : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5 truncate">
-                      {item.icon}
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    {item.count !== undefined && (
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums ${
-                          active ? 'bg-white/20 text-white' : 'bg-white/12 text-slate-200'
-                        }`}
-                      >
-                        {item.count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+      {/* Quick Module Search Filter (Instant Jump on Mobile & Desktop) */}
+      <div className="px-3 pt-3 pb-1 shrink-0">
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={sidebarQuery}
+            onChange={(e) => setSidebarQuery(e.target.value)}
+            placeholder={t('Tìm nhanh mục quản trị...', 'Quick jump module...')}
+            className="w-full pl-8 pr-7 py-2 rounded-lg bg-white/8 border border-white/12 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-[#C6A667]"
+          />
+          {sidebarQuery && (
+            <button
+              type="button"
+              onClick={() => setSidebarQuery('')}
+              aria-label={t('Xóa tìm kiếm', 'Clear search')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer p-0.5"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="p-3 border-t border-white/10 text-xs space-y-2 bg-[#161B1E]">
+      <div className="flex-1 overflow-y-auto py-3 px-2.5 space-y-5">
+        {filteredNavGroups.length === 0 ? (
+          <p className="px-3 py-6 text-center text-xs text-slate-400">
+            {t('Không tìm thấy mục phù hợp.', 'No matching CMS modules.')}
+          </p>
+        ) : (
+          filteredNavGroups.map((grp) => (
+            <div key={grp.groupLabel} className="space-y-1">
+              <p className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">{grp.groupLabel}</p>
+              <div className="space-y-0.5">
+                {grp.items.map((item) => {
+                  const active = resolvedSection === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setSidebarQuery('');
+                        selectSection(item.id);
+                      }}
+                      className={`w-full min-h-[42px] lg:min-h-[36px] flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        active ? 'bg-[#00552B] text-white' : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 truncate">
+                        {item.icon}
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {item.count !== undefined && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums ${
+                            active ? 'bg-white/20 text-white' : 'bg-white/12 text-slate-200'
+                          }`}
+                        >
+                          {item.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="p-3 border-t border-white/10 text-xs space-y-2.5 bg-[#161B1E] pb-safe">
+        {/* Mobile Quick Language Switcher inside Drawer */}
+        <div className="sm:hidden flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+          <span className="text-[11px] text-slate-400">{t('Ngôn ngữ', 'Language')}</span>
+          <div className="flex items-center border border-white/15 rounded-lg overflow-hidden text-[11px]">
+            <button
+              type="button"
+              onClick={() => setLang('vi')}
+              className={`px-2.5 py-1 font-semibold cursor-pointer ${lang === 'vi' ? 'bg-[#00552B] text-white' : 'text-slate-300'}`}
+            >
+              VI
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              className={`px-2.5 py-1 font-semibold cursor-pointer ${lang === 'en' ? 'bg-[#00552B] text-white' : 'text-slate-300'}`}
+            >
+              EN
+            </button>
+          </div>
+        </div>
+
         <div className="px-1 space-y-1">
           <p className="font-semibold text-white truncate">{user.fullName || 'Quản trị viên'}</p>
           <p className="text-[11px] text-slate-400 truncate">{user.email}</p>
@@ -1259,7 +1325,7 @@ export const AdminCmsPage: React.FC = () => {
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/12 hover:bg-white/20 border border-white/15 text-white font-semibold cursor-pointer transition-colors"
+          className="w-full min-h-[40px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/12 hover:bg-white/20 border border-white/15 text-white font-semibold cursor-pointer transition-colors"
         >
           <LogOut className="w-3.5 h-3.5" />
           {t('Đăng xuất', 'Sign Out')}
@@ -1275,28 +1341,28 @@ export const AdminCmsPage: React.FC = () => {
         <SidebarContent />
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Slide-Over Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="w-64 h-full">
+          <div className="w-[84vw] max-w-[300px] h-full shadow-2xl">
             <SidebarContent />
           </div>
-          <div className="flex-1 bg-black/60" onClick={() => setMobileMenuOpen(false)} />
+          <div className="flex-1 bg-black/60 backdrop-blur-[1px]" onClick={() => setMobileMenuOpen(false)} />
         </div>
       )}
 
       {/* Main Content Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top WordPress Admin Header */}
-        <header className="h-12 sm:h-14 bg-white dark:bg-[#141F1A] border-b border-slate-200 dark:border-[#2A3D34] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-30">
+        {/* Top WordPress Admin Header — Airy & Uncluttered on Mobile */}
+        <header className="h-14 bg-white/96 dark:bg-[#141F1A]/96 backdrop-blur-md border-b border-slate-200 dark:border-[#2A3D34] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-30">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 rounded-lg border border-slate-200 dark:border-[#32493F] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-[#22342C] dark:hover:bg-[#1F2F28] cursor-pointer shrink-0"
+              className="lg:hidden w-10 h-10 -ml-1 rounded-xl border border-slate-200 dark:border-[#32493F] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:bg-[#1F2F28] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
               aria-label={t('Mở menu quản trị', 'Open CMS menu')}
             >
-              <Menu className="w-4 h-4" />
+              <Menu className="w-5 h-5" />
             </button>
             <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-50 truncate">{activeNavItem?.label}</h1>
           </div>
@@ -1311,7 +1377,7 @@ export const AdminCmsPage: React.FC = () => {
                   'Kết nối Google Admin để tải toàn bộ Thành viên, Đơn hàng & Nạp ví đồng bộ từ Cloud giữa các trình duyệt',
                   'Connect Google Admin to sync all Members, Orders & Wallet top-ups across browsers'
                 )}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-lg border border-amber-500/45 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-[11px] sm:text-xs font-bold text-amber-900 dark:text-amber-200 transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-lg border border-amber-500/45 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-[11px] sm:text-xs font-bold text-amber-900 dark:text-amber-200 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Database className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden md:inline">
@@ -1332,17 +1398,17 @@ export const AdminCmsPage: React.FC = () => {
               type="button"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               title={theme === 'dark' ? t('Chuyển sang chế độ Sáng', 'Switch to Light Mode') : t('Chuyển sang chế độ Tối', 'Switch to Dark Mode')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-lg border border-slate-200 dark:border-[#354E43] bg-white dark:bg-[#1E2E27] hover:border-[#00552B] dark:hover:border-[#D9BA78] text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-[#E5C98B] transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#354E43] bg-white dark:bg-[#1E2E27] hover:border-[#00552B] dark:hover:border-[#D9BA78] text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-[#E5C98B] transition-colors cursor-pointer whitespace-nowrap"
             >
-              {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              {theme === 'dark' ? <Sun className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> : <Moon className="w-4 h-4 sm:w-3.5 sm:h-3.5" />}
               <span className="hidden sm:inline">{theme === 'dark' ? t('Chế độ sáng', 'Light') : t('Chế độ tối', 'Dark')}</span>
             </button>
 
-            <div className="flex items-center border border-slate-200 dark:border-[#354E43] rounded-lg overflow-hidden text-[11px] sm:text-xs">
+            <div className="hidden sm:flex items-center border border-slate-200 dark:border-[#354E43] rounded-lg overflow-hidden text-xs">
               <button
                 type="button"
                 onClick={() => setLang('vi')}
-                className={`px-2 sm:px-2.5 py-1 font-semibold cursor-pointer transition-colors ${
+                className={`px-2.5 py-1.5 font-semibold cursor-pointer transition-colors ${
                   lang === 'vi'
                     ? 'bg-[#00552B] dark:bg-[#0F7E47] text-white'
                     : 'bg-white dark:bg-[#1E2E27] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#273B32]'
@@ -1353,7 +1419,7 @@ export const AdminCmsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setLang('en')}
-                className={`px-2 sm:px-2.5 py-1 font-semibold cursor-pointer transition-colors ${
+                className={`px-2.5 py-1.5 font-semibold cursor-pointer transition-colors ${
                   lang === 'en'
                     ? 'bg-[#00552B] dark:bg-[#0F7E47] text-white'
                     : 'bg-white dark:bg-[#1E2E27] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#273B32]'
@@ -1365,7 +1431,7 @@ export const AdminCmsPage: React.FC = () => {
 
             <Link
               to="/"
-              className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-slate-200 dark:border-[#354E43] hover:border-[#00552B] dark:hover:border-[#D9BA78] text-[11px] sm:text-xs font-semibold text-[#00552B] dark:text-[#E5C98B] bg-white dark:bg-[#1E2E27] hover:bg-slate-50 dark:hover:bg-[#273B32] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1 min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#354E43] hover:border-[#00552B] dark:hover:border-[#D9BA78] text-[11px] sm:text-xs font-semibold text-[#00552B] dark:text-[#E5C98B] bg-white dark:bg-[#1E2E27] hover:bg-slate-50 dark:hover:bg-[#273B32] transition-colors whitespace-nowrap"
             >
               <span className="hidden sm:inline">{t('Xem cửa hàng', 'Visit Store')}</span>
               <span className="sm:hidden">{t('Web', 'Site')}</span>
@@ -1374,10 +1440,10 @@ export const AdminCmsPage: React.FC = () => {
           </div>
         </header>
 
-        {/* Compact Mobile Quick Module Strip */}
+        {/* Non-Sticky Mobile Quick Module Strip (Scrolls smoothly away so tables & forms get full screen height) */}
         <nav
           aria-label={t('Điều hướng nhanh CMS', 'Quick CMS navigation')}
-          className="lg:hidden bg-white dark:bg-[#141F1A] border-b border-slate-200 dark:border-[#2A3D34] px-2.5 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar sticky top-12 z-20"
+          className="lg:hidden bg-white dark:bg-[#141F1A] border-b border-slate-200 dark:border-[#2A3D34] px-3.5 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x"
         >
           {navGroups.flatMap((g) => g.items).map((item) => {
             const active = resolvedSection === item.id;
@@ -1386,9 +1452,9 @@ export const AdminCmsPage: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => selectSection(item.id)}
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`snap-start min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#00552B] dark:bg-[#0F7E47] text-white'
+                    ? 'bg-[#00552B] dark:bg-[#0F7E47] text-white shadow-xs'
                     : 'bg-slate-100 dark:bg-[#1E2E27] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#283C33]'
                 }`}
               >
@@ -1400,7 +1466,7 @@ export const AdminCmsPage: React.FC = () => {
         </nav>
 
         {/* Active Section Body */}
-        <main className="flex-1 p-2.5 sm:p-6 max-w-[1440px] w-full mx-auto space-y-3 sm:space-y-6">
+        <main className="flex-1 p-3.5 sm:p-6 pb-10 max-w-[1440px] w-full mx-auto space-y-4 sm:space-y-6">
           {/* 1. OVERVIEW DASHBOARD */}
           {resolvedSection === 'overview' && hasAdminPermission(user, 'overview') && (
             <AdminOverviewDashboard

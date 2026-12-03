@@ -56,10 +56,15 @@ export const WEEKLY_FEATURED_GAMES: Array<{
   titleEn: string;
   bonusMultiplier: number;
 }> = [
-  { gameKey: 'roardrift', titleVi: 'ROAR Cao Tốc Neon 3D', titleEn: 'ROAR Neon Drift 3D', bonusMultiplier: 2.0 },
-  { gameKey: 'roarpiano', titleVi: 'ROAR Piano Hoàng Gia', titleEn: 'ROAR Royal Piano', bonusMultiplier: 1.8 },
-  { gameKey: 'roargolf', titleVi: 'ROAR Golf Hoàng Gia', titleEn: 'ROAR Mini-Golf Pro', bonusMultiplier: 1.6 },
-  { gameKey: 'roarbowling', titleVi: 'ROAR Bowling 3D', titleEn: 'ROAR Royal Bowling 3D', bonusMultiplier: 1.6 },
+  { gameKey: 'roarcyberbeat', titleVi: 'ROAR Neon Saber Stereo', titleEn: 'ROAR Neon Saber', bonusMultiplier: 2.0 },
+  { gameKey: 'roarbasket', titleVi: 'ROAR Dunk Rush 3D', titleEn: 'ROAR Dunk Rush 3D', bonusMultiplier: 2.0 },
+  { gameKey: 'roarsmash', titleVi: 'ROAR Pickleball Smash', titleEn: 'ROAR Smash Court', bonusMultiplier: 1.8 },
+  { gameKey: 'roarhex', titleVi: 'ROAR Hexa Sort 3D', titleEn: 'ROAR Hexa Sort 3D', bonusMultiplier: 1.8 },
+  { gameKey: 'roargalaxy', titleVi: 'ROAR Chiến Cơ Thiên Hà', titleEn: 'ROAR Astro Blaster', bonusMultiplier: 2.0 },
+  { gameKey: 'roardrift', titleVi: 'ROAR Cao Tốc Neon 3D', titleEn: 'ROAR Neon Drift 3D', bonusMultiplier: 1.6 },
+  { gameKey: 'roarpiano', titleVi: 'ROAR Piano Hoàng Gia', titleEn: 'ROAR Royal Piano', bonusMultiplier: 1.6 },
+  { gameKey: 'roargolf', titleVi: 'ROAR Golf Hoàng Gia', titleEn: 'ROAR Mini-Golf Pro', bonusMultiplier: 1.5 },
+  { gameKey: 'roarbowling', titleVi: 'ROAR Bowling 3D', titleEn: 'ROAR Royal Bowling 3D', bonusMultiplier: 1.5 },
   { gameKey: 'roarmaze', titleVi: 'ROAR Mê Cung Neon', titleEn: 'ROAR Neon Maze', bonusMultiplier: 1.5 },
 ];
 

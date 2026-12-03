@@ -255,6 +255,11 @@ const RoarHighlandGolfGame = lazyNamedWithRetry(() => import('../components/game
 const RoarPianoConcertGame = lazyNamedWithRetry(() => import('../components/games/RoarPianoConcertGame'), 'RoarPianoConcertGame');
 const RoarNeonBowlingGame = lazyNamedWithRetry(() => import('../components/games/RoarNeonBowlingGame'), 'RoarNeonBowlingGame');
 const RoarNeonMazeGame = lazyNamedWithRetry(() => import('../components/games/RoarNeonMazeGame'), 'RoarNeonMazeGame');
+const RoarDunkRushGame = lazyNamedWithRetry(() => import('../components/games/RoarDunkRushGame'), 'RoarDunkRushGame');
+const RoarNeonSaberGame = lazyNamedWithRetry(() => import('../components/games/RoarNeonSaberGame'), 'RoarNeonSaberGame');
+const RoarSmashCourtGame = lazyNamedWithRetry(() => import('../components/games/RoarSmashCourtGame'), 'RoarSmashCourtGame');
+const RoarHexaSortGame = lazyNamedWithRetry(() => import('../components/games/RoarHexaSortGame'), 'RoarHexaSortGame');
+const RoarAstroBlasterGame = lazyNamedWithRetry(() => import('../components/games/RoarAstroBlasterGame'), 'RoarAstroBlasterGame');
 
 interface RecentWinner {
   id: number;
@@ -269,6 +274,11 @@ interface RecentWinner {
 }
 
 const VALID_GAME_KEYS: GameKey[] = [
+  'roarcyberbeat',
+  'roarbasket',
+  'roarsmash',
+  'roarhex',
+  'roargalaxy',
   'roardrift',
   'roargolf',
   'roarpiano',
@@ -436,6 +446,11 @@ export const PlayGamesPage: React.FC = () => {
     roarpiano: 2,
     roarbowling: 2,
     roarmaze: 2,
+    roarbasket: 2,
+    roarcyberbeat: 2,
+    roarsmash: 2,
+    roarhex: 2,
+    roargalaxy: 2,
   });
   const [gameProgressMap, setGameProgressMap] = useState<
     Record<string, SavedGameProgressEntry>
@@ -599,8 +614,8 @@ export const PlayGamesPage: React.FC = () => {
         }
         showToast(
           t(
-            '🎉 Đã mở khóa ngay +1 lượt chơi miễn phí trên toàn bộ 59 trò chơi!',
-            '🎉 Unlocked +1 free play across all 59 games!'
+            '🎉 Đã mở khóa ngay +1 lượt chơi miễn phí trên toàn bộ 69 trò chơi!',
+            '🎉 Unlocked +1 free play across all 69 games!'
           )
         );
         void loadGamesData();
@@ -770,6 +785,11 @@ export const PlayGamesPage: React.FC = () => {
     tagEn: string;
     isNew?: boolean;
   }> = [
+    { key: 'roarcyberbeat', category: GAME_CATEGORY_MAP.roarcyberbeat, icon: <Zap className="w-4 h-4" />, shortVi: 'ROAR Neon Saber Stereo', shortEn: 'ROAR Neon Saber', tagVi: 'Chém đôi khối Neon 3D theo 5 bản nhạc nổi Stereo, Overdrive 4X cực đã', tagEn: '3D neon rhythm cube slasher with 5-track stereo BGM & 4X Overdrive', isNew: true },
+    { key: 'roarbasket', category: GAME_CATEGORY_MAP.roarbasket, icon: <Flame className="w-4 h-4" />, shortVi: 'ROAR Dunk Rush 3D', shortEn: 'ROAR Dunk Rush 3D', tagVi: 'Bóng rổ 3D hiệu ứng lưới Swish +2s, Bóng Lửa ON FIRE & Bóng Vàng 2X', tagEn: '3D arcade basketball with Swish +2s bonus, ON FIRE & 2X Money Balls', isNew: true },
+    { key: 'roarsmash', category: GAME_CATEGORY_MAP.roarsmash, icon: <Target className="w-4 h-4" />, shortVi: 'ROAR Pickleball Smash', shortEn: 'ROAR Smash Court', tagVi: 'Đấu trường Pickleball 60fps với 3 cấp AI, bóng 3D & cú đập POWER SMASH', tagEn: '60fps Pickleball arena vs 3 AI tiers with 3D arc physics & Power Smash', isNew: true },
+    { key: 'roarhex', category: GAME_CATEGORY_MAP.roarhex, icon: <Layers className="w-4 h-4" />, shortVi: 'ROAR Hexa Sort 3D', shortEn: 'ROAR Hexa Sort 3D', tagVi: 'Xếp chồng lục giác 3D tự lật sóng gộp màu, âm Marimba nổi & Búa phá ô', tagEn: 'Viral 3D domino-flip Hexa Sort with stereo marimba chimes & Hammer', isNew: true },
+    { key: 'roargalaxy', category: GAME_CATEGORY_MAP.roargalaxy, icon: <Sparkles className="w-4 h-4" />, shortVi: 'ROAR Chiến Cơ Thiên Hà', shortEn: 'ROAR Astro Blaster', tagVi: 'Bắn máy bay nâng pháo 5 tia Lv.4, sóng NOVA quét đạn & diệt BOSS khủng', tagEn: 'Arcade space shooter with Lv.4 plasma, NOVA pulse & Dreadnought Bosses', isNew: true },
     { key: 'roardrift', category: GAME_CATEGORY_MAP.roardrift, icon: <Car className="w-4 h-4" />, shortVi: 'ROAR Cao Tốc Neon 3D', shortEn: 'ROAR Neon Drift 3D', tagVi: 'Siêu xe Emerald GT xuyên đèo 3D, vượt sát NEAR MISS & bật NITRO Espresso', tagEn: '3D neon highway racer with Near Miss combos & Nitro boost', isNew: true },
     { key: 'roarpiano', category: GAME_CATEGORY_MAP.roarpiano, icon: <Sparkles className="w-4 h-4" />, shortVi: 'ROAR Piano Hoàng Gia', shortEn: 'ROAR Royal Piano Tiles', tagVi: '4 làn phím pha lê (D·F·J·K), tự tay hòa tấu 3 bản nhạc Piano & Fever 2X', tagEn: '4-lane polyphonic Magic Piano Tiles with 3 melodies & 2X Fever', isNew: true },
     { key: 'roargolf', category: GAME_CATEGORY_MAP.roargolf, icon: <Target className="w-4 h-4" />, shortVi: 'ROAR Golf Hoàng Gia', shortEn: 'ROAR Highland Mini-Golf', tagVi: '5 hố golf sân cỏ cao nguyên, tường bật, bệ tăng tốc & ghi Hole-in-One', tagEn: '5-hole physics coffee-estate mini-golf with boost pads & bumpers', isNew: true },
@@ -1395,7 +1415,7 @@ export const PlayGamesPage: React.FC = () => {
     <div className="min-h-screen overflow-x-clip bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020] dark:text-[#F1EFEA] pb-24 lg:pb-20">
       {/* Compact Emerald Header + Category Tabs + Auto-Running Filtered Carousel */}
       <section className="bg-[#003D25] text-[#F8F5EF] border-b border-[#C6A667]/25">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-2.5 space-y-2">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-2.5 sm:py-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               <Gamepad2 className="w-4 h-4 text-[#C6A667] shrink-0" />
@@ -1408,10 +1428,10 @@ export const PlayGamesPage: React.FC = () => {
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto overflow-x-auto no-scrollbar max-w-full">
               <Link
                 to={localePath('/game')}
-                className="px-2.5 py-1.5 rounded-lg border border-emerald-300/40 bg-emerald-950/65 hover:bg-emerald-900/75 text-emerald-100 text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                className="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-emerald-300/40 bg-emerald-950/65 hover:bg-emerald-900/75 text-emerald-100 text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                 title={t('Mở ROAR Cube 3D · Giải Đấu Tuần', 'Open ROAR Cube 3D · Weekly Tournament')}
               >
                 <Box className="w-3.5 h-3.5 text-[#C6A667] shrink-0" />
@@ -1425,7 +1445,7 @@ export const PlayGamesPage: React.FC = () => {
                   gameSound.tick();
                   setArmoryOpen(true);
                 }}
-                className="px-2.5 py-1.5 rounded-lg border border-[#C6A667]/60 bg-[#C6A667]/15 hover:bg-[#C6A667]/28 text-[#FDE68A] text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                className="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-[#C6A667]/60 bg-[#C6A667]/15 hover:bg-[#C6A667]/28 text-[#FDE68A] text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <Swords className="w-3.5 h-3.5 text-[#C6A667] shrink-0" />
                 <span className="hidden md:inline">{t('Kho Vũ Khí', 'Armory')}</span>
@@ -1439,7 +1459,7 @@ export const PlayGamesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCatalogOpen((o) => !o)}
-                className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`min-h-[34px] px-2.5 py-1.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   catalogOpen
                     ? 'bg-[#C6A667] text-[#111111] border-[#FDE68A]'
                     : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
@@ -1455,7 +1475,7 @@ export const PlayGamesPage: React.FC = () => {
               </button>
 
               {user ? (
-                <div className="px-2.5 py-1 rounded-lg bg-white/10 border border-[#C6A667]/35 inline-flex items-center gap-1.5">
+                <div className="min-h-[34px] px-2.5 py-1 rounded-lg bg-white/10 border border-[#C6A667]/35 inline-flex items-center gap-1.5 shrink-0">
                   <Coins className="w-3.5 h-3.5 text-[#C6A667] shrink-0" />
                   <span className="font-mono text-xs sm:text-sm font-extrabold text-[#C6A667] tabular-nums whitespace-nowrap">
                     {userAvailablePts.toLocaleString()} {t('điểm', 'pts')}
@@ -1464,7 +1484,7 @@ export const PlayGamesPage: React.FC = () => {
               ) : (
                 <Link
                   to={localePath('/account')}
-                  className="px-2.5 py-1.5 sm:px-3.5 rounded-lg bg-[#C6A667] hover:bg-[#b59454] text-[#111111] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0"
+                  className="min-h-[34px] px-2.5 py-1.5 sm:px-3.5 rounded-lg bg-[#C6A667] hover:bg-[#b59454] text-[#111111] text-xs font-bold inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0"
                 >
                   <Gift className="w-3.5 h-3.5 shrink-0" />
                   <span className="sm:hidden">{t('Đăng nhập', 'Sign In')}</span>
@@ -3958,6 +3978,116 @@ export const PlayGamesPage: React.FC = () => {
                   savedProgress={gameProgressMap.roarmaze}
                   onSaveProgress={saveProgressHandlers.roarmaze}
                   onPlayReal={(useExtra, score) => handlePlayReal('roarmaze', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarbasket' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#041A12] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Dunk Rush 3D...', 'Opening ROAR Dunk Rush 3D...')}
+                  </div>
+                }
+              >
+                <RoarDunkRushGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarbasket ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarbasket}
+                  onSaveProgress={saveProgressHandlers.roarbasket}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarbasket', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarcyberbeat' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#020B08] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Neon Saber Stereo...', 'Opening ROAR Neon Saber...')}
+                  </div>
+                }
+              >
+                <RoarNeonSaberGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarcyberbeat ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarcyberbeat}
+                  onSaveProgress={saveProgressHandlers.roarcyberbeat}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarcyberbeat', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarsmash' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#062117] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Smash Court Pickleball...', 'Opening ROAR Smash Court...')}
+                  </div>
+                }
+              >
+                <RoarSmashCourtGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarsmash ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarsmash}
+                  onSaveProgress={saveProgressHandlers.roarsmash}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarsmash', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarhex' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#072218] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Hexa Sort 3D...', 'Opening ROAR Hexa Sort 3D...')}
+                  </div>
+                }
+              >
+                <RoarHexaSortGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarhex ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarhex}
+                  onSaveProgress={saveProgressHandlers.roarhex}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarhex', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roargalaxy' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#020812] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Chiến Cơ Thiên Hà...', 'Opening ROAR Astro Blaster...')}
+                  </div>
+                }
+              >
+                <RoarAstroBlasterGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roargalaxy ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roargalaxy}
+                  onSaveProgress={saveProgressHandlers.roargalaxy}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roargalaxy', useExtra, score)}
                   onRequireLogin={() => navigate(localePath('/account'))}
                   onDemoResult={handleDemoResult}
                 />

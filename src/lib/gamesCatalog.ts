@@ -62,7 +62,12 @@ export type GameKey =
   | 'roargolf'
   | 'roarpiano'
   | 'roarbowling'
-  | 'roarmaze';
+  | 'roarmaze'
+  | 'roarbasket'
+  | 'roarcyberbeat'
+  | 'roarsmash'
+  | 'roarhex'
+  | 'roargalaxy';
 
 export type GameCategoryKey =
   | 'all'
@@ -75,7 +80,9 @@ export type GameCategoryKey =
   | 'lucky';
 
 export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>> = {
-  // Hành động & Bắn súng (12)
+  // Hành động & Bắn súng (14)
+  roarcyberbeat: 'action',
+  roargalaxy: 'action',
   roardrift: 'action',
   roarmaze: 'action',
   roarstackjump: 'action',
@@ -89,7 +96,9 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   flappyeagle: 'action',
   slitherbean: 'action',
 
-  // Arcade & Thể thao (13)
+  // Arcade & Thể thao (15)
+  roarbasket: 'arcade',
+  roarsmash: 'arcade',
   roargolf: 'arcade',
   roarpiano: 'arcade',
   roarbowling: 'arcade',
@@ -113,7 +122,8 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   roarfarm: 'barista',
   roarfish: 'barista',
 
-  // Xếp hình & Ghép khối (11)
+  // Xếp hình & Ghép khối (12)
+  roarhex: 'puzzle',
   roartetris: 'puzzle',
   candysaga: 'puzzle',
   blockblast: 'puzzle',
@@ -219,6 +229,11 @@ export const GAME_URL_SLUGS: Record<GameKey, string> = {
   roarpiano: 'roar-piano-concert',
   roarbowling: 'roar-neon-bowling',
   roarmaze: 'roar-neon-maze',
+  roarbasket: 'roar-dunk-rush',
+  roarcyberbeat: 'roar-neon-saber',
+  roarsmash: 'roar-pickle-smash',
+  roarhex: 'roar-hexa-sort',
+  roargalaxy: 'roar-astro-blaster',
 };
 
 export function resolveGameKeyFromParam(raw?: string | null): GameKey | null {
@@ -252,8 +267,8 @@ export const GAME_CATEGORIES: Array<{
     labelEn: 'All Games',
     shortVi: 'Tất cả',
     shortEn: 'All',
-    descVi: 'Toàn bộ 64 mini-game săn quà & trang bị ROAR',
-    descEn: 'All 64 ROAR reward & armory mini-games',
+    descVi: 'Toàn bộ 69 mini-game săn quà & trang bị ROAR (kèm 5 game Stereo mới)',
+    descEn: 'All 69 ROAR reward & armory mini-games (with 5 new Stereo hits)',
   },
   {
     key: 'action',
@@ -1116,6 +1131,61 @@ export const DEFAULT_GAME_CONFIGS: GameConfigRecord[] = [
     daily_free_plays: 2,
     extra_play_cost_points: 20,
     min_score_to_win: 550,
+    active: 1,
+  },
+  {
+    game_key: 'roarbasket',
+    title_vi: 'ROAR Dunk Rush 3D · Bóng Rổ Arcade Stereo',
+    title_en: 'ROAR Dunk Rush 3D · Arcade Basketball',
+    subtitle_vi: 'Vuốt ném bóng rổ 3D hiệu ứng lưới Swish (+2s), Bóng Lửa ON FIRE, Bóng Vàng 2X & âm thanh nổi 5 bản nhạc nền!',
+    subtitle_en: '3D swipe-to-shoot arcade hoops with Swish +2s bonus, ON FIRE streak, 2X Money Balls & 5-track stereo BGM!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 420,
+    active: 1,
+  },
+  {
+    game_key: 'roarcyberbeat',
+    title_vi: 'ROAR Neon Saber · Chém Khối Nhịp Điệu Stereo',
+    title_en: 'ROAR Neon Saber · Rhythm Cube Slasher',
+    subtitle_vi: 'Vung kiếm ánh sáng chém đôi khối Neon 3D theo nhịp nhạc nổi Stereo, né Bom đỏ & kích hoạt OVERDRIVE 4X!',
+    subtitle_en: 'Slash flying 3D neon cubes in half to multi-track stereo beats, dodge bombs & trigger 4X OVERDRIVE!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 650,
+    active: 1,
+  },
+  {
+    game_key: 'roarsmash',
+    title_vi: 'ROAR Smash Court · Pickleball Đấu Trường',
+    title_en: 'ROAR Smash Court · Pro Pickleball Arena',
+    subtitle_vi: 'Môn thể thao hot nhất! Đấu Pickleball 60fps với 3 cấp AI, bóng 3D nổi, vòng vàng +80 & cú đập POWER SMASH!',
+    subtitle_en: 'Trending 60fps Pickleball duel vs 3 AI tiers with 3D ball bounce, +80 target rings & POWER SMASH strikes!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 480,
+    active: 1,
+  },
+  {
+    game_key: 'roarhex',
+    title_vi: 'ROAR Hexa Sort 3D · Xếp Chồng Lục Giác',
+    title_en: 'ROAR Hexa Sort 3D · Domino Hex Puzzle',
+    subtitle_vi: 'Siêu phẩm giải đố lục giác 3D! Thả chồng hương vị tự lật sóng gộp màu kèm âm thanh Marimba nổi & Búa phá ô!',
+    subtitle_en: 'Viral 3D Hexa Sort puzzle! Place flavor stacks for domino color merges, stereo marimba chimes & Hammer boosts!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 380,
+    active: 1,
+  },
+  {
+    game_key: 'roargalaxy',
+    title_vi: 'ROAR Astro Blaster · Chiến Cơ Thiên Hà',
+    title_en: 'ROAR Astro Blaster · Galaxy Interceptor',
+    subtitle_vi: 'Lái Chiến Cơ Hoàng Kim nâng cấp pháo 5 tia Lv.4, phóng sóng NOVA quét đạn & tiêu diệt Chiến Hạm BOSS cùng nhạc DnB nổi!',
+    subtitle_en: 'Pilot the Golden Interceptor with Lv.4 spread cannons, NOVA shockwaves, Boss battles & stereo DnB soundtrack!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 650,
     active: 1,
   },
 ];
@@ -5006,6 +5076,11 @@ export const DEFAULT_GAME_REWARDS: Omit<GameRewardRecord, 'id'>[] = [
     'roarpiano',
     'roarbowling',
     'roarmaze',
+    'roarbasket',
+    'roarcyberbeat',
+    'roarsmash',
+    'roarhex',
+    'roargalaxy',
   ] as const).flatMap((gk) => [
     {
       game_key: gk,

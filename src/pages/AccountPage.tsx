@@ -1108,8 +1108,8 @@ export const AccountPage: React.FC = () => {
       {/* 2. Admin Quick Command Bar (Auto-shown only for Admin accounts) */}
       {user.role === 'admin' && <AdminQuickCommandBar adminRole={user.adminRole} />}
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-[#202020]/10 dark:border-white/10 pb-2.5">
+      {/* Navigation Tabs (Smooth horizontal snap-scroll strip on mobile, tidy wrap on desktop) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap border-b border-[#202020]/10 dark:border-white/10 pb-2.5">
         {[
           { id: 'dashboard', vi: 'Tổng quan', en: 'Dashboard' },
           { id: 'wallet', vi: 'Ví ROAR & Nạp tiền', en: 'ROAR Wallet' },
@@ -1128,9 +1128,9 @@ export const AccountPage: React.FC = () => {
             key={tb.id}
             type="button"
             onClick={() => switchTab(tb.id as any)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+            className={`snap-start shrink-0 whitespace-nowrap min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
               tab === tb.id
-                ? 'bg-[#00552B] text-white'
+                ? 'bg-[#00552B] text-white shadow-xs'
                 : 'bg-white dark:bg-[#16221C] text-[#202020]/80 dark:text-[#F1EFEA]/85 border border-[#202020]/10 dark:border-white/10'
             }`}
           >
@@ -1179,23 +1179,23 @@ export const AccountPage: React.FC = () => {
       )}
 
       {tab === 'dashboard' && dash && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-[#16221C] p-5 rounded-xl border border-[#202020]/10 dark:border-white/10">
-              <span className="text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60">{t('Điểm khả dụng', 'Available Points')}</span>
-              <p className="text-2xl font-bold font-mono text-[#00552B] dark:text-[#C6A667] tabular-nums mt-1">{dash.points.available}</p>
+        <div className="space-y-5 sm:space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="bg-white dark:bg-[#16221C] p-3.5 sm:p-5 rounded-xl border border-[#202020]/10 dark:border-white/10">
+              <span className="text-[11px] sm:text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60">{t('Điểm khả dụng', 'Available Points')}</span>
+              <p className="text-xl sm:text-2xl font-bold font-mono text-[#00552B] dark:text-[#C6A667] tabular-nums mt-1">{dash.points.available}</p>
             </div>
-            <div className="bg-white dark:bg-[#16221C] p-5 rounded-xl border border-[#202020]/10 dark:border-white/10">
-              <span className="text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60">{t('Thông báo chưa đọc', 'Unread Alerts')}</span>
-              <p className="text-2xl font-bold font-mono text-[#202020] dark:text-[#F1EFEA] tabular-nums mt-1">{unreadCount}</p>
+            <div className="bg-white dark:bg-[#16221C] p-3.5 sm:p-5 rounded-xl border border-[#202020]/10 dark:border-white/10">
+              <span className="text-[11px] sm:text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60">{t('Thông báo chưa đọc', 'Unread Alerts')}</span>
+              <p className="text-xl sm:text-2xl font-bold font-mono text-[#202020] dark:text-[#F1EFEA] tabular-nums mt-1">{unreadCount}</p>
             </div>
-            <div className="bg-white dark:bg-[#16221C] p-5 rounded-xl border border-[#202020]/10 dark:border-white/10">
-              <span className="text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60">{t('Voucher đang mở', 'Active Vouchers')}</span>
-              <p className="text-2xl font-bold font-mono text-[#202020] dark:text-[#F1EFEA] tabular-nums mt-1">{dash.activeVouchers.length}</p>
+            <div className="bg-white dark:bg-[#16221C] p-3.5 sm:p-5 rounded-xl border border-[#202020]/10 dark:border-white/10">
+              <span className="text-[11px] sm:text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60">{t('Voucher đang mở', 'Active Vouchers')}</span>
+              <p className="text-xl sm:text-2xl font-bold font-mono text-[#202020] dark:text-[#F1EFEA] tabular-nums mt-1">{dash.activeVouchers.length}</p>
             </div>
-            <div className="bg-white dark:bg-[#16221C] p-5 rounded-xl border border-[#202020]/10 dark:border-white/10">
-              <span className="text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60">{t('Tổng đơn hàng', 'Total Orders')}</span>
-              <p className="text-2xl font-bold font-mono text-[#202020] dark:text-[#F1EFEA] tabular-nums mt-1">{dash.orders.length}</p>
+            <div className="bg-white dark:bg-[#16221C] p-3.5 sm:p-5 rounded-xl border border-[#202020]/10 dark:border-white/10">
+              <span className="text-[11px] sm:text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60">{t('Tổng đơn hàng', 'Total Orders')}</span>
+              <p className="text-xl sm:text-2xl font-bold font-mono text-[#202020] dark:text-[#F1EFEA] tabular-nums mt-1">{dash.orders.length}</p>
             </div>
           </div>
 

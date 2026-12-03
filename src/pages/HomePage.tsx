@@ -984,8 +984,8 @@ export const HomePage: React.FC = () => {
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        <div className="max-w-[1280px] mx-auto px-5 sm:px-6 pt-6 pb-5 lg:pt-8 lg:pb-7 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-          <div key={activeSlide.id} className="lg:col-span-6 flex flex-col justify-center space-y-4 transition-all duration-500">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-5 pb-5 lg:pt-8 lg:pb-7 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
+          <div key={activeSlide.id} className="lg:col-span-6 flex flex-col justify-center space-y-3.5 sm:space-y-4 transition-all duration-500">
             <div className="flex items-center justify-between gap-3">
               <AdaptiveLogo variant="horizontal" surface="dark" size="sm" />
               <span className="font-mono text-[11px] text-[#C6A667]/90 border border-[#C6A667]/30 px-2 py-0.5 rounded tabular-nums">
@@ -993,11 +993,11 @@ export const HomePage: React.FC = () => {
               </span>
             </div>
 
-            <div className="space-y-2.5 min-h-[148px] sm:min-h-[168px] flex flex-col justify-center">
-              <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-[#C6A667] leading-snug pt-0.5">
+            <div className="space-y-2 sm:space-y-2.5 min-h-[118px] sm:min-h-[168px] flex flex-col justify-center">
+              <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#C6A667] leading-snug pt-0.5">
                 {lang === 'vi' ? activeSlide.badgeVi : activeSlide.badgeEn}
               </p>
-              <h1 className="text-[clamp(1.6rem,2.85vw,2.5rem)] leading-[1.28] font-bold tracking-tight text-balance pt-1 pb-0.5">
+              <h1 className="text-[clamp(1.45rem,2.85vw,2.5rem)] leading-[1.24] font-bold tracking-tight text-balance pt-0.5 pb-0.5">
                 {lang === 'vi' ? activeSlide.titleVi : activeSlide.titleEn}
               </h1>
               <p className="text-xs sm:text-sm text-[#F8F5EF]/80 leading-relaxed max-w-xl pt-0.5 line-clamp-3">
@@ -1008,7 +1008,7 @@ export const HomePage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2.5">
               <Link
                 to={localePath(activeSlide.primaryTo)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#C6A667] text-[#111111] font-semibold text-xs sm:text-sm rounded hover:bg-[#d4b67a] transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 bg-[#C6A667] text-[#111111] font-semibold text-xs sm:text-sm rounded-lg hover:bg-[#d4b67a] transition-colors whitespace-nowrap"
               >
                 <span>{lang === 'vi' ? activeSlide.primaryCtaVi : activeSlide.primaryCtaEn}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -1016,7 +1016,7 @@ export const HomePage: React.FC = () => {
               {activeSlide.secondaryCtaVi && activeSlide.secondaryTo && (
                 <Link
                   to={localePath(activeSlide.secondaryTo)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 border border-white/30 text-white font-medium text-xs sm:text-sm rounded hover:bg-white/10 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 border border-white/30 text-white font-medium text-xs sm:text-sm rounded-lg hover:bg-white/10 transition-colors whitespace-nowrap"
                 >
                   <span>{lang === 'vi' ? activeSlide.secondaryCtaVi : activeSlide.secondaryCtaEn}</span>
                 </Link>
@@ -1034,13 +1034,13 @@ export const HomePage: React.FC = () => {
                           <Link
                             key={`${dup}-${item.id || idx}`}
                             to={localePath(item.to)}
-                            className="group w-[178px] sm:w-[192px] shrink-0 p-2.5 rounded-lg bg-white/6 hover:bg-white/14 border border-white/12 hover:border-[#C6A667]/60 transition-all"
+                            className="group w-[166px] sm:w-[192px] shrink-0 p-2.5 rounded-lg bg-white/6 hover:bg-white/14 border border-white/12 hover:border-[#C6A667]/60 transition-all"
                           >
                             <div className="flex items-baseline justify-between gap-1">
                               <span className="font-mono text-sm sm:text-base font-bold text-[#C6A667] tabular-nums group-hover:scale-105 transition-transform origin-left">
                                 {item.value}
                               </span>
-                              <span className={`w-1.5 h-1.5 rounded-full ${item.dot} animate-pulse`} />
+                              <span className={`w-1.5 h-1.5 rounded-full ${item.dot}`} />
                             </div>
                             <span className="block text-[11px] font-semibold text-white leading-tight mt-0.5 truncate">
                               {lang === 'vi' ? item.titleVi : item.titleEn}
@@ -1058,9 +1058,9 @@ export const HomePage: React.FC = () => {
             )}
           </div>
 
-          {/* Uniform 4:3 Aspect Ratio Hero Media Frame */}
+          {/* Uniform Aspect Ratio Hero Media Frame (sleeker 16:10 on mobile, 4:3 on desktop) */}
           <div className="lg:col-span-6 w-full">
-            <div className="relative w-full aspect-[4/3] max-h-[370px] rounded-xl overflow-hidden border border-[#C6A667]/25 bg-black/25">
+            <div className="relative w-full aspect-[16/10] sm:aspect-[4/3] max-h-[370px] rounded-xl overflow-hidden border border-[#C6A667]/25 bg-black/25">
               {heroSlides.map((slide, idx) => (
                 <div
                   key={slide.id}

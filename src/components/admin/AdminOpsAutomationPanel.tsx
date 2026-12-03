@@ -228,9 +228,9 @@ export const AdminOpsAutomationPanel: React.FC<{
   }
 
   return (
-    <div className="space-y-6 text-xs">
+    <div className="space-y-4 sm:space-y-6 text-xs">
       {/* Header + Firestore Cloud Vault Shortcut */}
-      <div className="bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <div className="space-y-1">
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-50 flex items-center gap-2">
             <Webhook className="w-4 h-4 text-[#00552B] dark:text-[#6EE7A8]" />

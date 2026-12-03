@@ -243,40 +243,40 @@ export const AdminMiniPosPanel: React.FC<{
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setScannerMode('product')}
-            className="px-3.5 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[40px] px-3 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <Camera className="w-3.5 h-3.5" />
-            {t('Quét mã vạch SP', 'Scan Product Barcode')}
+            <Camera className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{t('Quét mã vạch SP', 'Scan Product')}</span>
           </button>
           <button
             type="button"
             onClick={() => setScannerMode('member')}
-            className="px-3.5 py-2 rounded-lg border border-[#00552B]/35 text-[#00552B] dark:text-[#6EE7A8] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#00552B]/5"
+            className="min-h-[40px] px-3 py-2 rounded-lg border border-[#00552B]/35 text-[#00552B] dark:text-[#6EE7A8] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#00552B]/5"
           >
-            <QrCode className="w-3.5 h-3.5" />
-            {t('Quét QR Hội viên', 'Scan Member QR')}
+            <QrCode className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{t('Quét QR Hội viên', 'Scan Member')}</span>
           </button>
           {lastOrder && (
             <button
               type="button"
               onClick={() => setShowReceiptModal(true)}
-              className="px-3 py-2 rounded-lg border border-slate-300 dark:border-[#3E5C4E] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="col-span-2 sm:col-span-1 min-h-[40px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#3E5C4E] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Printer className="w-3.5 h-3.5" />
-              {t('In lại hóa đơn gần nhất', 'Reprint Last Bill')}
+              <Printer className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('In lại hóa đơn gần nhất', 'Reprint Last Bill')}</span>
             </button>
           )}
         </div>
       </div>
 
       {/* Main Split Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
         {/* Left: Product Grid */}
-        <div className="lg:col-span-7 bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-4 space-y-4">
+        <div className="lg:col-span-7 bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-3.5 sm:p-4 space-y-3.5 sm:space-y-4">
           <div className="relative">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -288,7 +288,7 @@ export const AdminMiniPosPanel: React.FC<{
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-[540px] overflow-y-auto pr-1">
+          <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-[480px] sm:max-h-[540px] overflow-y-auto pr-0.5">
             {sellableProducts.map((p) => {
               const stockCount = Number(p.inventory ?? p.stock_qty ?? 0);
               const outOfStock = stockCount <= 0;

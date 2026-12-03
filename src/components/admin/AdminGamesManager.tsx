@@ -100,6 +100,11 @@ const GAME_LABELS: Record<GameKey, string> = {
   roarpiano: 'ROAR Piano Hoàng Gia · Magic Tiles Concert',
   roarbowling: 'ROAR Bowling Hoàng Gia 3D · Neon Strike',
   roarmaze: 'ROAR Mê Cung Săn Hạt Neon · Golden Bean Chaser',
+  roarbasket: 'ROAR Dunk Rush 3D · Bóng Rổ Arcade Stereo',
+  roarcyberbeat: 'ROAR Neon Saber · Chém Khối Nhịp Điệu Stereo',
+  roarsmash: 'ROAR Smash Court · Pickleball Đấu Trường',
+  roarhex: 'ROAR Hexa Sort 3D · Xếp Chồng Lục Giác',
+  roargalaxy: 'ROAR Astro Blaster · Chiến Cơ Thiên Hà',
 };
 
 const REWARD_TYPE_LABELS: Record<GameRewardType, string> = {

@@ -20,52 +20,64 @@ export const MobileBottomNav: React.FC = () => {
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#16221C]/95 backdrop-blur-md border-t border-[#202020]/10 dark:border-white/10 pb-safe transition-colors"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/96 dark:bg-[#131F19]/96 backdrop-blur-md border-t border-[#202020]/10 dark:border-white/10 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-safe transition-colors"
     >
-      <div className="grid grid-cols-5 h-[56px]">
+      <div className="grid grid-cols-5 h-[60px] px-1">
         <Link
           to={localePath('/')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-            isActive('/') ? 'text-[#00552B] dark:text-[#C6A667]' : 'text-[#202020]/60 dark:text-[#F1EFEA]/60'
+          className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[10.5px] font-semibold transition-colors ${
+            isActive('/') ? 'text-[#00552B] dark:text-[#C6A667]' : 'text-[#202020]/58 dark:text-[#F1EFEA]/58'
           }`}
         >
-          <Home className="w-[18px] h-[18px]" />
+          {isActive('/') && (
+            <span aria-hidden="true" className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-[2.5px] rounded-b-full bg-[#00552B] dark:bg-[#C6A667]" />
+          )}
+          <Home className="w-[19px] h-[19px]" />
           <span className="truncate">{t('Trang chủ', 'Home')}</span>
         </Link>
 
         <Link
           to={localePath('/shop')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+          className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[10.5px] font-semibold transition-colors ${
             isActive('/shop') || isActive('/coffee') || isActive('/product')
               ? 'text-[#00552B] dark:text-[#C6A667]'
-              : 'text-[#202020]/60 dark:text-[#F1EFEA]/60'
+              : 'text-[#202020]/58 dark:text-[#F1EFEA]/58'
           }`}
         >
-          <Coffee className="w-[18px] h-[18px]" />
+          {(isActive('/shop') || isActive('/coffee') || isActive('/product')) && (
+            <span aria-hidden="true" className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-[2.5px] rounded-b-full bg-[#00552B] dark:bg-[#C6A667]" />
+          )}
+          <Coffee className="w-[19px] h-[19px]" />
           <span className="truncate">{t('Sản phẩm', 'Shop')}</span>
         </Link>
 
         <Link
           to={localePath('/promotions')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-            isActive('/promotions') ? 'text-[#00552B] dark:text-[#C6A667]' : 'text-[#202020]/60 dark:text-[#F1EFEA]/60'
+          className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[10.5px] font-semibold transition-colors ${
+            isActive('/promotions') ? 'text-[#00552B] dark:text-[#C6A667]' : 'text-[#202020]/58 dark:text-[#F1EFEA]/58'
           }`}
         >
-          <Tag className="w-[18px] h-[18px]" />
+          {isActive('/promotions') && (
+            <span aria-hidden="true" className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-[2.5px] rounded-b-full bg-[#00552B] dark:bg-[#C6A667]" />
+          )}
+          <Tag className="w-[19px] h-[19px]" />
           <span className="truncate">{t('Ưu đãi', 'Offers')}</span>
         </Link>
 
         <button
           type="button"
           onClick={() => setCartOpen(true)}
-          className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-            isActive('/cart') || isActive('/checkout') ? 'text-[#00552B] dark:text-[#C6A667]' : 'text-[#202020]/60 dark:text-[#F1EFEA]/60'
+          className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[10.5px] font-semibold transition-colors cursor-pointer ${
+            isActive('/cart') || isActive('/checkout') ? 'text-[#00552B] dark:text-[#C6A667]' : 'text-[#202020]/58 dark:text-[#F1EFEA]/58'
           }`}
         >
+          {(isActive('/cart') || isActive('/checkout')) && (
+            <span aria-hidden="true" className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-[2.5px] rounded-b-full bg-[#00552B] dark:bg-[#C6A667]" />
+          )}
           <div className="relative">
-            <ShoppingBag className="w-[18px] h-[18px]" />
+            <ShoppingBag className="w-[19px] h-[19px]" />
             {cartCount > 0 && (
-              <span className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-[#00552B] text-white text-[9px] font-semibold flex items-center justify-center tabular-nums">
+              <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[#00552B] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
                 {cartCount}
               </span>
             )}
@@ -75,14 +87,17 @@ export const MobileBottomNav: React.FC = () => {
 
         <Link
           to={localePath('/account')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-            isActive('/account') ? 'text-[#00552B] dark:text-[#C6A667]' : 'text-[#202020]/60 dark:text-[#F1EFEA]/60'
+          className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[10.5px] font-semibold transition-colors ${
+            isActive('/account') ? 'text-[#00552B] dark:text-[#C6A667]' : 'text-[#202020]/58 dark:text-[#F1EFEA]/58'
           }`}
         >
+          {isActive('/account') && (
+            <span aria-hidden="true" className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-[2.5px] rounded-b-full bg-[#00552B] dark:bg-[#C6A667]" />
+          )}
           <div className="relative">
-            <User className="w-[18px] h-[18px]" />
+            <User className="w-[19px] h-[19px]" />
             {(user?.unreadNotifications ?? 0) > 0 && (
-              <span className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-[#C6A667] text-[#111111] text-[9px] font-bold flex items-center justify-center tabular-nums">
+              <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[#C6A667] text-[#111111] text-[9px] font-bold flex items-center justify-center tabular-nums">
                 {user!.unreadNotifications}
               </span>
             )}

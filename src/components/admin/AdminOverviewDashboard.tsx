@@ -351,7 +351,7 @@ export const AdminOverviewDashboard: React.FC<AdminOverviewDashboardProps> = ({
         </div>
 
         {/* Quick Workspace Shortcuts */}
-        <div className="mt-4 pt-3.5 border-t border-white/15 flex flex-wrap items-center gap-2 text-xs">
+        <div className="mt-4 pt-3.5 border-t border-white/15 flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap text-xs pb-0.5 sm:pb-0">
           {hasAdminPermission(user, 'orders') && (
             <button
               type="button"

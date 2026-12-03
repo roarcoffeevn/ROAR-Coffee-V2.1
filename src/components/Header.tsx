@@ -123,13 +123,13 @@ const DISCOVER_VISUAL_MAP: Array<{
     imageKey: 'hero_highland_harvest_banner',
     kickerVi: 'Tạp chí & ROAR Play',
     kickerEn: 'Journal & ROAR Play',
-    titleVi: '53 Mini-Game Săn Voucher & Quà Cà Phê Thật',
-    titleEn: '53 Mini-Games · Win Real Coffee & Vouchers',
+    titleVi: '69 Mini-Game Săn Voucher & Quà Cà Phê Thật',
+    titleEn: '69 Mini-Games · Win Real Coffee & Vouchers',
     descVi: 'Chơi miễn phí mỗi ngày, tích Tiền ROAR và đổi mã giảm đến 100K hoặc Freeship.',
     descEn: 'Play free daily, earn ROAR Coins, and unlock vouchers up to 100K or Freeship.',
     ctaPath: '/play',
-    ctaVi: 'Vào Sảnh 53 Game',
-    ctaEn: 'Enter 53-Game Hub',
+    ctaVi: 'Vào Sảnh 69 Game',
+    ctaEn: 'Enter 69-Game Hub',
   },
   {
     match: /cộng đồng|community/i,
@@ -653,25 +653,24 @@ export const Header: React.FC = () => {
           </div>
         </div>
 
-        {/* Mobile Compact Header (320px–430px & tablet) with centered vertical logo */}
-        <div className="lg:hidden relative flex items-center justify-between h-[56px] px-2.5 sm:px-4">
+        {/* Mobile Compact Header (320px–430px & tablet) — Symmetric 2+2 icons, airy centered logo, 40px+ touch targets */}
+        <div className="lg:hidden relative flex items-center justify-between h-[56px] px-3 sm:px-5">
           <div className="flex items-center gap-1 shrink-0 z-10">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label={t('Mở menu điều hướng', 'Open navigation menu')}
-              className="w-9 h-9 flex items-center justify-center text-[#202020] dark:text-[#F1EFEA] cursor-pointer shrink-0"
+              className="w-10 h-10 -ml-1 rounded-xl flex items-center justify-center text-[#202020] dark:text-[#F1EFEA] active:bg-black/5 dark:active:bg-white/10 cursor-pointer shrink-0 transition-colors"
             >
               <Menu className="w-5 h-5" />
             </button>
             <button
               type="button"
-              onClick={() => setScannerOpen(true)}
-              aria-label={t('Quét mã QR / bao bì', 'Scan QR / bag barcode')}
-              title={t('Quét mã QR / bao bì', 'Scan QR / bag barcode')}
-              className="w-8 h-8 flex items-center justify-center rounded border border-[#202020]/15 dark:border-white/15 text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] cursor-pointer shrink-0"
+              onClick={() => setSearchOpen(true)}
+              aria-label={t('Tìm kiếm toàn trang', 'Open global search')}
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] active:bg-black/5 dark:active:bg-white/10 cursor-pointer shrink-0 transition-colors"
             >
-              <ScanBarcode className="w-4 h-4" />
+              <Search className="w-[19px] h-[19px]" />
             </button>
           </div>
 
@@ -686,55 +685,22 @@ export const Header: React.FC = () => {
           <div className="flex items-center gap-1 shrink-0 z-10">
             <button
               type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label={t('Tìm kiếm toàn trang', 'Open global search')}
-              className="w-8 h-8 flex items-center justify-center rounded border border-[#202020]/15 dark:border-white/15 text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] cursor-pointer"
+              onClick={() => setScannerOpen(true)}
+              aria-label={t('Quét mã QR / bao bì', 'Scan QR / bag barcode')}
+              title={t('Quét mã QR / bao bì', 'Scan QR / bag barcode')}
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] active:bg-black/5 dark:active:bg-white/10 cursor-pointer shrink-0 transition-colors"
             >
-              <Search className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={
-                themeMode === 'system'
-                  ? t('Giao diện theo thiết bị', 'System Theme')
-                  : themeMode === 'dark'
-                    ? t('Chế độ Tối', 'Dark Mode')
-                    : t('Chế độ Sáng', 'Light Mode')
-              }
-              title={
-                themeMode === 'system'
-                  ? t('Theo thiết bị (Tự động)', 'System Auto')
-                  : themeMode === 'dark'
-                    ? t('Chế độ Tối', 'Dark Mode')
-                    : t('Chế độ Sáng', 'Light Mode')
-              }
-              className="w-8 h-8 flex items-center justify-center rounded border border-[#202020]/15 dark:border-white/15 text-[#202020] dark:text-[#C6A667] cursor-pointer"
-            >
-              {themeMode === 'system' ? (
-                <Monitor className="w-3.5 h-3.5" />
-              ) : themeMode === 'dark' ? (
-                <Moon className="w-3.5 h-3.5" />
-              ) : (
-                <Sun className="w-3.5 h-3.5" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
-              className="px-2 py-1 text-[11px] font-semibold border border-[#202020]/15 dark:border-white/15 rounded text-[#00552B] dark:text-[#C6A667] cursor-pointer"
-            >
-              {lang === 'vi' ? 'EN' : 'VI'}
+              <ScanBarcode className="w-[19px] h-[19px]" />
             </button>
             <button
               type="button"
               onClick={() => setCartOpen(true)}
               aria-label={t('Giỏ hàng', 'Cart')}
-              className="relative w-9 h-9 flex items-center justify-center text-[#202020] dark:text-[#F1EFEA] cursor-pointer"
+              className="relative w-10 h-10 -mr-1 rounded-xl flex items-center justify-center text-[#202020] dark:text-[#F1EFEA] active:bg-black/5 dark:active:bg-white/10 cursor-pointer shrink-0 transition-colors"
             >
               <ShoppingBag className="w-5 h-5" />
               {cartCount > 0 && (
-                <span className="absolute top-1 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#00552B] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
+                <span className="absolute top-1.5 right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#00552B] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
                   {cartCount}
                 </span>
               )}
@@ -742,130 +708,7 @@ export const Header: React.FC = () => {
           </div>
         </div>
 
-        {/* Always-Visible Product Category Quick-Access Interactive Auto-Scrolling Bar */}
-        {quickBarMenus.length > 0 && (
-          <div
-            className="bg-[#003D25] text-[#F8F5EF] border-t border-white/10"
-            onMouseEnter={() => setQuickbarPaused(true)}
-            onMouseLeave={() => {
-              quickbarDragRef.current.active = false;
-              setQuickbarPaused(false);
-            }}
-          >
-            <nav
-              aria-label={t('Danh mục sản phẩm nhanh', 'Quick product categories')}
-              className="relative max-w-[1280px] mx-auto overflow-hidden py-1 text-[11.5px]"
-            >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 w-7 sm:w-10 z-10 bg-gradient-to-r from-[#003D25] to-transparent"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 right-0 w-7 sm:w-10 z-10 bg-gradient-to-l from-[#003D25] to-transparent"
-              />
-              <div
-                ref={quickbarScrollRef}
-                onMouseDown={(e) => {
-                  const el = quickbarScrollRef.current;
-                  if (!el) return;
-                  quickbarDragRef.current = {
-                    active: true,
-                    startX: e.clientX,
-                    startScrollLeft: el.scrollLeft,
-                    moved: false,
-                  };
-                  setQuickbarPaused(true);
-                }}
-                onMouseMove={(e) => {
-                  const el = quickbarScrollRef.current;
-                  const drag = quickbarDragRef.current;
-                  if (!el || !drag.active) return;
-                  const delta = e.clientX - drag.startX;
-                  if (Math.abs(delta) > 5) drag.moved = true;
-                  if (drag.moved) {
-                    e.preventDefault();
-                    let next = drag.startScrollLeft - delta;
-                    const half = el.scrollWidth / 2;
-                    if (half > 0) {
-                      if (next < 0) next += half;
-                      if (next >= half) next -= half;
-                    }
-                    el.scrollLeft = next;
-                  }
-                }}
-                onMouseUp={() => {
-                  quickbarDragRef.current.active = false;
-                }}
-                onClickCapture={(e) => {
-                  if (quickbarDragRef.current.moved) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    quickbarDragRef.current.moved = false;
-                  }
-                }}
-                onWheel={(e) => {
-                  const el = quickbarScrollRef.current;
-                  if (!el) return;
-                  const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-                  if (delta !== 0) {
-                    e.preventDefault();
-                    let next = el.scrollLeft + delta;
-                    const half = el.scrollWidth / 2;
-                    if (half > 0) {
-                      if (next < 0) next += half;
-                      if (next >= half) next -= half;
-                    }
-                    el.scrollLeft = next;
-                    setQuickbarPaused(true);
-                    if (quickbarResumeTimerRef.current !== null) {
-                      window.clearTimeout(quickbarResumeTimerRef.current);
-                    }
-                    quickbarResumeTimerRef.current = window.setTimeout(() => setQuickbarPaused(false), 1800);
-                  }
-                }}
-                onTouchStart={() => {
-                  setQuickbarPaused(true);
-                  if (quickbarResumeTimerRef.current !== null) {
-                    window.clearTimeout(quickbarResumeTimerRef.current);
-                  }
-                }}
-                onTouchEnd={() => {
-                  quickbarResumeTimerRef.current = window.setTimeout(() => setQuickbarPaused(false), 1800);
-                }}
-                onTouchCancel={() => setQuickbarPaused(false)}
-                className="flex items-center overflow-x-auto no-scrollbar select-none cursor-grab active:cursor-grabbing px-3"
-                style={{ scrollbarWidth: 'none' }}
-              >
-                {[0, 1].map((loopIdx) => (
-                  <div
-                    key={loopIdx}
-                    aria-hidden={loopIdx === 1 ? true : undefined}
-                    className="flex items-center gap-1.5 sm:gap-2 pr-1.5 sm:pr-2 shrink-0"
-                  >
-                    {quickBarMenus.map((cat) => {
-                      const active =
-                        cleanPath === cat.path ||
-                        (cat.path === '/coffee/green-coffee' && cleanPath === '/shop' && search.includes('category=green_bean')) ||
-                        (cat.path === '/coffee/ca-phe-phin-giay' && cleanPath === '/shop' && (search.includes('category=drip_bag') || search.includes('category=ca-phe-phin-giay'))) ||
-                        (cat.path === '/shop' && cleanPath === '/shop' && !search.includes('category='));
-                      const cls = `px-3 py-1 rounded-md whitespace-nowrap shrink-0 transition-colors ${
-                        active
-                          ? 'bg-[#C6A667] text-[#111111] font-bold'
-                          : 'text-[#F8F5EF]/85 hover:text-white hover:bg-white/10 font-medium'
-                      }`;
-                      return (
-                        <React.Fragment key={`${loopIdx}-${cat.id}`}>
-                          {renderNavLink(cat, cls, undefined, loopIdx === 1 ? -1 : undefined)}
-                        </React.Fragment>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </nav>
-          </div>
-        )}
+        {/* Quick-Access Bar moved right below header so mobile stays 56px slim while scrolling */}
 
         {/* Instant Global Search Command Palette (Desktop Ctrl+K & Mobile) */}
         <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
@@ -1343,6 +1186,131 @@ export const Header: React.FC = () => {
         })()}
       </header>
 
+      {/* Product Category Quick-Access Strip (Non-sticky on mobile for airy scroll, sticky below desktop header) */}
+      {quickBarMenus.length > 0 && (
+        <div
+          className="lg:sticky lg:top-[64px] lg:z-30 bg-[#003D25] text-[#F8F5EF] border-b border-white/10"
+          onMouseEnter={() => setQuickbarPaused(true)}
+          onMouseLeave={() => {
+            quickbarDragRef.current.active = false;
+            setQuickbarPaused(false);
+          }}
+        >
+          <nav
+            aria-label={t('Danh mục sản phẩm nhanh', 'Quick product categories')}
+            className="relative max-w-[1280px] mx-auto overflow-hidden py-1.5 lg:py-1 text-[11.5px]"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-7 sm:w-10 z-10 bg-gradient-to-r from-[#003D25] to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-7 sm:w-10 z-10 bg-gradient-to-l from-[#003D25] to-transparent"
+            />
+            <div
+              ref={quickbarScrollRef}
+              onMouseDown={(e) => {
+                const el = quickbarScrollRef.current;
+                if (!el) return;
+                quickbarDragRef.current = {
+                  active: true,
+                  startX: e.clientX,
+                  startScrollLeft: el.scrollLeft,
+                  moved: false,
+                };
+                setQuickbarPaused(true);
+              }}
+              onMouseMove={(e) => {
+                const el = quickbarScrollRef.current;
+                const drag = quickbarDragRef.current;
+                if (!el || !drag.active) return;
+                const delta = e.clientX - drag.startX;
+                if (Math.abs(delta) > 5) drag.moved = true;
+                if (drag.moved) {
+                  e.preventDefault();
+                  let next = drag.startScrollLeft - delta;
+                  const half = el.scrollWidth / 2;
+                  if (half > 0) {
+                    if (next < 0) next += half;
+                    if (next >= half) next -= half;
+                  }
+                  el.scrollLeft = next;
+                }
+              }}
+              onMouseUp={() => {
+                quickbarDragRef.current.active = false;
+              }}
+              onClickCapture={(e) => {
+                if (quickbarDragRef.current.moved) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  quickbarDragRef.current.moved = false;
+                }
+              }}
+              onWheel={(e) => {
+                const el = quickbarScrollRef.current;
+                if (!el) return;
+                const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+                if (delta !== 0) {
+                  e.preventDefault();
+                  let next = el.scrollLeft + delta;
+                  const half = el.scrollWidth / 2;
+                  if (half > 0) {
+                    if (next < 0) next += half;
+                    if (next >= half) next -= half;
+                  }
+                  el.scrollLeft = next;
+                  setQuickbarPaused(true);
+                  if (quickbarResumeTimerRef.current !== null) {
+                    window.clearTimeout(quickbarResumeTimerRef.current);
+                  }
+                  quickbarResumeTimerRef.current = window.setTimeout(() => setQuickbarPaused(false), 1800);
+                }
+              }}
+              onTouchStart={() => {
+                setQuickbarPaused(true);
+                if (quickbarResumeTimerRef.current !== null) {
+                  window.clearTimeout(quickbarResumeTimerRef.current);
+                }
+              }}
+              onTouchEnd={() => {
+                quickbarResumeTimerRef.current = window.setTimeout(() => setQuickbarPaused(false), 1800);
+              }}
+              onTouchCancel={() => setQuickbarPaused(false)}
+              className="flex items-center overflow-x-auto no-scrollbar select-none cursor-grab active:cursor-grabbing px-3"
+              style={{ scrollbarWidth: 'none' }}
+            >
+              {[0, 1].map((loopIdx) => (
+                <div
+                  key={loopIdx}
+                  aria-hidden={loopIdx === 1 ? true : undefined}
+                  className="flex items-center gap-1.5 sm:gap-2 pr-1.5 sm:pr-2 shrink-0"
+                >
+                  {quickBarMenus.map((cat) => {
+                    const active =
+                      cleanPath === cat.path ||
+                      (cat.path === '/coffee/green-coffee' && cleanPath === '/shop' && search.includes('category=green_bean')) ||
+                      (cat.path === '/coffee/ca-phe-phin-giay' && cleanPath === '/shop' && (search.includes('category=drip_bag') || search.includes('category=ca-phe-phin-giay'))) ||
+                      (cat.path === '/shop' && cleanPath === '/shop' && !search.includes('category='));
+                    const cls = `px-3 py-1 rounded-md whitespace-nowrap shrink-0 transition-colors ${
+                      active
+                        ? 'bg-[#C6A667] text-[#111111] font-bold'
+                        : 'text-[#F8F5EF]/85 hover:text-white hover:bg-white/10 font-medium'
+                    }`;
+                    return (
+                      <React.Fragment key={`${loopIdx}-${cat.id}`}>
+                        {renderNavLink(cat, cls, undefined, loopIdx === 1 ? -1 : undefined)}
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </nav>
+        </div>
+      )}
+
       {/* Mobile Slide-in Navigation Drawer (Synchronized with Admin CMS Level-1 & Level-2 Menus) */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -1388,7 +1356,7 @@ export const Header: React.FC = () => {
                     {t('Mã ROARWELCOME10 · Giảm 10%', 'Code ROARWELCOME10 · 10% OFF')}
                   </p>
                   <p className="text-[10px] text-white/80 truncate">
-                    {t('Freeship từ 500K · Quà 53 Mini-Game', 'Free shipping 500K · 53 Game Rewards')}
+                    {t('Freeship từ 500K · Quà 69 Mini-Game', 'Free shipping 500K · 69 Game Rewards')}
                   </p>
                   <div className="flex items-center gap-2 mt-1.5">
                     <button

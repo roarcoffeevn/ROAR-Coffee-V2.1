@@ -339,7 +339,7 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="bg-[#003D25] text-[#F8F5EF] pb-16 lg:pb-0">
+    <footer className="bg-[#003D25] text-[#F8F5EF] pb-24 lg:pb-0">
       {/* Compact Brand + Newsletter + Contact Top Row */}
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-6 pb-5 border-b border-white/10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -410,20 +410,20 @@ export const Footer: React.FC = () => {
       </div>
 
       {/* 2-Level Collapsible Site Directory (Compact by Default) */}
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-4 border-b border-white/10">
-        <div className="flex items-center justify-between gap-4 mb-2.5">
-          <div className="flex items-center gap-2 text-[11px] text-[#F8F5EF]/70">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-5 border-b border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 mb-3">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#F8F5EF]/70">
             <span className="font-semibold text-[#C6A667] tracking-wide">
               {t('Danh mục điều hướng nhanh', 'Quick Site Directory')}
             </span>
-            <span aria-hidden="true">·</span>
-            <span>
+            <span aria-hidden="true" className="hidden sm:inline">·</span>
+            <span className="text-[#F8F5EF]/65">
               {isAdmin
                 ? t('Chế độ Quản trị viên (bao gồm mục Nội bộ)', 'Administrator view (includes Internal Ops)')
                 : t('Bấm từng mục để mở danh sách 2 cấp', 'Select any category to expand')}
             </span>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
             <Link
               to={localePath('/tools')}
               className="text-[11px] font-semibold text-[#C6A667] hover:text-white underline underline-offset-4 transition-colors whitespace-nowrap"
@@ -463,7 +463,7 @@ export const Footer: React.FC = () => {
                   type="button"
                   onClick={() => toggleLevel1(group.id)}
                   aria-expanded={isL1Open}
-                  className="w-full min-h-[40px] px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-white/[0.05] transition-colors cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C6A667]"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-white/[0.05] transition-colors cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C6A667]"
                 >
                   <div className="min-w-0 flex items-center gap-1.5">
                     {group.adminOnly && (
@@ -486,7 +486,7 @@ export const Footer: React.FC = () => {
 
                 {/* Level 2 Sub-Groups (Hidden until Level 1 opens) */}
                 {isL1Open && (
-                  <div className="px-2 pb-2 pt-1 space-y-1 border-t border-white/10">
+                  <div className="px-2 pb-2.5 pt-1.5 space-y-1.5 border-t border-white/10">
                     {group.subGroups.map((sub) => {
                       const isL2Open = Boolean(openLevel2[sub.id]);
                       return (
@@ -495,9 +495,9 @@ export const Footer: React.FC = () => {
                             type="button"
                             onClick={() => toggleLevel2(sub.id)}
                             aria-expanded={isL2Open}
-                            className="w-full min-h-[36px] px-2.5 py-1.5 flex items-center justify-between gap-2 text-left hover:bg-white/[0.05] transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C6A667]"
+                            className="w-full min-h-[40px] px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-white/[0.05] transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C6A667]"
                           >
-                            <span className="text-[11px] font-medium text-[#C6A667] leading-snug">
+                            <span className="text-[11.5px] font-medium text-[#C6A667] leading-snug">
                               {t(sub.titleVi, sub.titleEn)}
                             </span>
                             <ChevronDown
@@ -510,12 +510,12 @@ export const Footer: React.FC = () => {
 
                           {/* Level 2 Links (Hidden until Level 2 opens) */}
                           {isL2Open && (
-                            <ul className="px-2.5 pb-2 pt-1 space-y-1.5 border-t border-white/10 text-xs text-[#F8F5EF]/80">
+                            <ul className="px-3 pb-2.5 pt-1.5 space-y-2 border-t border-white/10 text-xs text-[#F8F5EF]/80">
                               {sub.links.map((item) => (
                                 <li key={`${sub.id}-${item.to}`}>
                                   <Link
                                     to={item.rawPath ? item.to : localePath(item.to)}
-                                    className={`block py-0.5 leading-snug hover:text-white hover:underline underline-offset-2 transition-colors ${
+                                    className={`block py-1 leading-snug hover:text-white hover:underline underline-offset-2 transition-colors ${
                                       item.highlight ? 'text-[#C6A667] font-medium' : ''
                                     }`}
                                   >
@@ -668,7 +668,7 @@ export const Footer: React.FC = () => {
                     rel="noopener noreferrer"
                     aria-label={`ROAR COFFEE ${item.name}`}
                     title={item.name}
-                    className="w-8 h-8 rounded-full border border-white/15 bg-white/5 text-[#F8F5EF]/80 hover:bg-[#C6A667] hover:text-[#111111] hover:border-[#C6A667] transition-colors flex items-center justify-center"
+                    className="w-10 h-10 sm:w-8 sm:h-8 rounded-full border border-white/15 bg-white/5 text-[#F8F5EF]/80 hover:bg-[#C6A667] hover:text-[#111111] hover:border-[#C6A667] transition-colors flex items-center justify-center"
                   >
                     {item.icon}
                   </a>

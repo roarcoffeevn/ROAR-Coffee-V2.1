@@ -473,14 +473,14 @@ export const FloatingAssistDock: React.FC = () => {
               <div
                 role="dialog"
                 aria-label={t('Trung tâm Tiện ích & Nhiệm vụ ROAR', 'ROAR Utility & Daily Quest Hub')}
-                className="mb-1 w-[286px] sm:w-[310px] rounded-2xl bg-white/98 dark:bg-[#131F19]/98 backdrop-blur-md border border-[#202020]/12 dark:border-[#C6A667]/35 shadow-2xl overflow-hidden text-xs"
+                className="mb-1.5 w-[min(calc(100vw-1.5rem),320px)] max-h-[min(70dvh,520px)] overflow-y-auto rounded-2xl bg-white/98 dark:bg-[#131F19]/98 backdrop-blur-md border border-[#202020]/12 dark:border-[#C6A667]/35 shadow-2xl text-xs"
               >
                 {/* Segmented Header Tabs */}
-                <div className="p-2 bg-[#003D25] text-white flex items-center gap-1">
+                <div className="sticky top-0 z-10 p-2 bg-[#003D25] text-white flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => setHubTab('tools')}
-                    className={`flex-1 py-1.5 px-2.5 rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                    className={`flex-1 min-h-[36px] py-1.5 px-2.5 rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                       hubTab === 'tools'
                         ? 'bg-[#C6A667] text-[#111111]'
                         : 'text-white/80 hover:bg-white/10'
@@ -492,7 +492,7 @@ export const FloatingAssistDock: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setHubTab('quest')}
-                    className={`flex-1 py-1.5 px-2.5 rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                    className={`flex-1 min-h-[36px] py-1.5 px-2.5 rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                       hubTab === 'quest'
                         ? 'bg-[#C6A667] text-[#111111]'
                         : 'text-white/80 hover:bg-white/10'
@@ -503,7 +503,7 @@ export const FloatingAssistDock: React.FC = () => {
                       {t('Nhiệm vụ', 'Quest')} ({cappedCount}/{DAILY_QUEST_TARGET})
                     </span>
                     {readyToClaim && (
-                      <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                      <span className="w-2 h-2 rounded-full bg-red-500" />
                     )}
                   </button>
                 </div>
@@ -594,7 +594,7 @@ export const FloatingAssistDock: React.FC = () => {
                     >
                       <span className="inline-flex items-center gap-2.5">
                         <Gamepad2 className="w-4 h-4 text-[#00552B] dark:text-[#C6A667] shrink-0" />
-                        <span>{t('Sảnh 64 Mini-Game Săn Quà', '64 Mini-Games Arena')}</span>
+                        <span>{t('Sảnh 69 Mini-Game Săn Quà', '69 Mini-Games Arena')}</span>
                       </span>
                       <ArrowRight className="w-3.5 h-3.5 opacity-45" />
                     </Link>
@@ -741,7 +741,7 @@ export const FloatingAssistDock: React.FC = () => {
                 }}
                 aria-expanded={hubOpen}
                 aria-label={t('Mở Trung tâm Tiện ích & Nhiệm vụ ROAR', 'Open ROAR Utility & Quest Hub')}
-                className="relative h-11 px-3.5 rounded-full bg-[#003D25] hover:bg-[#00552B] text-[#F8F5EF] border border-[#C6A667]/70 shadow-xl inline-flex items-center gap-2 cursor-pointer transition-all active:scale-95"
+                className="relative h-10 sm:h-11 px-3 sm:px-3.5 rounded-full bg-[#003D25] hover:bg-[#00552B] text-[#F8F5EF] border border-[#C6A667]/70 shadow-xl inline-flex items-center gap-2 cursor-pointer transition-all active:scale-95"
               >
                 {hubOpen || chatOpen ? (
                   <X className="w-4 h-4 text-[#C6A667]" />
@@ -757,9 +757,9 @@ export const FloatingAssistDock: React.FC = () => {
                 </span>
                 {!hubOpen && !chatOpen && (
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-extrabold leading-none ${
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-extrabold leading-none tabular-nums ${
                       readyToClaim
-                        ? 'bg-red-500 text-white animate-pulse'
+                        ? 'bg-red-500 text-white'
                         : 'bg-[#C6A667] text-[#111111]'
                     }`}
                   >

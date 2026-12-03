@@ -417,7 +417,7 @@ export const ToolsHubPage: React.FC = () => {
         </p>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-3.5 sm:space-y-4">
         <div className="relative max-w-lg">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#202020]/45 dark:text-[#F1EFEA]/45" />
           <input
@@ -425,11 +425,11 @@ export const ToolsHubPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('Tìm công cụ: nước pha, cost ly, bảng giá sỉ, COA, lô rang...', 'Search tools: water lab, margin, wholesale, COA, roast batch...')}
-            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl bg-white dark:bg-[#16221C] border border-[#202020]/12 dark:border-white/12 text-[#202020] dark:text-[#F1EFEA] focus:outline-none focus:border-[#00552B] dark:focus:border-[#C6A667]"
+            className="w-full min-h-[44px] pl-10 pr-4 py-2.5 text-sm rounded-xl bg-white dark:bg-[#16221C] border border-[#202020]/12 dark:border-white/12 text-[#202020] dark:text-[#F1EFEA] focus:outline-none focus:border-[#00552B] dark:focus:border-[#C6A667]"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#202020]/5 dark:bg-white/5 rounded-xl w-fit">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x -mx-4 px-4 sm:mx-0 sm:px-1 sm:flex-wrap sm:w-fit sm:p-1 sm:bg-[#202020]/5 sm:dark:bg-white/5 sm:rounded-xl">
           {roleTabs.map((tab) => {
             const Icon = tab.icon;
             const active = role === tab.id;
@@ -438,10 +438,10 @@ export const ToolsHubPage: React.FC = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => setRole(tab.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`snap-start shrink-0 min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                   active
                     ? 'bg-[#00552B] text-white shadow-xs'
-                    : 'text-[#202020]/75 dark:text-[#F1EFEA]/75 hover:text-[#202020] dark:hover:text-white'
+                    : 'bg-white sm:bg-transparent dark:bg-[#16221C] sm:dark:bg-transparent border border-[#202020]/10 sm:border-0 dark:border-white/10 text-[#202020]/75 dark:text-[#F1EFEA]/75 hover:text-[#202020] dark:hover:text-white'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />

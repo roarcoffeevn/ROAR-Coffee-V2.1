@@ -81,6 +81,11 @@ const SHORT_GAME_LABELS: Record<GameKey, string> = {
   roarpiano: 'ROAR Piano Hoàng Gia',
   roarbowling: 'ROAR Bowling 3D',
   roarmaze: 'ROAR Mê Cung Neon',
+  roarbasket: 'ROAR Dunk Rush 3D',
+  roarcyberbeat: 'ROAR Neon Saber Stereo',
+  roarsmash: 'ROAR Pickleball Smash',
+  roarhex: 'ROAR Hexa Sort 3D',
+  roargalaxy: 'ROAR Chiến Cơ Thiên Hà',
 };
 
 const REWARD_BAR_COLORS = ['#00552B', '#C6A667', '#16A34A', '#0284C7', '#9333EA'];
