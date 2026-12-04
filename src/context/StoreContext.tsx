@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { fetchBootstrapWithFallback } from '../lib/staticFallback';
 import { handleStaticApiFallback } from '../lib/staticRuntime';
 import type { RawGalleryItem } from '../lib/media';
-import { resolveVolumeTier, type VolumePriceTier } from '../lib/pricing';
+import { applyRetailPackDiscount, resolveVolumeTier, type VolumePriceTier } from '../lib/pricing';
 import { formatVndNumber } from '../lib/currencyFormat';
 
 export type { VolumePriceTier };
@@ -80,6 +80,10 @@ export interface CartItem {
   variantLabel: string;
   unitPriceVnd: number;
   unitPriceUsd: number;
+  baseUnitPriceVnd?: number;
+  baseUnitPriceUsd?: number;
+  volumeDiscountPct?: number;
+  category?: Product['category'];
   quantity: number;
   imageKey: string;
   unit?: 'kg' | 'unit';
@@ -609,6 +613,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setThemeMode((prev) => (prev === 'system' ? 'light' : prev === 'light' ? 'dark' : 'system'));
   }, []);
 
+  const computeRetailItemPricing = (
+    item: CartItem,
+    nextQty: number
+  ): Pick<CartItem, 'unitPriceVnd' | 'unitPriceUsd' | 'baseUnitPriceVnd' | 'baseUnitPriceUsd' | 'volumeDiscountPct'> => {
+    const baseVnd = item.baseUnitPriceVnd && item.baseUnitPriceVnd > 0 ? item.baseUnitPriceVnd : item.unitPriceVnd;
+    const baseUsd = item.baseUnitPriceUsd && item.baseUnitPriceUsd > 0 ? item.baseUnitPriceUsd : item.unitPriceUsd;
+    const applied = applyRetailPackDiscount(baseVnd, baseUsd, nextQty, item.category);
+    return {
+      baseUnitPriceVnd: baseVnd,
+      baseUnitPriceUsd: baseUsd,
+      unitPriceVnd: applied.unitPriceVnd,
+      unitPriceUsd: applied.unitPriceUsd,
+      volumeDiscountPct: applied.discountPct,
+    };
+  };
+
   const addToCart = (item: CartItem) => {
     setCart((prev) => {
       const isKg = item.unit === 'kg' || (Array.isArray(item.pricingTiers) && item.pricingTiers.length > 0);
@@ -633,7 +653,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             variantLabel: tier ? `${nextQty} kg · ${tier.labelVi}` : `${nextQty} kg`,
           };
         } else {
-          next[idx] = { ...existing, quantity: nextQty };
+          const merged: CartItem = {
+            ...existing,
+            category: item.category || existing.category,
+            baseUnitPriceVnd: existing.baseUnitPriceVnd || item.baseUnitPriceVnd || existing.unitPriceVnd,
+            baseUnitPriceUsd: existing.baseUnitPriceUsd || item.baseUnitPriceUsd || existing.unitPriceUsd,
+            quantity: nextQty,
+          };
+          next[idx] = {
+            ...merged,
+            ...computeRetailItemPricing(merged, nextQty),
+          };
         }
         return next;
       }
@@ -652,7 +682,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ];
       }
 
-      return [...prev, item];
+      const pricedItem: CartItem = {
+        ...item,
+        ...computeRetailItemPricing(item, item.quantity),
+      };
+      return [...prev, pricedItem];
     });
     setCartOpen(true);
   };
@@ -676,7 +710,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             variantLabel: tier ? `${qty} kg · ${tier.labelVi}` : `${qty} kg`,
           };
         }
-        return { ...i, quantity: qty };
+        return {
+          ...i,
+          quantity: qty,
+          ...computeRetailItemPricing(i, qty),
+        };
       })
     );
   };

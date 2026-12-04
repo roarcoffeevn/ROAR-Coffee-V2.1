@@ -460,6 +460,21 @@ export function initDatabase(): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS restock_alerts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+      product_slug TEXT NOT NULL,
+      sku TEXT NOT NULL,
+      variant_label TEXT DEFAULT '',
+      product_name TEXT NOT NULL,
+      contact_email TEXT DEFAULT '',
+      contact_phone TEXT DEFAULT '',
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      notified_at TEXT
+    );
+
     CREATE TABLE IF NOT EXISTS crm_automation_rules (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       rule_key TEXT NOT NULL UNIQUE,
@@ -1967,6 +1982,70 @@ function seedInitialData(): void {
     '',
     'Áp dụng cho toàn bộ Combo và đơn hàng bán lẻ từ 400.000đ trở lên.',
     'Valid across curated Combos and retail orders from 400,000 VND.',
+    1
+  );
+
+  db.prepare(`
+    INSERT OR IGNORE INTO promotions (
+      code, title_vi, title_en, description_vi, description_en,
+      promo_type, discount_type, discount_value, max_discount, min_order_value,
+      eligible_category, start_date, end_date, usage_limit, used_count,
+      per_customer_limit, combinable, member_only, min_tier, terms_vi, terms_en, active
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    'ROARCOMBO10',
+    'Combo Tự Chọn 3+ Món — Giảm 10%',
+    'Mix & Match 3+ Items — 10% Off',
+    'Giảm 10% (tối đa 120.000đ) khi ghép Combo tự chọn từ 3 sản phẩm (đơn từ 250.000đ).',
+    'Save 10% (up to 120,000 VND) when mixing 3+ items in your custom bundle (orders from 250,000 VND).',
+    'combo',
+    'percent',
+    10,
+    120000,
+    250000,
+    'all',
+    '2026-01-01',
+    '2027-12-31',
+    10000,
+    0,
+    20,
+    0,
+    0,
+    '',
+    'Áp dụng cho Bộ tự chọn Combo Tiết Kiệm & đơn hàng từ 250.000đ.',
+    'Valid for Mix & Match Combo Builder and orders from 250,000 VND.',
+    1
+  );
+
+  db.prepare(`
+    INSERT OR IGNORE INTO promotions (
+      code, title_vi, title_en, description_vi, description_en,
+      promo_type, discount_type, discount_value, max_discount, min_order_value,
+      eligible_category, start_date, end_date, usage_limit, used_count,
+      per_customer_limit, combinable, member_only, min_tier, terms_vi, terms_en, active
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    'ROARCOMBO15',
+    'Combo Đại Tiệc 5+ Món — Giảm 15%',
+    'Mix & Match 5+ Items — 15% Off',
+    'Giảm 15% (tối đa 250.000đ) cho Combo tự chọn từ 5 sản phẩm (đơn từ 450.000đ).',
+    'Save 15% (up to 250,000 VND) on custom 5+ item bundles (orders from 450,000 VND).',
+    'combo',
+    'percent',
+    15,
+    250000,
+    450000,
+    'all',
+    '2026-01-01',
+    '2027-12-31',
+    10000,
+    0,
+    20,
+    0,
+    0,
+    '',
+    'Áp dụng cho Combo 5+ món & Thực đơn dinh dưỡng 7 ngày từ 450.000đ.',
+    'Valid for 5+ item Mix & Match Combos & 7-Day Nutrition Bundles from 450,000 VND.',
     1
   );
 

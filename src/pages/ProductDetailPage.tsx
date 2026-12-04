@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Expand, Flame, Gamepad2, Gift, Heart, HelpCircle, Link2, RefreshCw, Share2, ShieldAlert, ShoppingBag, Star, Tag, X } from 'lucide-react';
+import { ArrowLeft, Bell, BookOpen, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Expand, Flame, Gamepad2, Gift, Heart, HelpCircle, Link2, RefreshCw, Share2, ShieldAlert, ShoppingBag, Star, Tag, X } from 'lucide-react';
 import { B2BInquiryModal } from '../components/B2BInquiryModal';
 import { CafeMarginCalculator } from '../components/CafeMarginCalculator';
 import { CoffeeCompareButton } from '../components/CoffeeCompareBar';
@@ -12,7 +12,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { getProductGallery } from '../lib/media';
 import { localizeBrewingMethod, localizeCoffeeType, localizeJournalCategory, localizeVariantLabel } from '../lib/i18nHelpers';
-import { resolveVolumeTier } from '../lib/pricing';
+import { applyRetailPackDiscount, RETAIL_PACK_DISCOUNT_TIERS, RETAIL_VOLUME_DISCOUNT_CATEGORIES, resolveVolumeTier } from '../lib/pricing';
 import { updateCustomSeoHead, upsertJsonLd } from '../lib/routeSeo';
 import { fetchJournalWithFallback, fetchProductBySlugWithFallback, fetchProductsWithFallback } from '../lib/staticFallback';
 import { getArticlesForProduct } from '../lib/journalEcosystem';
@@ -93,6 +93,12 @@ export const ProductDetailPage: React.FC = () => {
   const buyBoxRef = useRef<HTMLDivElement | null>(null);
   const [journalArticles, setJournalArticles] = useState<any[]>([]);
   const [nutsPairingProducts, setNutsPairingProducts] = useState<Product[]>([]);
+  const [restockOpen, setRestockOpen] = useState(false);
+  const [restockName, setRestockName] = useState('');
+  const [restockPhone, setRestockPhone] = useState('');
+  const [restockEmail, setRestockEmail] = useState('');
+  const [restockSubmitting, setRestockSubmitting] = useState(false);
+  const [restockSaved, setRestockSaved] = useState(false);
 
   useEffect(() => {
     fetchJournalWithFallback()
@@ -414,8 +420,19 @@ export const ProductDetailPage: React.FC = () => {
   };
   const effectiveSku = activeVariant.sku || product.sku;
   const effectiveImageKey = activeVariant.imageKey || product.image_key;
-  const effectiveUnitVnd = activeTier ? activeTier.priceVnd : activeVariant.priceVnd;
-  const effectiveUnitUsd = activeTier ? activeTier.priceUsd : activeVariant.priceUsd;
+  const baseUnitVnd = activeTier ? activeTier.priceVnd : activeVariant.priceVnd;
+  const baseUnitUsd = activeTier ? activeTier.priceUsd : activeVariant.priceUsd;
+  const isRetailVolumeEligible =
+    !hasVolumeTiers &&
+    product.category !== 'green_bean' &&
+    RETAIL_VOLUME_DISCOUNT_CATEGORIES.has(product.category);
+  const retailPackPricing = isRetailVolumeEligible
+    ? applyRetailPackDiscount(baseUnitVnd, baseUnitUsd, quantity, product.category)
+    : null;
+  const effectiveUnitVnd = retailPackPricing ? retailPackPricing.unitPriceVnd : baseUnitVnd;
+  const effectiveUnitUsd = retailPackPricing ? retailPackPricing.unitPriceUsd : baseUnitUsd;
+  const effectiveVariantStock =
+    typeof activeVariant.stock === 'number' ? activeVariant.stock : product.inventory;
   const wished = wishlist.includes(product.slug);
   const isGreen = product.category === 'green_bean';
   const isGiftVoucher = isGiftVoucherProduct(product);
@@ -434,6 +451,9 @@ export const ProductDetailPage: React.FC = () => {
         : activeVariant.label,
       unitPriceVnd: effectiveUnitVnd,
       unitPriceUsd: effectiveUnitUsd,
+      baseUnitPriceVnd: baseUnitVnd,
+      baseUnitPriceUsd: baseUnitUsd,
+      category: product.category,
       quantity,
       imageKey: effectiveImageKey,
       unit: hasVolumeTiers ? 'kg' : 'unit',
@@ -441,6 +461,49 @@ export const ProductDetailPage: React.FC = () => {
     });
     showToast(t('Đã thêm sản phẩm vào giỏ hàng', 'Added to shopping bag'));
     if (goCheckout) navigate(localePath('/checkout'));
+  };
+
+  const handleRestockSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const phone = (restockPhone || user?.phone || '').trim();
+    const email = (restockEmail || user?.email || '').trim();
+    const name = (restockName || user?.fullName || '').trim();
+    if (!phone && !email) {
+      showToast(t('Vui lòng nhập Số điện thoại hoặc Email để nhận báo hàng.', 'Please enter your phone or email.'));
+      return;
+    }
+    setRestockSubmitting(true);
+    try {
+      const res = await apiFetch('/api/restock-alerts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId: product.id,
+          productSlug: product.slug,
+          productName: product.name_vi,
+          sku: effectiveSku,
+          variantLabel: activeVariant.label,
+          customerName: name,
+          phone,
+          email,
+          desiredQty: Math.max(1, quantity),
+        }),
+      });
+      if (res.ok) {
+        setRestockSaved(true);
+        showToast(
+          t(
+            'Đã đăng ký! ROAR sẽ nhắn tin báo ngay khi mẻ mới hoặc hàng về kho.',
+            'Subscribed! ROAR will notify you as soon as this SKU is restocked.'
+          )
+        );
+      } else {
+        const d = await res.json().catch(() => ({}));
+        showToast(d.error || t('Không thể gửi yêu cầu lúc này.', 'Could not save alert right now.'));
+      }
+    } finally {
+      setRestockSubmitting(false);
+    }
   };
 
   const handleReviewPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -594,8 +657,8 @@ export const ProductDetailPage: React.FC = () => {
         const safeIdx = activeImageIdx < gallery.length ? activeImageIdx : 0;
         const currentSlide = gallery[safeIdx];
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 lg:gap-10 items-start">
-            <div className="lg:col-span-6 space-y-2 sm:space-y-2.5 max-w-[520px] w-full mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
+            <div className="lg:col-span-5 space-y-2 sm:space-y-2.5 max-w-[500px] lg:max-w-none w-full mx-auto lg:mx-0 lg:sticky lg:top-24">
               <div className="relative aspect-[4/5] rounded-xl overflow-hidden bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 group">
                 <div className="w-full h-full overflow-hidden">
                   <MediaImage
@@ -751,7 +814,7 @@ export const ProductDetailPage: React.FC = () => {
 
         <div
           ref={buyBoxRef}
-          className="lg:col-span-6 bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-3.5 sm:p-6 lg:p-7 space-y-3.5 sm:space-y-5"
+          className="lg:col-span-7 bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-3.5 sm:p-5 lg:p-6 space-y-3.5 sm:space-y-4"
         >
           <div className="space-y-1 sm:space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] sm:text-xs text-[#00552B] dark:text-[#C6A667] font-mono">
@@ -784,9 +847,21 @@ export const ProductDetailPage: React.FC = () => {
 
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-y border-[#202020]/10 dark:border-white/10 py-2.5 sm:py-3.5">
             <div className="space-y-1">
-              <div className="text-xl sm:text-2xl font-bold text-[#202020] dark:text-[#F1EFEA] tabular-nums leading-tight">
-                {formatPrice(effectiveUnitVnd, effectiveUnitUsd)}
-                {hasVolumeTiers && <span className="text-sm font-medium opacity-75"> / kg</span>}
+              <div className="flex flex-wrap items-baseline gap-2 leading-tight">
+                <span className="text-xl sm:text-2xl font-bold text-[#202020] dark:text-[#F1EFEA] tabular-nums">
+                  {formatPrice(effectiveUnitVnd, effectiveUnitUsd)}
+                  {hasVolumeTiers && <span className="text-sm font-medium opacity-75"> / kg</span>}
+                </span>
+                {retailPackPricing && retailPackPricing.discountPct > 0 && (
+                  <>
+                    <span className="text-sm line-through text-[#202020]/45 dark:text-white/45 tabular-nums">
+                      {formatPrice(baseUnitVnd, baseUnitUsd)}
+                    </span>
+                    <span className="text-xs font-mono font-bold text-[#00552B] dark:text-[#C6A667]">
+                      -{retailPackPricing.discountPct}%
+                    </span>
+                  </>
+                )}
               </div>
               {activeTier && (
                 <div className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667]">
@@ -794,6 +869,25 @@ export const ProductDetailPage: React.FC = () => {
                 </div>
               )}
               {!isGreen && !isGiftOrMerch && product.category !== 'pepper' && (() => {
+                if (product.category === 'nuts_snacks_cacao') {
+                  const gMatch = activeVariant.label.match(/(\d+(?:\.\d+)?)\s*g/i);
+                  const boxMatch = activeVariant.label.match(/(\d+)\s*gói/i);
+                  const grams = activeVariant.weightGrams || activeVariant.weightG || (gMatch ? Number(gMatch[1]) : 250);
+                  const servings = boxMatch ? Math.max(1, Number(boxMatch[1])) : Math.max(1, Math.round(grams / 30));
+                  const perServingVnd = Math.round(effectiveUnitVnd / servings);
+                  const perServingUsd = Number((effectiveUnitUsd / servings).toFixed(2));
+                  return (
+                    <div className="flex items-center gap-1.5 text-xs text-[#00552B] dark:text-[#C6A667] font-medium pt-0.5 tabular-nums">
+                      <Clock className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {t(
+                          `Khẩu phần gợi ý: ~${servings} lần dùng (${boxMatch ? '1 gói' : '30g'}/lần) · ${formatPrice(perServingVnd, perServingUsd)}/lần`,
+                          `Est. Servings: ~${servings} servings · ${formatPrice(perServingVnd, perServingUsd)}/serving`
+                        )}
+                      </span>
+                    </div>
+                  );
+                }
                 let estCups = 0;
                 if (hasVolumeTiers) {
                   estCups = 50; // 1kg / 20g
@@ -942,6 +1036,56 @@ export const ProductDetailPage: React.FC = () => {
                 </div>
               </div>
             )
+          )}
+
+          {/* Buy More Save More — 4-Tier Retail Volume Discount Selector */}
+          {isRetailVolumeEligible && retailPackPricing && (
+            <div className="rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#00552B]/15 dark:border-[#C6A667]/25 p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-[#003D25] dark:text-[#F3D79B]">
+                  {t('Mua nhiều giảm sâu (Tự động trừ giá)', 'Buy More Save More (Auto Discount)')}
+                </span>
+                {retailPackPricing.totalSavingsVnd > 0 ? (
+                  <span className="font-mono text-[11px] font-bold text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                    {t('Đang tiết kiệm:', 'You save:')} {formatPrice(retailPackPricing.totalSavingsVnd)}
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-[#202020]/60 dark:text-[#F1EFEA]/60">
+                    {t('Chọn mốc để áp giá sỉ lẻ ngay', 'Tap a tier to apply instantly')}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {RETAIL_PACK_DISCOUNT_TIERS.map((tier) => {
+                  const active = retailPackPricing.tier.minQty === tier.minQty;
+                  const tierUnitVnd = Math.round((baseUnitVnd * (100 - tier.discountPct)) / 100);
+                  return (
+                    <button
+                      key={tier.minQty}
+                      type="button"
+                      onClick={() => setQuantity(tier.minQty)}
+                      className={`px-2.5 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#00552B] border-[#00552B] text-white'
+                          : 'bg-white dark:bg-[#16221C] border-[#202020]/12 dark:border-white/15 hover:border-[#00552B]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 text-[11px] font-bold">
+                        <span>{lang === 'vi' ? tier.labelVi : tier.labelEn}</span>
+                        {tier.discountPct > 0 && (
+                          <span className={active ? 'text-[#F3D79B]' : 'text-[#00552B] dark:text-[#C6A667]'}>
+                            -{tier.discountPct}%
+                          </span>
+                        )}
+                      </div>
+                      <div className={`text-[11px] font-mono tabular-nums mt-0.5 ${active ? 'text-white/90' : 'text-[#202020]/70 dark:text-[#F1EFEA]/70'}`}>
+                        {formatPrice(tierUnitVnd)}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
 
           {/* Purchase / B2B Actions */}
@@ -1127,6 +1271,77 @@ export const ProductDetailPage: React.FC = () => {
                   {t('Yêu cầu giá sỉ / HORECA', 'Wholesale Inquiry')}
                 </button>
               </div>
+
+              {/* Back-in-Stock / Fresh Batch Alert Box */}
+              {(effectiveVariantStock <= 0 || restockOpen) ? (
+                <form
+                  onSubmit={handleRestockSubmit}
+                  className="rounded-xl border border-[#C6A667]/45 bg-[#F8F5EF] dark:bg-[#0E1512] p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[#003D25] dark:text-[#F3D79B] inline-flex items-center gap-1.5">
+                      <Bell className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                      <span>
+                        {effectiveVariantStock <= 0
+                          ? t('Tạm hết hàng — Đăng ký báo ngay khi về kho', 'Out of stock — Get notified on restock')
+                          : t('Nhận thông báo khi có mẻ rang / lô hàng mới nhất', 'Get notified for the next fresh roast / restock')}
+                      </span>
+                    </p>
+                    {effectiveVariantStock > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setRestockOpen(false)}
+                        className="text-[11px] text-[#202020]/55 dark:text-white/55 hover:underline cursor-pointer"
+                      >
+                        {t('Thu gọn', 'Hide')}
+                      </button>
+                    )}
+                  </div>
+                  {restockSaved ? (
+                    <p className="text-xs font-medium text-[#00552B] dark:text-[#C6A667]">
+                      {t('✓ Đã ghi nhận yêu cầu báo hàng cho SKU ', '✓ Alert registered for SKU ')}
+                      <span className="font-mono font-bold">{effectiveSku}</span>.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        value={restockName}
+                        onChange={(e) => setRestockName(e.target.value)}
+                        placeholder={user?.fullName || t('Tên của bạn', 'Your name')}
+                        className="px-2.5 py-2 rounded-lg bg-white dark:bg-[#16221C] border border-[#202020]/15 dark:border-white/15 text-xs focus:outline-none focus:border-[#00552B]"
+                      />
+                      <input
+                        type="tel"
+                        value={restockPhone}
+                        onChange={(e) => setRestockPhone(e.target.value)}
+                        placeholder={user?.phone || t('SĐT Zalo / SMS *', 'Phone / Zalo *')}
+                        className="px-2.5 py-2 rounded-lg bg-white dark:bg-[#16221C] border border-[#202020]/15 dark:border-white/15 text-xs focus:outline-none focus:border-[#00552B]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={restockSubmitting}
+                        className="px-3 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        {restockSubmitting ? t('Đang lưu...', 'Saving...') : t('Báo tôi khi có hàng', 'Notify Me')}
+                      </button>
+                    </div>
+                  )}
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setRestockOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#00552B] dark:text-[#C6A667] hover:underline cursor-pointer"
+                >
+                  <Bell className="w-3.5 h-3.5" />
+                  <span>
+                    {effectiveVariantStock <= 15
+                      ? t(`Chỉ còn ${effectiveVariantStock} sản phẩm · Đăng ký nhắc mẻ mới / đặt giữ kho`, `Only ${effectiveVariantStock} left · Request fresh batch / restock alert`)
+                      : t('Đăng ký nhận thông báo mẻ rang mới / nhập hàng số lượng lớn', 'Subscribe for fresh batch / bulk restock alerts')}
+                  </span>
+                </button>
+              )}
 
               {/* 1-Tap Wax-Seal Digital Coffee Invite */}
               {!isGreen && (

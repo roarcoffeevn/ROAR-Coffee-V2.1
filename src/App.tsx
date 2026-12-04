@@ -83,6 +83,8 @@ const PartnerMediaKitPage = lazyNamedWithRetry(() => import('./pages/SpecialtySu
 const EsgImpactPage = lazyNamedWithRetry(() => import('./pages/SpecialtySuitePages'), 'EsgImpactPage');
 const ToolsHubPage = lazyNamedWithRetry(() => import('./pages/ToolsHubPage'), 'ToolsHubPage');
 const OpsCenterPage = lazyNamedWithRetry(() => import('./pages/OpsCenterPage'), 'OpsCenterPage');
+const ComboBuilderPage = lazyNamedWithRetry(() => import('./pages/ComboBuilderPage'), 'ComboBuilderPage');
+const NutritionPlannerPage = lazyNamedWithRetry(() => import('./pages/NutritionPlannerPage'), 'NutritionPlannerPage');
 
 function RouteLoadingFallback() {
   return (
@@ -309,6 +311,11 @@ function renderPublicRoutes() {
     <Route path="category/green-coffee" element={<ShopPage defaultCategory="green_bean" />} />
     <Route path="ops" element={<OpsCenterPage />} />
     <Route path="b2b" element={<PartnersPage />} />
+    <Route path="combo-tiet-kiem" element={<ComboBuilderPage />} />
+    <Route path="mix-match" element={<ComboBuilderPage />} />
+    <Route path="combo-builder" element={<ComboBuilderPage />} />
+    <Route path="dinh-duong-7-ngay" element={<NutritionPlannerPage />} />
+    <Route path="nutrition-planner" element={<NutritionPlannerPage />} />
     <Route path="dat-nhanh" element={<QuickOrderPage />} />
     <Route path="quick-order" element={<QuickOrderPage />} />
     <Route path="du-toan-quan-cafe" element={<CafeCalculatorPage />} />

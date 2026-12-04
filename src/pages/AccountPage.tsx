@@ -13,6 +13,7 @@ import { MediaImage } from '../components/MediaImage';
 import { getPromoVoucherImage } from '../lib/media';
 import { getTierDisplayName, normalizeMembershipTierName } from '../lib/membershipTiers';
 import { printOrderInvoice } from '../lib/printDocuments';
+import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { VndInput } from '../components/VndInput';
 import { ReferralMilestoneBar } from '../components/ReferralMilestoneBar';
 import { ReferralMilestonePanel } from '../components/ReferralMilestonePanel';
@@ -786,22 +787,87 @@ export const AccountPage: React.FC = () => {
     showToast(t('Đã ghi nhận yêu cầu xóa tài khoản', 'Account deletion request recorded'));
   };
 
-  const reorder = (order: any) => {
-    for (const item of order.items || []) {
-      addToCart({
-        productId: item.product_id,
-        slug: item.product_slug || item.sku.toLowerCase(),
-        sku: item.sku,
-        nameVi: item.product_name_vi,
-        nameEn: item.product_name_en,
-        variantLabel: item.variant_label,
-        unitPriceVnd: item.unit_price_vnd,
-        unitPriceUsd: Number((item.unit_price_vnd / vcbRate).toFixed(2)),
-        quantity: item.quantity,
-        imageKey: item.product_image_key || 'product_robusta_house',
-      });
+  const reorder = async (order: any) => {
+    const orderItems = Array.isArray(order?.items) ? order.items : [];
+    if (orderItems.length === 0) return;
+
+    let liveProducts: any[] = [];
+    try {
+      liveProducts = await fetchProductsWithFallback(new URLSearchParams());
+    } catch {
+      liveProducts = [];
     }
-    showToast(t('Đã thêm lại sản phẩm từ đơn hàng vào giỏ', 'Items added back to cart'));
+
+    let addedCount = 0;
+    const skippedNames: string[] = [];
+
+    for (const item of orderItems) {
+      const liveProd = liveProducts.find(
+        (p) => p.id === item.product_id || p.sku === item.sku || p.slug === item.product_slug
+      );
+      if (liveProd) {
+        const matchedVar = Array.isArray(liveProd.variants)
+          ? liveProd.variants.find(
+              (v: any) => v.sku === item.sku || v.label === item.variant_label
+            ) || liveProd.variants[0]
+          : null;
+        const availStock =
+          typeof matchedVar?.stock === 'number' ? matchedVar.stock : Number(liveProd.inventory || 0);
+        if (liveProd.status !== 'active' || (liveProd.category !== 'gift_voucher' && availStock <= 0)) {
+          skippedNames.push(lang === 'vi' ? item.product_name_vi : item.product_name_en);
+          continue;
+        }
+        const unitVnd = matchedVar?.priceVnd || liveProd.price_vnd || item.unit_price_vnd;
+        const unitUsd = matchedVar?.priceUsd || liveProd.price_usd || Number((unitVnd / vcbRate).toFixed(2));
+        addToCart({
+          productId: liveProd.id,
+          slug: liveProd.slug,
+          sku: matchedVar?.sku || liveProd.sku,
+          nameVi: liveProd.name_vi,
+          nameEn: liveProd.name_en,
+          variantLabel: matchedVar?.label || item.variant_label,
+          unitPriceVnd: unitVnd,
+          unitPriceUsd: unitUsd,
+          baseUnitPriceVnd: unitVnd,
+          baseUnitPriceUsd: unitUsd,
+          category: liveProd.category,
+          quantity: Math.min(Math.max(1, Number(item.quantity || 1)), availStock > 0 ? availStock : 99),
+          imageKey: matchedVar?.imageKey || liveProd.image_key || item.product_image_key || 'product_robusta_house',
+        });
+        addedCount += 1;
+      } else {
+        addToCart({
+          productId: item.product_id,
+          slug: item.product_slug || item.sku.toLowerCase(),
+          sku: item.sku,
+          nameVi: item.product_name_vi,
+          nameEn: item.product_name_en,
+          variantLabel: item.variant_label,
+          unitPriceVnd: item.unit_price_vnd,
+          unitPriceUsd: Number((item.unit_price_vnd / vcbRate).toFixed(2)),
+          baseUnitPriceVnd: item.unit_price_vnd,
+          baseUnitPriceUsd: Number((item.unit_price_vnd / vcbRate).toFixed(2)),
+          quantity: item.quantity,
+          imageKey: item.product_image_key || 'product_robusta_house',
+        });
+        addedCount += 1;
+      }
+    }
+
+    if (addedCount > 0 && skippedNames.length > 0) {
+      showToast(
+        t(
+          `Đã thêm ${addedCount} sản phẩm còn hàng vào giỏ (bỏ qua ${skippedNames.length} món đang hết kho).`,
+          `Added ${addedCount} in-stock items (skipped ${skippedNames.length} out-of-stock).`
+        )
+      );
+      setCartOpen(true);
+    } else if (addedCount > 0) {
+      showToast(t(`Đã kiểm tra tồn kho và thêm lại ${addedCount} sản phẩm vào giỏ!`, `Verified stock and added ${addedCount} items back to cart!`));
+      setCartOpen(true);
+    } else {
+      showToast(t('Các sản phẩm trong đơn này hiện đang tạm hết hàng.', 'Items from this order are currently out of stock.'));
+    }
   };
 
   const requestOrderAction = async (orderNumber: string, action: 'cancel' | 'return') => {

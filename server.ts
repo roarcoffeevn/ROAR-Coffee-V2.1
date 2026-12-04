@@ -61,6 +61,7 @@ import {
   translateProductViToEn,
 } from './server/gemini.ts';
 import {
+  applyRetailPackDiscount,
   calculateShippingFee,
   generateEan13Barcode,
   normalizeVolumeTiers,
@@ -2566,7 +2567,10 @@ app.post('/api/orders', (req: AuthedRequest, res) => {
             (v.labelEn && v.labelEn === item.variantLabel)
         );
         const matchedVariant = matchedVariantIndex >= 0 ? variants[matchedVariantIndex] : undefined;
-        unitPriceVnd = matchedVariant ? matchedVariant.priceVnd : product.price_vnd;
+        const baseUnitVnd = matchedVariant ? matchedVariant.priceVnd : product.price_vnd;
+        const baseUnitUsd = matchedVariant ? matchedVariant.priceUsd : product.price_usd;
+        const retailDisc = applyRetailPackDiscount(baseUnitVnd, baseUnitUsd, qty, product.category);
+        unitPriceVnd = retailDisc.unitPriceVnd;
         variantLabel = matchedVariant ? matchedVariant.label : String(item.variantLabel || 'Standard');
         if (matchedVariant?.sku) resolvedSku = String(matchedVariant.sku);
       }
@@ -8905,6 +8909,128 @@ app.post('/api/admin/inventory/bulk-restock', requirePermission('products'), (re
   });
   scheduleSnapshotSync(db);
   res.json({ ok: true, restockedCount, addQty });
+});
+
+// ================= BACK-IN-STOCK RESTOCK ALERTS =================
+app.post('/api/restock-alerts', (req: AuthedRequest, res) => {
+  const b = req.body || {};
+  const productId = Number(b.productId || 0);
+  const sku = String(b.sku || '').trim().slice(0, 80);
+  const variantLabel = String(b.variantLabel || '').trim().slice(0, 120);
+  const email = String(b.email || req.authUser?.email || '').trim().toLowerCase().slice(0, 140);
+  const phone = String(b.phone || '').trim().slice(0, 32);
+
+  if (!email && !phone) {
+    return res.status(400).json({ error: 'Vui lòng nhập Email hoặc Số điện thoại nhận thông báo.' });
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Địa chỉ email không hợp lệ.' });
+  }
+
+  const productSlug = String(b.productSlug || '').trim().slice(0, 120);
+  const product = productId
+    ? (db.prepare('SELECT id, slug, sku, name_vi FROM products WHERE id = ?').get(productId) as any)
+    : productSlug
+      ? (db.prepare('SELECT id, slug, sku, name_vi FROM products WHERE slug = ?').get(productSlug) as any)
+      : (db.prepare('SELECT id, slug, sku, name_vi FROM products WHERE sku = ? OR variants_json LIKE ? LIMIT 1').get(sku, `%${sku}%`) as any);
+  if (!product) {
+    return res.status(404).json({ error: 'Không tìm thấy sản phẩm.' });
+  }
+
+  const resolvedSku = sku || product.sku;
+  const existing = db
+    .prepare(`
+      SELECT id FROM restock_alerts
+      WHERE product_id = ? AND sku = ? AND status = 'pending'
+        AND ((contact_email != '' AND contact_email = ?) OR (contact_phone != '' AND contact_phone = ?))
+      LIMIT 1
+    `)
+    .get(product.id, resolvedSku, email, phone) as { id: number } | undefined;
+
+  if (existing) {
+    return res.json({
+      ok: true,
+      alreadyRegistered: true,
+      alertId: existing.id,
+      message: 'Bạn đã đăng ký nhận thông báo cho sản phẩm này rồi.',
+    });
+  }
+
+  const info = db
+    .prepare(`
+      INSERT INTO restock_alerts (product_id, product_slug, sku, variant_label, product_name, contact_email, contact_phone, user_id, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+    `)
+    .run(
+      product.id,
+      product.slug,
+      resolvedSku,
+      variantLabel,
+      product.name_vi,
+      email,
+      phone,
+      req.authUser?.userId || null
+    );
+
+  res.status(201).json({
+    ok: true,
+    alertId: Number(info.lastInsertRowid),
+    message: 'Đã đăng ký! ROAR sẽ báo ngay khi có mẻ hàng mới về kho.',
+  });
+});
+
+app.get('/api/admin/restock-alerts', requirePermission('overview'), (req, res) => {
+  const status = String(req.query.status || 'all');
+  const rows =
+    status === 'pending' || status === 'notified'
+      ? db
+          .prepare(`
+            SELECT a.*, p.inventory as current_inventory, p.status as product_status
+            FROM restock_alerts a
+            LEFT JOIN products p ON p.id = a.product_id
+            WHERE a.status = ?
+            ORDER BY a.created_at DESC
+            LIMIT 200
+          `)
+          .all(status)
+      : db
+          .prepare(`
+            SELECT a.*, p.inventory as current_inventory, p.status as product_status
+            FROM restock_alerts a
+            LEFT JOIN products p ON p.id = a.product_id
+            ORDER BY CASE WHEN a.status = 'pending' THEN 0 ELSE 1 END, a.created_at DESC
+            LIMIT 200
+          `)
+          .all();
+  res.json({ alerts: rows });
+});
+
+app.post('/api/admin/restock-alerts/:id/notify', requirePermission('products'), (req: AuthedRequest, res) => {
+  const id = Number(req.params.id);
+  const alert = db.prepare('SELECT * FROM restock_alerts WHERE id = ?').get(id) as any;
+  if (!alert) return res.status(404).json({ error: 'Không tìm thấy đăng ký thông báo.' });
+
+  db.prepare("UPDATE restock_alerts SET status = 'notified', notified_at = datetime('now') WHERE id = ?").run(id);
+
+  if (alert.user_id) {
+    db.prepare(`
+      INSERT INTO user_notifications (user_id, title_vi, title_en, message_vi, message_en, type, link_url)
+      VALUES (?, ?, ?, ?, ?, 'restock', ?)
+    `).run(
+      alert.user_id,
+      `Đã có hàng trở lại: ${alert.product_name}`,
+      `Back in Stock: ${alert.product_name}`,
+      `${alert.product_name}${alert.variant_label ? ` (${alert.variant_label})` : ''} vừa được nhập kho mới tại ROAR COFFEE®. Đặt ngay trước khi hết mẻ!`,
+      `${alert.product_name}${alert.variant_label ? ` (${alert.variant_label})` : ''} is freshly restocked at ROAR COFFEE®. Order now!`,
+      `/product/${alert.product_slug}`
+    );
+  }
+
+  logAudit(req.authUser!.userId, req.authUser!.email, 'NOTIFY_RESTOCK_ALERT', 'restock_alerts', String(id), {
+    sku: alert.sku,
+    contact: alert.contact_email || alert.contact_phone,
+  });
+  res.json({ ok: true });
 });
 
 app.get('/api/admin/ops/analytics', requirePermission('overview'), (req, res) => {

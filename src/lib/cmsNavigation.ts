@@ -1021,6 +1021,8 @@ export const DEFAULT_CMS_MENUS: CmsMenuItem[] = [
   { id: 'qb-instant', location: 'header_quickbar', labelVi: 'Cà phê Hòa Tan', labelEn: 'Instant Coffee', path: '/coffee/instant', visible: true },
   { id: 'qb-pepper', location: 'header_quickbar', labelVi: 'Tiêu Tây Nguyên', labelEn: 'Highland Pepper', path: '/coffee/pepper', visible: true },
   { id: 'qb-nuts-snacks', location: 'header_quickbar', labelVi: 'Hạt, Đồ ăn nhẹ & Cacao', labelEn: 'Nuts, Snacks & Cacao', path: '/coffee/hat-do-an-nhe-cacao', visible: true },
+  { id: 'qb-combo-builder', location: 'header_quickbar', labelVi: 'Tự Chọn Combo (-15%)', labelEn: 'Mix & Match (-15%)', path: '/combo-tiet-kiem', visible: true },
+  { id: 'qb-nutrition-planner', location: 'header_quickbar', labelVi: 'Thực đơn 7 ngày', labelEn: '7-Day Nutrition', path: '/dinh-duong-7-ngay', visible: true },
   { id: 'qb-vouchers', location: 'header_quickbar', labelVi: 'Gift Voucher', labelEn: 'Gift Voucher', path: '/coffee/gift-vouchers', visible: true },
   { id: 'qb-coffeelab', location: 'header_quickbar', labelVi: 'ROAR Coffee Lab', labelEn: 'ROAR Coffee Lab', path: '/coffee-lab', visible: true },
   { id: 'qb-community', location: 'header_quickbar', labelVi: 'Cộng đồng & Hợp Gu', labelEn: 'Community & Match', path: '/community', visible: true },
@@ -1411,6 +1413,32 @@ export function parseCmsMenus(rawJson?: string): CmsMenuItem[] {
       };
       if (pepperIdx >= 0) result.splice(pepperIdx + 1, 0, nutsQuickItem);
       else result.push(nutsQuickItem);
+    }
+    if (!result.some((m) => m.location === 'header_quickbar' && m.path === '/combo-tiet-kiem')) {
+      const nutsIdx = result.findIndex((m) => m.location === 'header_quickbar' && m.path === '/coffee/hat-do-an-nhe-cacao');
+      const comboQuickItem: CmsMenuItem = {
+        id: 'qb-combo-builder',
+        location: 'header_quickbar',
+        labelVi: 'Tự Chọn Combo (-15%)',
+        labelEn: 'Mix & Match (-15%)',
+        path: '/combo-tiet-kiem',
+        visible: true,
+      };
+      if (nutsIdx >= 0) result.splice(nutsIdx + 1, 0, comboQuickItem);
+      else result.push(comboQuickItem);
+    }
+    if (!result.some((m) => m.location === 'header_quickbar' && m.path === '/dinh-duong-7-ngay')) {
+      const comboIdx = result.findIndex((m) => m.location === 'header_quickbar' && m.path === '/combo-tiet-kiem');
+      const nutritionQuickItem: CmsMenuItem = {
+        id: 'qb-nutrition-planner',
+        location: 'header_quickbar',
+        labelVi: 'Thực đơn 7 ngày',
+        labelEn: '7-Day Nutrition',
+        path: '/dinh-duong-7-ngay',
+        visible: true,
+      };
+      if (comboIdx >= 0) result.splice(comboIdx + 1, 0, nutritionQuickItem);
+      else result.push(nutritionQuickItem);
     }
     // Backward-compat upgrade: redirect standalone ROAR Cube 3D menu shortcuts into full ROAR Play & Win (/play)
     for (const m of result) {

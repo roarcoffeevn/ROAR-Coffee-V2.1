@@ -17,8 +17,10 @@ import {
 } from 'recharts';
 import {
   AlertTriangle,
+  Bell,
   Boxes,
   Calendar,
+  CheckCircle2,
   Download,
   FileSpreadsheet,
   FileText,
@@ -145,6 +147,8 @@ export const RealtimeOpsDashboard: React.FC<{ onDataMutated?: () => void }> = ({
   const [thresholdDraft, setThresholdDraft] = useState('10');
   const [reasonDraft, setReasonDraft] = useState<'restock' | 'audit_adjust' | 'damaged'>('restock');
   const [noteDraft, setNoteDraft] = useState('');
+  const [restockAlerts, setRestockAlerts] = useState<any[]>([]);
+  const [notifyingAlertId, setNotifyingAlertId] = useState<number | null>(null);
 
   const loadAnalytics = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -156,16 +160,38 @@ export const RealtimeOpsDashboard: React.FC<{ onDataMutated?: () => void }> = ({
         if (fromDate) qs.set('from', fromDate);
         if (toDate) qs.set('to', toDate);
       }
-      const res = await apiFetch(`/api/admin/ops/analytics?${qs.toString()}`);
+      const [res, alertsRes] = await Promise.all([
+        apiFetch(`/api/admin/ops/analytics?${qs.toString()}`),
+        apiFetch('/api/admin/restock-alerts').catch(() => null),
+      ]);
       if (res.ok) {
         const json = (await res.json()) as OpsAnalyticsPayload;
         setData(json);
         setLastSyncedAt(new Date().toLocaleTimeString(lang === 'en' ? 'en-US' : 'vi-VN'));
       }
+      if (alertsRes && alertsRes.ok) {
+        const aJson = await alertsRes.json().catch(() => ({}));
+        setRestockAlerts(Array.isArray(aJson?.alerts) ? aJson.alerts : []);
+      }
     } finally {
       if (!silent) setLoading(false);
     }
   }, [apiFetch, preset, granularity, fromDate, toDate, lang]);
+
+  const handleMarkAlertNotified = async (alertId: number) => {
+    setNotifyingAlertId(alertId);
+    try {
+      const res = await apiFetch(`/api/admin/restock-alerts/${alertId}/notify`, { method: 'POST' });
+      if (res.ok) {
+        setRestockAlerts((prev) =>
+          prev.map((a) => (a.id === alertId ? { ...a, status: 'notified', notified_at: new Date().toISOString() } : a))
+        );
+        showToast(t('Đã đánh dấu đã báo khách về hàng!', 'Marked restock alert as notified!'));
+      }
+    } finally {
+      setNotifyingAlertId(null);
+    }
+  };
 
   useEffect(() => {
     loadAnalytics(false);
@@ -1062,6 +1088,79 @@ export const RealtimeOpsDashboard: React.FC<{ onDataMutated?: () => void }> = ({
                 </tbody>
               </table>
             </div>
+          </section>
+
+          {/* Customer Restock & Fresh Batch Alerts Queue */}
+          <section className="bg-white dark:bg-[#16221C] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-[#202020] dark:text-[#F1EFEA] flex items-center gap-1.5">
+                  <Bell className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                  <span>{t('Yêu cầu Báo Hàng / Mẻ Rang Mới từ Khách hàng', 'Customer Restock & Fresh Batch Alert Queue')}</span>
+                </h3>
+                <p className="text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60">
+                  {t(
+                    `${restockAlerts.filter((a) => a.status === 'pending').length} yêu cầu đang chờ báo hàng · Tổng ${restockAlerts.length} đăng ký`,
+                    `${restockAlerts.filter((a) => a.status === 'pending').length} pending alerts · ${restockAlerts.length} total`
+                  )}
+                </p>
+              </div>
+            </div>
+            {restockAlerts.length === 0 ? (
+              <p className="text-xs text-[#202020]/55 dark:text-[#F1EFEA]/55 py-4">
+                {t('Chưa có khách hàng nào đăng ký nhắc hàng về.', 'No customer restock requests yet.')}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="border-b border-[#202020]/10 dark:border-white/10 text-[10px] uppercase tracking-wider text-[#202020]/60 dark:text-[#F1EFEA]/60">
+                    <tr>
+                      <th className="py-2 pr-3">{t('Thời gian', 'Time')}</th>
+                      <th className="py-2 pr-3">SKU</th>
+                      <th className="py-2 pr-3">{t('Sản phẩm', 'Product')}</th>
+                      <th className="py-2 pr-3">{t('Liên hệ khách', 'Customer Contact')}</th>
+                      <th className="py-2 pr-3 text-right">{t('Tồn hiện tại', 'Current Stock')}</th>
+                      <th className="py-2 text-right">{t('Trạng thái', 'Status')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#202020]/6 dark:divide-white/8">
+                    {restockAlerts.slice(0, 25).map((al) => (
+                      <tr key={al.id} className="hover:bg-[#F8F5EF]/40 dark:hover:bg-white/5">
+                        <td className="py-2 pr-3 font-mono text-[11px] whitespace-nowrap opacity-75">{al.created_at}</td>
+                        <td className="py-2 pr-3 font-mono font-semibold text-[#00552B] dark:text-[#C6A667] whitespace-nowrap">
+                          {al.sku}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <span className="font-medium">{al.product_name}</span>
+                          {al.variant_label ? <span className="opacity-65"> · {al.variant_label}</span> : null}
+                        </td>
+                        <td className="py-2 pr-3 whitespace-nowrap">
+                          {[al.contact_phone, al.contact_email].filter(Boolean).join(' · ') || t('Khách lẻ', 'Guest')}
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono tabular-nums">{Number(al.current_inventory ?? 0)}</td>
+                        <td className="py-2 text-right whitespace-nowrap">
+                          {al.status === 'notified' ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              {t('Đã báo khách', 'Notified')}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={notifyingAlertId === al.id}
+                              onClick={() => handleMarkAlertNotified(al.id)}
+                              className="px-2.5 py-1 rounded-lg bg-[#00552B] hover:bg-[#003D25] disabled:opacity-50 text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                              {t('Đánh dấu đã báo', 'Mark Notified')}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         </>
       )}

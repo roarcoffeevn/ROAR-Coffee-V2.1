@@ -1083,17 +1083,22 @@ export const SavedWishlistTab: React.FC = () => {
     if (savedProducts.length === 0) return;
     for (const p of savedProducts) {
       const v = p.variants?.[0];
+      const priceVnd = v?.priceVnd || p.price_vnd;
+      const priceUsd = v?.priceUsd || p.price_usd;
       addToCart({
         productId: p.id,
         slug: p.slug,
-        sku: p.sku,
+        sku: v?.sku || p.sku,
         nameVi: p.name_vi,
         nameEn: p.name_en,
         variantLabel: v?.label || '250g',
-        unitPriceVnd: v?.priceVnd || p.price_vnd,
-        unitPriceUsd: v?.priceUsd || p.price_usd,
+        unitPriceVnd: priceVnd,
+        unitPriceUsd: priceUsd,
+        baseUnitPriceVnd: priceVnd,
+        baseUnitPriceUsd: priceUsd,
+        category: p.category,
         quantity: 1,
-        imageKey: p.image_key,
+        imageKey: v?.imageKey || p.image_key,
       });
     }
     showToast(
@@ -1105,6 +1110,20 @@ export const SavedWishlistTab: React.FC = () => {
     setCartOpen(true);
   };
 
+  const handleCopyShareWishlist = () => {
+    if (savedProducts.length === 0 || typeof window === 'undefined') return;
+    const shareUrl = `${window.location.origin}${localePath('/shop')}?wishlist=${encodeURIComponent(
+      savedProducts.map((p) => p.slug).join(',')
+    )}`;
+    navigator.clipboard?.writeText(shareUrl).catch(() => {});
+    showToast(
+      t(
+        'Đã sao chép link Danh sách Yêu Thích! Gửi cho bạn bè hoặc đồng nghiệp để xem chung.',
+        'Copied shareable Wishlist link!'
+      )
+    );
+  };
+
   return (
     <div className="bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#202020]/10 dark:border-white/10 pb-3">
@@ -1114,19 +1133,29 @@ export const SavedWishlistTab: React.FC = () => {
             <span>{t('Sản Phẩm Yêu Thích · Wishlist', 'Saved Favorites · Wishlist')}</span>
           </p>
           <h2 className="text-base sm:text-lg font-bold text-[#202020] dark:text-[#F1EFEA] mt-0.5">
-            {savedProducts.length} {t('món cà phê bạn đã thả tim lưu lại', 'saved ROAR items')}
+            {savedProducts.length} {t('sản phẩm bạn đã thả tim lưu lại', 'saved ROAR items')}
           </h2>
         </div>
 
         {savedProducts.length > 0 && (
-          <button
-            type="button"
-            onClick={handleAddAllToCart}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold cursor-pointer"
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>{t(`Thêm tất cả (${savedProducts.length}) vào giỏ`, `Add All (${savedProducts.length}) to Cart`)}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyShareWishlist}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/8 text-xs font-semibold cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>{t('Chia sẻ danh sách', 'Share Wishlist')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleAddAllToCart}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold cursor-pointer"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>{t(`Thêm tất cả (${savedProducts.length}) vào giỏ`, `Add All (${savedProducts.length}) to Cart`)}</span>
+            </button>
+          </div>
         )}
       </div>
 
