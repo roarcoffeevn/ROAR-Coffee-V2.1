@@ -59,13 +59,16 @@ const CATEGORY_VI_MAP: Record<string, string> = {
   drip_bag: 'Cà phê phin giấy',
   green_bean: 'Cà phê Nhân xanh B2B',
   instant: 'Cà phê Hòa tan',
+  nuts_snacks_cacao: 'Hạt, Đồ ăn nhẹ & Cacao',
   pepper: 'Tiêu Tây Nguyên',
   gift_voucher: 'Gift Voucher & Quà tặng',
 };
 
 const REASON_VI_MAP: Record<string, string> = {
+  initial_seed: 'Khởi tạo kho ban đầu',
   restock: 'Nhập kho',
   order_deduct: 'Xuất bán đơn hàng',
+  order_cancel_restock: 'Hoàn kho hủy đơn',
   order: 'Xuất bán đơn hàng',
   audit_adjust: 'Kiểm kê điều chỉnh',
   damaged: 'Xuất hao hụt / Hàng mẫu',

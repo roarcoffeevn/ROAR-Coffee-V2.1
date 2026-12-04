@@ -67,6 +67,18 @@ import merchRoarThermos from '../assets/images/merch_roar_thermos_branded_179620
 import merchRoarCap from '../assets/images/merch_roar_cap_branded_1796203906642.jpg';
 import merchRoarUmbrella from '../assets/images/merch_roar_umbrella_branded_1796203908100.jpg';
 import merchRoarTote from '../assets/images/merch_roar_tote_branded_1796203908794.jpg';
+import nutsCashewSaltedRoar from '../assets/images/nuts_cashew_salted_roar_1796372372668.jpg';
+import nutsMacadamiaRoar from '../assets/images/nuts_macadamia_roar_1796372373657.jpg';
+import nutsAlmondWalnutRoar from '../assets/images/nuts_almond_walnut_roar_1796372374744.jpg';
+import nutsPistachioPumpkinMixRoar from '../assets/images/nuts_pistachio_pumpkin_mix_roar_1796372376447.jpg';
+import snacksMangoGranolaCacaoRoar from '../assets/images/snacks_mango_granola_cacao_roar_1796372378655.jpg';
+import nutsCafePairingFlightRoar from '../assets/images/nuts_cafe_pairing_flight_roar_1796372379984.jpg';
+import nutsAlmondsReal from '../assets/images/nuts_almonds_real_1796375315091.jpg';
+import nutsWalnutsReal from '../assets/images/nuts_walnuts_real_1796375315551.jpg';
+import snacksDriedMango from '../assets/images/snacks_dried_mango_1796375317061.jpg';
+import snacksGoldenRaisins from '../assets/images/snacks_golden_raisins_1796375319093.jpg';
+import snacksGranolaBars from '../assets/images/snacks_granola_bars_1796375319143.jpg';
+import cacaoPurePowder from '../assets/images/cacao_pure_powder_1796375320567.jpg';
 
 export const OFFICIAL_LOGOS = {
   horizontal: '/assets/aistudio/ROAR_COFFEE_Logo_Ngang_1_Mau_e2b7f050.png',
@@ -144,6 +156,18 @@ export const MEDIA_ASSETS: Record<string, string> = {
   merch_roar_cap: merchRoarCap,
   merch_roar_umbrella: merchRoarUmbrella,
   merch_roar_tote: merchRoarTote,
+  nuts_cashew_salted_roar: nutsCashewSaltedRoar,
+  nuts_macadamia_roar: nutsMacadamiaRoar,
+  nuts_almond_walnut_roar: nutsAlmondWalnutRoar,
+  nuts_pistachio_pumpkin_mix_roar: nutsPistachioPumpkinMixRoar,
+  snacks_mango_granola_cacao_roar: snacksMangoGranolaCacaoRoar,
+  nuts_cafe_pairing_flight_roar: nutsCafePairingFlightRoar,
+  nuts_almonds_real: nutsAlmondsReal,
+  nuts_walnuts_real: nutsWalnutsReal,
+  snacks_dried_mango: snacksDriedMango,
+  snacks_golden_raisins: snacksGoldenRaisins,
+  snacks_granola_bars: snacksGranolaBars,
+  cacao_pure_powder: cacaoPurePowder,
   '/assets/pepper/tieu-den-xay.svg': pepperGroundBlackJar,
   '/assets/pepper/tieu-den-so.svg': pepperHulledWhiteJar,
   '/assets/pepper/tieu-den-coi-xay.svg': pepperBlackGrinderJar,
@@ -237,6 +261,18 @@ export const BUILTIN_MEDIA_ITEMS: BuiltinMediaItem[] = [
   { key: 'pepper_hulled_white_jar', labelVi: 'Tiêu Đen Sọ Nguyên Hạt (Hũ 45g / 90g)', labelEn: 'Whole Hulled Pepper Jar (45g / 90g)', category: 'Tiêu Tây Nguyên', url: pepperHulledWhiteJar },
   { key: 'pepper_black_grinder_jar', labelVi: 'Tiêu Đen Hạt Cối Xay 70g', labelEn: 'Black Peppercorns Built-In Grinder (70g)', category: 'Tiêu Tây Nguyên', url: pepperBlackGrinderJar },
   { key: 'pepper_white_grinder_jar', labelVi: 'Tiêu Sọ Hạt Cối Xay 70g', labelEn: 'White Peppercorns Built-In Grinder (70g)', category: 'Tiêu Tây Nguyên', url: pepperWhiteGrinderJar },
+  { key: 'nuts_cashew_salted_roar', labelVi: 'Hạt Điều Rang Muối Vỏ Lụa & Nhân Trắng ROAR', labelEn: 'ROAR Salted Skin-on & Plain Cashews', category: 'Hạt, Đồ ăn nhẹ & Cacao', url: nutsCashewSaltedRoar },
+  { key: 'nuts_macadamia_roar', labelVi: 'Hạt Mắc Ca Nứt Vỏ & Nhân Tách Vỏ ROAR', labelEn: 'ROAR In-shell & Shelled Macadamias', category: 'Hạt, Đồ ăn nhẹ & Cacao', url: nutsMacadamiaRoar },
+  { key: 'nuts_almond_walnut_roar', labelVi: 'Hạnh Nhân & Óc Chó Vàng/Đỏ ROAR', labelEn: 'ROAR Almonds & Golden/Red Walnuts', category: 'Hạt, Đồ ăn nhẹ & Cacao', url: nutsAlmondWalnutRoar },
+  { key: 'nuts_pistachio_pumpkin_mix_roar', labelVi: 'Hạt Dẻ Cười, Nhân Bí Xanh & Mix 5 Hạt ROAR', labelEn: 'ROAR Pistachios, Pumpkin Seeds & 5-Nut Mix', category: 'Hạt, Đồ ăn nhẹ & Cacao', url: nutsPistachioPumpkinMixRoar },
+  { key: 'snacks_mango_granola_cacao_roar', labelVi: 'Bộ sưu tập Trái cây sấy, Granola & Cacao ROAR', labelEn: 'ROAR Dried Fruit, Granola & Pure Cacao Collection', category: 'Hạt, Đồ ăn nhẹ & Cacao', url: snacksMangoGranolaCacaoRoar },
+  { key: 'nuts_cafe_pairing_flight_roar', labelVi: 'Khay Thưởng Vị Hạt & Cà Phê Phin/Espresso ROAR', labelEn: 'ROAR Café Nut Flight & Phin/Espresso Pairing', category: 'Hạt, Đồ ăn nhẹ & Cacao', url: nutsCafePairingFlightRoar },
+  { key: 'nuts_almonds_real', labelVi: 'Hạnh Nhân Sấy Mộc & Rang Bơ Còn Vỏ (Ảnh thật)', labelEn: 'Dry-Roasted & Butter-Roasted Almonds (Real Photo)', category: 'Hạt, Đồ ăn nhẹ & Cacao', url: nutsAlmondsReal },
+  { key: 'nuts_walnuts_real', labelVi: 'Óc Chó Vàng & Óc Chó Đỏ Ruby Nguyên Vỏ / Tách Vỏ', labelEn: 'Golden & Ruby-Red Walnuts (Kernels & In-shell)', category: 'Hạt, Đồ ăn nhẹ & Cacao', url: nutsWalnutsReal },
+  { key: 'snacks_dried_mango', labelVi: 'Xoài Sấy Dẻo Vàng Tự Nhiên (Ảnh thật)', labelEn: 'Vietnamese Soft-Dried Golden Mango Slices', category: 'Hạt, Đồ ăn nhẹ & Cacao', url: snacksDriedMango },
+  { key: 'snacks_golden_raisins', labelVi: 'Nho Vàng Sấy Khô Không Hạt (Ảnh thật)', labelEn: 'Sun-Dried Golden Amber Seedless Raisins', category: 'Hạt, Đồ ăn nhẹ & Cacao', url: snacksGoldenRaisins },
+  { key: 'snacks_granola_bars', labelVi: 'Granola Giàu Hạt & Bánh Hạt Dinh Dưỡng (Ảnh thật)', labelEn: 'Nut-Rich Granola & Seeded Nut Snack Bites', category: 'Hạt, Đồ ăn nhẹ & Cacao', url: snacksGranolaBars },
+  { key: 'cacao_pure_powder', labelVi: 'Bột Cacao Nguyên Chất 100% Pha Chế (Ảnh thật)', labelEn: '100% Pure Vietnamese Dark Cacao Powder', category: 'Hạt, Đồ ăn nhẹ & Cacao', url: cacaoPurePowder },
 ];
 
 export function getPromoVoucherImage(promo?: { code?: string; discount_type?: string } | null): string {
@@ -266,6 +302,10 @@ export interface ProductGallerySlide {
   imageKey: string;
   captionVi: string;
   captionEn: string;
+  angleId?: string;
+  angleBadgeVi?: string;
+  angleBadgeEn?: string;
+  imageClass?: string;
 }
 
 export type RawGalleryItem = string | Partial<ProductGallerySlide>;
@@ -292,6 +332,10 @@ export function normalizeGallerySlides(
         imageKey: item.imageKey.trim(),
         captionVi: (item.captionVi || '').trim() || `${fallbackCaptionPrefixVi} #${result.length + 1}`,
         captionEn: (item.captionEn || '').trim() || (item.captionVi || '').trim() || `${fallbackCaptionPrefixEn} #${result.length + 1}`,
+        ...(item.angleId ? { angleId: String(item.angleId).trim() } : {}),
+        ...(item.angleBadgeVi ? { angleBadgeVi: String(item.angleBadgeVi).trim() } : {}),
+        ...(item.angleBadgeEn ? { angleBadgeEn: String(item.angleBadgeEn).trim() } : {}),
+        ...(item.imageClass ? { imageClass: String(item.imageClass).trim() } : {}),
       });
     }
   }
@@ -305,8 +349,14 @@ export function getMainProductSlide(product: {
   name_vi?: string;
   name_en?: string;
 }): ProductGallerySlide {
+  const heroMeta = {
+    angleId: 'hero',
+    angleBadgeVi: 'Góc chính',
+    angleBadgeEn: 'Front View',
+  };
   if (product.slug === 'signature-reserve') {
     return {
+      ...heroMeta,
       imageKey: product.image_key,
       captionVi: product.name_vi || 'Phiên bản Signature Reserve (Báo Đen)',
       captionEn: product.name_en || 'Signature Reserve Edition (Black Panther)',
@@ -314,6 +364,7 @@ export function getMainProductSlide(product: {
   }
   if (product.slug === 'roar-espresso') {
     return {
+      ...heroMeta,
       imageKey: product.image_key,
       captionVi: 'ROAR COFFEE ESPRESSO (Mã RC-RST-ESP · Cá tính Cáo)',
       captionEn: 'ROAR COFFEE ESPRESSO (RC-RST-ESP · Fox Edition)',
@@ -321,6 +372,7 @@ export function getMainProductSlide(product: {
   }
   if (product.slug === 'roar-espresso-gold') {
     return {
+      ...heroMeta,
       imageKey: product.image_key,
       captionVi: 'ROAR COFFEE ESPRESSO GOLD (Mã RC-RST-ESG · Cá tính Đại Bàng)',
       captionEn: 'ROAR COFFEE ESPRESSO GOLD (RC-RST-ESG · Eagle Edition)',
@@ -356,6 +408,7 @@ export function getMainProductSlide(product: {
     const matched = dripSlideLabels[product.image_key];
     if (matched) {
       return {
+        ...heroMeta,
         imageKey: product.image_key,
         captionVi: matched.vi,
         captionEn: matched.en,
@@ -363,6 +416,7 @@ export function getMainProductSlide(product: {
     }
   }
   return {
+    ...heroMeta,
     imageKey: product.image_key,
     captionVi: product.name_vi || 'Sản phẩm chính thức ROAR COFFEE®',
     captionEn: product.name_en || 'Official ROAR COFFEE® Packaging',
@@ -374,59 +428,234 @@ export function getDefaultAdditionalGallerySlides(product: {
   slug: string;
   mascot_slug?: string;
   image_key?: string;
+  name_vi?: string;
+  name_en?: string;
 }): ProductGallerySlide[] {
+  const heroKey = product.image_key || 'product_robusta_house';
+  const labelVi = product.name_vi || 'Sản phẩm ROAR COFFEE®';
+  const labelEn = product.name_en || 'ROAR COFFEE® Product';
   const mascotKey = product.mascot_slug
     ? `mascot_${product.mascot_slug.replace('black-panther', 'panther').replace(/-/g, '_')}`
     : '';
 
-  if (product.slug === 'signature-reserve') {
+  // Merch items (mugs, phins, thermos, cap, umbrella, tote) — strictly product-true craft angles
+  if (
+    heroKey.startsWith('merch_') ||
+    product.slug.startsWith('roar-merch-') ||
+    product.slug.includes('ly-su') ||
+    product.slug.includes('phin-nhom') ||
+    product.slug.includes('binh-giu-nhiet') ||
+    product.slug.includes('non-luoi-trai') ||
+    product.slug.includes('du-gap') ||
+    product.slug.includes('tui-tote')
+  ) {
     return [
-      { imageKey: 'hero_signature_reserve_banner', captionVi: 'Chiết xuất Espresso & lớp Crema vàng hổ phách', captionEn: 'Espresso extraction & tiger-striped crema' },
-      { imageKey: 'mascot_panther', captionVi: 'Biểu tượng Báo Đen — Bản lĩnh & Sang trọng', captionEn: 'Black Panther crest — Power & Prestige' },
-      { imageKey: 'product_roasting_drum_clean', captionVi: 'Quy trình rang kiểm soát nhiệt độ từng mẻ', captionEn: 'Small-batch precision drum roasting' },
-      { imageKey: 'origin_central_highlands', captionVi: 'Tuyển chọn từ vùng nguyên liệu Tây Nguyên', captionEn: 'Selected from Vietnam Central Highlands' },
-    ];
-  }
-
-  if (product.slug === 'roar-espresso') {
-    return [
-      { imageKey: 'hero_signature_reserve_banner', captionVi: 'Chiết xuất Espresso 18g → 36g ổn định crema', captionEn: 'Dialed 18g → 36g Espresso crema extraction' },
-      { imageKey: 'mascot_fox', captionVi: 'Linh vật Cáo — Thông minh, linh hoạt, sáng tạo', captionEn: 'Fox Personality — Agility & Creativity' },
-      { imageKey: 'product_roasting_drum_clean', captionVi: 'Mẻ rang vừa-đậm kiểm soát độ đồng nhất', captionEn: 'Uniform Medium-Dark Espresso roast batch' },
-      { imageKey: 'origin_central_highlands', captionVi: 'Nguồn hạt phối trộn từ Đắk Lắk & Lâm Đồng', captionEn: 'Sourced from Đắk Lắk & Lâm Đồng plateaus' },
-    ];
-  }
-
-  if (product.slug === 'roar-espresso-gold') {
-    return [
-      { imageKey: 'product_roasting_drum_clean', captionVi: 'Hạt rang S18 chọn lọc cho chuẩn quầy Barista & HORECA', captionEn: 'S18 selected beans for Barista & HORECA bars' },
-      { imageKey: 'mascot_eagle', captionVi: 'Linh vật Đại Bàng — Tầm nhìn, tham vọng, bứt phá', captionEn: 'Eagle Personality — Vision & Excellence' },
-      { imageKey: 'hero_highland_harvest_banner', captionVi: 'Tuyển chọn lô CBU & Honey từ vùng cao nguyên', captionEn: 'CBU Washed & Honey highland lot selection' },
-      { imageKey: 'product_brewing_ritual', captionVi: 'Phù hợp máy Espresso chuyên nghiệp & Moka Pot', captionEn: 'Calibrated for commercial Espresso & Moka Pot' },
-    ];
-  }
-
-  if (product.category === 'roasted_beans') {
-    return [
-      { imageKey: 'origin_central_highlands', captionVi: 'Nguồn hạt sàng S18 tuyển chọn vùng nguyên liệu Tây Nguyên', captionEn: 'Selected Screen 18 highland-grown Vietnamese lots' },
-      { imageKey: 'hero_highland_harvest_banner', captionVi: 'Thu hái chín chọn lọc & phơi giàn tiêu chuẩn cao', captionEn: 'Ripe harvest & raised-bed preparation' },
-      { imageKey: 'product_brewing_ritual', captionVi: 'Tối ưu pha máy Espresso, Phin và rang xay sỉ HORECA', captionEn: 'Ideal for commercial Espresso, Phin & HORECA' },
-    ];
-  }
-
-  if (product.category === 'green_bean') {
-    return [
-      { imageKey: 'hero_highland_harvest_banner', captionVi: 'Thu hái chín và phơi giàn chế biến Natural / Honey / CBU', captionEn: 'Ripe cherry picking & drying beds' },
-      { imageKey: 'origin_central_highlands', captionVi: 'Cao nguyên bazan Việt Nam — Vùng nguyên liệu', captionEn: 'Vietnamese basalt highlands origin' },
-      { imageKey: 'product_roasting_drum_clean', captionVi: 'Kiểm định mẫu thử rang (Sample Cupping)', captionEn: 'Sample roasting & cupping verification' },
+      {
+        imageKey: heroKey,
+        angleId: 'macro-craft',
+        angleBadgeVi: 'Cận cảnh',
+        angleBadgeEn: 'Macro',
+        imageClass: 'scale-[1.45] origin-[50%_46%]',
+        captionVi: `${labelVi} — Góc cận cảnh chất liệu hoàn thiện & logo ROAR COFFEE®`,
+        captionEn: `${labelEn} — Macro close-up of surface finish & ROAR COFFEE® emblem`,
+      },
+      {
+        imageKey: heroKey,
+        angleId: 'detail-45',
+        angleBadgeVi: 'Chi tiết 45°',
+        angleBadgeEn: '45° Detail',
+        imageClass: 'scale-[1.32] origin-[24%_72%]',
+        captionVi: `${labelVi} — Góc nghiêng kiểm tra kết cấu, đường nét & tỷ lệ cầm nắm thực tế`,
+        captionEn: `${labelEn} — Angled detail showcasing form, seam craft & real-world grip`,
+      },
+      {
+        imageKey: 'product_brewing_ritual',
+        angleId: 'lifestyle',
+        angleBadgeVi: 'Thực tế',
+        angleBadgeEn: 'Lifestyle',
+        captionVi: `${labelVi} — Đồng hành cùng trải nghiệm thưởng thức cà phê ROAR mỗi ngày`,
+        captionEn: `${labelEn} — Designed for everyday ROAR Coffee rituals & gifting`,
+      },
     ];
   }
 
   if (product.slug.startsWith('gift-voucher-')) {
     return [
-      { imageKey: '/assets/vouchers/promo-reserve.jpg', captionVi: 'Phiên bản Thẻ cứng ép kim vàng & phong bì quà tặng cao cấp', captionEn: 'Champagne-gold foil physical gift card & presentation sleeve' },
-      { imageKey: '/assets/vouchers/promo-member.jpg', captionVi: 'Áp dụng thanh toán trực tiếp hoặc quy đổi tại ROAR COFFEE®', captionEn: 'Redeemable directly at checkout or across ROAR COFFEE® collections' },
-      { imageKey: '/assets/roasted-ground/signature-reserve.jpg', captionVi: 'Áp dụng cho mọi dòng Signature Reserve, Rang xay & Hạt rang', captionEn: 'Valid for Signature Reserve, Roasted Ground & Whole Beans' },
+      {
+        imageKey: heroKey,
+        angleId: 'macro-foil',
+        angleBadgeVi: 'Cận cảnh',
+        angleBadgeEn: 'Macro Foil',
+        imageClass: 'scale-[1.42] origin-[50%_50%]',
+        captionVi: `${labelVi} — Cận cảnh chi tiết ép kim vàng Champagne & mã định danh thẻ`,
+        captionEn: `${labelEn} — Macro detail of champagne-gold foil & authentic card serial`,
+      },
+      {
+        imageKey: '/assets/vouchers/promo-reserve.jpg',
+        angleId: 'sleeve',
+        angleBadgeVi: 'Bao bì quà',
+        angleBadgeEn: 'Gift Sleeve',
+        captionVi: 'Phiên bản Thẻ cứng & phong bì quà tặng cao cấp ROAR COFFEE®',
+        captionEn: 'Luxury physical gift card & presentation envelope by ROAR COFFEE®',
+      },
+      {
+        imageKey: '/assets/vouchers/promo-member.jpg',
+        angleId: 'redeem',
+        angleBadgeVi: 'Quy đổi',
+        angleBadgeEn: 'Redemption',
+        captionVi: 'Áp dụng thanh toán trực tiếp hoặc quy đổi toàn bộ hệ sinh thái ROAR',
+        captionEn: 'Redeemable directly at checkout across the entire ROAR catalog',
+      },
+    ];
+  }
+
+  if (product.slug === 'signature-reserve') {
+    return [
+      {
+        imageKey: heroKey,
+        angleId: 'macro-pack',
+        angleBadgeVi: 'Cận cảnh',
+        angleBadgeEn: 'Macro',
+        imageClass: 'scale-[1.42] origin-[50%_62%]',
+        captionVi: 'Cận cảnh bao bì Signature Reserve (Báo Đen) ép nhũ sang trọng',
+        captionEn: 'Macro detail of Signature Reserve (Black Panther) metallic packaging',
+      },
+      {
+        imageKey: 'hero_signature_reserve_banner',
+        angleId: 'crema',
+        angleBadgeVi: 'Chiết xuất',
+        angleBadgeEn: 'Extraction',
+        captionVi: 'Chiết xuất Espresso & lớp Crema vàng hổ phách dày mịn',
+        captionEn: 'Espresso extraction & velvety tiger-striped crema',
+      },
+      {
+        imageKey: 'product_roasting_drum_clean',
+        angleId: 'roast',
+        angleBadgeVi: 'Rang mẻ nhỏ',
+        angleBadgeEn: 'Roastery',
+        captionVi: 'Hạt rang kiểm soát nhiệt độ từng mẻ tại xưởng rang ROAR',
+        captionEn: 'Small-batch precision drum roasting at ROAR Roastery',
+      },
+    ];
+  }
+
+  if (product.slug === 'roar-espresso') {
+    return [
+      {
+        imageKey: heroKey,
+        angleId: 'macro-pack',
+        angleBadgeVi: 'Cận cảnh',
+        angleBadgeEn: 'Macro',
+        imageClass: 'scale-[1.42] origin-[50%_60%]',
+        captionVi: 'Cận cảnh bao bì ROAR Espresso — Bản sắc Cá tính Cáo',
+        captionEn: 'Macro detail of ROAR Espresso packaging — Fox Edition',
+      },
+      {
+        imageKey: 'journal_espresso_crema',
+        angleId: 'crema',
+        angleBadgeVi: 'Chiết xuất',
+        angleBadgeEn: 'Crema Shot',
+        captionVi: 'Chiết xuất Espresso 18g → 36g ổn định lớp crema dày mịn',
+        captionEn: 'Dialed 18g → 36g Espresso extraction with dense crema',
+      },
+      {
+        imageKey: 'product_roasting_drum_clean',
+        angleId: 'roast',
+        angleBadgeVi: 'Mẻ rang',
+        angleBadgeEn: 'Roast Batch',
+        captionVi: 'Mẻ rang vừa-đậm kiểm soát độ đồng nhất từng hạt',
+        captionEn: 'Uniform Medium-Dark Espresso roast batch',
+      },
+    ];
+  }
+
+  if (product.slug === 'roar-espresso-gold') {
+    return [
+      {
+        imageKey: heroKey,
+        angleId: 'macro-pack',
+        angleBadgeVi: 'Cận cảnh',
+        angleBadgeEn: 'Macro',
+        imageClass: 'scale-[1.42] origin-[50%_60%]',
+        captionVi: 'Cận cảnh bao bì ROAR Espresso Gold — Cá tính Đại Bàng',
+        captionEn: 'Macro detail of ROAR Espresso Gold — Eagle Edition',
+      },
+      {
+        imageKey: 'journal_espresso_crema',
+        angleId: 'crema',
+        angleBadgeVi: 'Pha máy',
+        angleBadgeEn: 'Barista Shot',
+        captionVi: 'Chuẩn quầy Barista & HORECA — chiết xuất mượt mà, hậu ngọt sâu',
+        captionEn: 'Calibrated for commercial Barista Espresso & smooth sweet finish',
+      },
+      {
+        imageKey: 'product_roasting_drum_clean',
+        angleId: 'roast',
+        angleBadgeVi: 'Hạt S18',
+        angleBadgeEn: 'S18 Roast',
+        captionVi: 'Hạt sàng S18 tuyển chọn rang tươi từng mẻ theo đơn',
+        captionEn: 'Selected Screen 18 beans freshly roasted in small batches',
+      },
+    ];
+  }
+
+  if (product.category === 'roasted_beans') {
+    return [
+      {
+        imageKey: heroKey,
+        angleId: 'macro-beans',
+        angleBadgeVi: 'Cận cảnh hạt',
+        angleBadgeEn: 'Bean Macro',
+        imageClass: 'scale-[1.48] origin-[50%_68%]',
+        captionVi: `${labelVi} — Góc cận cảnh cấu trúc hạt rang S18 đồng đều & sắc nâu cánh gián`,
+        captionEn: `${labelEn} — Macro close-up of uniform S18 roasted bean texture & color`,
+      },
+      {
+        imageKey: 'product_roasting_drum_clean',
+        angleId: 'roast-drum',
+        angleBadgeVi: 'Trống rang',
+        angleBadgeEn: 'Roast Drum',
+        captionVi: 'Hạt rang tươi mới làm nguội trực tiếp từ trống rang thép không gỉ',
+        captionEn: 'Freshly roasted whole beans cooling straight from the roaster drum',
+      },
+      {
+        imageKey: 'journal_espresso_crema',
+        angleId: 'extraction',
+        angleBadgeVi: 'Chiết xuất',
+        angleBadgeEn: 'Extraction',
+        captionVi: 'Tối ưu pha máy Espresso, Phin và vận hành quầy Barista HORECA',
+        captionEn: 'Dialed for Espresso machines, Vietnamese Phin & HORECA coffee bars',
+      },
+    ];
+  }
+
+  if (product.category === 'green_bean') {
+    return [
+      {
+        imageKey: heroKey,
+        angleId: 'macro-green',
+        angleBadgeVi: 'Cận cảnh nhân',
+        angleBadgeEn: 'Bean Macro',
+        imageClass: 'scale-[1.48] origin-[50%_62%]',
+        captionVi: `${labelVi} — Góc cận cảnh hình thái hạt nhân xanh, độ đồng đều & màu sắc sơ chế`,
+        captionEn: `${labelEn} — Macro close-up of green bean morphology & processing uniformity`,
+      },
+      {
+        imageKey: 'journal_defect_sorting',
+        angleId: 'qc-sieve',
+        angleBadgeVi: 'Kiểm định QC',
+        angleBadgeEn: 'QC & Sieve',
+        captionVi: 'Kiểm tra cỡ sàng tiêu chuẩn, tỷ lệ lỗi & độ ẩm lô hàng tại phòng QC',
+        captionEn: 'Screen-size grading, defect sorting & moisture verification in QC lab',
+      },
+      {
+        imageKey: 'journal_farmer_harvest',
+        angleId: 'origin',
+        angleBadgeVi: 'Thu hoạch',
+        angleBadgeEn: 'Harvest',
+        captionVi: 'Thu hái chín chọn lọc & phơi giàn chế biến tại cao nguyên Tây Nguyên',
+        captionEn: 'Selective ripe cherry harvest & raised-bed drying in Vietnam Highlands',
+      },
     ];
   }
 
@@ -435,11 +664,17 @@ export function getDefaultAdditionalGallerySlides(product: {
       'phin-giay-dam-vi': [
         {
           imageKey: 'drip_dam_vi_box10',
+          angleId: 'pack-box10',
+          angleBadgeVi: 'Hộp 10 phin',
+          angleBadgeEn: 'Box 10',
           captionVi: 'Hộp 10 phin × 10 g (100 g) — ROAR-PG-DV-10',
           captionEn: 'Box of 10 × 10 g (100 g) — ROAR-PG-DV-10',
         },
         {
           imageKey: 'drip_dam_vi_pouch30',
+          angleId: 'pack-pouch30',
+          angleBadgeVi: 'Túi 30 phin',
+          angleBadgeEn: 'Pouch 30',
           captionVi: 'Túi zip 30 phin × 10 g (300 g) — ROAR-PG-DV-30',
           captionEn: 'Zip pouch of 30 × 10 g (300 g) — ROAR-PG-DV-30',
         },
@@ -447,11 +682,17 @@ export function getDefaultAdditionalGallerySlides(product: {
       'phin-giay-gu-viet': [
         {
           imageKey: 'drip_gu_viet_box10',
+          angleId: 'pack-box10',
+          angleBadgeVi: 'Hộp 10 phin',
+          angleBadgeEn: 'Box 10',
           captionVi: 'Hộp 10 phin × 10 g (100 g) — ROAR-PG-GV-10',
           captionEn: 'Box of 10 × 10 g (100 g) — ROAR-PG-GV-10',
         },
         {
           imageKey: 'drip_gu_viet_pouch30',
+          angleId: 'pack-pouch30',
+          angleBadgeVi: 'Túi 30 phin',
+          angleBadgeEn: 'Pouch 30',
           captionVi: 'Túi zip 30 phin × 10 g (300 g) — ROAR-PG-GV-30',
           captionEn: 'Zip pouch of 30 × 10 g (300 g) — ROAR-PG-GV-30',
         },
@@ -459,73 +700,182 @@ export function getDefaultAdditionalGallerySlides(product: {
       'phin-giay-vi-thanh': [
         {
           imageKey: 'drip_vi_thanh_box10',
+          angleId: 'pack-box10',
+          angleBadgeVi: 'Hộp 10 phin',
+          angleBadgeEn: 'Box 10',
           captionVi: 'Hộp 10 phin × 10 g (100 g) — ROAR-PG-VT-10',
           captionEn: 'Box of 10 × 10 g (100 g) — ROAR-PG-VT-10',
         },
         {
           imageKey: 'drip_vi_thanh_pouch30',
+          angleId: 'pack-pouch30',
+          angleBadgeVi: 'Túi 30 phin',
+          angleBadgeEn: 'Pouch 30',
           captionVi: 'Túi zip 30 phin × 10 g (300 g) — ROAR-PG-VT-30',
           captionEn: 'Zip pouch of 30 × 10 g (300 g) — ROAR-PG-VT-30',
         },
       ],
     };
     const packPair = pairBySlug[product.slug] || [];
-    const altPackSlides = packPair.filter((s) => s.imageKey !== product.image_key);
+    const altPackSlides = packPair.filter((s) => s.imageKey !== heroKey);
     return [
       ...altPackSlides,
       {
-        imageKey: 'product_brewing_ritual',
-        captionVi: 'Phin giấy có quai gài miệng ly — pha nhanh gọn tại nhà & văn phòng',
-        captionEn: 'Hook-on paper drip bag filter — fresh brew anywhere',
+        imageKey: heroKey,
+        angleId: 'macro-drip',
+        angleBadgeVi: 'Cận cảnh',
+        angleBadgeEn: 'Macro',
+        imageClass: 'scale-[1.42] origin-[50%_58%]',
+        captionVi: `${labelVi} — Góc cận cảnh bao bì phin giấy & định lượng 10 g chuẩn gu`,
+        captionEn: `${labelEn} — Macro detail of 10 g single-serve drip filter packaging`,
       },
       {
-        imageKey: 'product_roasting_drum_clean',
-        captionVi: 'Rang xay chuẩn độ mịn cho chiết xuất phin giấy 10 g/phin',
-        captionEn: 'Precision roasted & ground for 10 g single-serve drip bags',
-      },
-      {
-        imageKey: 'origin_central_highlands',
-        captionVi: 'Nguồn hạt Robusta & Arabica chọn lọc từ cao nguyên Việt Nam',
-        captionEn: 'Curated Robusta & Arabica from Vietnam’s Central Highlands',
+        imageKey: 'journal_water_chemistry',
+        angleId: 'pour-over',
+        angleBadgeVi: 'Cách pha',
+        angleBadgeEn: 'Brewing',
+        captionVi: 'Rót nước nóng 92°C qua túi lọc phin giấy — Thơm đậm chuẩn vị trong 2 phút',
+        captionEn: 'Pour 92°C hot water through the hook-on drip filter — Fresh brew in 2 minutes',
       },
     ];
   }
 
   if (product.category === 'instant') {
     return [
-      { imageKey: 'instant_3in1_box_chill', captionVi: 'ROAR 3in1 Hộp 10 gói — Thưởng thức cà phê sữa đá chill mọi lúc', captionEn: 'ROAR 3in1 10-Stick Box — Effortless iced milk coffee anytime' },
-      { imageKey: 'instant_salted_coffee_chill', captionVi: 'ROAR Cà Phê Muối — Lớp kem mặn mịn màng hòa quyện cà phê đậm', captionEn: 'ROAR Salted Coffee — Silky sea-salt cream over rich roast' },
-      { imageKey: 'instant_silver_chill', captionVi: 'Bộ sưu tập Hòa tan Silver — Sắc xanh rừng & nhũ bạc tinh tế', captionEn: 'Instant Silver Collection — Forest green with brushed silver foil' },
-      { imageKey: 'instant_gold_chill', captionVi: 'Bộ sưu tập Hòa tan Gold — Phiên bản cao cấp ánh vàng Champagne', captionEn: 'Instant Gold Collection — Luxury Champagne Gold edition' },
+      {
+        imageKey: heroKey,
+        angleId: 'macro-instant',
+        angleBadgeVi: 'Cận cảnh',
+        angleBadgeEn: 'Macro',
+        imageClass: 'scale-[1.42] origin-[50%_56%]',
+        captionVi: `${labelVi} — Góc cận cảnh bao bì thực tế & quy cách đóng gói ROAR`,
+        captionEn: `${labelEn} — Macro close-up of authentic ROAR packaging & stick details`,
+      },
+      {
+        imageKey: heroKey,
+        angleId: 'detail-instant',
+        angleBadgeVi: 'Góc nghiêng',
+        angleBadgeEn: 'Detail View',
+        imageClass: 'scale-[1.28] origin-[24%_76%]',
+        captionVi: `${labelVi} — Góc chụp chi tiết ly pha chế & kết cấu cà phê hòa tan`,
+        captionEn: `${labelEn} — Secondary studio framing highlighting served cup & finish`,
+      },
+      {
+        imageKey: 'journal_sua_da_culture',
+        angleId: 'serving',
+        angleBadgeVi: 'Thưởng thức',
+        angleBadgeEn: 'Serving',
+        captionVi: 'Pha nóng thơm dịu hoặc thêm đá mát lạnh — Chuẩn gu cà phê Việt mọi lúc',
+        captionEn: 'Enjoy steaming hot or over ice — Effortless Vietnamese coffee anytime',
+      },
     ];
   }
 
   if (product.category === 'pepper') {
     return [
-      { imageKey: 'pepper_ground_black_jar', captionVi: 'Tiêu Đen Xay Nguyên Chất (Hũ thủy tinh 45g & 90g)', captionEn: 'Pure Ground Black Pepper (45g & 90g Glass Jars)' },
-      { imageKey: 'pepper_hulled_white_jar', captionVi: 'Tiêu Đen Sọ Tuyển Chọn (Hũ thủy tinh 45g & 90g)', captionEn: 'Selected Whole Hulled Pepper (45g & 90g Glass Jars)' },
-      { imageKey: 'pepper_black_grinder_jar', captionVi: 'Hũ Cối Xay Tiêu Đen & Tiêu Sọ 70g Giữ Trọn Tinh Dầu', captionEn: '70g Built-In Grinder Preserving Essential Spice Aroma' },
-      { imageKey: 'origin_central_highlands', captionVi: 'Đặc sản nông sản đất đỏ bazan Tây Nguyên', captionEn: 'Central Highlands Basalt Terroir Specialty' },
+      {
+        imageKey: heroKey,
+        angleId: 'macro-pepper',
+        angleBadgeVi: 'Cận cảnh hạt',
+        angleBadgeEn: 'Spice Macro',
+        imageClass: 'scale-[1.48] origin-[50%_68%]',
+        captionVi: `${labelVi} — Góc cận cảnh hạt tiêu / bột tiêu nguyên chất trong hũ thủy tinh`,
+        captionEn: `${labelEn} — Macro close-up of authentic highland pepper texture inside glass jar`,
+      },
+      {
+        imageKey: heroKey,
+        angleId: 'jar-cap',
+        angleBadgeVi: 'Chi tiết hũ',
+        angleBadgeEn: 'Jar Detail',
+        imageClass: 'scale-[1.32] origin-[50%_24%]',
+        captionVi: `${labelVi} — Chi tiết nắp bảo quản kín khí / cối xay giữ trọn tinh dầu cay thơm`,
+        captionEn: `${labelEn} — Close detail of airtight lid / grinder mechanism locking in spice aroma`,
+      },
+      {
+        imageKey: 'origin_central_highlands',
+        angleId: 'origin',
+        angleBadgeVi: 'Vùng trồng',
+        angleBadgeEn: 'Origin',
+        captionVi: 'Đặc sản nông sản đất đỏ bazan Tây Nguyên — Không tạp chất, không phẩm màu',
+        captionEn: 'Central Highlands basalt-soil specialty — 100% pure, zero additives',
+      },
     ];
   }
 
+  if (product.category === 'nuts_snacks_cacao') {
+    return [
+      {
+        imageKey: heroKey,
+        angleId: 'macro-food',
+        angleBadgeVi: 'Cận cảnh',
+        angleBadgeEn: 'Macro',
+        imageClass: 'scale-[1.46] origin-[46%_72%]',
+        captionVi: `${labelVi} — Góc cận cảnh kết cấu thực tế từng hạt / lát sản phẩm`,
+        captionEn: `${labelEn} — Macro close-up of authentic roasted texture & natural finish`,
+      },
+      {
+        imageKey: heroKey,
+        angleId: 'detail-pack',
+        angleBadgeVi: 'Chi tiết gói',
+        angleBadgeEn: 'Pack Detail',
+        imageClass: 'scale-[1.30] origin-[72%_32%]',
+        captionVi: `${labelVi} — Góc chi tiết túi zip kraft kín khí giữ trọn độ giòn tươi`,
+        captionEn: `${labelEn} — Detail view of airtight kraft zip pouch preserving crisp freshness`,
+      },
+      {
+        imageKey: heroKey === 'cacao_pure_powder' ? 'journal_latte_art_milk' : 'nuts_cafe_pairing_flight_roar',
+        angleId: 'pairing',
+        angleBadgeVi: 'Thưởng vị',
+        angleBadgeEn: 'Café Pairing',
+        captionVi:
+          heroKey === 'cacao_pure_powder'
+            ? 'Pha chế Cacao nóng, Cacao sữa đá hoặc Mocha chuẩn quán cùng Espresso ROAR'
+            : 'Khay thưởng vị ROAR — Kết hợp chuẩn gu cùng Cà phê Phin & Espresso',
+        captionEn:
+          heroKey === 'cacao_pure_powder'
+            ? 'Craft steaming hot cacao, iced cacao milk or barista Mocha with ROAR Espresso'
+            : 'ROAR Café Tasting Flight — Crafted to pair with Vietnamese Phin & Espresso',
+      },
+    ];
+  }
+
+  // Default for Roasted Ground Coffee & all remaining SKUs: exact product macro + roast + brew + mascot/origin
   const slides: ProductGallerySlide[] = [
-    { imageKey: 'product_roasting_drum_clean', captionVi: 'Hạt rang tươi mới ra lò từ trống rang thép không gỉ', captionEn: 'Freshly roasted batch from cooling drum' },
-    { imageKey: 'product_brewing_ritual', captionVi: 'Chiết xuất Phin & Thưởng thức chuẩn gu Việt', captionEn: 'Authentic Phin & cupping extraction' },
-    { imageKey: 'hero_signature_reserve_banner', captionVi: 'Chiết xuất Espresso đậm crema & hậu vị sâu', captionEn: 'Rich espresso crema & lasting finish' },
+    {
+      imageKey: heroKey,
+      angleId: 'macro-pack',
+      angleBadgeVi: 'Cận cảnh',
+      angleBadgeEn: 'Macro',
+      imageClass: 'scale-[1.42] origin-[50%_58%]',
+      captionVi: `${labelVi} — Góc cận cảnh bao bì van 1 chiều & nhận diện ROAR COFFEE®`,
+      captionEn: `${labelEn} — Macro close-up of degassing-valve pack & ROAR COFFEE® finish`,
+    },
+    {
+      imageKey: 'product_roasting_drum_clean',
+      angleId: 'roast-drum',
+      angleBadgeVi: 'Mẻ rang',
+      angleBadgeEn: 'Roast Batch',
+      captionVi: 'Hạt rang tươi mới ra lò từ trống rang thép không gỉ',
+      captionEn: 'Freshly roasted batch straight from the cooling drum',
+    },
+    {
+      imageKey: 'product_brewing_ritual',
+      angleId: 'brewing',
+      angleBadgeVi: 'Pha chế',
+      angleBadgeEn: 'Brewing',
+      captionVi: 'Chiết xuất Phin & Thưởng thức chuẩn gu Việt',
+      captionEn: 'Authentic Vietnamese Phin & café extraction ritual',
+    },
   ];
 
   if (mascotKey && MEDIA_ASSETS[mascotKey]) {
     slides.push({
       imageKey: mascotKey,
+      angleId: 'mascot',
+      angleBadgeVi: 'Linh vật',
+      angleBadgeEn: 'Crest',
       captionVi: 'Linh vật Cá tính Thương hiệu đại diện',
       captionEn: 'Brand Personality Crest & Story',
-    });
-  } else {
-    slides.push({
-      imageKey: 'origin_central_highlands',
-      captionVi: 'Vùng nguyên liệu cà phê Việt Nam',
-      captionEn: 'Vietnamese Coffee Origins',
     });
   }
 
@@ -543,8 +893,66 @@ export function getProductGallery(product: {
 }): ProductGallerySlide[] {
   const mainSlide = getMainProductSlide(product);
   const customSlides = normalizeGallerySlides(product.gallery_images);
-  if (customSlides.length > 0) {
-    return [mainSlide, ...customSlides];
+  const defaultSlides = getDefaultAdditionalGallerySlides(product);
+  const combined =
+    customSlides.length > 0
+      ? [mainSlide, ...customSlides, ...defaultSlides]
+      : [mainSlide, ...defaultSlides];
+
+  // Deduplicate by (imageKey + angleId) so distinct macro/detail camera angles of the exact same real photo are kept
+  const seen = new Set<string>();
+  const deduped: ProductGallerySlide[] = [];
+  const targetMin = 4; // Always guarantee 1 main hero + 3 additional shooting angles
+  const targetMax = customSlides.length > 0 ? Math.max(targetMin, customSlides.length + 1) : 4;
+
+  for (const slide of combined) {
+    const key = String(slide.imageKey || '').trim();
+    const sig = `${key}::${slide.angleId || (deduped.length === 0 ? 'hero' : '')}`;
+    if (!key || seen.has(sig)) continue;
+    // Prevent adding an un-cropped duplicate of the hero slide
+    if (deduped.length > 0 && key === mainSlide.imageKey && !slide.angleId && !slide.imageClass) continue;
+    seen.add(sig);
+    deduped.push(slide);
+    if (deduped.length >= targetMax) break;
   }
-  return [mainSlide, ...getDefaultAdditionalGallerySlides(product)];
+
+  // Final safety net: if any product still has fewer than 4 slides, synthesize clean macro & detail angles of its own hero photo
+  const safetyAngles: ProductGallerySlide[] = [
+    {
+      imageKey: mainSlide.imageKey,
+      angleId: 'auto-macro',
+      angleBadgeVi: 'Cận cảnh',
+      angleBadgeEn: 'Macro',
+      imageClass: 'scale-[1.45] origin-[50%_68%]',
+      captionVi: `${product.name_vi || 'Sản phẩm ROAR'} — Góc cận cảnh kết cấu thực tế`,
+      captionEn: `${product.name_en || 'ROAR Product'} — Macro close-up of real texture`,
+    },
+    {
+      imageKey: mainSlide.imageKey,
+      angleId: 'auto-detail',
+      angleBadgeVi: 'Chi tiết 45°',
+      angleBadgeEn: 'Detail',
+      imageClass: 'scale-[1.30] origin-[26%_34%]',
+      captionVi: `${product.name_vi || 'Sản phẩm ROAR'} — Góc chi tiết bao bì & hoàn thiện`,
+      captionEn: `${product.name_en || 'ROAR Product'} — Detail angle of packaging & finish`,
+    },
+    {
+      imageKey: 'product_brewing_ritual',
+      angleId: 'auto-lifestyle',
+      angleBadgeVi: 'Thực tế',
+      angleBadgeEn: 'Lifestyle',
+      captionVi: 'Trải nghiệm thưởng thức chính thức từ ROAR COFFEE®',
+      captionEn: 'Authentic serving experience by ROAR COFFEE®',
+    },
+  ];
+  for (const fallback of safetyAngles) {
+    if (deduped.length >= targetMin) break;
+    const sig = `${fallback.imageKey}::${fallback.angleId}`;
+    if (!seen.has(sig)) {
+      seen.add(sig);
+      deduped.push(fallback);
+    }
+  }
+
+  return deduped;
 }

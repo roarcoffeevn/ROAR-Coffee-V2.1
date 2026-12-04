@@ -82,6 +82,7 @@ const CafeMenuQrPage = lazyNamedWithRetry(() => import('./pages/SpecialtySuitePa
 const PartnerMediaKitPage = lazyNamedWithRetry(() => import('./pages/SpecialtySuitePages'), 'PartnerMediaKitPage');
 const EsgImpactPage = lazyNamedWithRetry(() => import('./pages/SpecialtySuitePages'), 'EsgImpactPage');
 const ToolsHubPage = lazyNamedWithRetry(() => import('./pages/ToolsHubPage'), 'ToolsHubPage');
+const OpsCenterPage = lazyNamedWithRetry(() => import('./pages/OpsCenterPage'), 'OpsCenterPage');
 
 function RouteLoadingFallback() {
   return (
@@ -290,6 +291,8 @@ function renderPublicRoutes() {
     <Route path="coffee/drip-bag" element={<ShopPage defaultCategory="drip_bag" />} />
     <Route path="coffee/green-coffee" element={<ShopPage defaultCategory="green_bean" />} />
     <Route path="coffee/instant" element={<ShopPage defaultCategory="instant" />} />
+    <Route path="coffee/hat-do-an-nhe-cacao" element={<ShopPage defaultCategory="nuts_snacks_cacao" />} />
+    <Route path="coffee/nuts-snacks-cacao" element={<ShopPage defaultCategory="nuts_snacks_cacao" />} />
     <Route path="coffee/pepper" element={<ShopPage defaultCategory="pepper" />} />
     <Route path="coffee/gift-vouchers" element={<ShopPage defaultCategory="gift_voucher" />} />
     <Route path="coffee/green-beans" element={<GreenCoffeePage />} />
@@ -299,10 +302,12 @@ function renderPublicRoutes() {
     <Route path="category/ca-phe-phin-giay" element={<ShopPage defaultCategory="drip_bag" />} />
     <Route path="category/drip-bag" element={<ShopPage defaultCategory="drip_bag" />} />
     <Route path="category/instant" element={<ShopPage defaultCategory="instant" />} />
+    <Route path="category/hat-do-an-nhe-cacao" element={<ShopPage defaultCategory="nuts_snacks_cacao" />} />
     <Route path="category/pepper" element={<ShopPage defaultCategory="pepper" />} />
     <Route path="pepper" element={<ShopPage defaultCategory="pepper" />} />
     <Route path="category/gift-vouchers" element={<ShopPage defaultCategory="gift_voucher" />} />
     <Route path="category/green-coffee" element={<ShopPage defaultCategory="green_bean" />} />
+    <Route path="ops" element={<OpsCenterPage />} />
     <Route path="b2b" element={<PartnersPage />} />
     <Route path="dat-nhanh" element={<QuickOrderPage />} />
     <Route path="quick-order" element={<QuickOrderPage />} />

@@ -118,14 +118,16 @@ import {
 
 const AdminMiniPosPanel = lazyNamedWithRetry(() => import('../components/admin/AdminMiniPosPanel'), 'AdminMiniPosPanel');
 const AdminOpsAutomationPanel = lazyNamedWithRetry(() => import('../components/admin/AdminOpsAutomationPanel'), 'AdminOpsAutomationPanel');
+const RealtimeOpsDashboard = lazyNamedWithRetry(() => import('../components/admin/RealtimeOpsDashboard'), 'RealtimeOpsDashboard');
 
-type CmsSection = AdminPermission | 'mini_pos' | 'ops_automation' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact';
+type CmsSection = AdminPermission | 'ops_center' | 'mini_pos' | 'ops_automation' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact';
 
 const CATEGORY_LABELS_VI: Record<string, string> = {
   roasted: 'Cà phê Rang xay',
   roasted_beans: 'Cà phê Hạt rang',
   drip_bag: 'Cà phê phin giấy',
   instant: 'Cà phê Hòa tan',
+  nuts_snacks_cacao: 'Hạt, Đồ ăn nhẹ & Cacao',
   pepper: 'Tiêu Tây Nguyên',
   green_bean: 'Nhân xanh B2B',
   gift_voucher: 'Gift Voucher & Quà tặng',
@@ -200,7 +202,7 @@ export const AdminCmsPage: React.FC = () => {
   const [teamAuditLogs, setTeamAuditLogs] = useState<any[]>([]);
 
   // Products filters & modals
-  const [prodCatFilter, setProdCatFilter] = useState<'all' | 'roasted' | 'roasted_beans' | 'drip_bag' | 'instant' | 'pepper' | 'green_bean' | 'gift_voucher'>('all');
+  const [prodCatFilter, setProdCatFilter] = useState<'all' | 'roasted' | 'roasted_beans' | 'drip_bag' | 'instant' | 'nuts_snacks_cacao' | 'pepper' | 'green_bean' | 'gift_voucher'>('all');
   const [prodSearch, setProdSearch] = useState('');
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
@@ -446,7 +448,7 @@ export const AdminCmsPage: React.FC = () => {
                         ? hasAdminPermission(user, 'orders')
                         : requestedSectionParam === 'ops_automation'
                           ? hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'settings')
-                        : requestedSectionParam === 'roastery_pnl' || requestedSectionParam === 'audit_log'
+                        : requestedSectionParam === 'roastery_pnl' || requestedSectionParam === 'audit_log' || requestedSectionParam === 'ops_center'
                           ? hasAdminPermission(user, 'overview')
                         : requestedSectionParam === 'short_links'
                           ? hasAdminPermission(user, 'promotions') || hasAdminPermission(user, 'settings')
@@ -1020,6 +1022,7 @@ export const AdminCmsPage: React.FC = () => {
     {
       groupLabel: t('Cửa hàng (WooCommerce)', 'Store (WooCommerce)'),
       items: [
+        { id: 'ops_center', label: t('Vận hành Kho & Doanh thu (/ops)', 'Real-Time Ops & Revenue'), icon: <TrendingUp className="w-4 h-4" /> },
         { id: 'products', label: t('Sản phẩm', 'Products'), icon: <Package className="w-4 h-4" />, count: products.length },
         { id: 'inventory', label: t('Quản lý Tồn kho', 'Inventory Control'), icon: <Boxes className="w-4 h-4" /> },
         { id: 'orders', label: t('Đơn hàng', 'Orders'), icon: <ShoppingCart className="w-4 h-4" />, count: orders.length },
@@ -1169,7 +1172,7 @@ export const AdminCmsPage: React.FC = () => {
                       ? hasAdminPermission(user, 'orders')
                       : item.id === 'ops_automation'
                         ? hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'settings')
-                      : item.id === 'roastery_pnl' || item.id === 'audit_log'
+                      : item.id === 'roastery_pnl' || item.id === 'audit_log' || item.id === 'ops_center'
                         ? hasAdminPermission(user, 'overview')
                         : item.id === 'growth'
                           ? hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'products') || hasAdminPermission(user, 'customers')
@@ -1521,6 +1524,7 @@ export const AdminCmsPage: React.FC = () => {
                     { id: 'roasted_beans', label: `${t('Hạt rang', 'Roasted Beans')} (${products.filter((p) => p.category === 'roasted_beans').length})` },
                     { id: 'drip_bag', label: `${t('Phin giấy', 'Drip Bag')} (${products.filter((p) => p.category === 'drip_bag').length})` },
                     { id: 'instant', label: `${t('Hòa tan', 'Instant')} (${products.filter((p) => p.category === 'instant').length})` },
+                    { id: 'nuts_snacks_cacao', label: `${t('Hạt, Đồ ăn nhẹ & Cacao', 'Nuts & Cacao')} (${products.filter((p) => p.category === 'nuts_snacks_cacao').length})` },
                     { id: 'pepper', label: `${t('Tiêu Tây Nguyên', 'Pepper')} (${products.filter((p) => p.category === 'pepper').length})` },
                     { id: 'green_bean', label: `${t('Nhân xanh', 'Green')} (${products.filter((p) => p.category === 'green_bean').length})` },
                     { id: 'gift_voucher', label: `${t('Gift Voucher & Quà tặng', 'Gift Voucher & Merch')} (${products.filter((p) => p.category === 'gift_voucher').length})` },
@@ -2728,6 +2732,13 @@ export const AdminCmsPage: React.FC = () => {
           {/* 7C. BROADCAST & SELECTIVE MEMBER NOTIFICATIONS + PUSH ALERTS */}
           {resolvedSection === 'notifications' && hasAdminPermission(user, 'customers') && (
             <AdminNotificationsCenter customers={customers} />
+          )}
+
+          {/* 7D-0. REAL-TIME INVENTORY & REVENUE OPS CENTER (/ops) */}
+          {resolvedSection === 'ops_center' && hasAdminPermission(user, 'overview') && (
+            <Suspense fallback={<div className="p-8 text-center text-xs opacity-60">{t('Đang tải Trung tâm Vận hành...', 'Loading Ops Center...')}</div>}>
+              <RealtimeOpsDashboard onDataMutated={loadAll} />
+            </Suspense>
           )}
 
           {/* 7D. INVENTORY MANAGEMENT & STOCK AUDIT LOGS */}

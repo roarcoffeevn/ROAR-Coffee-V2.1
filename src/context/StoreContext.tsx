@@ -15,6 +15,12 @@ export interface ProductVariant {
   priceUsd: number;
   packCount?: number;
   weightGrams?: number;
+  weightG?: number;
+  stock?: number;
+  lowStockThreshold?: number;
+  status?: string;
+  shellNoteVi?: string;
+  shellNoteEn?: string;
   imageKey?: string;
 }
 
@@ -23,7 +29,7 @@ export interface Product {
   slug: string;
   sku: string;
   barcode?: string;
-  category: 'roasted' | 'roasted_beans' | 'drip_bag' | 'green_bean' | 'instant' | 'pepper' | 'gift_voucher';
+  category: 'roasted' | 'roasted_beans' | 'drip_bag' | 'green_bean' | 'instant' | 'pepper' | 'nuts_snacks_cacao' | 'gift_voucher';
   sub_category: string;
   name_vi: string;
   name_en: string;
@@ -46,6 +52,7 @@ export interface Product {
   price_vnd: number;
   price_usd: number;
   inventory: number;
+  low_stock_threshold?: number;
   moq: string;
   status: 'active' | 'configurable_on_request' | 'out_of_stock' | 'draft';
   is_demo_data: number;

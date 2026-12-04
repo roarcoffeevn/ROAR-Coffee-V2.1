@@ -6,6 +6,7 @@ export type CategoryBannerKey =
   | 'green_bean'
   | 'instant'
   | 'pepper'
+  | 'nuts_snacks_cacao'
   | 'gift_voucher'
   | (string & {});
 
@@ -26,7 +27,7 @@ export interface CmsCategoryBanner {
 }
 
 export const CATEGORY_BANNER_OPTIONS: Array<{
-  key: 'all' | 'roasted' | 'roasted_beans' | 'drip_bag' | 'green_bean' | 'instant' | 'pepper' | 'gift_voucher';
+  key: 'all' | 'roasted' | 'roasted_beans' | 'drip_bag' | 'green_bean' | 'instant' | 'pepper' | 'nuts_snacks_cacao' | 'gift_voucher';
   labelVi: string;
   labelEn: string;
   route: string;
@@ -38,6 +39,7 @@ export const CATEGORY_BANNER_OPTIONS: Array<{
   { key: 'green_bean', labelVi: 'Cà phê Nhân Xanh', labelEn: 'Green Coffee Beans', route: '/coffee/green-coffee' },
   { key: 'instant', labelVi: 'Cà phê Hòa Tan', labelEn: 'Instant Coffee', route: '/coffee/instant' },
   { key: 'pepper', labelVi: 'Tiêu Tây Nguyên', labelEn: 'Highland Pepper', route: '/coffee/pepper' },
+  { key: 'nuts_snacks_cacao', labelVi: 'Hạt, Đồ ăn nhẹ & Cacao', labelEn: 'Nuts, Snacks & Cacao', route: '/coffee/hat-do-an-nhe-cacao' },
   { key: 'gift_voucher', labelVi: 'Thẻ Quà Tặng Gift Voucher', labelEn: 'Gift Vouchers', route: '/coffee/gift-vouchers' },
 ];
 
@@ -167,6 +169,23 @@ export const DEFAULT_CATEGORY_BANNERS: CmsCategoryBanner[] = [
     visible: true,
   },
   {
+    id: 'cat-nuts_snacks_cacao',
+    categoryKey: 'nuts_snacks_cacao',
+    eyebrowVi: '22 SẢN PHẨM · 44 BIẾN THỂ · MỞ BÁN NGAY',
+    eyebrowEn: '22 PRODUCTS · 44 VARIANTS · IN STOCK NOW',
+    titleVi: 'Hạt, Đồ ăn nhẹ & Cacao — Chuẩn Vị Thưởng Thức Cùng Cà Phê ROAR',
+    titleEn: 'Nuts, Snacks & Cacao — Crafted to Pair With ROAR Coffee',
+    subtitleVi:
+      'Tuyển chọn 17 dòng hạt dinh dưỡng (Điều Bình Phước, Mắc ca Tây Nguyên, Hạnh nhân, Óc chó vàng/đỏ, Bí xanh, Dẻ cười, Kơ nia), Trái cây sấy dẻo, Granola, Bánh hạt & Bột Cacao nguyên chất 100%.',
+    subtitleEn:
+      'Discover 17 curated nuts (Binh Phuoc cashews, Highland macadamias, almonds, golden & red walnuts, pepitas, pistachios, Kơ Nia), soft dried fruit, low-sugar granola, nut bites & 100% pure cacao.',
+    imageUrl: 'nuts_cafe_pairing_flight_roar',
+    ctaLabelVi: 'Khám phá Cà phê Phối chuẩn',
+    ctaLabelEn: 'Explore Pairing Coffees',
+    ctaPath: '/coffee/roasted',
+    visible: true,
+  },
+  {
     id: 'cat-gift_voucher',
     categoryKey: 'gift_voucher',
     eyebrowVi: 'QUÀ TẶNG DOANH NGHIỆP & ĐẶC QUYỀN TRI ÂN',
@@ -214,6 +233,10 @@ export function parseCategoryBanners(rawJson?: string | null): CmsCategoryBanner
     if (!normalized.some((b) => b.categoryKey === 'drip_bag')) {
       const dripDefault = DEFAULT_CATEGORY_BANNERS.find((d) => d.categoryKey === 'drip_bag');
       if (dripDefault) normalized.push(dripDefault);
+    }
+    if (!normalized.some((b) => b.categoryKey === 'nuts_snacks_cacao')) {
+      const nutsDefault = DEFAULT_CATEGORY_BANNERS.find((d) => d.categoryKey === 'nuts_snacks_cacao');
+      if (nutsDefault) normalized.push(nutsDefault);
     }
     return normalized;
   } catch {

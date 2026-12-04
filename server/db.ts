@@ -12,6 +12,7 @@ import {
 import { JOURNAL_SEEDS_BATCH_A } from './journalSeedsBatchA.ts';
 import { JOURNAL_SEEDS_BATCH_B } from './journalSeedsBatchB.ts';
 import { BREWING_HANDBOOK_ARTICLES } from '../src/data/brewingHandbook.ts';
+import { runNutsSnacksCacaoMigration } from './nutsSnacksSeed.ts';
 
 const RAW_EXTERNAL_DATA_DIR = String(process.env.ROAR_DATA_DIR || '').trim();
 export const IS_EXTERNAL_DATA_DIR = RAW_EXTERNAL_DATA_DIR.length > 0;
@@ -79,7 +80,7 @@ export function initDatabase(): void {
       slug TEXT NOT NULL UNIQUE,
       sku TEXT NOT NULL UNIQUE,
       barcode TEXT NOT NULL DEFAULT '',
-      category TEXT NOT NULL CHECK(category IN ('roasted', 'roasted_beans', 'drip_bag', 'green_bean', 'instant', 'pepper', 'gift_voucher')),
+      category TEXT NOT NULL CHECK(category IN ('roasted', 'roasted_beans', 'drip_bag', 'green_bean', 'instant', 'pepper', 'gift_voucher', 'nuts_snacks_cacao')),
       sub_category TEXT DEFAULT '',
       name_vi TEXT NOT NULL,
       name_en TEXT NOT NULL,
@@ -942,6 +943,7 @@ export function initDatabase(): void {
   restoreFromSnapshot(db);
   seedInitialData();
   runIncrementalMigrations();
+  runNutsSnacksCacaoMigration(db);
   scheduleSnapshotSync(db);
 }
 
@@ -952,7 +954,8 @@ function ensureProductsSchemaUpgraded(): void {
     (!tbl.sql.includes("'roasted_beans'") ||
       !tbl.sql.includes("'pepper'") ||
       !tbl.sql.includes("'drip_bag'") ||
-      !tbl.sql.includes("'gift_voucher'"))
+      !tbl.sql.includes("'gift_voucher'") ||
+      !tbl.sql.includes("'nuts_snacks_cacao'"))
   ) {
     const existingCols = (db.prepare('PRAGMA table_info(products)').all() as Array<{ name: string }>).map((c) => c.name);
     const hasBarcode = existingCols.includes('barcode');
@@ -969,7 +972,7 @@ function ensureProductsSchemaUpgraded(): void {
           slug TEXT NOT NULL UNIQUE,
           sku TEXT NOT NULL UNIQUE,
           barcode TEXT NOT NULL DEFAULT '',
-          category TEXT NOT NULL CHECK(category IN ('roasted', 'roasted_beans', 'drip_bag', 'green_bean', 'instant', 'pepper', 'gift_voucher')),
+          category TEXT NOT NULL CHECK(category IN ('roasted', 'roasted_beans', 'drip_bag', 'green_bean', 'instant', 'pepper', 'gift_voucher', 'nuts_snacks_cacao')),
           sub_category TEXT DEFAULT '',
           name_vi TEXT NOT NULL,
           name_en TEXT NOT NULL,

@@ -35,14 +35,23 @@ function deriveMiniSensory(p: Product): { body: number; aroma: number; sweet: nu
 }
 
 interface ShopPageProps {
-  defaultCategory?: 'all' | 'roasted' | 'roasted_beans' | 'drip_bag' | 'instant' | 'pepper' | 'green_bean' | 'gift_voucher';
+  defaultCategory?: 'all' | 'roasted' | 'roasted_beans' | 'drip_bag' | 'instant' | 'nuts_snacks_cacao' | 'pepper' | 'green_bean' | 'gift_voucher';
 }
 
 function normalizeCategoryParam(cat: string | null | undefined): string | null {
   if (!cat) return null;
   if (cat === 'ca-phe-phin-giay' || cat === 'drip-bag') return 'drip_bag';
+  if (cat === 'hat-do-an-nhe-cacao' || cat === 'nuts-snacks-cacao') return 'nuts_snacks_cacao';
   return cat;
 }
+
+const NUTS_SUB_GROUP_OPTIONS = [
+  { id: 'all', vi: 'Tất cả (22)', en: 'All (22)' },
+  { id: 'Hạt', vi: 'Hạt', en: 'Nuts' },
+  { id: 'Trái cây sấy', vi: 'Trái cây sấy', en: 'Dried Fruit' },
+  { id: 'Granola & Bánh hạt', vi: 'Granola & Bánh hạt', en: 'Granola & Nut Snacks' },
+  { id: 'Cacao pha chế', vi: 'Cacao pha chế', en: 'Cacao Powder' },
+];
 
 export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) => {
   const { lang, t, localePath } = useI18n();
@@ -52,6 +61,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
 
   const urlCat = normalizeCategoryParam(searchParams.get('category'));
   const [category, setCategory] = useState<string>(urlCat || defaultCategory);
+  const [subGroupFilter, setSubGroupFilter] = useState<string>(searchParams.get('sub_group') || 'all');
   const [search, setSearch] = useState<string>(searchParams.get('q') || '');
   const [mascotFilter, setMascotFilter] = useState<string>('');
   const [gcTypeFilter, setGcTypeFilter] = useState<string>(searchParams.get('type') || 'all');
@@ -117,6 +127,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
   useEffect(() => {
     const q = searchParams.get('q');
     if (q !== null) setSearch(q);
+    setSubGroupFilter(searchParams.get('sub_group') || 'all');
     setGcTypeFilter(searchParams.get('type') || 'all');
     setGcScreenFilter(searchParams.get('screen') || 'all');
     setGcProcFilter(searchParams.get('proc') || 'all');
@@ -126,8 +137,11 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
     setLoading(true);
     const params = new URLSearchParams();
     if (category !== 'all') params.set('category', category);
+    if (category === 'nuts_snacks_cacao' && subGroupFilter !== 'all') {
+      params.set('sub_group', subGroupFilter);
+    }
     if (search.trim()) params.set('search', search.trim());
-    if (mascotFilter) params.set('mascot', mascotFilter);
+    if (mascotFilter && category !== 'nuts_snacks_cacao') params.set('mascot', mascotFilter);
     if (category === 'green_bean') {
       if (gcTypeFilter !== 'all') params.set('coffee_type', gcTypeFilter);
       if (gcScreenFilter !== 'all') params.set('screen', gcScreenFilter);
@@ -137,7 +151,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
     fetchProductsWithFallback(params)
       .then((list) => setProducts(list))
       .finally(() => setLoading(false));
-  }, [category, search, mascotFilter, gcTypeFilter, gcScreenFilter, gcProcFilter]);
+  }, [category, subGroupFilter, search, mascotFilter, gcTypeFilter, gcScreenFilter, gcProcFilter]);
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-3 sm:py-5 space-y-2.5 sm:space-y-3.5">
@@ -156,6 +170,8 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                 ? t('Cà phê phin giấy', 'Drip Bag Coffee')
                 : category === 'instant'
                 ? t('Cà Phê Hòa Tan Silver & Gold', 'Instant Coffee — Silver & Gold')
+                : category === 'nuts_snacks_cacao'
+                ? t('Hạt, Đồ ăn nhẹ & Cacao', 'Nuts, Snacks & Cacao')
                 : category === 'pepper'
                 ? t('Tiêu Đen & Tiêu Sọ Tây Nguyên', 'Highland Black & White Pepper')
                 : category === 'green_bean'
@@ -296,6 +312,14 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
             )}
           </p>
         )}
+        {category === 'nuts_snacks_cacao' && (
+          <p className="text-xs sm:text-sm text-[#202020]/75 dark:text-[#F1EFEA]/75 leading-snug max-w-3xl">
+            {t(
+              'Bộ sưu tập 22 sản phẩm (44 quy cách mở bán sẵn hàng): Hạt dinh dưỡng rang mộc Tây Nguyên, Trái cây sấy dẻo tự nhiên, Granola & Bánh hạt ăn kèm cà phê, và Bột Cacao nguyên chất pha chế.',
+              '22 ready-to-ship SKUs (44 active pack sizes): highland dry-roasted nuts, natural dried fruit, granola & nut bites curated for coffee pairing, and pure barista cacao powder.'
+            )}
+          </p>
+        )}
       </ScrollReveal>
 
       {/* Filters Bar */}
@@ -308,6 +332,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
             { id: 'drip_bag', vi: 'Cà phê phin giấy', en: 'Drip Bag Coffee', to: '/coffee/ca-phe-phin-giay' },
             { id: 'green_bean', vi: 'Cà phê Nhân Xanh', en: 'Green Coffee', to: '/coffee/green-coffee' },
             { id: 'instant', vi: 'Cà phê Hòa Tan', en: 'Instant Coffee', to: '/coffee/instant' },
+            { id: 'nuts_snacks_cacao', vi: 'Hạt, Đồ ăn nhẹ & Cacao', en: 'Nuts, Snacks & Cacao', to: '/coffee/hat-do-an-nhe-cacao' },
             { id: 'pepper', vi: 'Tiêu Tây Nguyên', en: 'Highland Pepper', to: '/coffee/pepper' },
             { id: 'gift_voucher', vi: 'Quà tặng & Voucher', en: 'Gifts & Vouchers', to: '/coffee/gift-vouchers' },
           ].map((tab) => (
@@ -316,6 +341,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
               type="button"
               onClick={() => {
                 setCategory(tab.id);
+                setSubGroupFilter('all');
                 navigate(localePath(tab.to));
               }}
               className={`px-2.5 py-1.5 text-[11px] font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
@@ -330,7 +356,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {category !== 'green_bean' && (
+          {category !== 'green_bean' && category !== 'nuts_snacks_cacao' && (
             <select
               value={mascotFilter}
               onChange={(e) => setMascotFilter(e.target.value)}
@@ -361,6 +387,29 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
           </div>
         </div>
       </div>
+
+      {/* 4 Sub-group Filters for Hạt, Đồ ăn nhẹ & Cacao (Desktop + Mobile horizontal scroll) */}
+      {category === 'nuts_snacks_cacao' && (
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 py-0.5">
+          {NUTS_SUB_GROUP_OPTIONS.map((grp) => {
+            const active = subGroupFilter === grp.id;
+            return (
+              <button
+                key={grp.id}
+                type="button"
+                onClick={() => setSubGroupFilter(grp.id)}
+                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#00552B] text-white border-[#00552B] shadow-xs'
+                    : 'bg-white dark:bg-[#16221C] text-[#202020]/80 dark:text-[#F1EFEA]/80 border-[#202020]/15 dark:border-white/15 hover:border-[#00552B] dark:hover:border-[#C6A667]'
+                }`}
+              >
+                {t(grp.vi, grp.en)}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* ROAR Cube 3D Daily Voucher Banner */}
       <RoarCubePromoSection compact />
@@ -688,8 +737,15 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                 p.category !== 'green_bean' &&
                 p.category !== 'pepper' &&
                 p.category !== 'instant' &&
+                p.category !== 'nuts_snacks_cacao' &&
                 !isGiftOrVoucherOrMerchProduct(p);
               const miniSensory = showSensoryMini ? deriveMiniSensory(p) : null;
+              const shellTransparencyNote =
+                p.category === 'nuts_snacks_cacao'
+                  ? (lang === 'en'
+                      ? activeVar?.shellNoteEn || p.roast_profile_en
+                      : activeVar?.shellNoteVi || p.roast_profile_vi)
+                  : '';
               return (
                 <ScrollReveal key={p.id} variant="card" staggerIndex={idx} columns={isAllGrid ? 5 : 3} className="h-full">
                 <div
@@ -779,6 +835,17 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                       {!isDripBag && p.barcode && (
                         <p className="text-[10px] font-mono text-[#202020]/45 dark:text-[#F1EFEA]/45 truncate">
                           EAN-13: {p.barcode}
+                        </p>
+                      )}
+                      {shellTransparencyNote && (
+                        <p className="text-[11px] font-medium text-[#00552B] dark:text-[#C6A667] truncate">
+                          {shellTransparencyNote}
+                          {typeof activeVar?.stock === 'number' && (
+                            <span className="text-[#202020]/55 dark:text-[#F1EFEA]/55 font-mono font-normal">
+                              {' · '}
+                              {t(`Sẵn ${activeVar.stock}`, `${activeVar.stock} in stock`)}
+                            </span>
+                          )}
                         </p>
                       )}
                       {miniSensory && (

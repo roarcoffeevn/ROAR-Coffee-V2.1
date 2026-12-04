@@ -92,12 +92,31 @@ export const ProductDetailPage: React.FC = () => {
   const [showStickyBuy, setShowStickyBuy] = useState(false);
   const buyBoxRef = useRef<HTMLDivElement | null>(null);
   const [journalArticles, setJournalArticles] = useState<any[]>([]);
+  const [nutsPairingProducts, setNutsPairingProducts] = useState<Product[]>([]);
 
   useEffect(() => {
     fetchJournalWithFallback()
       .then((list) => setJournalArticles(Array.isArray(list) ? list : []))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!product) return;
+    const isCoffeeCat = ['roasted', 'roasted_beans', 'drip_bag', 'instant'].includes(product.category);
+    if (!isCoffeeCat) {
+      setNutsPairingProducts([]);
+      return;
+    }
+    const flagshipOrder = ['ROAR-HT-DM', 'ROAR-HT-DN', 'ROAR-HT-MX5'];
+    fetchProductsWithFallback(new URLSearchParams({ category: 'nuts_snacks_cacao' }))
+      .then((list) => {
+        const picked = flagshipOrder
+          .map((sku) => list.find((item) => item.sku === sku))
+          .filter((item): item is Product => Boolean(item));
+        setNutsPairingProducts(picked);
+      })
+      .catch(() => setNutsPairingProducts([]));
+  }, [product?.id, product?.category]);
 
   const matchedJournalArticles = useMemo(
     () => (product ? getArticlesForProduct(product, journalArticles) : []),
@@ -188,9 +207,11 @@ export const ProductDetailPage: React.FC = () => {
               ? { labelVi: 'Cà phê phin giấy', labelEn: 'Drip Bag Coffee', to: '/coffee/ca-phe-phin-giay' }
               : product.category === 'instant'
                 ? { labelVi: 'Cà phê Hòa tan', labelEn: 'Instant Coffee', to: '/coffee/instant' }
-                : product.category === 'pepper'
-                  ? { labelVi: 'Tiêu Tây Nguyên', labelEn: 'Highland Pepper', to: '/coffee/pepper' }
-                  : { labelVi: 'Cà phê Rang xay', labelEn: 'Roasted Coffee', to: '/coffee/roasted' };
+                : product.category === 'nuts_snacks_cacao'
+                  ? { labelVi: 'Hạt, Đồ ăn nhẹ & Cacao', labelEn: 'Nuts, Snacks & Cacao', to: '/coffee/hat-do-an-nhe-cacao' }
+                  : product.category === 'pepper'
+                    ? { labelVi: 'Tiêu Tây Nguyên', labelEn: 'Highland Pepper', to: '/coffee/pepper' }
+                    : { labelVi: 'Cà phê Rang xay', labelEn: 'Roasted Coffee', to: '/coffee/roasted' };
     setCustomBreadcrumb([
       { labelVi: 'Cửa hàng', labelEn: 'Shop', to: '/shop' },
       catNode,
@@ -539,9 +560,11 @@ export const ProductDetailPage: React.FC = () => {
                   ? '/coffee/ca-phe-phin-giay'
                   : product.category === 'instant'
                     ? '/coffee/instant'
-                    : product.category === 'pepper'
-                      ? '/coffee/pepper'
-                      : '/shop'
+                    : product.category === 'nuts_snacks_cacao'
+                      ? '/coffee/hat-do-an-nhe-cacao'
+                      : product.category === 'pepper'
+                        ? '/coffee/pepper'
+                        : '/shop'
         )}
         className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#00552B] dark:hover:text-[#C6A667]"
       >
@@ -557,9 +580,11 @@ export const ProductDetailPage: React.FC = () => {
                   ? t('Quay lại Cà phê phin giấy', 'Back to Drip Bag Coffee')
                   : product.category === 'instant'
                     ? t('Quay lại Cà phê Hòa tan', 'Back to Instant Coffee')
-                    : product.category === 'pepper'
-                      ? t('Quay lại Tiêu Tây Nguyên', 'Back to Highland Pepper')
-                      : t('Quay lại danh mục', 'Back to Shop')}
+                    : product.category === 'nuts_snacks_cacao'
+                      ? t('Quay lại Hạt, Đồ ăn nhẹ & Cacao', 'Back to Nuts, Snacks & Cacao')
+                      : product.category === 'pepper'
+                        ? t('Quay lại Tiêu Tây Nguyên', 'Back to Highland Pepper')
+                        : t('Quay lại danh mục', 'Back to Shop')}
         </span>
       </Link>
 
@@ -568,23 +593,29 @@ export const ProductDetailPage: React.FC = () => {
         const gallery = getProductGallery({ ...product, image_key: effectiveImageKey });
         const safeIdx = activeImageIdx < gallery.length ? activeImageIdx : 0;
         const currentSlide = gallery[safeIdx];
-        const otherSlides = gallery
-          .map((slide, idx) => ({ slide, idx }))
-          .filter(({ idx }) => idx !== safeIdx);
         return (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 lg:gap-10 items-start">
             <div className="lg:col-span-6 space-y-2 sm:space-y-2.5 max-w-[520px] w-full mx-auto">
               <div className="relative aspect-[4/5] rounded-xl overflow-hidden bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 group">
-                <MediaImage
-                  imageKey={currentSlide.imageKey}
-                  alt={lang === 'vi' ? `${product.name_vi} — ${currentSlide.captionVi}` : `${product.name_en} — ${currentSlide.captionEn}`}
-                  brandMark="top-left"
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-3 py-2 flex items-end justify-between gap-2">
-                  <p className="text-[11px] sm:text-xs text-white/95 font-medium truncate">
-                    {lang === 'vi' ? currentSlide.captionVi : currentSlide.captionEn}
-                  </p>
+                <div className="w-full h-full overflow-hidden">
+                  <MediaImage
+                    imageKey={currentSlide.imageKey}
+                    alt={lang === 'vi' ? `${product.name_vi} — ${currentSlide.captionVi}` : `${product.name_en} — ${currentSlide.captionEn}`}
+                    brandMark="top-left"
+                    className={`w-full h-full object-cover transition-transform duration-500 ${currentSlide.imageClass || 'group-hover:scale-[1.02]'}`}
+                  />
+                </div>
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 py-2.5 flex items-end justify-between gap-2">
+                  <div className="min-w-0">
+                    {(currentSlide.angleBadgeVi || currentSlide.angleBadgeEn) && (
+                      <span className="inline-block text-[10px] font-semibold uppercase tracking-wider text-[#C6A667] mb-0.5">
+                        {lang === 'vi' ? currentSlide.angleBadgeVi : currentSlide.angleBadgeEn}
+                      </span>
+                    )}
+                    <p className="text-[11px] sm:text-xs text-white/95 font-medium truncate">
+                      {lang === 'vi' ? currentSlide.captionVi : currentSlide.captionEn}
+                    </p>
+                  </div>
                   <span className="font-mono text-[10px] sm:text-[11px] text-[#C6A667] shrink-0 tabular-nums">
                     {safeIdx + 1} / {gallery.length}
                   </span>
@@ -615,32 +646,48 @@ export const ProductDetailPage: React.FC = () => {
                 </button>
               </div>
 
-              {/* Single-Row Thumbnail Strip: excludes the active image shown above (4-col row or horizontal 1-row carousel) */}
-              {otherSlides.length > 0 && (
+              {/* Multi-Angle Thumbnail Strip: shows Main + all 3+ additional shooting angles clearly */}
+              {gallery.length > 1 && (
                 <div
                   className={
-                    otherSlides.length <= 4
+                    gallery.length <= 4
                       ? 'grid grid-cols-4 gap-2'
                       : 'flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-0.5'
                   }
                 >
-                  {otherSlides.map(({ slide, idx }) => (
-                    <button
-                      key={`${slide.imageKey}-${idx}`}
-                      type="button"
-                      onClick={() => setActiveImageIdx(idx)}
-                      aria-label={lang === 'vi' ? slide.captionVi : slide.captionEn}
-                      className={`${
-                        otherSlides.length <= 4 ? 'w-full' : 'w-[23.5%] shrink-0 snap-start'
-                      } aspect-[4/5] rounded-lg overflow-hidden border border-[#202020]/10 dark:border-white/10 opacity-85 hover:opacity-100 hover:border-[#00552B] dark:hover:border-[#C6A667] transition-all cursor-pointer`}
-                    >
-                      <MediaImage
-                        imageKey={slide.imageKey}
-                        alt={lang === 'vi' ? slide.captionVi : slide.captionEn}
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-                  ))}
+                  {gallery.map((slide, idx) => {
+                    const isActive = idx === safeIdx;
+                    const badge =
+                      lang === 'vi'
+                        ? slide.angleBadgeVi || (idx === 0 ? 'Góc chính' : `Góc ${idx + 1}`)
+                        : slide.angleBadgeEn || (idx === 0 ? 'Front' : `Angle ${idx + 1}`);
+                    return (
+                      <button
+                        key={`${slide.imageKey}-${slide.angleId || idx}`}
+                        type="button"
+                        onClick={() => setActiveImageIdx(idx)}
+                        aria-label={lang === 'vi' ? slide.captionVi : slide.captionEn}
+                        className={`relative ${
+                          gallery.length <= 4 ? 'w-full' : 'w-[23.5%] shrink-0 snap-start'
+                        } aspect-[4/5] rounded-lg overflow-hidden border transition-all cursor-pointer ${
+                          isActive
+                            ? 'border-[#00552B] dark:border-[#C6A667] ring-2 ring-[#00552B]/25 dark:ring-[#C6A667]/35 opacity-100'
+                            : 'border-[#202020]/10 dark:border-white/10 opacity-80 hover:opacity-100 hover:border-[#00552B]/60 dark:hover:border-[#C6A667]/60'
+                        }`}
+                      >
+                        <div className="w-full h-full overflow-hidden">
+                          <MediaImage
+                            imageKey={slide.imageKey}
+                            alt={lang === 'vi' ? slide.captionVi : slide.captionEn}
+                            className={`w-full h-full object-cover ${slide.imageClass || ''}`}
+                          />
+                        </div>
+                        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-1.5 py-1 text-[9px] sm:text-[10px] font-medium text-white/95 truncate text-center">
+                          {badge}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
@@ -675,7 +722,7 @@ export const ProductDetailPage: React.FC = () => {
                         imageKey={currentSlide.imageKey}
                         alt={lang === 'vi' ? currentSlide.captionVi : currentSlide.captionEn}
                         brandMark="top-left"
-                        className="w-full h-full object-contain"
+                        className={`w-full h-full object-cover ${currentSlide.imageClass || ''}`}
                       />
                     </div>
                     <div className="flex items-center justify-between text-xs text-white/85">
@@ -880,6 +927,16 @@ export const ProductDetailPage: React.FC = () => {
                         <span>{formatPrice(v.priceVnd, v.priceUsd)}</span>
                         {v.sku && <span className="text-[10px] opacity-75">{v.sku}</span>}
                       </span>
+                      {(v.shellNoteVi || v.shellNoteEn || typeof v.stock === 'number') && (
+                        <span className="flex items-center justify-between gap-2 text-[10px] mt-1 opacity-75">
+                          <span>{lang === 'en' ? (v.shellNoteEn || v.shellNoteVi || '') : (v.shellNoteVi || '')}</span>
+                          {typeof v.stock === 'number' && (
+                            <span className="font-mono tabular-nums">
+                              {v.stock > 0 ? t(`Còn ${v.stock}`, `${v.stock} left`) : t('Hết hàng', 'Sold out')}
+                            </span>
+                          )}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -1920,6 +1977,90 @@ export const ProductDetailPage: React.FC = () => {
                 </Link>
               </ScrollReveal>
             ))}
+          </div>
+        </section>
+      )}
+
+      {/* Cross-sell Pairing: 3 Flagship Nuts & Snacks SKUs on Coffee Product Pages */}
+      {nutsPairingProducts.length > 0 && (
+        <section className="rounded-2xl border border-[#00552B]/15 dark:border-[#C6A667]/25 bg-white dark:bg-[#16221C] p-4 sm:p-5 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#00552B] dark:text-[#C6A667]">
+                {t('Gợi ý mua kèm · Hạt, Đồ ăn nhẹ & Cacao', 'Coffee Pairing Add-ons · Nuts & Snacks')}
+              </p>
+              <h2 className="text-base sm:text-lg font-bold text-[#202020] dark:text-[#F1EFEA]">
+                {t('Nhâm nhi chuẩn vị cùng tách Cà phê ROAR', 'Perfect Crunchy Pairings for Your ROAR Brew')}
+              </h2>
+            </div>
+            <Link
+              to={localePath('/coffee/hat-do-an-nhe-cacao')}
+              className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline whitespace-nowrap"
+            >
+              {t('Xem tất cả 22 món →', 'Explore all 22 items →')}
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {nutsPairingProducts.map((np) => {
+              const firstVar = np.variants?.[0];
+              const priceVnd = firstVar ? firstVar.priceVnd : np.price_vnd;
+              const priceUsd = firstVar ? firstVar.priceUsd : np.price_usd;
+              const varLabel = firstVar ? (lang === 'en' && firstVar.labelEn ? firstVar.labelEn : firstVar.label) : '';
+              return (
+                <div
+                  key={np.id}
+                  className="flex items-center gap-3 p-3 rounded-xl border border-[#202020]/10 dark:border-white/10 bg-[#F8F5EF]/60 dark:bg-[#0E1512]/70"
+                >
+                  <Link
+                    to={localePath(`/product/${np.slug}`)}
+                    className="w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-[#F8F5EF] dark:bg-[#16221C]"
+                  >
+                    <MediaImage
+                      imageKey={np.image_key}
+                      alt={lang === 'vi' ? np.name_vi : np.name_en}
+                      className="w-full h-full object-cover"
+                    />
+                  </Link>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <span className="text-[10px] font-mono text-[#00552B] dark:text-[#C6A667] block truncate">
+                      {firstVar?.sku || np.sku} · {varLabel}
+                    </span>
+                    <Link
+                      to={localePath(`/product/${np.slug}`)}
+                      className="text-xs sm:text-sm font-bold text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] line-clamp-1"
+                    >
+                      {lang === 'vi' ? np.name_vi : np.name_en}
+                    </Link>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-xs font-bold text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                        {formatPrice(priceVnd, priceUsd)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          addToCart({
+                            productId: np.id,
+                            slug: np.slug,
+                            sku: firstVar?.sku || np.sku,
+                            nameVi: np.name_vi,
+                            nameEn: np.name_en,
+                            variantLabel: firstVar ? firstVar.label : 'Standard',
+                            unitPriceVnd: priceVnd,
+                            unitPriceUsd: priceUsd,
+                            quantity: 1,
+                            imageKey: np.image_key,
+                          });
+                          showToast(t(`Đã thêm ${np.name_vi} vào giỏ`, `Added ${np.name_en} to cart`));
+                        }}
+                        className="px-2.5 py-1 rounded-md bg-[#00552B] hover:bg-[#003D25] text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                      >
+                        {t('+ Thêm kèm', '+ Add')}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
