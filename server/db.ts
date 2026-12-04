@@ -2341,7 +2341,432 @@ function seedInitialData(): void {
     CREATE INDEX IF NOT EXISTS idx_daily_quest_user_date ON daily_quest_completions(user_id, quest_date);
     CREATE INDEX IF NOT EXISTS idx_cafe_arena_status ON cafe_arena_rooms(status, ends_at);
     CREATE INDEX IF NOT EXISTS idx_cafe_arena_scores_room ON cafe_arena_scores(room_code, score DESC);
+
+    CREATE TABLE IF NOT EXISTS community_brew_posts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      author_name TEXT NOT NULL,
+      author_avatar_url TEXT NOT NULL DEFAULT '',
+      author_tier TEXT NOT NULL DEFAULT 'ROAR Member',
+      city TEXT NOT NULL DEFAULT 'TP. Hồ Chí Minh',
+      brew_method TEXT NOT NULL DEFAULT 'Phin',
+      ratio TEXT NOT NULL DEFAULT '25g / 90ml',
+      temp_c TEXT NOT NULL DEFAULT '93°C',
+      brew_time TEXT NOT NULL DEFAULT '4:00',
+      caption_vi TEXT NOT NULL,
+      caption_en TEXT NOT NULL DEFAULT '',
+      image_url TEXT NOT NULL DEFAULT '/assets/journal/journal_sua_da_culture.jpg',
+      product_slug TEXT NOT NULL DEFAULT '',
+      product_name_vi TEXT NOT NULL DEFAULT '',
+      product_name_en TEXT NOT NULL DEFAULT '',
+      pairing_slug TEXT NOT NULL DEFAULT '',
+      pairing_name_vi TEXT NOT NULL DEFAULT '',
+      pairing_name_en TEXT NOT NULL DEFAULT '',
+      hearts_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS community_brew_likes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id INTEGER NOT NULL REFERENCES community_brew_posts(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(post_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS community_brew_comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id INTEGER NOT NULL REFERENCES community_brew_posts(id) ON DELETE CASCADE,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      author_name TEXT NOT NULL,
+      author_avatar_url TEXT NOT NULL DEFAULT '',
+      author_role TEXT NOT NULL DEFAULT 'customer',
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS community_qa_questions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      author_name TEXT NOT NULL,
+      author_avatar_url TEXT NOT NULL DEFAULT '',
+      product_slug TEXT NOT NULL DEFAULT '',
+      product_name_vi TEXT NOT NULL DEFAULT '',
+      product_name_en TEXT NOT NULL DEFAULT '',
+      topic TEXT NOT NULL DEFAULT 'brewing',
+      question TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS community_qa_answers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      question_id INTEGER NOT NULL REFERENCES community_qa_questions(id) ON DELETE CASCADE,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      author_name TEXT NOT NULL,
+      author_avatar_url TEXT NOT NULL DEFAULT '',
+      is_roaster_official INTEGER NOT NULL DEFAULT 0,
+      is_verified_buyer INTEGER NOT NULL DEFAULT 0,
+      answer TEXT NOT NULL,
+      helpful_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS community_qa_helpful (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      answer_id INTEGER NOT NULL REFERENCES community_qa_answers(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(answer_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS community_follows (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      follower_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      following_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(follower_id, following_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS community_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      title_vi TEXT NOT NULL,
+      title_en TEXT NOT NULL,
+      summary_vi TEXT NOT NULL,
+      summary_en TEXT NOT NULL,
+      event_type TEXT NOT NULL DEFAULT 'cupping',
+      event_date TEXT NOT NULL,
+      event_time TEXT NOT NULL,
+      location_vi TEXT NOT NULL,
+      location_en TEXT NOT NULL,
+      host_name TEXT NOT NULL DEFAULT 'Nguyễn Hoàng Minh · ROAR Head Roaster',
+      image_url TEXT NOT NULL DEFAULT '/assets/journal/journal_espresso_crema.jpg',
+      capacity INTEGER NOT NULL DEFAULT 30,
+      points_reward INTEGER NOT NULL DEFAULT 25,
+      arena_link TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS community_event_rsvps (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_id INTEGER NOT NULL REFERENCES community_events(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      attendee_name TEXT NOT NULL,
+      ticket_code TEXT NOT NULL UNIQUE,
+      note TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'confirmed',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(event_id, user_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_comm_posts_created ON community_brew_posts(created_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_comm_comments_post ON community_brew_comments(post_id, id ASC);
+    CREATE INDEX IF NOT EXISTS idx_comm_qa_slug ON community_qa_questions(product_slug, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_comm_qa_ans_q ON community_qa_answers(question_id, is_roaster_official DESC, helpful_count DESC);
+    CREATE INDEX IF NOT EXISTS idx_comm_follows_target ON community_follows(following_id);
+    CREATE INDEX IF NOT EXISTS idx_comm_rsvps_event ON community_event_rsvps(event_id);
   `);
+
+  // Ensure users table has avatar_url, bio, city columns (idempotent additive migration)
+  const communityUserCols = (db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).map((c) => c.name);
+  if (!communityUserCols.includes('avatar_url')) {
+    db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''");
+  }
+  if (!communityUserCols.includes('bio')) {
+    db.exec("ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''");
+  }
+  if (!communityUserCols.includes('city')) {
+    db.exec("ALTER TABLE users ADD COLUMN city TEXT NOT NULL DEFAULT ''");
+  }
+
+  // Idempotent seed for Community Brew Posts
+  const commPostCount = (db.prepare('SELECT COUNT(*) as c FROM community_brew_posts').get() as { c: number }).c;
+  if (commPostCount === 0) {
+    const memberRow = db.prepare("SELECT id, full_name, tier FROM users WHERE role = 'customer' ORDER BY id ASC LIMIT 1").get() as any;
+    const adminRow = db.prepare("SELECT id, full_name, tier FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1").get() as any;
+    const seedPosts = [
+      [
+        memberRow?.id || null,
+        memberRow?.full_name || 'Nguyễn Minh Khôi',
+        memberRow?.tier || 'ROAR Silver',
+        'TP. Hồ Chí Minh',
+        'Phin',
+        '25g / 90ml',
+        '93°C',
+        '4:30',
+        'Sáng thứ Hai mở nắp phin nhôm ủ 40 giây, nước cốt Robusta Honey S18 sánh kẹo như socola đen, nhâm nhi cùng Điều rang muối vỏ lụa là chuẩn bài tỉnh táo cả sáng!',
+        'Monday morning traditional phin bloom for 40s — syrupy dark-chocolate Robusta Honey S18 paired with Salted Skin-on Cashews.',
+        '/assets/journal/journal_sua_da_culture.jpg',
+        'robusta-honey-s18-250g',
+        'Robusta Honey S18 Đắk Lắk',
+        'Dak Lak Robusta Honey S18',
+        'dieu-rang-muoi-vo-lua',
+        'Điều rang muối vỏ lụa',
+        'Salted Skin-on Cashews',
+        68,
+        '-2 hours',
+      ],
+      [
+        null,
+        'Thảo Nguyên',
+        'ROAR Gold',
+        'Đà Lạt',
+        'Pour-Over V60',
+        '15g / 240ml (1:16)',
+        '92°C',
+        '2:45',
+        'Arabica Cầu Đất CBU rang sáng vừa, rót 3 nhịp tròn đều lên hương hoa cam và hậu ngọt mật ong rất sạch. Ăn kèm Hạt hỗn hợp 5 loại sấy mộc cực hợp vị.',
+        'Cau Dat Arabica CBU medium-light roast poured in 3 pulses — crisp citrus blossom and wild honey finish, paired with Five-Nut & Seed Mix.',
+        '/assets/journal/journal_degassing_bloom.jpg',
+        'arabica-cau-dat-cbu-250g',
+        'Arabica Cầu Đất CBU Washed',
+        'Cau Dat Arabica CBU Washed',
+        'hat-hon-hop-5-loai',
+        'Hạt hỗn hợp 5 loại',
+        'Five-Nut & Seed Mix',
+        54,
+        '-5 hours',
+      ],
+      [
+        adminRow?.id || null,
+        'Quốc Bảo · ROAR Barista',
+        'ROAR Reserve',
+        'Hà Nội',
+        'Espresso',
+        '18g in / 36g out',
+        '93°C',
+        '0:28',
+        'Chiết xuất 9 bar lớp crema hổ phách dày mịn, kéo thành Flat White cực kỳ ngọt béo. Ai thích hậu béo hơn thử kết hợp cùng Mắc ca nứt vỏ size 23–26 nhé!',
+        '9-bar extraction with tiger-striped crema — velvety Flat White with balanced cocoa sweetness, great alongside Cracked In-shell Macadamias.',
+        '/assets/journal/journal_espresso_crema.jpg',
+        'roar-signature-espresso-1kg',
+        'ROAR Signature Espresso Blend',
+        'ROAR Signature Espresso Blend',
+        'mac-ca-nut-vo-size-23-26',
+        'Mắc ca nứt vỏ size 23–26',
+        'Cracked In-shell Macadamias, Size 23–26',
+        49,
+        '-1 day',
+      ],
+      [
+        null,
+        'Lan Phương',
+        'ROAR Silver',
+        'Đà Nẵng',
+        'Espresso',
+        '18g / 150ml sữa yến mạch',
+        '62°C sữa',
+        '0:27',
+        'Tự tập đánh microfoam tại nhà vào cuối tuần, nền espresso Culi S18 giữ hương caramel rất rõ khi hòa sữa yến mạch và Điều nguyên vị tách vỏ.',
+        'Weekend home microfoam practice — Culi S18 espresso base shines through oat milk with roasted caramel notes.',
+        '/assets/journal/journal_latte_art_milk.jpg',
+        'culi-s18-roasted-1kg',
+        'Culi S18 Tuyển Chọn Cao Nguyên',
+        'Highland Selected Culi S18',
+        'dieu-nguyen-vi-tach-vo',
+        'Điều nguyên vị tách vỏ',
+        'Plain Cashew Kernels',
+        41,
+        '-2 days',
+      ],
+      [
+        null,
+        'Hoàng Nam',
+        'ROAR Member',
+        'Cần Thơ',
+        'Cold Brew',
+        '60g / 600ml (1:10)',
+        'Ủ lạnh 5°C',
+        '16 giờ',
+        'Ủ lạnh qua đêm bằng Fine Robusta, sáng rót ra ly đá thêm lát cam vàng thơm nức văn phòng.',
+        '16-hour cold steep with Fine Robusta over clear ice and an orange twist — bright office favorite.',
+        '/assets/journal/journal_anaerobic_ferment.jpg',
+        'fine-robusta-natural-1kg',
+        'Fine Robusta Đắk Lắk Tuyển Chọn',
+        'Dak Lak Fine Robusta Selection',
+        '',
+        '',
+        '',
+        37,
+        '-3 days',
+      ],
+    ];
+    const insertSeedPost = db.prepare(`
+      INSERT INTO community_brew_posts (
+        user_id, author_name, author_avatar_url, author_tier, city, brew_method, ratio, temp_c, brew_time,
+        caption_vi, caption_en, image_url, product_slug, product_name_vi, product_name_en,
+        pairing_slug, pairing_name_vi, pairing_name_en, hearts_count, created_at
+      ) VALUES (?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', ?))
+    `);
+    for (const p of seedPosts) {
+      insertSeedPost.run(
+        p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8],
+        p[9], p[10], p[11], p[12], p[13], p[14], p[15], p[16], p[17], p[18]
+      );
+    }
+    const firstPost = db.prepare('SELECT id FROM community_brew_posts ORDER BY id ASC LIMIT 1').get() as { id: number } | undefined;
+    if (firstPost) {
+      db.prepare(`
+        INSERT INTO community_brew_comments (post_id, user_id, author_name, author_role, content)
+        VALUES (?, ?, ?, 'admin', ?)
+      `).run(
+        firstPost.id,
+        adminRow?.id || null,
+        'Nguyễn Hoàng Minh · ROAR Head Roaster',
+        'Tỉ lệ 25g/90ml ở 93°C ủ 40 giây là điểm ngọt vàng cho Robusta Honey S18 luôn đó bạn! Cảm ơn bạn đã chia sẻ combo kèm Điều rang muối vỏ lụa cực chuẩn.'
+      );
+    }
+  }
+
+  // Idempotent seed for Ask a Roaster Q&A
+  const qaCount = (db.prepare('SELECT COUNT(*) as c FROM community_qa_questions').get() as { c: number }).c;
+  if (qaCount === 0) {
+    const memberRow = db.prepare("SELECT id, full_name FROM users WHERE role = 'customer' ORDER BY id ASC LIMIT 1").get() as any;
+    const adminRow = db.prepare("SELECT id, full_name FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1").get() as any;
+    const q1 = db.prepare(`
+      INSERT INTO community_qa_questions (user_id, author_name, product_slug, product_name_vi, product_name_en, topic, question)
+      VALUES (?, ?, ?, ?, ?, 'brewing', ?)
+    `).run(
+      memberRow?.id || null,
+      memberRow?.full_name || 'Nguyễn Minh Khôi',
+      'robusta-honey-s18-250g',
+      'Robusta Honey S18 Đắk Lắk',
+      'Dak Lak Robusta Honey S18',
+      'Pha phin truyền thống bằng Robusta Honey S18 nên dùng nước bao nhiêu độ và ủ bao lâu để hậu vị ngọt socola mà không bị gắt đắng?'
+    );
+    db.prepare(`
+      INSERT INTO community_qa_answers (question_id, user_id, author_name, is_roaster_official, is_verified_buyer, answer, helpful_count)
+      VALUES (?, ?, ?, 1, 0, ?, 19)
+    `).run(
+      Number(q1.lastInsertRowid),
+      adminRow?.id || null,
+      'Nguyễn Hoàng Minh · ROAR Head Roaster',
+      'Chào bạn! Với Robusta Honey S18 rang Medium-Dark của ROAR, nhiệt độ lý tưởng là 92–94°C (để nước sôi nghỉ khoảng 45 giây). Bạn dùng 25g bột xay cỡ vừa cho phin, rót 30ml ủ nở (bloom) 40–45 giây cho khí CO₂ thoát đều, sau đó châm thêm 60ml nước. Thành phẩm sẽ sánh đậm, ngọt hậu socola đen và cực thơm khi pha sữa đá.'
+    );
+
+    const q2 = db.prepare(`
+      INSERT INTO community_qa_questions (user_id, author_name, product_slug, product_name_vi, product_name_en, topic, question)
+      VALUES (?, ?, ?, ?, ?, 'pairing', ?)
+    `).run(
+      null,
+      'Lê Hoàng Anh',
+      'dieu-rang-muoi-vo-lua',
+      'Điều rang muối vỏ lụa',
+      'Salted Skin-on Cashews',
+      'Điều rang muối vỏ lụa ROAR giữ được độ giòn bao lâu sau khi mở túi zip, và kết hợp với dòng cà phê nào là ngon nhất?'
+    );
+    db.prepare(`
+      INSERT INTO community_qa_answers (question_id, user_id, author_name, is_roaster_official, is_verified_buyer, answer, helpful_count)
+      VALUES (?, ?, ?, 1, 0, ?, 14)
+    `).run(
+      Number(q2.lastInsertRowid),
+      adminRow?.id || null,
+      'ROAR Specialty Roastery Team',
+      'Túi zip khóa khí của ROAR giúp hạt giữ độ giòn béo chuẩn vị 14–21 ngày sau khi mở nếu kéo kín miệng túi và để nơi khô mát. Vị mặn nhẹ của lớp vỏ lụa rang củi cực kỳ bắt cặp với Arabica Cầu Đất Pour-Over (tôn vị ngọt thanh) hoặc Robusta Honey S18 sữa đá (cân bằng vị béo).'
+    );
+
+    const q3 = db.prepare(`
+      INSERT INTO community_qa_questions (user_id, author_name, product_slug, product_name_vi, product_name_en, topic, question)
+      VALUES (?, ?, ?, ?, ?, 'storage', ?)
+    `).run(
+      null,
+      'Trần Gia Huy',
+      'arabica-cau-dat-cbu-250g',
+      'Arabica Cầu Đất CBU Washed',
+      'Cau Dat Arabica CBU Washed',
+      'Cà phê hạt mới rang từ xưởng ROAR nên để nghỉ (degas) bao nhiêu ngày trước khi pha Espresso hoặc V60?'
+    );
+    db.prepare(`
+      INSERT INTO community_qa_answers (question_id, user_id, author_name, is_roaster_official, is_verified_buyer, answer, helpful_count)
+      VALUES (?, ?, ?, 1, 0, ?, 11)
+    `).run(
+      Number(q3.lastInsertRowid),
+      adminRow?.id || null,
+      'Nguyễn Hoàng Minh · ROAR Head Roaster',
+      'Cho Pour-Over V60 hoặc Phin: thưởng thức ngon nhất từ ngày thứ 4 đến ngày thứ 35 sau ngày rang. Cho máy Espresso áp suất 9 bar: nên để hạt degas 7–10 ngày để lớp crema ổn định, không bị kênh dòng (channeling) và hương hoa quả bung mở trọn vẹn nhất.'
+    );
+  }
+
+  // Idempotent seed for ROAR Community Events & Cupping Workshops
+  const eventCount = (db.prepare('SELECT COUNT(*) as c FROM community_events').get() as { c: number }).c;
+  if (eventCount === 0) {
+    const insEvt = db.prepare(`
+      INSERT INTO community_events (
+        slug, title_vi, title_en, summary_vi, summary_en, event_type, event_date, event_time,
+        location_vi, location_en, host_name, image_url, capacity, points_reward, arena_link
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insEvt.run(
+      'roar-cupping-cau-dat-dak-lak',
+      'Public Cupping: Đối Chiếu Arabica Cầu Đất & Fine Robusta Đắk Lắk',
+      'Public Cupping: Cau Dat Arabica vs. Dak Lak Fine Robusta',
+      'Trải nghiệm thử nếm mù chuẩn SCA 5 lô cà phê mùa vụ mới cùng Q-Grader Nguyễn Hoàng Minh. Tặng kèm túi thử 100g & +25 điểm ROAR khi check-in.',
+      'Blind SCA cupping of 5 fresh-harvest lots led by Q-Grader Nguyen Hoang Minh. Includes 100g tasting pack & +25 ROAR pts on check-in.',
+      'cupping',
+      '2026-12-12',
+      '09:00 – 11:30',
+      'ROAR Flagship Lab · Quận 1, TP. Hồ Chí Minh',
+      'ROAR Flagship Lab · District 1, Ho Chi Minh City',
+      'Nguyễn Hoàng Minh · Q-Grader',
+      '/assets/journal/journal_degassing_bloom.jpg',
+      24,
+      25,
+      ''
+    );
+    insEvt.run(
+      'workshop-phin-va-hat-dinh-duong',
+      'Workshop Pha Phin Chuẩn Vị & Pairing Hạt, Trái Cây Sấy, Cacao',
+      'Vietnamese Phin Mastery & Nuts / Cacao Pairing Workshop',
+      'Học cách kiểm soát tỉ lệ chiết xuất phin nhôm, độ mịn xay và nghệ thuật kết hợp cà phê với Điều rang muối, Mắc ca nứt vỏ và Cacao nguyên chất.',
+      'Master phin extraction ratios, grind sizing, and food pairing with Salted Cashews, In-shell Macadamias, and pure Cacao.',
+      'workshop',
+      '2026-12-19',
+      '14:30 – 17:00',
+      'ROAR Showroom · Quận 3, TP. Hồ Chí Minh',
+      'ROAR Showroom · District 3, Ho Chi Minh City',
+      'Quốc Bảo · Lead Barista',
+      '/assets/journal/journal_sua_da_culture.jpg',
+      20,
+      25,
+      ''
+    );
+    insEvt.run(
+      'roar-cafe-arena-night',
+      'Đêm Đấu Trường Quán ROAR Café Arena — Săn Ly Miễn Phí & Quà Hạt',
+      'ROAR Café Arena Live Night — Win Free Drinks & Nut Packs',
+      'Quét QR vào phòng đấu trực tiếp trên màn hình lớn TV tại quán! Top 3 bảng xếp hạng nhận ngay ly Signature & combo Hạt dinh dưỡng ROAR.',
+      'Scan QR to battle live on our showroom TV leaderboard! Top 3 players take home Signature drinks & ROAR Nut combos.',
+      'arena',
+      '2026-12-20',
+      '19:00 – 21:30',
+      'ROAR Flagship & Online Live Arena',
+      'ROAR Flagship & Online Live Arena',
+      'ROAR Community Host',
+      '/assets/journal/journal_espresso_crema.jpg',
+      50,
+      30,
+      '/cafe-arena'
+    );
+    insEvt.run(
+      'online-pour-over-cacao-clinic',
+      'Livestream Barista Clinic: Chỉnh Lỗi Pha V60 & Công Thức Cacao Nóng Tại Nhà',
+      'Online Barista Clinic: Dialing V60 & Artisanal Hot Cacao at Home',
+      'Phiên hỏi đáp trực tuyến giải mã chiết xuất chua/đắng khi pha V60 tại nhà và hướng dẫn pha Cacao nguyên chất sánh mịn trong 3 phút.',
+      'Live interactive session troubleshooting home V60 extractions plus a 3-minute velvety artisanal cacao recipe.',
+      'online',
+      '2026-12-26',
+      '20:00 – 21:15',
+      'Trực tuyến qua ROAR Community & Livestream',
+      'Online via ROAR Community & Livestream',
+      'Nguyễn Hoàng Minh & ROAR Baristas',
+      '/assets/journal/journal_latte_art_milk.jpg',
+      100,
+      20,
+      ''
+    );
+  }
+
 
   // Idempotent Gift Voucher products (50k, 100k, 500k, 1,000,000 VND)
   const giftVouchers = [

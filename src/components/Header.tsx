@@ -23,6 +23,7 @@ import {
 import { AdaptiveLogo } from './AdaptiveLogo';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
 import { GlobalSearchModal } from './GlobalSearchModal';
+import { MemberAvatar } from './MemberAvatar';
 import { prefetchRoute } from '../lib/routePrefetch';
 import { MediaImage } from './MediaImage';
 import { PWAInstallButton } from './PWAInstallPrompt';
@@ -633,7 +634,11 @@ export const Header: React.FC = () => {
               aria-label={t('Tài khoản thành viên', 'Member account')}
               className="p-2 text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] transition-colors flex items-center gap-1.5"
             >
-              <User className="w-4 h-4" />
+              {user?.avatarUrl ? (
+                <MemberAvatar name={user.fullName} avatarUrl={user.avatarUrl} size="xs" />
+              ) : (
+                <User className="w-4 h-4" />
+              )}
               {user && <span className="text-xs font-medium max-w-[90px] truncate">{user.fullName.split(' ').slice(-1)[0]}</span>}
             </Link>
 

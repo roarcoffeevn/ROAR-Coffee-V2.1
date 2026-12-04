@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Award,
   Building2,
+  Camera,
   Check,
   Coffee,
   Copy,
@@ -13,6 +14,7 @@ import {
   Flame,
   Gamepad2,
   Heart,
+  Loader2,
   LogOut,
   Package,
   QrCode,
@@ -54,6 +56,8 @@ import {
   loadEquippedCosmetics,
 } from '../lib/achievementsEngine';
 
+import { compressImageFileToDataUrl } from './MemberAvatar';
+
 /* ============================================================================
  * 1. DIGITAL VIP MEMBER PASS (Header Banner + QR Pass Modal + Tier Progress)
  * ============================================================================ */
@@ -63,6 +67,7 @@ interface MemberVipDigitalPassProps {
     fullName: string;
     email: string;
     memberCode: string;
+    avatarUrl?: string;
     emailVerified?: boolean;
     role?: string;
     adminRole?: string;
@@ -131,10 +136,41 @@ export const MemberVipDigitalPass: React.FC<MemberVipDigitalPassProps> = ({
   onOpenRewards,
 }) => {
   const { lang, t } = useI18n();
-  const { formatPrice, showToast } = useStore();
+  const { formatPrice, showToast, apiFetch, refreshUser } = useStore();
   const [qrOpen, setQrOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [cosmetics, setCosmetics] = useState(() => loadEquippedCosmetics());
+
+  const handleQuickAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || avatarUploading) return;
+    setAvatarUploading(true);
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, {
+        maxSide: 512,
+        squareCrop: true,
+        quality: 0.88,
+      });
+      const res = await apiFetch('/api/account/avatar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageDataUrl: dataUrl }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || t('Không thể tải ảnh đại diện.', 'Could not upload avatar.'));
+        return;
+      }
+      await refreshUser();
+      showToast(t('Đã cập nhật ảnh đại diện thành viên!', 'Member avatar updated!'));
+    } catch {
+      showToast(t('Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.', 'Only JPG, PNG, or WebP images are supported.'));
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
 
   useEffect(() => {
     const syncCosmetics = () => setCosmetics(loadEquippedCosmetics());
@@ -212,12 +248,34 @@ export const MemberVipDigitalPass: React.FC<MemberVipDigitalPassProps> = ({
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             {/* Left Identity */}
             <div className="flex items-start gap-3.5 min-w-0">
-              <div
-                className={`shrink-0 mt-0.5 w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center font-extrabold text-sm sm:text-base tracking-wide ${activeFrame.badgeBg} ${activeFrame.badgeText} ${activeFrame.ringClass}`}
-                title={lang === 'en' ? activeFrame.nameEn : activeFrame.nameVi}
+              <label
+                className="relative shrink-0 mt-0.5 cursor-pointer group"
+                title={t('Nhấn để tải ảnh đại diện mới', 'Click to upload a new avatar')}
               >
-                {memberInitials}
-              </div>
+                <div
+                  className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden flex items-center justify-center font-extrabold text-sm sm:text-base tracking-wide ${activeFrame.badgeBg} ${activeFrame.badgeText} ${activeFrame.ringClass}`}
+                >
+                  {user.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.fullName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    memberInitials
+                  )}
+                </div>
+                <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#C6A667] text-[#111111] border border-[#00311D] flex items-center justify-center shadow group-hover:scale-110 transition-transform">
+                  {avatarUploading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleQuickAvatarUpload}
+                  className="hidden"
+                />
+              </label>
 
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">

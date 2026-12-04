@@ -108,6 +108,9 @@ export interface AuthUser {
   deletionRequested?: boolean;
   companyName?: string;
   b2bVerified?: boolean;
+  avatarUrl?: string;
+  bio?: string;
+  city?: string;
   points?: {
     available: number;
     pending: number;

@@ -421,6 +421,14 @@ function renderPublicRoutes() {
     <Route path="ban-do-roar" element={<CommunityViralPage defaultTab="map" />} />
     <Route path="badges" element={<CommunityViralPage defaultTab="badges" />} />
     <Route path="huy-hieu" element={<CommunityViralPage defaultTab="badges" />} />
+    <Route path="hoi-dap-roaster" element={<CommunityViralPage defaultTab="qa" />} />
+    <Route path="ask-roaster" element={<CommunityViralPage defaultTab="qa" />} />
+    <Route path="su-kien-roar" element={<CommunityViralPage defaultTab="events" />} />
+    <Route path="events" element={<CommunityViralPage defaultTab="events" />} />
+    <Route path="anh-danh-gia" element={<CommunityViralPage defaultTab="reviews" />} />
+    <Route path="photo-reviews" element={<CommunityViralPage defaultTab="reviews" />} />
+    <Route path="bang-xep-hang-thanh-vien" element={<CommunityViralPage defaultTab="members" />} />
+    <Route path="members" element={<CommunityViralPage defaultTab="members" />} />
     <Route path="coffee-lab" element={<CoffeeLabPage defaultTab="quiz" />} />
     <Route path="lich-nhac-giong-noi" element={<CoffeeLabPage defaultTab="reminders" />} />
     <Route path="voice-reminders" element={<CoffeeLabPage defaultTab="reminders" />} />

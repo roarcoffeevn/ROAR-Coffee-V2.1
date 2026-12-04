@@ -34,6 +34,7 @@ import { registerRoarEnterpriseRoutes } from './src/server/roarEnterpriseRoutes.
 import { registerRoarProSuiteRoutes } from './src/server/roarProSuiteRoutes.ts';
 import { registerRoarSpecialtySuiteRoutes } from './src/server/roarSpecialtySuiteRoutes.ts';
 import { dispatchOperationalAlert, registerOpsPosRoutes } from './serverOpsPosRoutes.ts';
+import { registerCommunityRoutes } from './serverCommunityRoutes.ts';
 import { attachRealtimeWebSocketServer, registerRealtimeSagaRoutes } from './server/realtimeSaga.ts';
 import { hashBackupCode, verifyTotpCode } from './server/totp.ts';
 import { dispatchB2BInquiryEmail, dispatchOrderConfirmationEmail } from './server/mailer.ts';
@@ -529,6 +530,9 @@ app.post('/api/auth/login', (req, res) => {
       totpEnabled: Boolean(user.totp_enabled),
       companyName: user.company_name,
       b2bVerified: Boolean(user.b2b_verified),
+      avatarUrl: user.avatar_url || '',
+      bio: user.bio || '',
+      city: user.city || '',
     },
   });
 });
@@ -595,6 +599,9 @@ app.post('/api/auth/social', (req, res) => {
       emailVerified: Boolean(user.email_verified),
       companyName: user.company_name,
       b2bVerified: Boolean(user.b2b_verified),
+      avatarUrl: user.avatar_url || '',
+      bio: user.bio || '',
+      city: user.city || '',
     },
   });
 });
@@ -914,6 +921,9 @@ app.get('/api/auth/me', (req: AuthedRequest, res) => {
       deletionRequested: Boolean(user.deletion_requested),
       companyName: user.company_name,
       b2bVerified: Boolean(user.b2b_verified),
+      avatarUrl: user.avatar_url || '',
+      bio: user.bio || '',
+      city: user.city || '',
       points,
       walletBalanceVnd: Number(user.wallet_balance_vnd || 0),
       unreadNotifications,
@@ -1561,24 +1571,36 @@ app.post('/api/admin/wallets/adjust', requirePermission('customers', 'promotions
 
 // ---------- MEMBER PROFILE & ACCOUNT ----------
 app.patch('/api/account/profile', requireAuth, (req: AuthedRequest, res) => {
-  const { fullName, phone, addresses, notificationPrefs, privacyPrefs } = req.body || {};
+  const { fullName, phone, addresses, notificationPrefs, privacyPrefs, bio, city } = req.body || {};
   const userId = req.authUser!.userId;
   const current = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
   if (!current) {
     res.status(404).json({ error: 'Account not found' });
     return;
   }
+  const nextName = fullName ? String(fullName).trim().slice(0, 80) : current.full_name;
+  const nextBio = bio !== undefined ? String(bio).trim().slice(0, 260) : (current.bio || '');
+  const nextCity = city !== undefined ? String(city).trim().slice(0, 60) : (current.city || '');
   db.prepare(`
-    UPDATE users SET full_name = ?, phone = ?, addresses_json = ?, notification_prefs_json = ?, privacy_prefs_json = ?
+    UPDATE users SET full_name = ?, phone = ?, addresses_json = ?, notification_prefs_json = ?, privacy_prefs_json = ?, bio = ?, city = ?
     WHERE id = ?
   `).run(
-    fullName ? String(fullName).trim() : current.full_name,
-    phone !== undefined ? String(phone).trim() : current.phone,
+    nextName,
+    phone !== undefined ? String(phone).trim().slice(0, 30) : current.phone,
     addresses ? JSON.stringify(addresses) : current.addresses_json,
     notificationPrefs ? JSON.stringify(notificationPrefs) : current.notification_prefs_json,
     privacyPrefs ? JSON.stringify(privacyPrefs) : current.privacy_prefs_json,
+    nextBio,
+    nextCity,
     userId
   );
+  if (fullName && nextName !== current.full_name) {
+    db.prepare('UPDATE community_brew_posts SET author_name = ? WHERE user_id = ?').run(nextName, userId);
+    db.prepare('UPDATE community_brew_comments SET author_name = ? WHERE user_id = ?').run(nextName, userId);
+    db.prepare('UPDATE community_qa_questions SET author_name = ? WHERE user_id = ?').run(nextName, userId);
+    db.prepare('UPDATE community_qa_answers SET author_name = ? WHERE user_id = ?').run(nextName, userId);
+  }
+  scheduleSnapshotSync(db);
   res.json({ ok: true });
 });
 
@@ -1605,7 +1627,7 @@ app.post('/api/account/request-deletion', requireAuth, (req: AuthedRequest, res)
 app.get('/api/account/dashboard', requireAuth, (req: AuthedRequest, res) => {
   const userId = req.authUser!.userId;
   const syncedTier = syncUserTierInDb(userId);
-  const user = db.prepare('SELECT id, email, full_name, phone, role, member_code, tier, email_verified, addresses_json, notification_prefs_json, privacy_prefs_json, deletion_requested FROM users WHERE id = ?').get(userId) as any;
+  const user = db.prepare('SELECT id, email, full_name, phone, role, member_code, tier, email_verified, avatar_url, bio, city, addresses_json, notification_prefs_json, privacy_prefs_json, deletion_requested FROM users WHERE id = ?').get(userId) as any;
   const points = getPointsSummary(userId);
   const ledger = db
     .prepare('SELECT * FROM points_ledger WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 50')
@@ -10490,6 +10512,11 @@ registerOpsPosRoutes(app, db, {
   requirePermission,
   getPointsSummary,
   syncUserTierInDb,
+  createUserNotification,
+  scheduleSnapshotSync,
+});
+registerCommunityRoutes(app, db, {
+  requireAuth,
   createUserNotification,
   scheduleSnapshotSync,
 });

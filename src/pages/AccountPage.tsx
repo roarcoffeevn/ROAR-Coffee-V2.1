@@ -48,6 +48,7 @@ import { PostSaleNpsWidget } from '../components/PostSaleNpsWidget';
 import { BeanDepletionTracker } from '../components/BeanDepletionTracker';
 import { RmaTicketCenter } from '../components/RmaTicketCenter';
 import { SubscriptionSelfServicePanel } from '../components/SubscriptionSelfServicePanel';
+import { MemberAvatarUploader } from '../components/MemberAvatar';
 
 export const AccountPage: React.FC = () => {
   const { lang, t, localePath } = useI18n();
@@ -121,6 +122,8 @@ export const AccountPage: React.FC = () => {
   // Profile edit state
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
+  const [editCity, setEditCity] = useState('');
+  const [editBio, setEditBio] = useState('');
   const [newAddressLabel, setNewAddressLabel] = useState('');
   const [newAddressLine, setNewAddressLine] = useState('');
   const [currPass, setCurrPass] = useState('');
@@ -411,6 +414,8 @@ export const AccountPage: React.FC = () => {
       setDash(d);
       setEditName(d.user.full_name || '');
       setEditPhone(d.user.phone || '');
+      setEditCity(d.user.city || '');
+      setEditBio(d.user.bio || '');
     }
     apiFetch('/api/account/referral')
       .then((r) => (r.ok ? r.json() : null))
@@ -687,7 +692,7 @@ export const AccountPage: React.FC = () => {
     const res = await apiFetch('/api/account/profile', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fullName: editName, phone: editPhone }),
+      body: JSON.stringify({ fullName: editName, phone: editPhone, city: editCity, bio: editBio }),
     });
     if (res.ok) {
       await refreshUser();
@@ -2913,16 +2918,28 @@ export const AccountPage: React.FC = () => {
       )}
 
       {tab === 'profile' && dash && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="space-y-6">
+          <MemberAvatarUploader onUpdated={() => loadDashboard()} />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <form onSubmit={saveProfile} className="bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-4 text-sm">
-            <h2 className="text-lg font-bold">{t('Thông tin cá nhân', 'Personal Information')}</h2>
+            <h2 className="text-lg font-bold">{t('Thông tin cá nhân & Hồ sơ cộng đồng', 'Personal & Community Profile')}</h2>
             <div>
               <label className="block text-xs font-medium mb-1">{t('Họ và tên', 'Full Name')}</label>
               <input type="text" required value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium mb-1">{t('Số điện thoại', 'Phone')}</label>
+                <input type="tel" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">{t('Tỉnh / Thành phố', 'City')}</label>
+                <input type="text" value={editCity} onChange={(e) => setEditCity(e.target.value)} placeholder="TP. Hồ Chí Minh" className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+              </div>
+            </div>
             <div>
-              <label className="block text-xs font-medium mb-1">{t('Số điện thoại', 'Phone')}</label>
-              <input type="tel" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+              <label className="block text-xs font-medium mb-1">{t('Giới thiệu ngắn (hiển thị trên hồ sơ cộng đồng)', 'Short Bio (shown on public community profile)')}</label>
+              <textarea rows={2} value={editBio} onChange={(e) => setEditBio(e.target.value)} placeholder={t('VD: Tín đồ Phin Robusta Honey S18 & Pour-Over Cầu Đất...', 'e.g. Phin Robusta Honey S18 & Cau Dat Pour-Over enthusiast...')} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2 text-xs" />
             </div>
             <button type="submit" className="px-5 py-2 bg-[#00552B] text-white text-xs font-semibold rounded cursor-pointer">
               {t('Lưu thay đổi', 'Save Profile')}
@@ -3307,6 +3324,7 @@ export const AccountPage: React.FC = () => {
               </div>
             )}
           </div>
+        </div>
         </div>
       )}
     </div>

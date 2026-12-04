@@ -20,6 +20,7 @@ import { buildCanonicalShareUrl } from '../lib/socialShare';
 import { SocialShareBar } from '../components/SocialShareBar';
 import { ProductRichDetailSection } from '../components/ProductRichDetailSection';
 import { RoastedGuidelineTastingCard } from '../components/RoastedGuidelineTastingCard';
+import { RoarQaHub } from '../components/RoarQaHub';
 import {
   isGiftOrVoucherOrMerchProduct,
   isGiftVoucherProduct,
@@ -2013,6 +2014,15 @@ export const ProductDetailPage: React.FC = () => {
             />
           </div>
         )}
+      </section>
+
+      {/* Ask a Roaster & Product Q&A */}
+      <section className="pt-8 border-t border-[#202020]/10 dark:border-white/10">
+        <RoarQaHub
+          productSlug={product.slug}
+          productName={lang === 'vi' ? product.name_vi : product.name_en}
+          compact
+        />
       </section>
 
       {/* Product & Coffee Knowledge FAQ Accordion */}
