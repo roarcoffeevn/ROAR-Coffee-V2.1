@@ -170,6 +170,10 @@ class RoarStereoArcadeAudioEngine {
     return this.ctx;
   }
 
+  public unlock(): void {
+    this.ensure();
+  }
+
   private buildMasterBus(ctx: AudioContext) {
     try {
       const comp = ctx.createDynamicsCompressor();
@@ -728,6 +732,150 @@ class RoarStereoArcadeAudioEngine {
       this.sfxSweep(420, 240, 0.22, 'sawtooth', 0.12, i % 2 === 0 ? -0.5 : 0.5, i * 0.28);
     }
     this.haptic(35);
+  }
+
+  // ===== 6. ROAR SUIKA DROP (NUTS & CACAO MERGE) =====
+  public suikaDrop(pan = 0): void {
+    this.sfxSweep(360, 210, 0.09, 'sine', 0.085, pan);
+    this.sfxTone(540, 0.04, 'triangle', 0.04, pan);
+    this.haptic(8);
+  }
+
+  public suikaMerge(tier = 1, combo = 1, pan = 0): void {
+    const scale = [330, 392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
+    const base = scale[Math.min(tier, scale.length - 1)] * (1 + Math.min(combo - 1, 5) * 0.07);
+    this.sfxTone(base, 0.19, 'triangle', 0.13, pan, 0, true);
+    this.sfxTone(base * 1.5, 0.14, 'sine', 0.085, pan * 0.7, 0.035, true);
+    if (tier >= 5 || combo >= 2) {
+      this.sfxTone(base * 2, 0.24, 'sine', 0.08, -pan * 0.6, 0.06, true);
+      this.sfxNoise(0.11, 5200, 'highpass', 0.045, pan, 2600, 0.04);
+    }
+    this.haptic(tier >= 5 ? 26 : 14);
+  }
+
+  public suikaFever(): void {
+    [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+      this.sfxTone(f, 0.28, 'sawtooth', 0.075, (i - 2) * 0.35, i * 0.045, true);
+    });
+    this.haptic(34);
+  }
+
+  // ===== 7. ROAR PENALTY KING 3D =====
+  public penaltyWhistle(): void {
+    this.sfxTone(2860, 0.16, 'sine', 0.07, 0, 0, true);
+    this.sfxTone(2920, 0.16, 'sine', 0.06, 0.2, 0.01, true);
+    this.sfxTone(2860, 0.22, 'sine', 0.07, -0.2, 0.2, true);
+  }
+
+  public penaltyKick(pan = 0, power = 1): void {
+    this.sfxSweep(185 * (0.85 + power * 0.25), 42, 0.16, 'sine', 0.2, pan);
+    this.sfxNoise(0.12, 1600, 'bandpass', 0.13, pan, 420);
+    this.haptic(22);
+  }
+
+  public penaltyGoal(pan = 0): void {
+    // Net swish + stadium crowd roar + brass chord!
+    this.sfxNoise(0.28, 3400, 'bandpass', 0.11, pan, 1200);
+    this.sfxNoise(0.65, 900, 'bandpass', 0.11, 0, 500, 0.08);
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      this.sfxTone(f, 0.42, 'triangle', 0.11, (i - 1.5) * 0.35, 0.06 + i * 0.05, true);
+    });
+    this.haptic(36);
+  }
+
+  public penaltySave(pan = 0): void {
+    this.sfxSweep(260, 95, 0.13, 'triangle', 0.16, pan);
+    this.sfxNoise(0.16, 1800, 'lowpass', 0.14, pan, 300);
+    this.sfxTone(620, 0.14, 'sine', 0.08, pan, 0.04);
+    this.haptic(24);
+  }
+
+  public penaltyPost(pan = 0): void {
+    this.sfxTone(740, 0.35, 'triangle', 0.16, pan, 0, true);
+    this.sfxTone(1112, 0.26, 'sine', 0.11, pan, 0.01, true);
+    this.haptic(28);
+  }
+
+  // ===== 8. ROAR NUT & CACAO SORT =====
+  public sortPick(pan = 0): void {
+    this.sfxTone(760, 0.075, 'sine', 0.085, pan, 0, true);
+    this.sfxTone(1140, 0.05, 'triangle', 0.045, pan, 0.02);
+    this.haptic(10);
+  }
+
+  public sortPour(pan = 0, step = 0): void {
+    const notes = [440, 523.25, 587.33, 659.25, 783.99, 880];
+    const f = notes[Math.min(step, notes.length - 1)];
+    this.sfxTone(f, 0.12, 'sine', 0.09, pan, 0, true);
+    this.sfxNoise(0.065, 3800, 'bandpass', 0.04, pan, 1900);
+    this.haptic(8);
+  }
+
+  public sortBottleDone(pan = 0): void {
+    [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+      this.sfxTone(f, 0.24, 'triangle', 0.095, pan * 0.5 + (i - 2) * 0.18, i * 0.04, true);
+    });
+    this.haptic(26);
+  }
+
+  // ===== 9. ROAR DART MASTER 501 =====
+  public dartThrow(pan = 0): void {
+    this.sfxNoise(0.11, 4600, 'highpass', 0.075, pan, 1400);
+    this.sfxSweep(540, 220, 0.09, 'sine', 0.05, pan);
+  }
+
+  public dartStick(pan = 0, mult = 1): void {
+    // Crisp sisal board thud + multiplier shimmer
+    this.sfxSweep(150, 52, 0.09, 'sine', 0.18, pan);
+    this.sfxNoise(0.05, 1200, 'lowpass', 0.1, pan, 350);
+    if (mult >= 2) {
+      const f = mult === 3 ? 880 : 659.25;
+      this.sfxTone(f, 0.18, 'triangle', 0.11, pan, 0.03, true);
+      this.sfxTone(f * 1.25, 0.2, 'sine', 0.09, -pan * 0.5, 0.075, true);
+    }
+    this.haptic(mult >= 2 ? 22 : 12);
+  }
+
+  public dartBullseye(): void {
+    this.sfxSweep(180, 48, 0.11, 'sine', 0.2, 0);
+    [587.33, 739.99, 880, 1174.66, 1479.98].forEach((f, i) => {
+      this.sfxTone(f, 0.34, 'triangle', 0.11, (i - 2) * 0.35, 0.03 + i * 0.045, true);
+    });
+    this.haptic(36);
+  }
+
+  public dartBust(): void {
+    this.sfxSweep(280, 130, 0.24, 'sawtooth', 0.11, 0);
+    this.haptic(24);
+  }
+
+  // ===== 10. ROAR RHYTHM CHEF (CAFE COUNTER RUSH) =====
+  public chefPrep(pan = 0, step = 0): void {
+    const notes = [440, 523.25, 659.25, 783.99, 987.77];
+    const f = notes[Math.min(step, notes.length - 1)];
+    this.sfxTone(f, 0.1, 'triangle', 0.095, pan, 0, true);
+    this.sfxNoise(0.05, 4200, 'highpass', 0.04, pan, 2000);
+    this.haptic(10);
+  }
+
+  public chefBell(): void {
+    this.sfxTone(1760, 0.28, 'sine', 0.11, 0.15, 0, true);
+    this.sfxTone(2637, 0.22, 'sine', 0.07, -0.15, 0.02, true);
+    this.haptic(18);
+  }
+
+  public chefServe(pan = 0, combo = 1): void {
+    this.chefBell();
+    const boost = 1 + Math.min(combo - 1, 5) * 0.08;
+    [523.25, 659.25, 783.99].forEach((f, i) => {
+      this.sfxTone(f * boost, 0.2, 'triangle', 0.095, pan * 0.5 + (i - 1) * 0.25, 0.05 + i * 0.04, true);
+    });
+    this.haptic(24);
+  }
+
+  public chefMistake(): void {
+    this.sfxSweep(240, 120, 0.18, 'sawtooth', 0.1, 0);
+    this.haptic(22);
   }
 
   // ===== SHARED FANFARES =====
