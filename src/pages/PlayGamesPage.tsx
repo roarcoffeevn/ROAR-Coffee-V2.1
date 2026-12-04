@@ -90,6 +90,7 @@ import { MediaImage } from '../components/MediaImage';
 import { AdaptiveLogo } from '../components/AdaptiveLogo';
 import { EcosystemInterlinkHub } from '../components/EcosystemInterlinkHub';
 import { DailyCheckinGame } from '../components/DailyCheckinGame';
+import { RoarDailyQuestPassport } from '../components/RoarDailyQuestPassport';
 import { GameDuelChallengeBanner, type IncomingDuel } from '../components/GameDuelChallengeBanner';
 import { ReferralMilestoneBar } from '../components/ReferralMilestoneBar';
 import { WeeklyTournamentHub } from '../components/WeeklyTournamentHub';
@@ -778,15 +779,31 @@ export const PlayGamesPage: React.FC = () => {
     [apiFetch, armoryBuffs.coinMultiplier, updateArmoryState, user]
   );
 
+  const activeArenaCode = useMemo(
+    () => (searchParams.get('arena') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12),
+    [searchParams]
+  );
+
   const saveProgressHandlers = useMemo(() => {
     const map = {} as Record<GameKey, (payload: { currentLevel: number; maxLevel: number; bestScore: number; incrementPlay?: boolean }) => void>;
     for (const k of VALID_GAME_KEYS) {
       map[k] = (payload) => {
         void handleSaveGameProgress(k, payload);
+        if (activeArenaCode && Number(payload.bestScore || 0) > 0) {
+          const nickname = user?.fullName?.trim() || 'Khách ROAR';
+          void apiFetch(`/api/cafe-arena/rooms/${encodeURIComponent(activeArenaCode)}/submit`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              playerName: nickname,
+              score: Math.round(Number(payload.bestScore || 0)),
+            }),
+          }).catch(() => {});
+        }
       };
     }
     return map;
-  }, [handleSaveGameProgress]);
+  }, [handleSaveGameProgress, activeArenaCode, user, apiFetch]);
 
   useEffect(() => {
     fetchProductsWithFallback().then((list) => setProducts(list || [])).catch(() => {});
@@ -1504,6 +1521,18 @@ export const PlayGamesPage: React.FC = () => {
                 </span>
                 <span className="text-[10px] text-[#C6A667] hidden sm:inline">ROAR</span>
               </button>
+
+              <Link
+                to={localePath(activeArenaCode ? `/cafe-arena/${activeArenaCode}` : '/cafe-arena')}
+                className="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-emerald-400/50 bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-100 text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              >
+                <Trophy className="w-3.5 h-3.5 text-[#C6A667] shrink-0" />
+                <span>
+                  {activeArenaCode
+                    ? t(`Phòng QR #${activeArenaCode}`, `Arena #${activeArenaCode}`)
+                    : t('Phòng Đấu QR Quán', 'Cafe QR Arena')}
+                </span>
+              </Link>
 
               <button
                 type="button"
@@ -4496,6 +4525,9 @@ export const PlayGamesPage: React.FC = () => {
               void refreshUser();
             }}
           />
+
+          {/* Daily Quests & 6-Slot Coffee Stamp Passport */}
+          <RoarDailyQuestPassport compact />
 
           {/* Integrated 7-Day Daily Check-in Widget */}
           {user && <DailyCheckinGame onRewardClaimed={() => loadGamesData()} />}

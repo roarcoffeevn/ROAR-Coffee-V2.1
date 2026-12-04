@@ -2289,6 +2289,58 @@ function seedInitialData(): void {
 
     CREATE INDEX IF NOT EXISTS idx_webhook_reconcile_created ON webhook_reconcile_logs(created_at);
     CREATE INDEX IF NOT EXISTS idx_ops_alert_created ON ops_alert_logs(created_at);
+
+    CREATE TABLE IF NOT EXISTS daily_quest_completions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      quest_date TEXT NOT NULL,
+      quest_key TEXT NOT NULL,
+      points_awarded INTEGER NOT NULL DEFAULT 10,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, quest_date, quest_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS quest_passport_state (
+      user_id INTEGER PRIMARY KEY,
+      stamps INTEGER NOT NULL DEFAULT 0,
+      cycle_count INTEGER NOT NULL DEFAULT 0,
+      mid_claimed_cycle INTEGER NOT NULL DEFAULT 0,
+      last_voucher_code TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS cafe_arena_rooms (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      cafe_name TEXT NOT NULL DEFAULT 'ROAR COFFEE® Flagship',
+      game_key TEXT NOT NULL,
+      host_user_id INTEGER NOT NULL,
+      host_name TEXT NOT NULL DEFAULT 'ROAR Host',
+      prize_top1_vi TEXT NOT NULL DEFAULT '1 Ly Cà Phê / Gói Hạt ROAR Miễn Phí',
+      prize_top2_vi TEXT NOT NULL DEFAULT 'Voucher Giảm 30% Tại Quầy',
+      prize_top3_vi TEXT NOT NULL DEFAULT 'Voucher Giảm 15% + +50 Điểm ROAR',
+      duration_minutes INTEGER NOT NULL DEFAULT 15,
+      status TEXT NOT NULL DEFAULT 'active',
+      starts_at TEXT NOT NULL DEFAULT (datetime('now')),
+      ends_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS cafe_arena_scores (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_code TEXT NOT NULL,
+      player_name TEXT NOT NULL,
+      player_key TEXT NOT NULL,
+      user_id INTEGER,
+      score INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(room_code, player_key)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_daily_quest_user_date ON daily_quest_completions(user_id, quest_date);
+    CREATE INDEX IF NOT EXISTS idx_cafe_arena_status ON cafe_arena_rooms(status, ends_at);
+    CREATE INDEX IF NOT EXISTS idx_cafe_arena_scores_room ON cafe_arena_scores(room_code, score DESC);
   `);
 
   // Idempotent Gift Voucher products (50k, 100k, 500k, 1,000,000 VND)

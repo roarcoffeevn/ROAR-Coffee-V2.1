@@ -36,7 +36,50 @@ import {
 import { useI18n } from '../../i18n/I18nContext';
 import { useStore } from '../../context/StoreContext';
 import { formatVndNumber } from '../../lib/currencyFormat';
-import { printOpsRevenueInventoryReport } from '../../lib/printDocuments';
+import { printOpsRevenueInventoryReport, printSupplierPurchaseOrderPdf } from '../../lib/printDocuments';
+
+interface SmartReorderItem {
+  productId: number;
+  sku: string;
+  nameVi: string;
+  nameEn: string;
+  variantLabel: string;
+  category: string;
+  currentStock: number;
+  threshold: number;
+  sold7d: number;
+  dailyVelocity: number;
+  daysOfSupply: number;
+  suggestedReorderQty: number;
+  unitPriceVnd: number;
+  estCostVnd: number;
+  urgency: 'critical' | 'warning' | 'watch' | 'healthy';
+}
+
+interface SmartReorderPayload {
+  summary: {
+    criticalCount: number;
+    warningCount: number;
+    watchCount: number;
+    totalSuggestedUnits: number;
+    totalEstPoCostVnd: number;
+    upcomingSubscriptionsCount: number;
+  };
+  items: SmartReorderItem[];
+  dueSubscriptions: Array<{
+    id: number;
+    product_name_vi: string;
+    product_name_en: string;
+    variant_label: string;
+    grind_type: string;
+    quantity: number;
+    frequency_days: number;
+    next_delivery_date: string;
+    full_name?: string;
+    phone?: string;
+    email?: string;
+  }>;
+}
 
 type PeriodPreset = 'today' | '7d' | '30d' | 'month' | 'quarter' | 'custom';
 type Granularity = 'day' | 'week' | 'month';
@@ -149,6 +192,9 @@ export const RealtimeOpsDashboard: React.FC<{ onDataMutated?: () => void }> = ({
   const [noteDraft, setNoteDraft] = useState('');
   const [restockAlerts, setRestockAlerts] = useState<any[]>([]);
   const [notifyingAlertId, setNotifyingAlertId] = useState<number | null>(null);
+  const [smartReorder, setSmartReorder] = useState<SmartReorderPayload | null>(null);
+  const [poQtyOverrides, setPoQtyOverrides] = useState<Record<string, number>>({});
+  const [supplierNameDraft, setSupplierNameDraft] = useState('');
 
   const loadAnalytics = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -160,9 +206,10 @@ export const RealtimeOpsDashboard: React.FC<{ onDataMutated?: () => void }> = ({
         if (fromDate) qs.set('from', fromDate);
         if (toDate) qs.set('to', toDate);
       }
-      const [res, alertsRes] = await Promise.all([
+      const [res, alertsRes, reorderRes] = await Promise.all([
         apiFetch(`/api/admin/ops/analytics?${qs.toString()}`),
         apiFetch('/api/admin/restock-alerts').catch(() => null),
+        apiFetch('/api/admin/ops/smart-reorder').catch(() => null),
       ]);
       if (res.ok) {
         const json = (await res.json()) as OpsAnalyticsPayload;
@@ -172,6 +219,12 @@ export const RealtimeOpsDashboard: React.FC<{ onDataMutated?: () => void }> = ({
       if (alertsRes && alertsRes.ok) {
         const aJson = await alertsRes.json().catch(() => ({}));
         setRestockAlerts(Array.isArray(aJson?.alerts) ? aJson.alerts : []);
+      }
+      if (reorderRes && reorderRes.ok) {
+        const rJson = (await reorderRes.json().catch(() => null)) as SmartReorderPayload | null;
+        if (rJson && Array.isArray(rJson.items)) {
+          setSmartReorder(rJson);
+        }
       }
     } finally {
       if (!silent) setLoading(false);
@@ -1162,6 +1215,209 @@ export const RealtimeOpsDashboard: React.FC<{ onDataMutated?: () => void }> = ({
               </div>
             )}
           </section>
+
+          {/* Smart Reorder Forecasting & Active Subscriptions Dispatch Queue */}
+          {smartReorder && (
+            <section className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+              {/* Left 8 cols: Smart Reorder Forecast + Supplier PO PDF */}
+              <div className="xl:col-span-8 bg-white dark:bg-[#16221C] rounded-2xl border border-[#00552B]/20 dark:border-[#C6A667]/25 p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                      <h3 className="text-sm sm:text-base font-bold text-[#202020] dark:text-[#F1EFEA]">
+                        {t('Dự báo Nhập hàng Thông minh & Xuất Phiếu PO NCC', 'Smart Reorder Forecast & Supplier PO PDF')}
+                      </h3>
+                    </div>
+                    <p className="text-xs text-[#202020]/65 dark:text-[#F1EFEA]/65 mt-0.5">
+                      {t(
+                        'Tính tốc độ bán 7 ngày, số ngày còn đủ bán (DOS) và đề xuất số lượng đặt nhập cho 21 ngày tồn kho an toàn.',
+                        'Calculates 7-day sales velocity, Days of Supply (DOS), and suggested 21-day target reorder quantities.'
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={supplierNameDraft}
+                      onChange={(e) => setSupplierNameDraft(e.target.value)}
+                      placeholder={t('Tên Nhà cung cấp (tùy chọn)', 'Supplier name (optional)')}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#FAF9F6] dark:bg-[#0E1512] text-xs w-44"
+                    />
+                    <button
+                      type="button"
+                      disabled={smartReorder.items.length === 0}
+                      onClick={() => {
+                        const poItems = smartReorder.items.map((it) => ({
+                          sku: it.sku,
+                          nameVi: it.nameVi,
+                          nameEn: it.nameEn,
+                          variantLabel: it.variantLabel,
+                          currentStock: it.currentStock,
+                          dailyVelocity: it.dailyVelocity,
+                          daysOfSupply: it.daysOfSupply,
+                          orderQty: poQtyOverrides[it.sku] ?? it.suggestedReorderQty,
+                          estUnitCostVnd: it.estCostVnd,
+                        }));
+                        printSupplierPurchaseOrderPdf({
+                          lang,
+                          supplierName: supplierNameDraft,
+                          items: poItems,
+                          companySettings: settings,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] disabled:opacity-45 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>{t('Xuất Phiếu PO (PDF)', 'Export Supplier PO PDF')}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Summary Badges */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
+                  <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/25 border border-red-200 dark:border-red-900/40">
+                    <p className="text-[10px] uppercase font-semibold text-red-700 dark:text-red-300">{t('Khẩn cấp (≤3 ngày)', 'Critical (≤3d)')}</p>
+                    <p className="text-base font-bold text-red-700 dark:text-red-300">{smartReorder.summary.criticalCount} SKU</p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-900/40">
+                    <p className="text-[10px] uppercase font-semibold text-amber-800 dark:text-amber-300">{t('Cần nhập sớm', 'Warning (≤7d)')}</p>
+                    <p className="text-base font-bold text-amber-800 dark:text-amber-300">{smartReorder.summary.warningCount} SKU</p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10">
+                    <p className="text-[10px] uppercase font-semibold opacity-65">{t('SL đề xuất nhập', 'Suggested Units')}</p>
+                    <p className="text-base font-bold text-[#00552B] dark:text-[#C6A667]">
+                      {formatVndNumber(smartReorder.summary.totalSuggestedUnits)}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10">
+                    <p className="text-[10px] uppercase font-semibold opacity-65">{t('Dự toán vốn nhập', 'Est. PO Cost')}</p>
+                    <p className="text-base font-bold text-[#00552B] dark:text-[#C6A667]">
+                      {formatVndNumber(smartReorder.summary.totalEstPoCostVnd)}₫
+                    </p>
+                  </div>
+                </div>
+
+                {smartReorder.items.length === 0 ? (
+                  <p className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold py-5 text-center">
+                    {t('Tất cả SKU đều đủ tồn kho an toàn trên 14 ngày bán.', 'All SKUs have healthy inventory cover (>14 days).')}
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto max-h-[310px] overflow-y-auto">
+                    <table className="w-full text-xs border-collapse">
+                      <thead className="sticky top-0 bg-white dark:bg-[#16221C] z-10">
+                        <tr className="border-b border-[#202020]/10 dark:border-white/10 text-left text-[10px] uppercase text-[#202020]/60 dark:text-[#F1EFEA]/60">
+                          <th className="py-2 pr-2">SKU</th>
+                          <th className="py-2 pr-2">{t('Sản phẩm', 'Product')}</th>
+                          <th className="py-2 pr-2 text-right">{t('Tồn', 'Stk')}</th>
+                          <th className="py-2 pr-2 text-right">{t('Bán 7N', '7d Sold')}</th>
+                          <th className="py-2 pr-2 text-right">{t('Đủ bán', 'DOS')}</th>
+                          <th className="py-2 text-right">{t('SL Đặt PO', 'PO Qty')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#202020]/6 dark:divide-white/8">
+                        {smartReorder.items.slice(0, 25).map((it) => {
+                          const qtyVal = poQtyOverrides[it.sku] ?? it.suggestedReorderQty;
+                          return (
+                            <tr key={it.sku} className="hover:bg-[#F8F5EF]/50 dark:hover:bg-white/5">
+                              <td className="py-2 pr-2 font-mono font-bold text-[#00552B] dark:text-[#C6A667] whitespace-nowrap">
+                                {it.sku}
+                              </td>
+                              <td className="py-2 pr-2">
+                                <span className="font-semibold">{lang === 'en' ? it.nameEn : it.nameVi}</span>
+                                {it.variantLabel && <span className="opacity-65"> · {it.variantLabel}</span>}
+                              </td>
+                              <td className="py-2 pr-2 text-right font-mono font-bold tabular-nums">{it.currentStock}</td>
+                              <td className="py-2 pr-2 text-right font-mono tabular-nums opacity-75">{it.sold7d}</td>
+                              <td className="py-2 pr-2 text-right whitespace-nowrap">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums ${
+                                    it.urgency === 'critical'
+                                      ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+                                      : it.urgency === 'warning'
+                                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                        : 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300'
+                                  }`}
+                                >
+                                  {it.daysOfSupply >= 999 ? t('Theo ngưỡng', 'Min rule') : `${it.daysOfSupply} ${t('ngày', 'd')}`}
+                                </span>
+                              </td>
+                              <td className="py-2 text-right">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={5000}
+                                  value={qtyVal}
+                                  onChange={(e) =>
+                                    setPoQtyOverrides((prev) => ({
+                                      ...prev,
+                                      [it.sku]: Math.max(0, Math.round(Number(e.target.value || 0))),
+                                    }))
+                                  }
+                                  className="w-16 px-2 py-1 rounded border border-[#202020]/15 dark:border-white/15 bg-[#FAF9F6] dark:bg-[#0E1512] text-right font-mono font-bold tabular-nums"
+                                />
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Right 4 cols: Active Subscriptions Due Next 14 Days */}
+              <div className="xl:col-span-4 bg-white dark:bg-[#16221C] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-4 sm:p-5 space-y-3">
+                <div>
+                  <h3 className="text-sm font-bold text-[#202020] dark:text-[#F1EFEA] flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                    <span>{t('Lịch Rang & Giao Định Kỳ (14 ngày tới)', 'Upcoming Subscription Queue (14d)')}</span>
+                  </h3>
+                  <p className="text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60 mt-0.5">
+                    {t(
+                      `${smartReorder.dueSubscriptions.length} gói Subscribe & Save cần chuẩn bị rang & đóng gói.`,
+                      `${smartReorder.dueSubscriptions.length} active recurring deliveries scheduled soon.`
+                    )}
+                  </p>
+                </div>
+
+                {smartReorder.dueSubscriptions.length === 0 ? (
+                  <p className="text-xs opacity-60 py-8 text-center">
+                    {t('Chưa có lịch giao định kỳ đến hạn trong 14 ngày tới.', 'No subscriptions due within 14 days.')}
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                    {smartReorder.dueSubscriptions.map((sub) => (
+                      <div
+                        key={sub.id}
+                        className="p-3 rounded-xl bg-[#FAF9F6] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 space-y-1 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-[#00552B] dark:text-[#C6A667] font-mono">
+                            {sub.next_delivery_date}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-[#00552B]/10 dark:bg-[#C6A667]/20 text-[10px] font-bold">
+                            ×{sub.quantity} · {sub.frequency_days}d
+                          </span>
+                        </div>
+                        <p className="font-semibold text-[#202020] dark:text-[#F1EFEA]">
+                          {lang === 'en' ? sub.product_name_en : sub.product_name_vi}
+                        </p>
+                        <p className="text-[11px] opacity-70">
+                          {sub.variant_label} · {sub.grind_type}
+                        </p>
+                        <p className="text-[11px] opacity-75 truncate">
+                          {sub.full_name || sub.email || t('Hội viên ROAR', 'ROAR Member')}
+                          {sub.phone ? ` · ${sub.phone}` : ''}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
         </>
       )}
 

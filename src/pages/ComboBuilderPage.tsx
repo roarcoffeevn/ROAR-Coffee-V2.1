@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import {
   Check,
   Coffee,
+  Copy,
+  Gift,
   Layers,
   Minus,
   Plus,
@@ -107,6 +109,13 @@ export const ComboBuilderPage: React.FC = () => {
   const [bundle, setBundle] = useState<BundleSlot[]>([]);
   const [variantChoiceByProduct, setVariantChoiceByProduct] = useState<Record<number, number>>({});
 
+  // Personalized Gift Box & Digital Greeting Card Studio
+  const [enableGiftBox, setEnableGiftBox] = useState(false);
+  const [giftOccasion, setGiftOccasion] = useState<'birthday' | 'corporate' | 'tet' | 'thanks'>('thanks');
+  const [giftRecipient, setGiftRecipient] = useState('');
+  const [giftSender, setGiftSender] = useState('');
+  const [giftMessage, setGiftMessage] = useState('');
+
   useEffect(() => {
     fetchProductsWithFallback(new URLSearchParams())
       .then((list) => {
@@ -175,6 +184,58 @@ export const ComboBuilderPage: React.FC = () => {
 
   const finalEstimateVnd = Math.max(0, subtotalVnd - estimatedComboDiscountVnd);
   const progressPct = Math.min(100, Math.round((totalItemsCount / 5) * 100));
+
+  // Smart Coffee × Nuts & Cacao Pairing Advisor
+  const smartPairings = useMemo(() => {
+    if (catalog.length === 0) return [];
+    const selectedIds = new Set(bundle.map((b) => b.product.id));
+    const selectedCoffees = bundle.filter((b) =>
+      b.product.category === 'roasted' || b.product.category === 'drip_bag' || b.product.category === 'instant'
+    );
+    const hasFloralArabica = selectedCoffees.some((c) =>
+      `${c.product.name_vi} ${c.product.name_en} ${c.product.tasting_notes_vi || ''}`.toLowerCase().includes('arabica')
+    );
+
+    const prioritySkus = hasFloralArabica
+      ? [
+          { sku: 'ROAR-HT-DN', noteVi: 'Điều tách vỏ ngọt béo thanh — tôn hậu vị hoa quả Arabica', noteEn: 'Sweet plain cashews — elevates floral Arabica notes' },
+          { sku: 'ROAR-HT-HS', noteVi: 'Hạnh nhân sấy mộc giòn nhẹ — cân bằng độ chua thanh', noteEn: 'Dry-roasted almonds — balances bright acidity' },
+          { sku: 'ROAR-TS-XD', noteVi: 'Xoài sấy dẻo nhiệt đới — bùng hương Pour-over / Cold Brew', noteEn: 'Soft dried mango — tropical lift for Pour-over' },
+        ]
+      : [
+          { sku: 'ROAR-HT-DM', noteVi: 'Điều rang muối vỏ lụa — mặn nhẹ tôn vị đậm socola Robusta', noteEn: 'Salted skin-on cashews — amplifies dark chocolate Robusta' },
+          { sku: 'ROAR-HT-MV23', noteVi: 'Mắc ca nứt vỏ béo ngậy — hợp gu Phin & Espresso đậm', noteEn: 'Creamy macadamias — classic Phin & Espresso companion' },
+          { sku: 'ROAR-CC-NC', noteVi: 'Bột Cacao nguyên chất — pha Mocha nóng/đá chuẩn quán', noteEn: 'Pure cacao powder — craft barista Mocha at home' },
+        ];
+
+    const out: Array<{ product: Product; noteVi: string; noteEn: string }> = [];
+    for (const item of prioritySkus) {
+      const prod = catalog.find((p) => p.sku === item.sku && !selectedIds.has(p.id));
+      if (prod) out.push({ product: prod, noteVi: item.noteVi, noteEn: item.noteEn });
+    }
+    if (out.length < 3) {
+      for (const p of catalog) {
+        if (out.length >= 3) break;
+        if (p.category === 'nuts_snacks_cacao' && !selectedIds.has(p.id) && !out.some((o) => o.product.id === p.id)) {
+          out.push({
+            product: p,
+            noteVi: 'Ăn nhẹ lành mạnh ghép chuẩn vị cà phê Tây Nguyên',
+            noteEn: 'Wholesome highland pairing for any ROAR roast',
+          });
+        }
+      }
+    }
+    return out;
+  }, [catalog, bundle]);
+
+  const GIFT_OCCASIONS = [
+    { id: 'thanks' as const, vi: 'Cảm ơn', en: 'Thank You', defaultVi: 'Gửi tặng hương vị Tây Nguyên đậm bản lĩnh — chúc mỗi ngày tràn đầy năng lượng tích cực!' },
+    { id: 'birthday' as const, vi: 'Sinh nhật', en: 'Birthday', defaultVi: 'Chúc mừng sinh nhật rực rỡ! Mong món quà cà phê & hạt dinh dưỡng ROAR mang đến nhiều khoảnh khắc ngọt ngào.' },
+    { id: 'corporate' as const, vi: 'Tri ân Đối tác', en: 'Corporate', defaultVi: 'Kính chúc Quý Đối tác hợp tác bền vững, thịnh vượng và luôn giữ trọn năng lượng dẫn đầu.' },
+    { id: 'tet' as const, vi: 'Chúc Tết / Lễ', en: 'Festive', defaultVi: 'Kính chúc An Khang Thịnh Vượng — thưởng trà, nhâm nhi cà phê & hạt Tây Nguyên đầm ấm bên gia đình.' },
+  ];
+  const activeOccasionMeta = GIFT_OCCASIONS.find((o) => o.id === giftOccasion) || GIFT_OCCASIONS[0];
+  const resolvedGiftText = giftMessage.trim() || activeOccasionMeta.defaultVi;
 
   const addProductToBundle = (product: Product, variantIdxOverride?: number) => {
     const vIdx = variantIdxOverride ?? (variantChoiceByProduct[product.id] || 0);
@@ -255,16 +316,29 @@ export const ComboBuilderPage: React.FC = () => {
         imageKey: v?.imageKey || slot.product.image_key,
       });
     }
+    if (enableGiftBox) {
+      try {
+        const giftSummary = `[HỘP QUÀ ROAR + THIỆP ĐIỆN TỬ · ${activeOccasionMeta.vi}] Người nhận: ${giftRecipient.trim() || 'Quý khách'} | Người gửi: ${giftSender.trim() || 'ROAR Friend'} | Lời chúc: "${resolvedGiftText}"`;
+        localStorage.setItem('roar_pending_gift_note', giftSummary);
+      } catch {
+        // ignore storage restrictions
+      }
+    }
     if (unlockedTier) {
       setPendingVoucherCode(unlockedTier.code);
       showToast(
         t(
-          `Đã thêm ${totalItemsCount} sản phẩm vào giỏ & tự áp mã ${unlockedTier.code} (-${unlockedTier.pct}%)!`,
-          `Added ${totalItemsCount} items & applied ${unlockedTier.code} (-${unlockedTier.pct}%)!`
+          `Đã thêm ${totalItemsCount} sản phẩm vào giỏ${enableGiftBox ? ' kèm Hộp Quà & Thiệp ROAR' : ''} & tự áp mã ${unlockedTier.code} (-${unlockedTier.pct}%)!`,
+          `Added ${totalItemsCount} items${enableGiftBox ? ' + ROAR Gift Box' : ''} & applied ${unlockedTier.code} (-${unlockedTier.pct}%)!`
         )
       );
     } else {
-      showToast(t(`Đã thêm ${totalItemsCount} sản phẩm vào giỏ hàng!`, `Added ${totalItemsCount} items to cart!`));
+      showToast(
+        t(
+          `Đã thêm ${totalItemsCount} sản phẩm vào giỏ hàng${enableGiftBox ? ' kèm ghi chú Hộp Quà & Thiệp ROAR' : ''}!`,
+          `Added ${totalItemsCount} items to cart${enableGiftBox ? ' with ROAR Gift Card' : ''}!`
+        )
+      );
     }
     setCartOpen(true);
   };
@@ -333,6 +407,55 @@ export const ComboBuilderPage: React.FC = () => {
           ))}
         </div>
       </section>
+
+      {/* Smart Coffee × Nuts & Cacao Pairing Advisor */}
+      {smartPairings.length > 0 && (
+        <section className="rounded-2xl bg-gradient-to-r from-[#003D25] via-[#00552B] to-[#003D25] text-white p-4 sm:p-5 space-y-3 border border-[#C6A667]/30">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#C6A667]">
+                {t('ROAR TASTING PAIRING ADVISOR', 'ROAR TASTING PAIRING ADVISOR')}
+              </p>
+              <h2 className="text-sm sm:text-base font-bold">
+                {t('Gợi ý Ghép Cặp Cà Phê × Hạt & Cacao Chuẩn Vị Barista', 'Smart Coffee × Nuts & Cacao Pairing Suggestions')}
+              </h2>
+            </div>
+            <span className="text-[11px] text-white/75">
+              {t('Thêm 1 chạm để nhanh đạt mốc -10% / -15%', '1-tap add to reach -10% / -15% faster')}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            {smartPairings.map(({ product, noteVi, noteEn }) => {
+              const firstVar = product.variants?.[0];
+              return (
+                <div
+                  key={product.id}
+                  className="flex items-center gap-3 p-2.5 rounded-xl bg-white/10 border border-white/15 backdrop-blur-xs"
+                >
+                  <div className="w-12 h-12 rounded-lg overflow-hidden bg-white shrink-0">
+                    <MediaImage
+                      imageKey={firstVar?.imageKey || product.image_key}
+                      alt={product.name_vi}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold truncate">{lang === 'vi' ? product.name_vi : product.name_en}</p>
+                    <p className="text-[11px] text-white/80 line-clamp-2 leading-snug">{lang === 'vi' ? noteVi : noteEn}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => addProductToBundle(product, 0)}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#C6A667] hover:bg-[#d8b878] text-[#111915] text-[11px] font-bold shrink-0 cursor-pointer"
+                  >
+                    + {t('Ghép vị', 'Pair')}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Main Split: Catalog Grid (8 cols) + Live Bundle Tray (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -601,6 +724,101 @@ export const ComboBuilderPage: React.FC = () => {
               })}
             </div>
           )}
+
+          {/* Personalized Gift Box & Digital Greeting Card Studio */}
+          <div className="rounded-xl border border-[#C6A667]/40 bg-[#FAF7F0] dark:bg-[#101A15] p-3 space-y-2.5">
+            <label className="flex items-start justify-between gap-2 cursor-pointer">
+              <div className="flex items-start gap-2">
+                <Gift className="w-4 h-4 text-[#00552B] dark:text-[#C6A667] mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs font-bold text-[#003D25] dark:text-[#F3DFB1]">
+                    {t('Đóng Hộp Quà Ép Kim + Thiệp Điện Tử', 'Luxury Gift Box + Digital Greeting Card')}
+                  </p>
+                  <p className="text-[10px] text-[#202020]/65 dark:text-[#F1EFEA]/65">
+                    {totalItemsCount >= 3
+                      ? t('Miễn phí cho Combo từ 3 món!', 'Complimentary for 3+ item bundles!')
+                      : t('Chọn từ 3 món để được tặng hộp quà & thiệp miễn phí.', 'Add 3+ items to unlock complimentary gift wrap.')}
+                  </p>
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={enableGiftBox}
+                onChange={(e) => setEnableGiftBox(e.target.checked)}
+                className="mt-0.5 accent-[#00552B] w-4 h-4 cursor-pointer"
+              />
+            </label>
+
+            {enableGiftBox && (
+              <div className="space-y-2.5 pt-2 border-t border-[#C6A667]/25">
+                <div className="flex flex-wrap gap-1">
+                  {GIFT_OCCASIONS.map((occ) => (
+                    <button
+                      key={occ.id}
+                      type="button"
+                      onClick={() => setGiftOccasion(occ.id)}
+                      className={`px-2 py-1 rounded text-[10px] font-semibold cursor-pointer ${
+                        giftOccasion === occ.id
+                          ? 'bg-[#00552B] text-white'
+                          : 'bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10'
+                      }`}
+                    >
+                      {lang === 'vi' ? occ.vi : occ.en}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    value={giftRecipient}
+                    onChange={(e) => setGiftRecipient(e.target.value)}
+                    placeholder={t('Tên người nhận', 'Recipient name')}
+                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#16221C] border border-[#202020]/12 dark:border-white/12 text-[11px]"
+                  />
+                  <input
+                    type="text"
+                    value={giftSender}
+                    onChange={(e) => setGiftSender(e.target.value)}
+                    placeholder={t('Tên người gửi', 'From (Your name)')}
+                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#16221C] border border-[#202020]/12 dark:border-white/12 text-[11px]"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={giftMessage}
+                  onChange={(e) => setGiftMessage(e.target.value)}
+                  placeholder={activeOccasionMeta.defaultVi}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#16221C] border border-[#202020]/12 dark:border-white/12 text-[11px] resize-none"
+                />
+                {/* Live Luxury ROAR Digital Card Preview */}
+                <div className="rounded-xl bg-gradient-to-br from-[#003D25] via-[#00552B] to-[#002818] text-[#F8F5EF] p-3.5 border border-[#C6A667]/60 space-y-1.5 relative overflow-hidden">
+                  <div className="flex items-center justify-between text-[9px] font-mono uppercase tracking-[0.18em] text-[#C6A667]">
+                    <span>ROAR COFFEE® GIFT CARD</span>
+                    <span>{lang === 'vi' ? activeOccasionMeta.vi : activeOccasionMeta.en}</span>
+                  </div>
+                  <p className="text-[11px] font-semibold text-[#F3DFB1]">
+                    {t('Kính gửi:', 'Dear')} {giftRecipient.trim() || t('Người trân quý', 'Dearest Friend')},
+                  </p>
+                  <p className="text-[11px] italic text-white/90 leading-relaxed">“{resolvedGiftText}”</p>
+                  <div className="flex items-center justify-between pt-1 text-[10px] text-[#C6A667]">
+                    <span>— {giftSender.trim() || 'ROAR COFFEE®'}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const text = `🎁 ROAR COFFEE® (${activeOccasionMeta.vi})\nGửi: ${giftRecipient.trim() || 'Bạn'}\n"${resolvedGiftText}"\n— ${giftSender.trim() || 'ROAR COFFEE®'}`;
+                        void navigator.clipboard?.writeText(text);
+                        showToast(t('Đã sao chép thiệp chúc mừng điện tử!', 'Copied digital greeting card!'));
+                      }}
+                      className="inline-flex items-center gap-1 hover:underline cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      {t('Chép thiệp', 'Copy')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Price Summary */}
           <div className="space-y-1.5 pt-3 border-t border-[#202020]/10 dark:border-white/10 text-xs">

@@ -9817,6 +9817,7 @@ app.post('/api/admin/crm/run-all', requirePermission('customers'), (req: AuthedR
 // ---------- COFFEE SUBSCRIPTIONS (GIAO CÀ PHÊ ĐỊNH KỲ) ----------
 function computeSubscriptionDiscount(frequencyDays: number): number {
   if (frequencyDays <= 14) return 15;
+  if (frequencyDays <= 15) return 13;
   if (frequencyDays <= 30) return 12;
   return 10;
 }
@@ -9845,15 +9846,17 @@ app.post('/api/subscriptions', requireAuth, (req: AuthedRequest, res) => {
     res.status(404).json({ error: 'Không tìm thấy sản phẩm để đăng ký giao định kỳ.' });
     return;
   }
-  const freq = [14, 30, 45].includes(Number(frequencyDays)) ? Number(frequencyDays) : 30;
+  const freq = [14, 15, 30, 45].includes(Number(frequencyDays)) ? Number(frequencyDays) : 30;
   const qty = Math.max(1, Math.min(20, Math.round(Number(quantity || 1))));
   const discountPct = computeSubscriptionDiscount(freq);
   const variants = JSON.parse(product.variants_json || '[]') as Array<{ label: string; priceVnd: number }>;
   const matchedVariant = variants.find((v) => v.label === variantLabel) || variants[0];
   const unitPriceVnd = Number(matchedVariant?.priceVnd || product.price_vnd || 0);
-  const cleanGrind = ['whole_bean', 'phin', 'espresso', 'pourover', 'coldbrew'].includes(String(grindType))
+  const cleanGrind = ['whole_bean', 'phin', 'espresso', 'pourover', 'coldbrew', 'standard_pack'].includes(String(grindType))
     ? String(grindType)
-    : 'whole_bean';
+    : product.category === 'roasted' || product.category === 'roasted_beans'
+      ? 'whole_bean'
+      : 'standard_pack';
   const nextDate = addDaysIso(2);
 
   const info = db
@@ -9941,11 +9944,11 @@ app.patch('/api/subscriptions/:id', requireAuth, (req: AuthedRequest, res) => {
   if (['active', 'paused', 'cancelled'].includes(String(status))) {
     nextStatus = String(status);
   }
-  if ([14, 30, 45].includes(Number(frequencyDays))) {
+  if ([14, 15, 30, 45].includes(Number(frequencyDays))) {
     nextFreq = Number(frequencyDays);
     nextDiscount = computeSubscriptionDiscount(nextFreq);
   }
-  if (['whole_bean', 'phin', 'espresso', 'pourover', 'coldbrew'].includes(String(grindType))) {
+  if (['whole_bean', 'phin', 'espresso', 'pourover', 'coldbrew', 'standard_pack'].includes(String(grindType))) {
     nextGrind = String(grindType);
   }
   if (quantity !== undefined) {
@@ -10489,6 +10492,401 @@ registerOpsPosRoutes(app, db, {
   syncUserTierInDb,
   createUserNotification,
   scheduleSnapshotSync,
+});
+
+// ---------- DAILY QUESTS & 6-SLOT COFFEE STAMP PASSPORT ----------
+const DAILY_QUEST_CATALOG = [
+  {
+    key: 'play_game',
+    points: 10,
+    titleVi: 'Chơi 1 ván game tại ROAR Play & Win',
+    titleEn: 'Play 1 round at ROAR Play & Win',
+    descVi: 'Trải nghiệm bất kỳ trò chơi nào trong 74 game ROAR để nhận điểm & dấu hộ chiếu.',
+    descEn: 'Enjoy any of our 74 ROAR games to earn points & a passport stamp.',
+    ctaPath: '/play',
+  },
+  {
+    key: 'explore_nuts',
+    points: 10,
+    titleVi: 'Khám phá Hạt, Đồ ăn nhẹ & Cacao',
+    titleEn: 'Explore Nuts, Snacks & Cacao',
+    descVi: 'Ghé gian hàng Hạt điều, Mắc ca, Granola & Cacao nguyên chất Tây Nguyên.',
+    descEn: 'Browse roasted cashews, macadamias, granola & pure highland cacao.',
+    ctaPath: '/coffee/hat-do-an-nhe-cacao',
+  },
+  {
+    key: 'build_combo',
+    points: 10,
+    titleVi: 'Phối 1 Combo Quà Tặng Tiết Kiệm',
+    titleEn: 'Explore Combo & Gift Box Builder',
+    descVi: 'Thử ghép cặp Cà phê × Hạt & tạo Thiệp điện tử miễn phí.',
+    descEn: 'Pair Coffee × Nuts & preview a custom Digital Greeting Card.',
+    ctaPath: '/combo-tiet-kiem',
+  },
+  {
+    key: 'share_roar',
+    points: 10,
+    titleVi: 'Chia sẻ ROAR COFFEE® hoặc Phòng Đấu QR',
+    titleEn: 'Share ROAR COFFEE® or Live Cafe Arena',
+    descVi: 'Sao chép link mời bạn bè thưởng thức cà phê & thi đấu bảng xếp hạng.',
+    descEn: 'Copy a share link to invite friends to ROAR Coffee & Live Arena.',
+    ctaPath: '/cafe-arena',
+  },
+] as const;
+
+const ALLOWED_QUEST_KEYS = new Set<string>(DAILY_QUEST_CATALOG.map((q) => q.key));
+
+function ensurePassportState(userId: number) {
+  db.prepare(`
+    INSERT OR IGNORE INTO quest_passport_state (user_id, stamps, cycle_count, mid_claimed_cycle, last_voucher_code)
+    VALUES (?, 0, 0, 0, '')
+  `).run(userId);
+  return db.prepare('SELECT * FROM quest_passport_state WHERE user_id = ?').get(userId) as {
+    user_id: number;
+    stamps: number;
+    cycle_count: number;
+    mid_claimed_cycle: number;
+    last_voucher_code: string;
+    updated_at: string;
+  };
+}
+
+app.get('/api/quests/status', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.authUser!.userId;
+  const today = getVietnamDateStr();
+  const doneRows = db
+    .prepare('SELECT quest_key, points_awarded, created_at FROM daily_quest_completions WHERE user_id = ? AND quest_date = ?')
+    .all(userId, today) as Array<{ quest_key: string; points_awarded: number; created_at: string }>;
+  const doneSet = new Set(doneRows.map((r) => r.quest_key));
+  const passport = ensurePassportState(userId);
+  const currentCycle = Number(passport.cycle_count || 0) + 1;
+
+  res.json({
+    ok: true,
+    today,
+    quests: DAILY_QUEST_CATALOG.map((q) => ({
+      ...q,
+      completed: doneSet.has(q.key),
+    })),
+    completedToday: doneSet.size,
+    totalQuests: DAILY_QUEST_CATALOG.length,
+    passport: {
+      stamps: Number(passport.stamps || 0),
+      maxStamps: 6,
+      cycleCount: Number(passport.cycle_count || 0),
+      canClaimMid: Number(passport.stamps || 0) >= 3 && Number(passport.mid_claimed_cycle || 0) < currentCycle,
+      midClaimedThisCycle: Number(passport.mid_claimed_cycle || 0) >= currentCycle,
+      canClaimFull: Number(passport.stamps || 0) >= 6,
+      lastVoucherCode: passport.last_voucher_code || '',
+    },
+  });
+});
+
+app.post('/api/quests/complete', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.authUser!.userId;
+  const questKey = String(req.body?.questKey || '').trim();
+  if (!ALLOWED_QUEST_KEYS.has(questKey)) {
+    res.status(400).json({ error: 'Nhiệm vụ không hợp lệ.' });
+    return;
+  }
+  const quest = DAILY_QUEST_CATALOG.find((q) => q.key === questKey)!;
+  const today = getVietnamDateStr();
+
+  const txResult = db.transaction(() => {
+    const ins = db
+      .prepare(`
+        INSERT OR IGNORE INTO daily_quest_completions (user_id, quest_date, quest_key, points_awarded)
+        VALUES (?, ?, ?, ?)
+      `)
+      .run(userId, today, questKey, quest.points);
+
+    if (ins.changes === 0) {
+      const passport = ensurePassportState(userId);
+      return { alreadyCompleted: true, stamps: Number(passport.stamps || 0), pointsAwarded: 0 };
+    }
+
+    ensurePassportState(userId);
+    db.prepare(`
+      UPDATE quest_passport_state
+      SET stamps = stamps + 1, updated_at = datetime('now')
+      WHERE user_id = ?
+    `).run(userId);
+
+    db.prepare(`
+      INSERT INTO points_ledger (user_id, entry_type, points, description_vi, description_en, expires_at)
+      VALUES (?, 'earn_available', ?, ?, ?, datetime('now', '+365 days'))
+    `).run(
+      userId,
+      quest.points,
+      `Nhiệm vụ ngày ROAR: ${quest.titleVi} (+${quest.points} điểm & +1 dấu hộ chiếu)`,
+      `ROAR Daily Quest: ${quest.titleEn} (+${quest.points} pts & +1 stamp)`
+    );
+    syncUserTierInDb(userId);
+    const updatedPassport = ensurePassportState(userId);
+    return { alreadyCompleted: false, stamps: Number(updatedPassport.stamps || 0), pointsAwarded: quest.points };
+  })();
+
+  res.json({ ok: true, ...txResult });
+});
+
+app.post('/api/quests/claim-passport', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.authUser!.userId;
+  const tier = String(req.body?.tier || '').trim();
+  if (tier !== 'mid' && tier !== 'full') {
+    res.status(400).json({ error: 'Mốc đổi thưởng hộ chiếu không hợp lệ.' });
+    return;
+  }
+
+  try {
+    const out = db.transaction(() => {
+      const passport = ensurePassportState(userId);
+      const currentCycle = Number(passport.cycle_count || 0) + 1;
+
+      if (tier === 'mid') {
+        if (Number(passport.stamps || 0) < 3) {
+          throw new Error('Bạn cần đủ ít nhất 3 con dấu để nhận thưởng mốc 3/6.');
+        }
+        if (Number(passport.mid_claimed_cycle || 0) >= currentCycle) {
+          throw new Error('Bạn đã nhận thưởng mốc 3/6 của chu kỳ hộ chiếu này rồi.');
+        }
+        db.prepare(`
+          UPDATE quest_passport_state
+          SET mid_claimed_cycle = ?, updated_at = datetime('now')
+          WHERE user_id = ?
+        `).run(currentCycle, userId);
+
+        db.prepare(`
+          INSERT INTO points_ledger (user_id, entry_type, points, description_vi, description_en, expires_at)
+          VALUES (?, 'earn_available', 40, ?, ?, datetime('now', '+365 days'))
+        `).run(
+          userId,
+          'Thưởng Hộ chiếu ROAR mốc 3/6 con dấu (+40 điểm)',
+          'ROAR Coffee Passport 3/6 Stamp Bonus (+40 pts)'
+        );
+        syncUserTierInDb(userId);
+        return { rewardType: 'points', pointsAwarded: 40, voucherCode: '' };
+      }
+
+      if (Number(passport.stamps || 0) < 6) {
+        throw new Error('Bạn cần tích đủ 6/6 con dấu để mở khóa Voucher -15% độc quyền.');
+      }
+
+      const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+      const voucherCode = `ROARPASS-${suffix}`;
+      const startDate = getVietnamDateStr();
+      const endDate = addDaysIso(30);
+
+      db.prepare(`
+        INSERT INTO promotions (
+          code, title_vi, title_en, description_vi, description_en,
+          promo_type, discount_type, discount_value, max_discount, min_order_value,
+          eligible_category, start_date, end_date, usage_limit, used_count,
+          per_customer_limit, combinable, member_only, min_tier, terms_vi, terms_en, active
+        ) VALUES (?, ?, ?, ?, ?, 'passport_reward', 'percent', 15, 60000, 150000, 'all', ?, ?, 1, 0, 1, 0, 1, '', ?, ?, 1)
+      `).run(
+        voucherCode,
+        'Voucher Hộ Chiếu ROAR 6/6 (-15%)',
+        'ROAR 6/6 Passport Reward (-15%)',
+        'Giảm 15% tối đa 60.000₫ cho đơn từ 150.000₫ dành riêng cho Hội viên hoàn thành 6 dấu Hộ Chiếu.',
+        '15% off up to 60,000 VND on orders from 150,000 VND for completing 6 Passport Stamps.',
+        startDate,
+        endDate,
+        'Áp dụng 1 lần duy nhất cho mọi danh mục ROAR trong vòng 30 ngày.',
+        'Single use across all ROAR categories within 30 days.'
+      );
+
+      db.prepare(`
+        UPDATE quest_passport_state
+        SET stamps = MAX(0, stamps - 6),
+            cycle_count = cycle_count + 1,
+            last_voucher_code = ?,
+            updated_at = datetime('now')
+        WHERE user_id = ?
+      `).run(voucherCode, userId);
+
+      createUserNotification(userId, {
+        titleVi: `Mở khóa Voucher Hộ Chiếu ${voucherCode} (-15%)!`,
+        titleEn: `Unlocked Passport Voucher ${voucherCode} (-15%)!`,
+        messageVi: `Chúc mừng bạn hoàn thành 6/6 con dấu ROAR! Dùng mã ${voucherCode} để giảm 15% (tối đa 60.000₫) cho đơn từ 150.000₫ trong 30 ngày.`,
+        messageEn: `Congrats on 6/6 ROAR Passport stamps! Use code ${voucherCode} for 15% off (up to 60,000 VND) within 30 days.`,
+        category: 'promo',
+        linkUrl: '/shop',
+      });
+
+      return { rewardType: 'voucher', pointsAwarded: 0, voucherCode };
+    })();
+
+    res.json({ ok: true, ...out });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Không thể nhận thưởng Hộ chiếu.' });
+  }
+});
+
+// ---------- LIVE CAFE MINI-TOURNAMENT QR ARENA ----------
+const ARENA_ALLOWED_GAMES = new Set([
+  'roarsuika',
+  'roarpenalty',
+  'roarnutsort',
+  'roardarts',
+  'roarrhythmchef',
+  'neonsaber',
+  'piano',
+  'stack',
+  'flappy',
+  'billiards',
+  'runner',
+  'darts',
+]);
+
+function generateArenaRoomCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const bytes = crypto.randomBytes(6);
+    let code = '';
+    for (let i = 0; i < 6; i++) code += chars[bytes[i] % chars.length];
+    const exists = db.prepare('SELECT 1 FROM cafe_arena_rooms WHERE code = ?').get(code);
+    if (!exists) return code;
+  }
+  return `R${Date.now().toString(36).toUpperCase().slice(-5)}`;
+}
+
+app.get('/api/cafe-arena/rooms', (_req, res) => {
+  db.prepare("UPDATE cafe_arena_rooms SET status = 'ended' WHERE status = 'active' AND ends_at <= datetime('now')").run();
+  const rooms = db
+    .prepare(`
+      SELECT r.*,
+        (SELECT COUNT(*) FROM cafe_arena_scores s WHERE s.room_code = r.code) AS player_count,
+        (SELECT MAX(score) FROM cafe_arena_scores s WHERE s.room_code = r.code) AS top_score
+      FROM cafe_arena_rooms r
+      ORDER BY CASE r.status WHEN 'active' THEN 0 ELSE 1 END, r.id DESC
+      LIMIT 16
+    `)
+    .all();
+  res.json({ ok: true, rooms });
+});
+
+app.post('/api/cafe-arena/rooms', requireAuth, (req: AuthedRequest, res) => {
+  const {
+    title = '',
+    cafeName = 'ROAR COFFEE® Flagship',
+    gameKey = 'roarsuika',
+    durationMinutes = 15,
+    prizeTop1Vi = '1 Ly Cà Phê / Gói Hạt ROAR Miễn Phí',
+    prizeTop2Vi = 'Voucher Giảm 30% Tại Quầy',
+    prizeTop3Vi = 'Voucher Giảm 15% + 50 Điểm ROAR',
+  } = req.body || {};
+
+  const cleanGame = ARENA_ALLOWED_GAMES.has(String(gameKey).trim()) ? String(gameKey).trim() : 'roarsuika';
+  const cleanTitle = String(title || 'Giải Đấu Quán ROAR Cup').trim().slice(0, 90) || 'Giải Đấu Quán ROAR Cup';
+  const cleanCafe = String(cafeName || 'ROAR COFFEE® Flagship').trim().slice(0, 80) || 'ROAR COFFEE® Flagship';
+  const cleanDuration = Math.max(5, Math.min(180, Math.round(Number(durationMinutes || 15))));
+  const cleanP1 = String(prizeTop1Vi || '1 Ly Cà Phê / Gói Hạt ROAR Miễn Phí').trim().slice(0, 110);
+  const cleanP2 = String(prizeTop2Vi || 'Voucher Giảm 30% Tại Quầy').trim().slice(0, 110);
+  const cleanP3 = String(prizeTop3Vi || 'Voucher Giảm 15% + 50 Điểm ROAR').trim().slice(0, 110);
+
+  const hostRow = db.prepare('SELECT full_name FROM users WHERE id = ?').get(req.authUser!.userId) as any;
+  const hostName = String(hostRow?.full_name || req.authUser!.email || 'ROAR Host').slice(0, 80);
+  const code = generateArenaRoomCode();
+  const endsAtIso = new Date(Date.now() + cleanDuration * 60000).toISOString().replace('T', ' ').slice(0, 19);
+
+  db.prepare(`
+    INSERT INTO cafe_arena_rooms (
+      code, title, cafe_name, game_key, host_user_id, host_name,
+      prize_top1_vi, prize_top2_vi, prize_top3_vi, duration_minutes, status, ends_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)
+  `).run(code, cleanTitle, cleanCafe, cleanGame, req.authUser!.userId, hostName, cleanP1, cleanP2, cleanP3, cleanDuration, endsAtIso);
+
+  const created = db.prepare('SELECT * FROM cafe_arena_rooms WHERE code = ?').get(code);
+  res.status(201).json({ ok: true, room: created });
+});
+
+app.get('/api/cafe-arena/rooms/:code', (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  if (!code) {
+    res.status(400).json({ error: 'Mã phòng đấu không hợp lệ.' });
+    return;
+  }
+  db.prepare("UPDATE cafe_arena_rooms SET status = 'ended' WHERE code = ? AND status = 'active' AND ends_at <= datetime('now')").run(code);
+  const room = db.prepare('SELECT * FROM cafe_arena_rooms WHERE code = ?').get(code) as any;
+  if (!room) {
+    res.status(404).json({ error: 'Không tìm thấy phòng đấu QR này.' });
+    return;
+  }
+  const scores = db
+    .prepare(`
+      SELECT id, player_name, score, user_id, updated_at
+      FROM cafe_arena_scores
+      WHERE room_code = ?
+      ORDER BY score DESC, updated_at ASC
+      LIMIT 30
+    `)
+    .all(code);
+
+  const endsMs = Date.parse(String(room.ends_at).replace(' ', 'T') + 'Z');
+  const remainingSeconds = room.status === 'active' && Number.isFinite(endsMs) ? Math.max(0, Math.floor((endsMs - Date.now()) / 1000)) : 0;
+
+  res.json({ ok: true, room, scores, remainingSeconds });
+});
+
+app.post('/api/cafe-arena/rooms/:code/submit', (req: AuthedRequest, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  db.prepare("UPDATE cafe_arena_rooms SET status = 'ended' WHERE code = ? AND status = 'active' AND ends_at <= datetime('now')").run(code);
+  const room = db.prepare('SELECT * FROM cafe_arena_rooms WHERE code = ?').get(code) as any;
+  if (!room) {
+    res.status(404).json({ error: 'Không tìm thấy phòng đấu QR.' });
+    return;
+  }
+  if (room.status !== 'active') {
+    res.status(400).json({ error: 'Phòng đấu này đã kết thúc thời gian thi đấu.' });
+    return;
+  }
+
+  const rawName = String(req.body?.playerName || '').trim().replace(/[<>]/g, '').slice(0, 32);
+  if (rawName.length < 2) {
+    res.status(400).json({ error: 'Vui lòng nhập tên người chơi (từ 2 đến 32 ký tự).' });
+    return;
+  }
+  const cleanScore = Math.max(0, Math.min(9999999, Math.round(Number(req.body?.score || 0))));
+  const playerKey = rawName.toLowerCase().replace(/\s+/g, ' ');
+  const userId = req.authUser?.userId || null;
+
+  db.prepare(`
+    INSERT INTO cafe_arena_scores (room_code, player_name, player_key, user_id, score, updated_at)
+    VALUES (?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT(room_code, player_key) DO UPDATE SET
+      player_name = excluded.player_name,
+      score = MAX(cafe_arena_scores.score, excluded.score),
+      updated_at = CASE WHEN excluded.score > cafe_arena_scores.score THEN datetime('now') ELSE cafe_arena_scores.updated_at END
+  `).run(code, rawName, playerKey, userId, cleanScore);
+
+  const scores = db
+    .prepare(`
+      SELECT id, player_name, score, user_id, updated_at
+      FROM cafe_arena_scores
+      WHERE room_code = ?
+      ORDER BY score DESC, updated_at ASC
+      LIMIT 30
+    `)
+    .all(code);
+  const rank = scores.findIndex((s: any) => String(s.player_name).toLowerCase().replace(/\s+/g, ' ') === playerKey) + 1;
+
+  res.json({ ok: true, rank: rank || null, score: cleanScore, scores });
+});
+
+app.post('/api/cafe-arena/rooms/:code/close', requireAuth, (req: AuthedRequest, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  const room = db.prepare('SELECT * FROM cafe_arena_rooms WHERE code = ?').get(code) as any;
+  if (!room) {
+    res.status(404).json({ error: 'Không tìm thấy phòng đấu.' });
+    return;
+  }
+  const isAdmin = req.authUser!.role === 'admin';
+  if (Number(room.host_user_id) !== Number(req.authUser!.userId) && !isAdmin) {
+    res.status(403).json({ error: 'Chỉ chủ phòng hoặc Quản trị viên mới có thể kết thúc phòng đấu.' });
+    return;
+  }
+  db.prepare("UPDATE cafe_arena_rooms SET status = 'ended' WHERE code = ?").run(code);
+  res.json({ ok: true, code, status: 'ended' });
 });
 
 app.post('/api/notify', async (req, res) => {

@@ -1558,4 +1558,172 @@ export function printOpsRevenueInventoryReport(input: OpsReportPdfInput): boolea
   return triggerHiddenIframePrint(html, isVi, `ROAR-Ops-Report-${input.fromDate}-${input.toDate}`);
 }
 
+export interface SupplierPurchaseOrderItem {
+  sku: string;
+  nameVi: string;
+  nameEn: string;
+  variantLabel: string;
+  currentStock: number;
+  dailyVelocity: number;
+  daysOfSupply: number;
+  orderQty: number;
+  estUnitCostVnd: number;
+}
+
+export function printSupplierPurchaseOrderPdf(opts: {
+  lang: Lang;
+  supplierName?: string;
+  poNumber?: string;
+  items: SupplierPurchaseOrderItem[];
+  companySettings?: Record<string, string>;
+}): boolean {
+  const isVi = opts.lang === 'vi';
+  const today = new Date().toISOString().slice(0, 10);
+  const poNo = opts.poNumber || `PO-ROAR-${today.replace(/-/g, '')}-${String(Math.floor(100 + Math.random() * 900))}`;
+  const supplier = opts.supplierName?.trim() || (isVi ? 'Xưởng Rang & Nông Sản Tây Nguyên ROAR' : 'ROAR Highland Roastery & Agri Supplier');
+  const hotline = opts.companySettings?.hotline || opts.companySettings?.zalo_phone || '0904 313 192';
+  const email = opts.companySettings?.b2b_email || opts.companySettings?.contact_email || 'b2b@roarcoffee.vn';
+  const fmtVnd = (n: number) => `${formatVndNumber(Math.round(n || 0))} ₫`;
+
+  const validItems = opts.items.filter((i) => i.orderQty > 0);
+  const totalUnits = validItems.reduce((s, i) => s + i.orderQty, 0);
+  const totalEstCost = validItems.reduce((s, i) => s + i.orderQty * i.estUnitCostVnd, 0);
+
+  const letterheadHtml = renderBrandLogoHeaderHtml({
+    docBadge: isVi ? 'PHIẾU ĐẶT HÀNG NHÀ CUNG CẤP (PO)' : 'SUPPLIER PURCHASE ORDER (PO)',
+    subtitle: `${isVi ? 'Đơn vị cung ứng' : 'Supplier'}: ${supplier}`,
+    contactLine: `ROAR COFFEE® Vietnam · Hotline: ${hotline} · ${email} · roarcoffee.vn`,
+    rightMetaLines: [
+      `<strong>${isVi ? 'Mã PO:' : 'PO Number:'}</strong> ${escapeHtml(poNo)}`,
+      `<strong>${isVi ? 'Ngày lập:' : 'Issue Date:'}</strong> ${escapeHtml(today)}`,
+      `<strong>${isVi ? 'Tổng SL đặt:' : 'Total Qty:'}</strong> ${formatVndNumber(totalUnits)} ${isVi ? 'đơn vị' : 'units'}`,
+    ],
+    isVi,
+  });
+
+  const rowsHtml = validItems
+    .map((it, idx) => {
+      const lineTotal = it.orderQty * it.estUnitCostVnd;
+      const dosLabel = it.daysOfSupply >= 999 ? '—' : `${it.daysOfSupply} ${isVi ? 'ngày' : 'd'}`;
+      return `
+        <tr>
+          <td class="num" style="text-align:center;">${idx + 1}</td>
+          <td style="font-family:monospace;font-weight:700;color:#00552B;">${escapeHtml(it.sku)}</td>
+          <td>
+            <strong>${escapeHtml(isVi ? it.nameVi : it.nameEn)}</strong>
+            ${it.variantLabel ? `<div style="font-size:10px;color:#555;">${escapeHtml(it.variantLabel)}</div>` : ''}
+          </td>
+          <td class="num">${formatVndNumber(it.currentStock)}</td>
+          <td class="num">${escapeHtml(dosLabel)}</td>
+          <td class="num" style="font-weight:800;color:#003D25;">${formatVndNumber(it.orderQty)}</td>
+          <td class="num">${escapeHtml(fmtVnd(it.estUnitCostVnd))}</td>
+          <td class="num" style="font-weight:700;">${escapeHtml(fmtVnd(lineTotal))}</td>
+        </tr>`;
+    })
+    .join('');
+
+  const html = `<!doctype html>
+<html lang="${opts.lang}">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(poNo)} — ROAR COFFEE®</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body {
+      margin: 0;
+      padding: 16px 18px;
+      font-family: "Be Vietnam Pro", "Plus Jakarta Sans", -apple-system, sans-serif;
+      color: #161616;
+      background: #ffffff;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    ${SHARED_LETTERHEAD_CSS}
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 10.5px; }
+    th { text-align: left; padding: 7px 8px; background: #003D25; color: #F8F5EF; font-size: 9.8px; text-transform: uppercase; letter-spacing: 0.04em; }
+    td { padding: 6.5px 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .total-bar {
+      margin-top: 14px;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .total-box {
+      min-width: 280px;
+      background: #F8F5EF;
+      border: 1.5px solid #00552B;
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+    .total-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .total-grand { font-size: 14px; font-weight: 800; color: #00552B; border-top: 1px dashed #C6A667; padding-top: 6px; margin-top: 6px; }
+    .note-box { margin-top: 14px; padding: 10px 12px; border-radius: 6px; background: #F8F5EF; border-left: 4px solid #C6A667; font-size: 10.5px; }
+    .sign-grid { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; text-align: center; font-size: 10.5px; }
+    .sign-line { margin-top: 44px; border-top: 1px dashed #a1a1aa; padding-top: 6px; color: #525252; }
+  </style>
+</head>
+<body>
+  ${letterheadHtml}
+  <table>
+    <thead>
+      <tr>
+        <th style="text-align:center;">#</th>
+        <th>SKU</th>
+        <th>${isVi ? 'Sản phẩm & Quy cách nhập' : 'Product & Pack Spec'}</th>
+        <th class="num">${isVi ? 'Tồn kho' : 'Stock'}</th>
+        <th class="num">${isVi ? 'Còn đủ bán' : 'DOS'}</th>
+        <th class="num">${isVi ? 'SL Đặt nhập' : 'Order Qty'}</th>
+        <th class="num">${isVi ? 'Đơn giá dự kiến' : 'Est. Unit Cost'}</th>
+        <th class="num">${isVi ? 'Thành tiền' : 'Subtotal'}</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+    </tbody>
+  </table>
+
+  <div class="total-bar">
+    <div class="total-box">
+      <div class="total-row">
+        <span>${isVi ? 'Tổng số dòng SKU:' : 'Total SKU Lines:'}</span>
+        <strong>${validItems.length}</strong>
+      </div>
+      <div class="total-row">
+        <span>${isVi ? 'Tổng số lượng đặt:' : 'Total Order Units:'}</span>
+        <strong>${formatVndNumber(totalUnits)}</strong>
+      </div>
+      <div class="total-row total-grand">
+        <span>${isVi ? 'Tổng giá trị dự kiến:' : 'Estimated PO Value:'}</span>
+        <span>${escapeHtml(fmtVnd(totalEstCost))}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="note-box">
+    <strong>${isVi ? 'Yêu cầu chất lượng & giao nhận ROAR COFFEE®:' : 'ROAR COFFEE® Quality & Delivery Terms:'}</strong><br />
+    ${
+      isVi
+        ? '• Hàng giao phải là lô sản xuất / rang mới nhất, nguyên tem niêm phong, độ ẩm và hạn sử dụng đạt chuẩn công bố.<br />• Vui lòng đối chiếu mã SKU biến thể trên phiếu PO và đính kèm biên bản giao nhận khi nhập kho.'
+        : '• Deliver freshest roast/production lots with intact seals and full shelf-life compliance.<br />• Verify each variant SKU against this PO and attach signed delivery notes upon warehouse receipt.'
+    }
+  </div>
+
+  <div class="sign-grid">
+    <div>
+      <strong>${isVi ? 'NGƯỜI LẬP PHIẾU ĐẶT HÀNG' : 'PURCHASING OFFICER'}</strong>
+      <div class="sign-line">${isVi ? 'Phòng Cung ứng & Kho ROAR COFFEE®' : 'ROAR COFFEE® Procurement & Ops'}</div>
+    </div>
+    <div>
+      <strong>${isVi ? 'XÁC NHẬN NHÀ CUNG CẤP' : 'SUPPLIER CONFIRMATION'}</strong>
+      <div class="sign-line">${escapeHtml(supplier)}</div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  return triggerHiddenIframePrint(html, isVi, `${poNo}`);
+}
+
+
 

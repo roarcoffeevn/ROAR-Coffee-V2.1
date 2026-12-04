@@ -1,13 +1,40 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, LayoutDashboard, Lock } from 'lucide-react';
+import { Activity, ArrowLeft, LayoutDashboard, Lock, QrCode, Store } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { RealtimeOpsDashboard } from '../components/admin/RealtimeOpsDashboard';
+import { AdminMiniPosPanel, type PosProduct } from '../components/admin/AdminMiniPosPanel';
 
-export const OpsCenterPage: React.FC = () => {
+export const OpsCenterPage: React.FC<{ initialTab?: 'ops' | 'pos' }> = ({ initialTab = 'ops' }) => {
   const { t, localePath } = useI18n();
-  const { user } = useStore();
+  const { user, apiFetch } = useStore();
+  const [activeTab, setActiveTab] = useState<'ops' | 'pos'>(initialTab);
+  const [posProducts, setPosProducts] = useState<PosProduct[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(false);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  const loadPosProducts = useCallback(async () => {
+    setLoadingProducts(true);
+    try {
+      const res = await apiFetch('/api/products?limit=250');
+      if (res.ok) {
+        const d = await res.json();
+        setPosProducts(Array.isArray(d.products) ? d.products : []);
+      }
+    } finally {
+      setLoadingProducts(false);
+    }
+  }, [apiFetch]);
+
+  useEffect(() => {
+    if (user?.role === 'admin' && activeTab === 'pos') {
+      void loadPosProducts();
+    }
+  }, [user, activeTab, loadPosProducts]);
 
   if (!user || user.role !== 'admin') {
     return (
@@ -25,8 +52,8 @@ export const OpsCenterPage: React.FC = () => {
             </h1>
             <p className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-relaxed">
               {t(
-                'Trung tâm Vận hành Tồn kho & Doanh thu Thời gian thực chỉ dành cho tài khoản quản trị ROAR COFFEE®. Vui lòng đăng nhập tại cổng Admin CMS.',
-                'The Real-Time Inventory & Revenue Operations Center is restricted to authorized ROAR COFFEE® administrators. Please sign in via Admin CMS.'
+                'Trung tâm Vận hành Tồn kho, Doanh thu & MiniPOS Showroom chỉ dành cho tài khoản quản trị ROAR COFFEE®. Vui lòng đăng nhập tại cổng Admin CMS.',
+                'The Real-Time Inventory, Revenue & Showroom MiniPOS Center is restricted to authorized ROAR COFFEE® administrators. Please sign in via Admin CMS.'
               )}
             </p>
           </div>
@@ -50,25 +77,72 @@ export const OpsCenterPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          to={localePath('/admin')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>{t('Quay lại Admin CMS', 'Back to Admin CMS')}</span>
-        </Link>
-        <Link
-          to={localePath('/admin?section=inventory')}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] text-xs font-semibold text-[#202020] dark:text-[#F1EFEA] hover:border-[#00552B]"
-        >
-          <LayoutDashboard className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
-          <span>{t('Mở CMS Quản trị Toàn diện', 'Open Full Admin CMS')}</span>
-        </Link>
+    <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to={localePath('/admin')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline mr-2"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>{t('Admin CMS', 'Admin CMS')}</span>
+          </Link>
+
+          <div className="inline-flex p-1 rounded-xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10">
+            <button
+              type="button"
+              onClick={() => setActiveTab('ops')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                activeTab === 'ops'
+                  ? 'bg-[#00552B] text-white'
+                  : 'text-[#202020]/75 dark:text-[#F1EFEA]/75 hover:text-[#00552B]'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>{t('Vận hành Kho & Doanh thu', 'Inventory & Revenue Ops')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('pos')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                activeTab === 'pos'
+                  ? 'bg-[#00552B] text-white'
+                  : 'text-[#202020]/75 dark:text-[#F1EFEA]/75 hover:text-[#00552B]'
+              }`}
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>{t('Quầy Mini POS (Tất cả SP)', 'Showroom Mini POS')}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to={localePath('/cafe-arena')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C6A667]/50 bg-[#C6A667]/10 text-xs font-semibold text-[#003D25] dark:text-[#F3DFB1] hover:bg-[#C6A667]/20"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span>{t('Phòng Đấu QR Quán', 'Live Cafe QR Arena')}</span>
+          </Link>
+          <Link
+            to={localePath('/admin?section=inventory')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] text-xs font-semibold text-[#202020] dark:text-[#F1EFEA] hover:border-[#00552B]"
+          >
+            <LayoutDashboard className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+            <span>{t('CMS Toàn diện', 'Full Admin CMS')}</span>
+          </Link>
+        </div>
       </div>
 
-      <RealtimeOpsDashboard />
+      {activeTab === 'ops' ? (
+        <RealtimeOpsDashboard />
+      ) : loadingProducts && posProducts.length === 0 ? (
+        <div className="py-16 text-center text-sm opacity-70">
+          {t('Đang tải toàn bộ danh mục sản phẩm Mini POS...', 'Loading full Mini POS product catalog...')}
+        </div>
+      ) : (
+        <AdminMiniPosPanel products={posProducts} onOrderCompleted={() => void loadPosProducts()} />
+      )}
     </div>
   );
 };

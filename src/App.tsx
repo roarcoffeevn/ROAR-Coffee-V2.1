@@ -85,6 +85,7 @@ const ToolsHubPage = lazyNamedWithRetry(() => import('./pages/ToolsHubPage'), 'T
 const OpsCenterPage = lazyNamedWithRetry(() => import('./pages/OpsCenterPage'), 'OpsCenterPage');
 const ComboBuilderPage = lazyNamedWithRetry(() => import('./pages/ComboBuilderPage'), 'ComboBuilderPage');
 const NutritionPlannerPage = lazyNamedWithRetry(() => import('./pages/NutritionPlannerPage'), 'NutritionPlannerPage');
+const CafeArenaPage = lazyNamedWithRetry(() => import('./pages/CafeArenaPage'), 'CafeArenaPage');
 
 function RouteLoadingFallback() {
   return (
@@ -310,6 +311,11 @@ function renderPublicRoutes() {
     <Route path="category/gift-vouchers" element={<ShopPage defaultCategory="gift_voucher" />} />
     <Route path="category/green-coffee" element={<ShopPage defaultCategory="green_bean" />} />
     <Route path="ops" element={<OpsCenterPage />} />
+    <Route path="ops/pos" element={<OpsCenterPage initialTab="pos" />} />
+    <Route path="cafe-arena" element={<CafeArenaPage />} />
+    <Route path="cafe-arena/:code" element={<CafeArenaPage />} />
+    <Route path="phong-dau-quan" element={<CafeArenaPage />} />
+    <Route path="phong-dau-quan/:code" element={<CafeArenaPage />} />
     <Route path="b2b" element={<PartnersPage />} />
     <Route path="combo-tiet-kiem" element={<ComboBuilderPage />} />
     <Route path="mix-match" element={<ComboBuilderPage />} />
