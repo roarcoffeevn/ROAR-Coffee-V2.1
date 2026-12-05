@@ -14,63 +14,112 @@ export function getInitials(name: string): string {
 
 /**
  * Compresses & optionally center-crops an uploaded image file on a canvas
- * so smartphone photos always fit cleanly under the 2.5MB upload limit.
+ * so smartphone photos (including iOS/Android/WebView uploads with empty or non-standard MIME)
+ * always convert cleanly to a compact JPEG/PNG data URL.
  */
 export function compressImageFileToDataUrl(
   file: File,
-  options: { maxSide?: number; squareCrop?: boolean; quality?: number } = {}
+  options: { maxSide?: number; squareCrop?: boolean; quality?: number; maxDataUrlChars?: number } = {}
 ): Promise<string> {
-  const { maxSide = 640, squareCrop = false, quality = 0.86 } = options;
+  const { maxSide = 640, squareCrop = false, quality = 0.84, maxDataUrlChars = 1_400_000 } = options;
   return new Promise((resolve, reject) => {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    const looksLikeImage =
+      !file.type ||
+      file.type.startsWith('image/') ||
+      /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i.test(file.name || '');
+
+    if (!looksLikeImage) {
       reject(new Error('INVALID_TYPE'));
       return;
     }
-    if (file.size > 12 * 1024 * 1024) {
+    if (file.size > 15 * 1024 * 1024) {
       reject(new Error('TOO_LARGE'));
       return;
     }
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('READ_ERROR'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('IMAGE_DECODE'));
-      img.onload = () => {
+
+    const encodeFromImage = (img: HTMLImageElement, fallbackDataUrl?: string) => {
+      try {
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(String(reader.result || ''));
+        if (!ctx || !img.naturalWidth || !img.naturalHeight) {
+          if (fallbackDataUrl) {
+            resolve(fallbackDataUrl);
+            return;
+          }
+          reject(new Error('IMAGE_DECODE'));
           return;
         }
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
         let sx = 0;
         let sy = 0;
-        let sw = img.width;
-        let sh = img.height;
-        let dw = img.width;
-        let dh = img.height;
+        let sw = iw;
+        let sh = ih;
+        let dw = iw;
+        let dh = ih;
 
         if (squareCrop) {
-          const side = Math.min(img.width, img.height);
-          sx = Math.floor((img.width - side) / 2);
-          sy = Math.floor((img.height - side) / 2);
+          const side = Math.min(iw, ih);
+          sx = Math.floor((iw - side) / 2);
+          sy = Math.floor((ih - side) / 2);
           sw = side;
           sh = side;
           const outSide = Math.min(maxSide, side);
-          dw = outSide;
-          dh = outSide;
+          dw = Math.max(1, outSide);
+          dh = Math.max(1, outSide);
         } else {
-          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-          dw = Math.max(1, Math.round(img.width * scale));
-          dh = Math.max(1, Math.round(img.height * scale));
+          const scale = Math.min(1, maxSide / Math.max(iw, ih));
+          dw = Math.max(1, Math.round(iw * scale));
+          dh = Math.max(1, Math.round(ih * scale));
         }
 
         canvas.width = dw;
         canvas.height = dh;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, dw, dh);
         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
-        const outType = file.type === 'image/png' && !squareCrop ? 'image/png' : 'image/jpeg';
-        resolve(canvas.toDataURL(outType, quality));
+
+        let q = quality;
+        let out = canvas.toDataURL('image/jpeg', q);
+        while (out.length > maxDataUrlChars && q > 0.45) {
+          q -= 0.1;
+          out = canvas.toDataURL('image/jpeg', q);
+        }
+        resolve(out);
+      } catch {
+        if (fallbackDataUrl && fallbackDataUrl.startsWith('data:image/')) {
+          resolve(fallbackDataUrl);
+          return;
+        }
+        reject(new Error('IMAGE_DECODE'));
+      }
+    };
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('READ_ERROR'));
+    reader.onload = () => {
+      const rawDataUrl = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => encodeFromImage(img, rawDataUrl);
+      img.onerror = () => {
+        // Fallback via ObjectURL if DataURL decode fails on certain mobile WebViews
+        try {
+          const objUrl = URL.createObjectURL(file);
+          const img2 = new Image();
+          img2.onload = () => {
+            URL.revokeObjectURL(objUrl);
+            encodeFromImage(img2, rawDataUrl);
+          };
+          img2.onerror = () => {
+            URL.revokeObjectURL(objUrl);
+            reject(new Error('IMAGE_DECODE'));
+          };
+          img2.src = objUrl;
+        } catch {
+          reject(new Error('IMAGE_DECODE'));
+        }
       };
-      img.src = String(reader.result || '');
+      img.src = rawDataUrl;
     };
     reader.readAsDataURL(file);
   });
@@ -156,9 +205,10 @@ export const MemberAvatarUploader: React.FC<MemberAvatarUploaderProps> = ({ comp
     setBusy(true);
     try {
       const dataUrl = await compressImageFileToDataUrl(file, {
-        maxSide: 512,
+        maxSide: 384,
         squareCrop: true,
-        quality: 0.88,
+        quality: 0.84,
+        maxDataUrlChars: 420_000,
       });
       const res = await apiFetch('/api/account/avatar', {
         method: 'POST',
@@ -208,9 +258,9 @@ export const MemberAvatarUploader: React.FC<MemberAvatarUploaderProps> = ({ comp
         <input
           ref={inputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/*"
           onChange={handleFileChange}
-          className="hidden"
+          className="sr-only"
         />
         <button
           type="button"
@@ -265,9 +315,9 @@ export const MemberAvatarUploader: React.FC<MemberAvatarUploaderProps> = ({ comp
           <input
             ref={inputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/*"
             onChange={handleFileChange}
-            className="hidden"
+            className="sr-only"
           />
           <button
             type="button"

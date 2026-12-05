@@ -408,8 +408,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
         const ct = res.headers.get('content-type') || '';
         const isJson = ct.includes('application/json');
-        // On static deployments (e.g. Vercel/Netlify), /api/* does not return JSON
-        if (!isJson) {
+        // On static deployments (e.g. Vercel/Cloudflare/Netlify), /api/* returns HTML or 405
+        if (!isJson || res.status === 405) {
           const fallback = await handleStaticApiFallback(input, { ...init, headers });
           if (fallback) return emitIfOk(fallback);
         }

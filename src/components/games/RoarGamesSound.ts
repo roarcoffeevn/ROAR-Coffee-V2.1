@@ -96,6 +96,62 @@ class RoarGameSoundEngine {
   public muted = false;
   public hifiMode = true;
   public masterVolume = 0.9;
+  public hapticsEnabled = true;
+
+  constructor() {
+    this.loadPrefs();
+  }
+
+  private loadPrefs() {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem('roar_game_audio_prefs_v1');
+      if (!raw) return;
+      const p = JSON.parse(raw);
+      if (typeof p.muted === 'boolean') this.muted = p.muted;
+      if (typeof p.hifiMode === 'boolean') this.hifiMode = p.hifiMode;
+      if (typeof p.masterVolume === 'number' && Number.isFinite(p.masterVolume)) {
+        this.masterVolume = Math.max(0.1, Math.min(1, p.masterVolume));
+      }
+      if (typeof p.hapticsEnabled === 'boolean') this.hapticsEnabled = p.hapticsEnabled;
+    } catch {
+      // ignore storage failure
+    }
+  }
+
+  private savePrefs() {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(
+        'roar_game_audio_prefs_v1',
+        JSON.stringify({
+          muted: this.muted,
+          hifiMode: this.hifiMode,
+          masterVolume: this.masterVolume,
+          hapticsEnabled: this.hapticsEnabled,
+        })
+      );
+    } catch {
+      // ignore storage failure
+    }
+  }
+
+  setHapticsEnabled(enabled: boolean) {
+    this.hapticsEnabled = enabled;
+    this.savePrefs();
+    if (enabled) this.vibrate(14);
+  }
+
+  vibrate(pattern: number | number[]) {
+    if (!this.hapticsEnabled || typeof navigator === 'undefined') return;
+    try {
+      if (typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch {
+      // ignore unsupported browsers
+    }
+  }
 
   onVfxEvent(listener: (evt: StageVfxEvent) => void): () => void {
     this.vfxListeners.add(listener);
@@ -105,6 +161,13 @@ class RoarGameSoundEngine {
   }
 
   emitVfx(type: StageVfxEventType, intensity = 1, color?: string) {
+    if (this.hapticsEnabled) {
+      if (type === 'victory') this.vibrate([25, 35, 25, 35, 55]);
+      else if (type === 'explosion' || type === 'boss') this.vibrate([32, 22, 40]);
+      else if (type === 'lightning') this.vibrate([16, 18, 16, 18]);
+      else if (type === 'combo') this.vibrate([14, 20, 18]);
+      else if (intensity >= 0.9) this.vibrate(12);
+    }
     if (this.vfxListeners.size === 0) return;
     const payload: StageVfxEvent = { type, intensity, color };
     this.vfxListeners.forEach((cb) => {
@@ -234,6 +297,7 @@ class RoarGameSoundEngine {
 
   setVolume(vol: number) {
     this.masterVolume = Math.max(0.1, Math.min(1, vol));
+    this.savePrefs();
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.03);
     }
@@ -241,6 +305,7 @@ class RoarGameSoundEngine {
 
   setHifiMode(enabled: boolean) {
     this.hifiMode = enabled;
+    this.savePrefs();
     if (this.ctx) {
       if (this.bassEq) {
         this.bassEq.gain.setTargetAtTime(enabled ? 4.4 : 0, this.ctx.currentTime, 0.05);
@@ -2463,8 +2528,18 @@ class RoarGameSoundEngine {
     }, 240);
   }
 
+  comboStreakChime(streak: number) {
+    const clamped = Math.max(1, Math.min(8, streak));
+    const base = 523.25 * Math.pow(1.06, clamped - 1);
+    this.emitVfx('combo', Math.min(1.4, 0.8 + clamped * 0.08), '#C6A667');
+    this.playTone(base, 0.14, 'triangle', 0.075, 0, true);
+    this.playTone(base * 1.25, 0.16, 'sine', 0.07, 0.05);
+    this.playTone(base * 1.5, 0.22, 'triangle', 0.08, 0.1, true);
+  }
+
   setMuted(muted: boolean) {
     this.muted = muted;
+    this.savePrefs();
     if (muted) {
       this.stopGameBgm();
       this.stopDojoBgm();

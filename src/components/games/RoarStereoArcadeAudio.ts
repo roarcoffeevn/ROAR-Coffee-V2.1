@@ -3,6 +3,9 @@
 // - True StereoPannerNode L/R spatial positioning for SFX and wide stereo BGM layers
 // - 5 switchable multi-channel procedural soundtracks (Drums + Bass + Chords + Dynamic Lead)
 // - Real-time combo/fever intensity layer that blooms automatically during streaks
+// - Synced with global ROAR Stage Cinema VFX Overlay & Haptic Feedback Engine
+
+import { gameSound } from './RoarGamesSound';
 
 export type BgmTrackId = 'synthwave' | 'funk' | 'tropical' | 'lofi' | 'dnb' | 'off';
 
@@ -590,7 +593,7 @@ class RoarStereoArcadeAudioEngine {
 
   public haptic(ms = 12): void {
     try {
-      if (!this.muted && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      if (!this.muted && gameSound.hapticsEnabled && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         navigator.vibrate(ms);
       }
     } catch {
@@ -622,6 +625,9 @@ class RoarStereoArcadeAudioEngine {
     this.sfxTone(base * 1.25, 0.22, 'sine', 0.09, pan * 0.6, 0.065, true);
     if (streak >= 3) {
       this.sfxTone(base * 1.5, 0.28, 'triangle', 0.1, -pan * 0.5, 0.11, true);
+      gameSound.emitVfx('combo', Math.min(1.5, 0.9 + streak * 0.12), '#FDE047');
+    } else if (streak >= 2) {
+      gameSound.emitVfx('combo', 0.85, '#34D399');
     }
     this.haptic(streak >= 3 ? 28 : 18);
   }
@@ -636,11 +642,15 @@ class RoarStereoArcadeAudioEngine {
     this.sfxTone(f, 0.15, 'triangle', perfect ? 0.12 : 0.08, pan, 0.015, true);
     if (perfect) {
       this.sfxTone(f * 1.5, 0.19, 'sine', 0.09, pan * 0.7, 0.04, true);
+      if (combo >= 5 && combo % 5 === 0) {
+        gameSound.emitVfx('lightning', 1.15, '#22D3EE');
+      }
     }
     this.haptic(perfect ? 18 : 10);
   }
 
   public saberBomb(pan = 0): void {
+    gameSound.emitVfx('explosion', 1.35, '#EF4444');
     this.sfxSweep(180, 32, 0.42, 'sawtooth', 0.18, pan);
     this.sfxNoise(0.38, 1200, 'lowpass', 0.17, pan, 120);
     this.haptic(45);
@@ -657,6 +667,7 @@ class RoarStereoArcadeAudioEngine {
     this.sfxNoise(0.055, isPower ? 3200 : 2100, 'bandpass', isPower ? 0.11 : 0.07, pan, 800);
     if (isPower) {
       this.sfxTone(880, 0.12, 'sine', 0.08, pan, 0.01, true);
+      gameSound.emitVfx('lightning', 1.05, '#FACC15');
     }
     this.haptic(isPower ? 26 : 12);
   }
@@ -667,6 +678,7 @@ class RoarStereoArcadeAudioEngine {
 
   public smashPoint(won: boolean): void {
     if (won) {
+      gameSound.emitVfx('combo', 1.15, '#34D399');
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
         this.sfxTone(f, 0.24, 'triangle', 0.095, (i - 1.5) * 0.35, i * 0.055, true);
       });
@@ -694,6 +706,7 @@ class RoarStereoArcadeAudioEngine {
   }
 
   public hexClear(pan = 0, combo = 1): void {
+    gameSound.emitVfx(combo >= 3 ? 'lightning' : 'combo', Math.min(1.45, 0.9 + combo * 0.15), '#34D399');
     const base = 523.25 * (1 + Math.min(combo - 1, 4) * 0.12);
     [1, 1.25, 1.5, 2].forEach((mult, i) => {
       this.sfxTone(base * mult, 0.3, 'triangle', 0.1, pan * (i % 2 === 0 ? 1 : -1), i * 0.045, true);
@@ -712,6 +725,7 @@ class RoarStereoArcadeAudioEngine {
   }
 
   public astroExplode(pan = 0, big = false): void {
+    if (big) gameSound.emitVfx('explosion', 1.4, '#FB923C');
     this.sfxSweep(big ? 165 : 220, big ? 28 : 48, big ? 0.5 : 0.22, 'sawtooth', big ? 0.18 : 0.11, pan);
     this.sfxNoise(big ? 0.45 : 0.2, big ? 1300 : 2000, 'lowpass', big ? 0.16 : 0.1, pan, 110);
     if (big) {
@@ -721,6 +735,7 @@ class RoarStereoArcadeAudioEngine {
   }
 
   public astroPowerup(pan = 0): void {
+    gameSound.emitVfx('combo', 1.0, '#38BDF8');
     [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
       this.sfxTone(f, 0.16, 'triangle', 0.095, pan, i * 0.045, true);
     });
@@ -728,6 +743,7 @@ class RoarStereoArcadeAudioEngine {
   }
 
   public astroBossWarn(): void {
+    gameSound.emitVfx('boss', 1.4, '#EF4444');
     for (let i = 0; i < 3; i++) {
       this.sfxSweep(420, 240, 0.22, 'sawtooth', 0.12, i % 2 === 0 ? -0.5 : 0.5, i * 0.28);
     }
@@ -747,6 +763,7 @@ class RoarStereoArcadeAudioEngine {
     this.sfxTone(base, 0.19, 'triangle', 0.13, pan, 0, true);
     this.sfxTone(base * 1.5, 0.14, 'sine', 0.085, pan * 0.7, 0.035, true);
     if (tier >= 5 || combo >= 2) {
+      gameSound.emitVfx(tier >= 6 ? 'explosion' : 'combo', Math.min(1.45, 0.85 + tier * 0.09), '#FACC15');
       this.sfxTone(base * 2, 0.24, 'sine', 0.08, -pan * 0.6, 0.06, true);
       this.sfxNoise(0.11, 5200, 'highpass', 0.045, pan, 2600, 0.04);
     }
@@ -754,6 +771,7 @@ class RoarStereoArcadeAudioEngine {
   }
 
   public suikaFever(): void {
+    gameSound.emitVfx('lightning', 1.45, '#FDE047');
     [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
       this.sfxTone(f, 0.28, 'sawtooth', 0.075, (i - 2) * 0.35, i * 0.045, true);
     });
@@ -774,6 +792,7 @@ class RoarStereoArcadeAudioEngine {
   }
 
   public penaltyGoal(pan = 0): void {
+    gameSound.emitVfx('victory', 1.35, '#FDE047');
     // Net swish + stadium crowd roar + brass chord!
     this.sfxNoise(0.28, 3400, 'bandpass', 0.11, pan, 1200);
     this.sfxNoise(0.65, 900, 'bandpass', 0.11, 0, 500, 0.08);
@@ -784,6 +803,7 @@ class RoarStereoArcadeAudioEngine {
   }
 
   public penaltySave(pan = 0): void {
+    gameSound.emitVfx('impact', 1.0, '#38BDF8');
     this.sfxSweep(260, 95, 0.13, 'triangle', 0.16, pan);
     this.sfxNoise(0.16, 1800, 'lowpass', 0.14, pan, 300);
     this.sfxTone(620, 0.14, 'sine', 0.08, pan, 0.04);
@@ -791,6 +811,7 @@ class RoarStereoArcadeAudioEngine {
   }
 
   public penaltyPost(pan = 0): void {
+    gameSound.emitVfx('impact', 1.15, '#FB923C');
     this.sfxTone(740, 0.35, 'triangle', 0.16, pan, 0, true);
     this.sfxTone(1112, 0.26, 'sine', 0.11, pan, 0.01, true);
     this.haptic(28);
@@ -812,6 +833,7 @@ class RoarStereoArcadeAudioEngine {
   }
 
   public sortBottleDone(pan = 0): void {
+    gameSound.emitVfx('combo', 1.15, '#C6A667');
     [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
       this.sfxTone(f, 0.24, 'triangle', 0.095, pan * 0.5 + (i - 2) * 0.18, i * 0.04, true);
     });
@@ -829,6 +851,7 @@ class RoarStereoArcadeAudioEngine {
     this.sfxSweep(150, 52, 0.09, 'sine', 0.18, pan);
     this.sfxNoise(0.05, 1200, 'lowpass', 0.1, pan, 350);
     if (mult >= 2) {
+      gameSound.emitVfx('combo', mult === 3 ? 1.3 : 0.95, mult === 3 ? '#FDE047' : '#34D399');
       const f = mult === 3 ? 880 : 659.25;
       this.sfxTone(f, 0.18, 'triangle', 0.11, pan, 0.03, true);
       this.sfxTone(f * 1.25, 0.2, 'sine', 0.09, -pan * 0.5, 0.075, true);
@@ -837,6 +860,7 @@ class RoarStereoArcadeAudioEngine {
   }
 
   public dartBullseye(): void {
+    gameSound.emitVfx('lightning', 1.5, '#FDE047');
     this.sfxSweep(180, 48, 0.11, 'sine', 0.2, 0);
     [587.33, 739.99, 880, 1174.66, 1479.98].forEach((f, i) => {
       this.sfxTone(f, 0.34, 'triangle', 0.11, (i - 2) * 0.35, 0.03 + i * 0.045, true);
@@ -865,6 +889,9 @@ class RoarStereoArcadeAudioEngine {
   }
 
   public chefServe(pan = 0, combo = 1): void {
+    if (combo >= 2) {
+      gameSound.emitVfx('combo', Math.min(1.4, 0.85 + combo * 0.12), '#FACC15');
+    }
     this.chefBell();
     const boost = 1 + Math.min(combo - 1, 5) * 0.08;
     [523.25, 659.25, 783.99].forEach((f, i) => {
@@ -880,6 +907,7 @@ class RoarStereoArcadeAudioEngine {
 
   // ===== SHARED FANFARES =====
   public victoryFanfare(): void {
+    gameSound.emitVfx('victory', 1.55, '#FDE047');
     [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, i) => {
       this.sfxTone(f, 0.4, i % 2 === 0 ? 'triangle' : 'sine', 0.1, (i - 2.5) * 0.3, i * 0.065, true);
     });

@@ -38,9 +38,9 @@ const DIFFICULTIES: Record<DifficultyKey, DifficultySpec> = {
     key: 'easy',
     labelVi: 'Dễ · Nhập Môn',
     labelEn: 'Easy · Relaxed',
-    jarMargin: 28,
-    gravity: 1120,
-    overflowGraceSec: 4.0,
+    jarMargin: 24,
+    gravity: 1080,
+    overflowGraceSec: 4.5,
     scoreMult: 1.0,
     maxSpawnTier: 3,
     shakeCharges: 3,
@@ -80,7 +80,7 @@ const DIFFICULTIES: Record<DifficultyKey, DifficultySpec> = {
   },
 };
 
-const STAGE_TARGETS = [320, 820, 1600, 2800, 4400, 6800];
+const STAGE_TARGETS = [260, 720, 1500, 2600, 4200, 6500];
 
 interface NutTier {
   id: number;

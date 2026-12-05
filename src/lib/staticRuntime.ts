@@ -31,6 +31,7 @@ import { tryHandleStaticAffiliateApi } from './staticAffiliateRuntime';
 import { tryHandleStaticEnterpriseApi } from './staticEnterpriseRuntime';
 import { appendLocalAuditLog, tryHandleStaticProSuiteApi } from './staticProSuiteRuntime';
 import { tryHandleStaticSpecialtySuiteApi } from './staticSpecialtySuiteRuntime';
+import { handleStaticCommunityFallback } from './staticCommunityRuntime';
 import {
   createWaxSealGiftCard,
   loadLocalGameProgressHub,
@@ -317,6 +318,9 @@ interface StaticUserRecord {
   addresses?: any[];
   referredByUserId?: number | null;
   referredByCode?: string;
+  avatarUrl?: string;
+  bio?: string;
+  city?: string;
   createdAt: string;
 }
 
@@ -860,6 +864,9 @@ function toPublicUser(u: StaticUserRecord, state?: StaticRuntimeState) {
     addresses: Array.isArray(u.addresses) ? u.addresses : [],
     walletBalance: u.walletBalance ?? 0,
     walletBalanceVnd: u.walletBalance ?? 0,
+    avatarUrl: u.avatarUrl || '',
+    bio: u.bio || '',
+    city: u.city || '',
     points: { available: u.points ?? 50, pending: 0, redeemed: 0, expired: 0, expiringSoon: 0 },
     unreadNotifications,
   };
@@ -1580,6 +1587,12 @@ export async function handleStaticApiFallback(
     }
     if (typeof body.phone === 'string') {
       u.phone = body.phone.trim().slice(0, 32);
+    }
+    if (typeof body.bio === 'string') {
+      u.bio = body.bio.trim().slice(0, 240);
+    }
+    if (typeof body.city === 'string') {
+      u.city = body.city.trim().slice(0, 80);
     }
     if (Array.isArray(body.addresses)) {
       u.addresses = body.addresses.slice(0, 20).map((a: any, idx: number) => ({
@@ -6733,6 +6746,33 @@ export async function handleStaticApiFallback(
       // ignore snapshot fetch errors
     }
   }
+
+  // Community, Member Avatars, Q&A, Events, Daily Quests, Cafe QR Arena & POS/Ops static fallback
+  const communityRes = handleStaticCommunityFallback({
+    pathname,
+    method,
+    searchParams,
+    body,
+    headers,
+    state,
+    snap,
+    resolveTokenUser: () => resolveTokenUser(headers, state),
+    writeState: () => writeState(state),
+    jsonResponse,
+    awardPoints: (u, pts, descVi, descEn, source = 'community') => {
+      const target = state.users.find((x) => x.id === u.id);
+      if (!target) return;
+      target.points = Number(target.points || 0) + Math.round(pts);
+      appendPointsLedger(state, target, {
+        source,
+        entry_type: 'earn',
+        points: Math.round(pts),
+        description_vi: descVi,
+        description_en: descEn,
+      });
+    },
+  });
+  if (communityRes) return communityRes;
 
   return null;
 }

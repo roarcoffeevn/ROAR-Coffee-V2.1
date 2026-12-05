@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertCircle,
   Award,
   Bookmark,
   Camera,
+  CheckCircle2,
   Coffee,
   Heart,
   Loader2,
@@ -12,6 +14,7 @@ import {
   Send,
   ShoppingBag,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
@@ -77,6 +80,12 @@ interface PostComment {
 
 const SAVED_STORAGE_KEY = 'roar_community_brew_saved_v2';
 const BREW_METHODS = ['Phin', 'Espresso', 'Pour-Over V60', 'Cold Brew', 'Moka Pot', 'Cacao & Nuts'];
+const PRESET_BREW_PHOTOS = [
+  { url: '/assets/journal/journal_sua_da_culture.jpg', labelVi: 'Phin Sữa Đá', labelEn: 'Phin Iced Milk' },
+  { url: '/assets/journal/journal_espresso_crema.jpg', labelVi: 'Espresso Crema', labelEn: 'Espresso Crema' },
+  { url: '/assets/journal/journal_pourover_craft.jpg', labelVi: 'Pour-Over V60', labelEn: 'Pour-Over V60' },
+  { url: '/assets/journal/journal_coldbrew_summer.jpg', labelVi: 'Cold Brew', labelEn: 'Cold Brew' },
+];
 
 function formatRelativeTime(iso: string, lang: 'vi' | 'en'): string {
   const ts = Date.parse(iso.includes('T') ? iso : iso.replace(' ', 'T') + 'Z');
@@ -122,6 +131,7 @@ export const BrewCommunityFeed: React.FC = () => {
   const [profileMemberId, setProfileMemberId] = useState<number | null>(null);
 
   // Composer form state
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [city, setCity] = useState(user?.city || 'TP. Hồ Chí Minh');
   const [brewMethod, setBrewMethod] = useState<string>('Phin');
   const [ratio, setRatio] = useState('25g / 90ml');
@@ -132,6 +142,9 @@ export const BrewCommunityFeed: React.FC = () => {
   const [pairingSlug, setPairingSlug] = useState('');
   const [photoPreview, setPhotoPreview] = useState<string>('/assets/journal/journal_sua_da_culture.jpg');
   const [uploadedPhotoDataUrl, setUploadedPhotoDataUrl] = useState<string>('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [composerError, setComposerError] = useState<string>('');
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
 
   const loadPosts = async () => {
     setLoading(true);
@@ -261,31 +274,61 @@ export const BrewCommunityFeed: React.FC = () => {
     }
   };
 
+  const processSelectedPhotoFile = async (file: File) => {
+    setComposerError('');
+    setUploadingPhoto(true);
+    try {
+      const compressed = await compressImageFileToDataUrl(file, {
+        maxSide: 960,
+        squareCrop: false,
+        quality: 0.82,
+        maxDataUrlChars: 950_000,
+      });
+      setPhotoPreview(compressed);
+      setUploadedPhotoDataUrl(compressed);
+      showToast(t('Đã tải ảnh ly cà phê thành công!', 'Brew photo ready!'));
+    } catch (err: any) {
+      const code = err?.message;
+      const msg =
+        code === 'TOO_LARGE'
+          ? t('Ảnh gốc tối đa 15MB. Vui lòng chọn ảnh nhẹ hơn.', 'Image must be under 15MB.')
+          : code === 'INVALID_TYPE'
+            ? t('Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WebP...).', 'Please choose a valid image file.')
+            : t('Không thể đọc định dạng ảnh này trên trình duyệt. Hãy thử ảnh JPG/PNG nhé.', 'Could not decode this image. Please try JPG/PNG.');
+      setComposerError(msg);
+      showToast(msg);
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    try {
-      const compressed = await compressImageFileToDataUrl(file, {
-        maxSide: 1200,
-        squareCrop: false,
-        quality: 0.84,
-      });
-      setPhotoPreview(compressed);
-      setUploadedPhotoDataUrl(compressed);
-    } catch {
-      showToast(t('Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP hợp lệ.', 'Only valid JPG, PNG, or WebP images are supported.'));
-    }
+    await processSelectedPhotoFile(file);
+  };
+
+  const handlePhotoDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingPhoto(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) await processSelectedPhotoFile(file);
   };
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
+    setComposerError('');
     if (!user) {
-      showToast(t('Đăng nhập tài khoản thành viên ROAR để đăng bài & nhận +30 điểm!', 'Sign in to publish your brew & earn +30 ROAR pts!'));
+      const msg = t('Đăng nhập tài khoản thành viên ROAR để đăng bài & nhận +30 điểm!', 'Sign in to publish your brew & earn +30 ROAR pts!');
+      setComposerError(msg);
+      showToast(msg);
       return;
     }
     if (caption.trim().length < 5) {
-      showToast(t('Chia sẻ cảm nhận tối thiểu 5 ký tự nhé!', 'Please write at least 5 characters.'));
+      const msg = t('Chia sẻ cảm nhận tối thiểu 5 ký tự nhé!', 'Please write at least 5 characters.');
+      setComposerError(msg);
+      showToast(msg);
       return;
     }
     setSubmitting(true);
@@ -308,11 +351,14 @@ export const BrewCommunityFeed: React.FC = () => {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showToast(data.error || t('Không thể đăng bài lúc này.', 'Could not publish post right now.'));
+        const errMsg = data.error || t('Không thể đăng bài lúc này. Vui lòng thử lại nhé.', 'Could not publish post right now. Please try again.');
+        setComposerError(errMsg);
+        showToast(errMsg);
         return;
       }
       setCaption('');
       setUploadedPhotoDataUrl('');
+      setComposerError('');
       setComposerOpen(false);
       await loadPosts();
       if (data.pointsAwarded > 0) {
@@ -326,6 +372,10 @@ export const BrewCommunityFeed: React.FC = () => {
       } else {
         showToast(t('Đã đăng bài Khoe Ly Sáng lên cộng đồng ROAR!', 'Published your brew to ROAR Community!'));
       }
+    } catch {
+      const errMsg = t('Kết nối bị gián đoạn khi đăng bài. Vui lòng nhấn Đăng bài ngay một lần nữa.', 'Connection interrupted. Please try publishing again.');
+      setComposerError(errMsg);
+      showToast(errMsg);
     } finally {
       setSubmitting(false);
     }
@@ -453,24 +503,114 @@ export const BrewCommunityFeed: React.FC = () => {
             )}
 
             <div className="lg:col-span-4 space-y-2.5">
-              <div className="aspect-[4/3] rounded-xl overflow-hidden border border-[#202020]/12 dark:border-white/15 bg-[#0E1512]">
+              <div
+                onClick={() => !uploadingPhoto && photoInputRef.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingPhoto(true);
+                }}
+                onDragLeave={() => setIsDraggingPhoto(false)}
+                onDrop={handlePhotoDrop}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if ((e.key === 'Enter' || e.key === ' ') && !uploadingPhoto) {
+                    e.preventDefault();
+                    photoInputRef.current?.click();
+                  }
+                }}
+                className={`relative aspect-[4/3] rounded-xl overflow-hidden border-2 transition-colors bg-[#0E1512] cursor-pointer group ${
+                  isDraggingPhoto
+                    ? 'border-[#C6A667] ring-2 ring-[#C6A667]/40'
+                    : 'border-[#202020]/12 dark:border-white/15 hover:border-[#00552B] dark:hover:border-[#C6A667]'
+                }`}
+              >
                 <img
                   src={photoPreview}
                   alt="Brew Preview"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
+                {uploadingPhoto && (
+                  <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center gap-1.5 text-white text-xs font-semibold">
+                    <Loader2 className="w-5 h-5 animate-spin text-[#C6A667]" />
+                    <span>{t('Đang xử lý ảnh...', 'Processing photo...')}</span>
+                  </div>
+                )}
+                {uploadedPhotoDataUrl && !uploadingPhoto && (
+                  <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-2">
+                    <span className="px-2 py-1 rounded-md bg-[#00552B]/90 text-white text-[11px] font-semibold inline-flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#C6A667]" />
+                      {t('Ảnh đã chọn', 'Photo Ready')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        setUploadedPhotoDataUrl('');
+                        setPhotoPreview(PRESET_BREW_PHOTOS[0].url);
+                      }}
+                      className="p-1.5 rounded-md bg-black/65 hover:bg-red-600 text-white cursor-pointer"
+                      title={t('Xóa ảnh đã tải', 'Remove uploaded photo')}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
-              <label className="w-full py-2 px-3 rounded-lg border border-dashed border-[#00552B]/40 dark:border-[#C6A667]/40 text-xs font-semibold text-[#00552B] dark:text-[#C6A667] flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#00552B]/5">
-                <Camera className="w-4 h-4" />
-                <span>{t('Tải ảnh ly cà phê từ máy', 'Upload Brew Photo')}</span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={handlePhotoUpload}
-                  className="hidden"
-                />
-              </label>
+
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+                className="sr-only"
+              />
+
+              <button
+                type="button"
+                disabled={uploadingPhoto}
+                onClick={() => photoInputRef.current?.click()}
+                className="w-full py-2.5 px-3 rounded-lg border border-dashed border-[#00552B]/45 dark:border-[#C6A667]/45 text-xs font-semibold text-[#00552B] dark:text-[#C6A667] flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#00552B]/5 dark:hover:bg-[#C6A667]/10 disabled:opacity-50"
+              >
+                {uploadingPhoto ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
+                <span>
+                  {uploadedPhotoDataUrl
+                    ? t('Đổi ảnh ly cà phê khác', 'Choose Another Photo')
+                    : t('Tải ảnh ly cà phê từ máy', 'Upload Brew Photo')}
+                </span>
+              </button>
+
+              {/* Quick Preset Gallery if user wants to post instantly */}
+              <div className="space-y-1">
+                <p className="text-[11px] text-[#202020]/55 dark:text-[#F1EFEA]/55">
+                  {t('Hoặc chọn nhanh ảnh mẫu ROAR:', 'Or pick a quick ROAR photo:')}
+                </p>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {PRESET_BREW_PHOTOS.map((preset) => {
+                    const active = !uploadedPhotoDataUrl && photoPreview === preset.url;
+                    return (
+                      <button
+                        key={preset.url}
+                        type="button"
+                        onClick={() => {
+                          setUploadedPhotoDataUrl('');
+                          setPhotoPreview(preset.url);
+                          setComposerError('');
+                        }}
+                        title={lang === 'en' ? preset.labelEn : preset.labelVi}
+                        className={`aspect-square rounded-lg overflow-hidden border-2 cursor-pointer transition-all ${
+                          active
+                            ? 'border-[#00552B] dark:border-[#C6A667] scale-[1.03]'
+                            : 'border-transparent opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        <img src={preset.url} alt={preset.labelVi} className="w-full h-full object-cover" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             <div className="lg:col-span-8 space-y-3.5">
@@ -588,14 +728,21 @@ export const BrewCommunityFeed: React.FC = () => {
                 />
               </div>
 
+              {composerError && (
+                <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/50 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{composerError}</span>
+                </div>
+              )}
+
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  disabled={submitting || !user}
+                  disabled={submitting || uploadingPhoto || !user}
                   className="px-5 py-2.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                  <span>{t('Đăng bài ngay', 'Publish Brew')}</span>
+                  <span>{submitting ? t('Đang đăng bài...', 'Publishing...') : t('Đăng bài ngay', 'Publish Brew')}</span>
                 </button>
               </div>
             </div>
