@@ -172,6 +172,7 @@ export interface GiftCardV2Record {
   senderUserId?: number | null;
   senderName: string;
   senderIdentityMode: SenderIdentityMode;
+  senderHint?: string;
   recipientName: string;
   occasionCode: string;
   customOccasion?: string;
@@ -191,8 +192,14 @@ export interface GiftCardV2Record {
   openAt?: string | null;
   timezone?: string;
   hasPin?: boolean;
+  pinHint?: string;
   isPinLocked?: boolean;
   isTimeLocked?: boolean;
+  expiresAt?: string | null;
+  isExpired?: boolean;
+  maxViews?: number | null;
+  isMaxViewsReached?: boolean;
+  referralCode?: string | null;
   attachmentImageUrl?: string;
   attachmentAudioUrl?: string;
   attachmentVideoUrl?: string;
@@ -218,6 +225,8 @@ export interface GiftCardV2Record {
   openedCount: number;
   sealBrokenCount: number;
   scratchCompletedCount: number;
+  secretRevealedCount?: number;
+  senderRevealedCount?: number;
   claimedAt?: string | null;
   createdAt: string;
 }

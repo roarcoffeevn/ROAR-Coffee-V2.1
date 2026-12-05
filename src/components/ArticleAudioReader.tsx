@@ -30,11 +30,13 @@ type StudioVoiceId =
   | 'kore_north'
   | 'zephyr_south'
   | 'charon_warm'
+  | 'charon_south'
   | 'puck_bright'
   | 'fenrir_deep';
 
 interface StudioVoiceOption {
   id: StudioVoiceId;
+  gender: 'female' | 'male';
   labelVi: string;
   labelEn: string;
   descVi: string;
@@ -53,8 +55,9 @@ const SPEED_OPTIONS = [0.85, 1, 1.15, 1.3, 1.5] as const;
 const STUDIO_VOICES: StudioVoiceOption[] = [
   {
     id: 'kore_north',
-    labelVi: 'Nữ Miền Bắc · Truyền cảm',
-    labelEn: 'Kore · Editorial Female',
+    gender: 'female',
+    labelVi: 'Nữ Miền Bắc · Truyền cảm (Mặc định)',
+    labelEn: 'Kore · Editorial Female (Default)',
     descVi: 'Chuẩn phát thanh viên tin tức, mượt mà rõ chữ',
     descEn: 'Warm, articulate newsroom broadcast voice',
     shortVi: 'Nữ Bắc',
@@ -62,8 +65,9 @@ const STUDIO_VOICES: StudioVoiceOption[] = [
   },
   {
     id: 'zephyr_south',
+    gender: 'female',
     labelVi: 'Nữ Miền Nam · Dịu dàng',
-    labelEn: 'Zephyr · Warm Podcast',
+    labelEn: 'Zephyr · Warm Podcast (F)',
     descVi: 'Giọng kể chuyện êm ái, tự nhiên như podcast',
     descEn: 'Expressive, melodic coffee podcast narrator',
     shortVi: 'Nữ Nam',
@@ -71,17 +75,29 @@ const STUDIO_VOICES: StudioVoiceOption[] = [
   },
   {
     id: 'charon_warm',
-    labelVi: 'Nam Biên tập · Ấm áp',
-    labelEn: 'Charon · Deep Editorial',
+    gender: 'male',
+    labelVi: 'Nam Miền Bắc · Biên tập',
+    labelEn: 'Charon · Deep Editorial (M)',
     descVi: 'Trầm ổn, đĩnh đạc chuẩn bản tin chuyên sâu',
     descEn: 'Calm, authoritative documentary narrator',
-    shortVi: 'Nam Ấm',
+    shortVi: 'Nam Bắc',
     shortEn: 'Charon (M)',
   },
   {
+    id: 'charon_south',
+    gender: 'male',
+    labelVi: 'Nam Miền Nam · Trầm ấm',
+    labelEn: 'Charon · Saigon Warm (M)',
+    descVi: 'Gần gũi, ấm áp phong cách podcast cà phê Sài Gòn',
+    descEn: 'Friendly, mellow Southern coffee podcast host',
+    shortVi: 'Nam Nam',
+    shortEn: 'Saigon (M)',
+  },
+  {
     id: 'puck_bright',
+    gender: 'male',
     labelVi: 'Nam Trẻ trung · Sinh động',
-    labelEn: 'Puck · Conversational',
+    labelEn: 'Puck · Conversational (M)',
     descVi: 'Tự nhiên, lôi cuốn, nhịp đọc giàu cảm xúc',
     descEn: 'Engaging, natural storytelling host',
     shortVi: 'Nam Trẻ',
@@ -89,8 +105,9 @@ const STUDIO_VOICES: StudioVoiceOption[] = [
   },
   {
     id: 'fenrir_deep',
+    gender: 'male',
     labelVi: 'Nam Trầm · Kể chuyện',
-    labelEn: 'Fenrir · Velvety Story',
+    labelEn: 'Fenrir · Velvety Story (M)',
     descVi: 'Sâu lắng, thư thái như sách nói phòng thu',
     descEn: 'Rich, unhurried late-night audiobook voice',
     shortVi: 'Nam Trầm',
@@ -139,8 +156,10 @@ function cleanMarkdownForNaturalSpeech(raw: string, lang: 'vi' | 'en'): string {
 }
 
 /**
- * Group article content into natural paragraph-sized chunks (~260–520 chars, hard cap 760 chars)
- * so the neural TTS engine delivers fluid breathing, expressive phrasing, and fast startup.
+ * Group article content into natural studio blocks:
+ * - Chunk 0 (Title + Sapo): <= 440 chars for instant <2s startup
+ * - Body chunks: ~950-1350 chars (hard cap 1650 chars) to cut API calls by ~65%
+ *   and keep multi-sentence studio cadence natural and seamless.
  */
 function buildNaturalSpeechChunks(
   title: string,
@@ -158,7 +177,7 @@ function buildNaturalSpeechChunks(
     .map((s) => (/[.!?]$/.test(s) ? s : `${s}.`))
     .join(' ');
   if (intro) {
-    if (intro.length <= 520) {
+    if (intro.length <= 440) {
       chunksText.push(intro);
     } else {
       if (cleanTitle) chunksText.push(/[.!?]$/.test(cleanTitle) ? cleanTitle : `${cleanTitle}.`);
@@ -166,12 +185,15 @@ function buildNaturalSpeechChunks(
     }
   }
 
-  // Body paragraphs grouped smoothly into 320–560 char studio blocks
+  // Body paragraphs grouped smoothly into 950-1350 char studio blocks
   const cleanBody = cleanMarkdownForNaturalSpeech(content, lang);
   const paragraphs = cleanBody
     .split(/\n{2,}/)
     .map((p) => p.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim())
     .filter((p) => p.length > 3);
+
+  const TARGET_CHUNK = 1280;
+  const HARD_CAP = 1650;
 
   const pushOversizedParagraph = (para: string) => {
     const sentences = para
@@ -181,16 +203,15 @@ function buildNaturalSpeechChunks(
 
     let buf = '';
     for (const s of sentences) {
-      if (s.length > 720) {
+      if (s.length > TARGET_CHUNK) {
         if (buf) {
           chunksText.push(buf);
           buf = '';
         }
-        // Fallback split on commas for extraordinarily long table lines
         const parts = s.split(/(?<=[,;:])\s+/);
         let sub = '';
         for (const p of parts) {
-          if ((sub + ' ' + p).trim().length > 520 && sub) {
+          if ((sub + ' ' + p).trim().length > TARGET_CHUNK && sub) {
             chunksText.push(sub.trim());
             sub = p;
           } else {
@@ -201,7 +222,7 @@ function buildNaturalSpeechChunks(
         continue;
       }
 
-      if ((buf + ' ' + s).trim().length > 540 && buf) {
+      if ((buf + ' ' + s).trim().length > TARGET_CHUNK && buf) {
         chunksText.push(buf.trim());
         buf = s;
       } else {
@@ -214,13 +235,13 @@ function buildNaturalSpeechChunks(
   let acc = '';
   for (const rawPara of paragraphs) {
     const para = /[.!?]$/.test(rawPara) ? rawPara : `${rawPara}.`;
-    if (para.length > 540) {
+    if (para.length > TARGET_CHUNK) {
       if (acc) {
         chunksText.push(acc.trim());
         acc = '';
       }
       pushOversizedParagraph(para);
-    } else if ((acc + ' ' + para).trim().length > 520 && acc) {
+    } else if ((acc + ' ' + para).trim().length > TARGET_CHUNK && acc) {
       chunksText.push(acc.trim());
       acc = para;
     } else {
@@ -231,9 +252,10 @@ function buildNaturalSpeechChunks(
 
   const wps = lang === 'vi' ? 2.65 : 2.75;
   return chunksText.map((text) => {
-    const words = Math.max(1, text.split(/\s+/).length);
+    const safeText = text.slice(0, HARD_CAP);
+    const words = Math.max(1, safeText.split(/\s+/).length);
     return {
-      text: text.slice(0, 860),
+      text: safeText,
       estSeconds: Math.max(2.0, words / wps),
     };
   });
@@ -284,6 +306,7 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
   const [autoNextCountdown, setAutoNextCountdown] = useState<number | null>(null);
   const [showFloatingBar, setShowFloatingBar] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [fallbackNotice, setFallbackNotice] = useState<string>('');
   const [browserFallbackMode, setBrowserFallbackMode] = useState<boolean>(false);
 
   const barContainerRef = useRef<HTMLDivElement | null>(null);
@@ -312,6 +335,9 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
   isPausedRef.current = isPaused;
   autoNextRef.current = autoNextEnabled;
   onAutoNextRef.current = onAutoNext;
+
+  const lastFemaleVoiceRef = useRef<StudioVoiceId>('kore_north');
+  const lastMaleVoiceRef = useRef<StudioVoiceId>('charon_warm');
 
   const activeVoice = useMemo(
     () => STUDIO_VOICES.find((v) => v.id === voiceId) || STUDIO_VOICES[0],
@@ -384,6 +410,7 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
     revokeAllCachedBlobs();
     setRealDurations({});
     setErrorMsg('');
+    setFallbackNotice('');
     setBrowserFallbackMode(false);
     setAutoNextCountdown(null);
     return () => {
@@ -472,7 +499,12 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
   }, [speed, muted]);
 
   const fetchChunkAudioUrl = useCallback(
-    async (idx: number, targetVoice: StudioVoiceId, signal?: AbortSignal): Promise<string> => {
+    async (
+      idx: number,
+      targetVoice: StudioVoiceId,
+      signal?: AbortSignal,
+      allowRetry = true
+    ): Promise<string> => {
       const chunk = chunks[idx];
       if (!chunk) throw new Error('CHUNK_OUT_OF_RANGE');
 
@@ -484,44 +516,76 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
       if (inFlight) return inFlight;
 
       const reqPromise = (async () => {
-        const res = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            text: chunk.text,
-            voiceId: targetVoice,
-            lang,
-          }),
-          signal,
-        });
+        const maxAttempts = allowRetry ? 2 : 1;
+        let lastError: (Error & { status?: number }) | null = null;
 
-        if (!res.ok) {
-          let errText =
-            lang === 'vi'
-              ? 'Không thể tải giọng đọc studio lúc này.'
-              : 'Unable to load studio voice right now.';
-          try {
-            const payload = await res.json();
-            if (payload?.error) errText = String(payload.error);
-          } catch {
-            // ignore non-json error body
+        for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+          const res = await fetch('/api/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: chunk.text,
+              voiceId: targetVoice,
+              lang,
+            }),
+            signal,
+          });
+
+          if (!res.ok) {
+            let errText =
+              lang === 'vi'
+                ? 'Không thể tải giọng đọc studio lúc này.'
+                : 'Unable to load studio voice right now.';
+            try {
+              const payload = await res.json();
+              if (payload?.error) errText = String(payload.error);
+            } catch {
+              // ignore non-json error body
+            }
+            const err = new Error(errText) as Error & { status?: number };
+            err.status = res.status;
+            lastError = err;
+
+            const isTransient = res.status === 429 || res.status === 503 || res.status === 504;
+            if (isTransient && attempt < maxAttempts) {
+              const retryAfterSec = Number(res.headers.get('retry-after') || '0');
+              const delayMs = Math.min(3000, Math.max(1400, retryAfterSec * 1000));
+              await new Promise<void>((resolve, reject) => {
+                const timer = window.setTimeout(resolve, delayMs);
+                if (signal) {
+                  signal.addEventListener(
+                    'abort',
+                    () => {
+                      window.clearTimeout(timer);
+                      reject(new DOMException('Aborted', 'AbortError'));
+                    },
+                    { once: true }
+                  );
+                }
+              });
+              continue;
+            }
+            throw err;
           }
-          throw new Error(errText);
+
+          const contentType = res.headers.get('content-type') || '';
+          if (!contentType.includes('audio')) {
+            const err = new Error(
+              lang === 'vi'
+                ? 'Máy chủ giọng đọc studio hiện không khả dụng trên bản tĩnh.'
+                : 'Studio neural TTS server is unavailable in static preview.'
+            ) as Error & { status?: number };
+            err.status = 503;
+            throw err;
+          }
+
+          const blob = await res.blob();
+          const objectUrl = URL.createObjectURL(blob);
+          blobUrlCacheRef.current.set(cacheKey, objectUrl);
+          return objectUrl;
         }
 
-        const contentType = res.headers.get('content-type') || '';
-        if (!contentType.includes('audio')) {
-          throw new Error(
-            lang === 'vi'
-              ? 'Máy chủ giọng đọc studio hiện không khả dụng trên bản tĩnh.'
-              : 'Studio neural TTS server is unavailable in static preview.'
-          );
-        }
-
-        const blob = await res.blob();
-        const objectUrl = URL.createObjectURL(blob);
-        blobUrlCacheRef.current.set(cacheKey, objectUrl);
-        return objectUrl;
+        throw lastError || new Error('TTS_FETCH_FAILED');
       })();
 
       inFlightFetchRef.current.set(cacheKey, reqPromise);
@@ -534,20 +598,40 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
     [chunks, lang]
   );
 
-  // Prefetch next paragraph silently in the background for 0ms gapless playback
+  // Prefetch next paragraph silently once current chunk is midway (never retries to protect quota)
   const prefetchChunk = useCallback(
     (idx: number, targetVoice: StudioVoiceId) => {
       if (idx < 0 || idx >= chunks.length) return;
-      fetchChunkAudioUrl(idx, targetVoice).catch(() => {
-        // Silent prefetch failure is harmless; foreground player will retry if needed
+      fetchChunkAudioUrl(idx, targetVoice, undefined, false).catch(() => {
+        // Silent prefetch failure is harmless; foreground player handles playback cleanly
       });
     },
     [chunks.length, fetchChunkAudioUrl]
   );
 
-  // Browser Web Speech API fallback (only activated when user opts in or offline)
+  // Pick the most natural available device voice matching selected gender for seamless fallback
+  const pickBestBrowserVoice = useCallback((): SpeechSynthesisVoice | null => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const targetPrefix = lang === 'vi' ? 'vi' : 'en';
+    const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(targetPrefix));
+    if (matching.length === 0) return null;
+    const currentSpec = STUDIO_VOICES.find((v) => v.id === voiceIdRef.current) || STUDIO_VOICES[0];
+    const genderRe =
+      currentSpec.gender === 'male'
+        ? /namminh|male|david|daniel|alex|guy|andrew|ryan|mark|an\b/i
+        : /hoaimy|linh|female|samantha|aria|jenny|zira|karen|victoria/i;
+    const preferredGender = matching.find((v) => genderRe.test(v.name));
+    if (preferredGender) return preferredGender;
+    const preferred = matching.find((v) =>
+      /natural|neural|google|enhanced|hoaimy|namminh|linh|samantha|aria|jenny/i.test(v.name)
+    );
+    return preferred || matching[0];
+  }, [lang]);
+
+  // Browser Web Speech API fallback (auto-engaged seamlessly if Studio TTS is temporarily saturated)
   const playBrowserFallbackFrom = useCallback(
-    (startIdx: number) => {
+    (startIdx: number, noticeText?: string) => {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
         setErrorMsg(
           lang === 'vi'
@@ -562,9 +646,17 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
       window.speechSynthesis.cancel();
       setBrowserFallbackMode(true);
       setErrorMsg('');
+      setFallbackNotice(
+        noticeText ||
+          (lang === 'vi'
+            ? 'Đang phát bằng giọng đọc dự phòng mượt mà để không gián đoạn.'
+            : 'Playing smoothly via fallback device voice without interruption.')
+      );
       setIsLoading(false);
       setIsPlaying(true);
       setIsPaused(false);
+
+      const bestVoice = pickBestBrowserVoice();
 
       const speakIdx = (idx: number) => {
         if (sessionGenRef.current !== myGen) return;
@@ -573,12 +665,16 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
           setIsPaused(false);
           setCurrentChunkIdx(0);
           setChunkCurrentTime(0);
+          if (autoNextRef.current && onAutoNextRef.current) {
+            setAutoNextCountdown(3);
+          }
           return;
         }
         setCurrentChunkIdx(idx);
         setChunkCurrentTime(0);
         const u = new SpeechSynthesisUtterance(chunks[idx].text);
         u.lang = lang === 'vi' ? 'vi-VN' : 'en-US';
+        if (bestVoice) u.voice = bestVoice;
         u.rate = speedRef.current;
         u.volume = mutedRef.current ? 0 : 1;
         u.onend = () => {
@@ -593,7 +689,7 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
       };
       speakIdx(clamped);
     },
-    [chunks, lang]
+    [chunks, lang, pickBestBrowserVoice]
   );
 
   const playStudioChunk = useCallback(
@@ -623,16 +719,26 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
           // ignore
         }
       }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // ignore
+        }
+      }
 
       setCurrentChunkIdx(clampedIdx);
       setChunkCurrentTime(0);
       setErrorMsg('');
+      setFallbackNotice('');
       setBrowserFallbackMode(false);
       setIsLoading(true);
       setIsPaused(false);
 
+      let prefetchedNext = false;
+
       try {
-        const audioUrl = await fetchChunkAudioUrl(clampedIdx, targetVoice, controller.signal);
+        const audioUrl = await fetchChunkAudioUrl(clampedIdx, targetVoice, controller.signal, true);
         if (sessionGenRef.current !== myGen) return;
 
         let el = audioRef.current;
@@ -653,7 +759,16 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
 
         el.ontimeupdate = () => {
           if (sessionGenRef.current !== myGen) return;
-          setChunkCurrentTime(el!.currentTime || 0);
+          const t = el!.currentTime || 0;
+          setChunkCurrentTime(t);
+          // Pace background prefetch: only fetch next chunk once current chunk reaches ~45% (avoids Play-click 2x bursts)
+          if (!prefetchedNext && clampedIdx + 1 < chunks.length) {
+            const dur = Number.isFinite(el!.duration) && el!.duration > 0 ? el!.duration : chunks[clampedIdx].estSeconds;
+            if (t >= Math.min(8, dur * 0.45)) {
+              prefetchedNext = true;
+              prefetchChunk(clampedIdx + 1, targetVoice);
+            }
+          }
         };
 
         el.onended = () => {
@@ -696,11 +811,24 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
         setIsLoading(false);
         setIsPlaying(true);
         setIsPaused(false);
-
-        // Immediately prefetch the next paragraph for seamless zero-gap transitions!
-        prefetchChunk(clampedIdx + 1, targetVoice);
       } catch (err: any) {
         if (sessionGenRef.current !== myGen || err?.name === 'AbortError') return;
+        const status = typeof err?.status === 'number' ? err.status : 0;
+        const canAutoFallback =
+          typeof window !== 'undefined' &&
+          'speechSynthesis' in window &&
+          (status === 429 || status === 503 || status === 504 || status === 502 || status === 0);
+
+        if (canAutoFallback) {
+          playBrowserFallbackFrom(
+            clampedIdx,
+            lang === 'vi'
+              ? 'Phòng thu AI đang cao điểm — đã tự động chuyển sang giọng dự phòng để bạn nghe liên tục.'
+              : 'Studio AI voice is busy — automatically switched to fallback voice for uninterrupted listening.'
+          );
+          return;
+        }
+
         setIsLoading(false);
         setIsPlaying(false);
         setIsPaused(false);
@@ -712,7 +840,7 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
         );
       }
     },
-    [chunks, fetchChunkAudioUrl, prefetchChunk, lang]
+    [chunks, fetchChunkAudioUrl, prefetchChunk, playBrowserFallbackFrom, lang]
   );
 
   // Seamless Podcast Auto-Play when navigated from previous article via Auto-Next
@@ -790,6 +918,9 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
 
   const handleSelectVoice = useCallback(
     (nextVoice: StudioVoiceId) => {
+      const spec = STUDIO_VOICES.find((v) => v.id === nextVoice);
+      if (spec?.gender === 'male') lastMaleVoiceRef.current = nextVoice;
+      else if (spec?.gender === 'female') lastFemaleVoiceRef.current = nextVoice;
       setVoiceId(nextVoice);
       voiceIdRef.current = nextVoice;
       setShowVoiceMenu(false);
@@ -799,6 +930,15 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
       }
     },
     [playStudioChunk]
+  );
+
+  const handleToggleGender = useCallback(
+    (targetGender: 'female' | 'male') => {
+      if (activeVoice.gender === targetGender) return;
+      const nextVoice = targetGender === 'male' ? lastMaleVoiceRef.current : lastFemaleVoiceRef.current;
+      handleSelectVoice(nextVoice);
+    },
+    [activeVoice.gender, handleSelectVoice]
   );
 
   const handleToggleMute = useCallback(() => {
@@ -1034,7 +1174,39 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
               )}
             </div>
 
-            {/* Studio Narrator Voice Menu */}
+            {/* Quick Female / Male Voice Toggle (Default: Female kore_north) */}
+            <div
+              className="inline-flex items-center p-0.5 rounded-lg border border-[#202020]/12 dark:border-white/15 bg-white dark:bg-[#192820] shrink-0"
+              role="group"
+              aria-label={lang === 'vi' ? 'Chọn giọng nữ hoặc giọng nam' : 'Select female or male voice'}
+            >
+              <button
+                type="button"
+                onClick={() => handleToggleGender('female')}
+                className={`h-7 px-2 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  activeVoice.gender === 'female'
+                    ? 'bg-[#00552B] dark:bg-[#C6A667] text-white dark:text-[#111111]'
+                    : 'text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#202020] dark:hover:text-white'
+                }`}
+                aria-pressed={activeVoice.gender === 'female'}
+              >
+                {lang === 'vi' ? 'Nữ' : 'Female'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleGender('male')}
+                className={`h-7 px-2 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  activeVoice.gender === 'male'
+                    ? 'bg-[#00552B] dark:bg-[#C6A667] text-white dark:text-[#111111]'
+                    : 'text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#202020] dark:hover:text-white'
+                }`}
+                aria-pressed={activeVoice.gender === 'male'}
+              >
+                {lang === 'vi' ? 'Nam' : 'Male'}
+              </button>
+            </div>
+
+            {/* Studio Narrator Voice Menu (Grouped Female & Male) */}
             <div ref={voiceMenuRef} className="relative">
               <button
                 type="button"
@@ -1043,30 +1215,40 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
                   setShowSpeedMenu(false);
                 }}
                 className="h-8 px-2.5 rounded-lg border border-[#202020]/12 dark:border-white/15 bg-white dark:bg-[#192820] text-xs font-medium text-[#202020] dark:text-[#F1EFEA] hover:border-[#00552B] dark:hover:border-[#C6A667] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                title={lang === 'vi' ? 'Chọn giọng đọc phòng thu' : 'Select studio narrator'}
+                title={lang === 'vi' ? 'Chọn chi tiết chất giọng phòng thu' : 'Select studio narrator'}
               >
                 <span>{lang === 'vi' ? activeVoice.shortVi : activeVoice.shortEn}</span>
                 <ChevronDown className="w-3 h-3 opacity-60" />
               </button>
               {showVoiceMenu && (
-                <div className="absolute right-0 mt-1.5 w-64 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#14211B] shadow-xl py-1 z-30">
-                  <div className="px-3 py-1.5 text-[11px] font-semibold text-[#202020]/55 dark:text-[#F1EFEA]/55 border-b border-[#202020]/8 dark:border-white/10">
-                    {lang === 'vi' ? 'Giọng đọc phòng thu tự nhiên' : 'Studio neural narrators'}
-                  </div>
-                  {STUDIO_VOICES.map((v) => (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => handleSelectVoice(v.id)}
-                      className={`w-full px-3 py-2 text-left cursor-pointer transition-colors ${
-                        activeVoice.id === v.id
-                          ? 'bg-[#00552B]/10 dark:bg-[#C6A667]/20 text-[#00552B] dark:text-[#C6A667]'
-                          : 'text-[#202020]/85 dark:text-[#F1EFEA]/85 hover:bg-[#F8F5EF] dark:hover:bg-white/5'
-                      }`}
-                    >
-                      <div className="text-xs font-semibold">{lang === 'vi' ? v.labelVi : v.labelEn}</div>
-                      <div className="text-[11px] opacity-65 mt-0.5">{lang === 'vi' ? v.descVi : v.descEn}</div>
-                    </button>
+                <div className="absolute right-0 mt-1.5 w-72 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#14211B] shadow-xl py-1 z-30 max-h-80 overflow-y-auto">
+                  {(['female', 'male'] as const).map((groupGender) => (
+                    <div key={groupGender}>
+                      <div className="px-3 py-1.5 text-[11px] font-semibold text-[#202020]/60 dark:text-[#F1EFEA]/60 bg-[#F8F5EF]/70 dark:bg-white/5 border-y first:border-t-0 border-[#202020]/8 dark:border-white/10">
+                        {groupGender === 'female'
+                          ? lang === 'vi'
+                            ? 'Giọng Nữ (Mặc định)'
+                            : 'Female Voices (Default)'
+                          : lang === 'vi'
+                          ? 'Giọng Nam Studio'
+                          : 'Male Studio Voices'}
+                      </div>
+                      {STUDIO_VOICES.filter((v) => v.gender === groupGender).map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => handleSelectVoice(v.id)}
+                          className={`w-full px-3 py-2 text-left cursor-pointer transition-colors ${
+                            activeVoice.id === v.id
+                              ? 'bg-[#00552B]/10 dark:bg-[#C6A667]/20 text-[#00552B] dark:text-[#C6A667]'
+                              : 'text-[#202020]/85 dark:text-[#F1EFEA]/85 hover:bg-[#F8F5EF] dark:hover:bg-white/5'
+                          }`}
+                        >
+                          <div className="text-xs font-semibold">{lang === 'vi' ? v.labelVi : v.labelEn}</div>
+                          <div className="text-[11px] opacity-65 mt-0.5">{lang === 'vi' ? v.descVi : v.descEn}</div>
+                        </button>
+                      ))}
+                    </div>
                   ))}
                 </div>
               )}
@@ -1191,17 +1373,40 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
           </div>
         )}
 
-        {/* Transparent error display + optional offline browser fallback action */}
+        {/* Calm notice when seamlessly playing via browser fallback, with 1-click return to Studio AI */}
+        {browserFallbackMode && fallbackNotice && !errorMsg && (
+          <div className="mt-2 pt-2 border-t border-[#202020]/8 dark:border-white/8 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#00552B] dark:text-[#C6A667]">
+            <span>{fallbackNotice}</span>
+            <button
+              type="button"
+              onClick={() => void playStudioChunk(currentChunkIdx)}
+              className="px-2.5 py-1 rounded-md border border-[#00552B]/25 dark:border-[#C6A667]/35 bg-white/80 dark:bg-[#192820] font-semibold hover:underline cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {lang === 'vi' ? 'Chuyển lại giọng Studio' : 'Switch back to Studio voice'}
+            </button>
+          </div>
+        )}
+
+        {/* Transparent error display + quick retry & fallback actions */}
         {errorMsg && (
           <div className="mt-2 pt-2 border-t border-[#202020]/8 dark:border-white/8 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-800 dark:text-amber-300">
             <span>{errorMsg}</span>
-            <button
-              type="button"
-              onClick={() => playBrowserFallbackFrom(currentChunkIdx)}
-              className="px-2.5 py-1 rounded-md border border-amber-700/30 dark:border-amber-300/30 bg-amber-50 dark:bg-amber-950/40 font-semibold hover:underline cursor-pointer whitespace-nowrap shrink-0"
-            >
-              {lang === 'vi' ? 'Nghe bằng giọng trình duyệt dự phòng' : 'Use browser fallback voice'}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => void playStudioChunk(currentChunkIdx)}
+                className="px-2.5 py-1 rounded-md border border-[#00552B]/30 dark:border-[#C6A667]/35 bg-white dark:bg-[#192820] text-[#00552B] dark:text-[#C6A667] font-semibold hover:underline cursor-pointer whitespace-nowrap"
+              >
+                {lang === 'vi' ? 'Thử lại Studio' : 'Retry Studio'}
+              </button>
+              <button
+                type="button"
+                onClick={() => playBrowserFallbackFrom(currentChunkIdx)}
+                className="px-2.5 py-1 rounded-md border border-amber-700/30 dark:border-amber-300/30 bg-amber-50 dark:bg-amber-950/40 font-semibold hover:underline cursor-pointer whitespace-nowrap"
+              >
+                {lang === 'vi' ? 'Nghe giọng dự phòng' : 'Use fallback voice'}
+              </button>
+            </div>
           </div>
         )}
       </div>

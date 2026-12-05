@@ -182,13 +182,27 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
   const [calNotes, setCalNotes] = useState('');
   const [savingCal, setSavingCal] = useState(false);
 
-  // My Gifts state
+  // My Gifts + Basic Gift Referral state
   const [myGifts, setMyGifts] = useState<MyGiftRow[]>([]);
   const [unlockedSeals, setUnlockedSeals] = useState<string[]>([]);
   const [unlockedPersonalities, setUnlockedPersonalities] = useState<string[]>([]);
   const [loadingMyGifts, setLoadingMyGifts] = useState(false);
   const [pinEditGiftId, setPinEditGiftId] = useState<string | null>(null);
   const [pinDraft, setPinDraft] = useState('');
+  const [referralSummary, setReferralSummary] = useState<{
+    referralCode: string;
+    totalReferred: number;
+    totalPoints: number;
+    recentReferrals: Array<{
+      id: number;
+      referred_gift_id: string;
+      reward_points: number;
+      recipient_name?: string;
+      occasion_code?: string;
+      opened_count?: number;
+      created_at: string;
+    }>;
+  } | null>(null);
 
   // Corporate Batch CSV/Excel state
   const [corpCompanyName, setCorpCompanyName] = useState('');
@@ -245,15 +259,26 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
     if (section !== 'my_gifts' || !user) return;
     let active = true;
     setLoadingMyGifts(true);
-    fetch('/api/gift/mine')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
-        setMyGifts(Array.isArray(data.cards) ? data.cards : []);
-        setUnlockedSeals(Array.isArray(data.unlockedSeals) ? data.unlockedSeals : []);
-        setUnlockedPersonalities(Array.isArray(data.unlockedPersonalities) ? data.unlockedPersonalities : []);
+    Promise.all([
+      fetch('/api/gift/mine').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch('/api/gift/referral/me').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ])
+      .then(([data, refData]) => {
+        if (!active) return;
+        if (data) {
+          setMyGifts(Array.isArray(data.cards) ? data.cards : []);
+          setUnlockedSeals(Array.isArray(data.unlockedSeals) ? data.unlockedSeals : []);
+          setUnlockedPersonalities(Array.isArray(data.unlockedPersonalities) ? data.unlockedPersonalities : []);
+        }
+        if (refData?.referralCode) {
+          setReferralSummary({
+            referralCode: String(refData.referralCode),
+            totalReferred: Number(refData.totalReferred || 0),
+            totalPoints: Number(refData.totalPoints || 0),
+            recentReferrals: Array.isArray(refData.referrals) ? refData.referrals : [],
+          });
+        }
       })
-      .catch(() => {})
       .finally(() => {
         if (active) setLoadingMyGifts(false);
       });
@@ -315,7 +340,16 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
     if (quizStep < ROAR_PERSONALITY_QUIZ.length - 1) {
       setQuizStep(quizStep + 1);
     } else {
-      setQuizResult(scorePersonalityQuiz(nextAnswers));
+      const scored = scorePersonalityQuiz(nextAnswers);
+      setQuizResult(scored);
+      fetch('/api/gift/quiz-complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          primaryPersonalityId: scored.primary.id,
+          secondaryPersonalityId: scored.secondary.id,
+        }),
+      }).catch(() => {});
     }
   };
 
@@ -1211,6 +1245,29 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
                       <Coffee className="w-3.5 h-3.5 inline mr-1.5" />
                       {t('Gợi ý hương vị:', 'Flavor profile:')} {lang === 'vi' ? quizResult.primary.flavor_profile_vi : quizResult.primary.flavor_profile_en}
                     </p>
+                    {/* Top 3 Personality Match Breakdown */}
+                    <div className="grid sm:grid-cols-3 gap-2 pt-1">
+                      {Object.entries(quizResult.scores)
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 3)
+                        .map(([pid, score], idx, arr) => {
+                          const totalTop = arr.reduce((sum, item) => sum + Math.max(1, item[1]), 0);
+                          const pct = Math.max(12, Math.round((Math.max(1, score) / totalTop) * 100));
+                          const spec = getPersonalityById(pid);
+                          if (!spec) return null;
+                          return (
+                            <div key={pid} className="rounded-lg bg-white/8 border border-white/10 p-2.5 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2 text-[11px]">
+                                <span className="font-semibold truncate">{lang === 'vi' ? spec.name_vi : spec.name_en}</span>
+                                <span className="font-mono font-bold text-[#E6C987] tabular-nums">{pct}%</span>
+                              </div>
+                              <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
+                                <div className="h-full bg-[#C6A667]" style={{ width: `${pct}%` }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
                     <div className="flex flex-wrap gap-2.5 pt-2">
                       <Link
                         to={localePath(`/gift/studio?personality=${quizResult.primary.id}&template=${quizResult.primary.template_code}`)}
@@ -2052,6 +2109,83 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
                     <p className="font-serif text-2xl font-bold text-[#00552B] dark:text-[#E6C987] mt-1">{stat.value}</p>
                   </div>
                 ))}
+              </div>
+
+              {/* Phase 2: Basic Gift Referral Program Card */}
+              <div className="rounded-2xl border border-[#C6A667]/45 bg-gradient-to-br from-[#0F241A] to-[#162C21] text-[#F8F5EF] p-5 sm:p-6 space-y-4">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-semibold text-[#E6C987]">
+                      {t('Chương Trình Giới Thiệu Bạn Bè Tặng Thiệp · ROAR Referral', 'ROAR Gift Referral Program')}
+                    </p>
+                    <h2 className="font-serif text-xl font-bold">
+                      {t('Mời bạn tạo thiệp — Nhận ngay +20 điểm ROAR / lượt', 'Invite friends to seal a card — Earn +20 ROAR points each')}
+                    </h2>
+                    <p className="text-xs text-[#F8F5EF]/75">
+                      {t(
+                        'Chia sẻ link tạo thiệp cá nhân của bạn. Mỗi khi bạn bè tạo thiệp qua link hoặc nhập mã giới thiệu, điểm thưởng được cộng thẳng vào Ví ROAR.',
+                        'Share your personal studio referral link. Each time a friend seals a card with your code, points credit directly to your ROAR wallet.'
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <span className="px-3 py-2 rounded-lg bg-black/35 border border-[#C6A667]/45 font-mono text-xs font-bold text-[#E6C987]">
+                      {referralSummary?.referralCode || `ROAR-GIFT-${user.id}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const code = referralSummary?.referralCode || `ROAR-GIFT-${user.id}`;
+                        const refUrl = `${window.location.origin}${localePath(`/gift/studio?ref=${encodeURIComponent(code)}`)}`;
+                        navigator.clipboard?.writeText(refUrl).catch(() => {});
+                        showToast(t('Đã sao chép link giới thiệu tặng thiệp!', 'Copied your Gift Referral link!'));
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#C6A667] hover:bg-[#d6b778] text-[#141414] text-xs font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>{t('Chép Link Giới Thiệu', 'Copy Referral Link')}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3 pt-3 border-t border-white/10">
+                  <div>
+                    <p className="text-[11px] text-[#F8F5EF]/65">{t('Lượt giới thiệu thành công', 'Successful Referrals')}</p>
+                    <p className="font-mono text-lg font-bold text-[#E6C987] tabular-nums">
+                      {referralSummary?.totalReferred ?? 0}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-[#F8F5EF]/65">{t('Điểm ROAR đã nhận', 'ROAR Points Earned')}</p>
+                    <p className="font-mono text-lg font-bold text-[#7CE0A8] tabular-nums">
+                      +{referralSummary?.totalPoints ?? 0}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-[#F8F5EF]/65">{t('Thưởng mỗi lượt', 'Reward / Referral')}</p>
+                    <p className="font-mono text-lg font-bold text-white tabular-nums">+20 pts</p>
+                  </div>
+                </div>
+
+                {referralSummary && referralSummary.recentReferrals.length > 0 && (
+                  <div className="pt-2 border-t border-white/10 space-y-1.5">
+                    <p className="text-[11px] font-semibold text-[#E6C987]">
+                      {t('Lịch sử giới thiệu gần đây', 'Recent Referral Credits')}
+                    </p>
+                    <div className="space-y-1">
+                      {referralSummary.recentReferrals.slice(0, 5).map((r) => (
+                        <div key={r.id} className="flex items-center justify-between gap-2 text-xs text-[#F8F5EF]/80">
+                          <span className="truncate">
+                            {t('Thiệp gửi', 'Card to')} <strong>{r.recipient_name || r.referred_gift_id.slice(0, 10)}</strong> · {r.occasion_code || 'gift'}
+                          </span>
+                          <span className="font-mono text-[#7CE0A8] font-semibold tabular-nums shrink-0">
+                            +{r.reward_points} pts
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-3">

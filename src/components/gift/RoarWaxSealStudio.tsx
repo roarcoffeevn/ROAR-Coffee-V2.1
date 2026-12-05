@@ -122,9 +122,10 @@ export const RoarWaxSealStudio: React.FC = () => {
   const [message, setMessage] = useState<string>('');
   const [signature, setSignature] = useState<string>('');
   const [language, setLanguage] = useState<'vi' | 'en' | 'bilingual'>(lang === 'en' ? 'en' : 'vi');
-  const [showAdvancedStep3, setShowAdvancedStep3] = useState(false);
+  const [showAdvancedStep3, setShowAdvancedStep3] = useState(true);
   const [secretMessage, setSecretMessage] = useState('');
   const [senderIdentityMode, setSenderIdentityMode] = useState<SenderIdentityMode>('visible');
+  const [senderHint, setSenderHint] = useState('');
   const [openAt, setOpenAt] = useState('');
   const [timezone, setTimezone] = useState(() => {
     try {
@@ -134,6 +135,9 @@ export const RoarWaxSealStudio: React.FC = () => {
     }
   });
   const [pin, setPin] = useState('');
+  const [pinHint, setPinHint] = useState('');
+  const [expiresAt, setExpiresAt] = useState('');
+  const [maxViews, setMaxViews] = useState<string>('');
   const [attachmentImageUrl, setAttachmentImageUrl] = useState('');
   const [attachmentAudioUrl, setAttachmentAudioUrl] = useState('');
   const [attachmentVideoUrl, setAttachmentVideoUrl] = useState('');
@@ -150,14 +154,17 @@ export const RoarWaxSealStudio: React.FC = () => {
   const [aiNotice, setAiNotice] = useState<string>('');
   const [aiOptions, setAiOptions] = useState<AiOption[]>([]);
 
-  // Step 5: Coffee & Gift Mode
+  // Step 5: Coffee & Gift Mode + Live Voucher Engine Validator
   const [giftMode, setGiftMode] = useState<GiftMode>('coffee_suggestion');
   const [selectedSlugs, setSelectedSlugs] = useState<string[]>([]);
   const [selectedVoucherCode, setSelectedVoucherCode] = useState<string>('');
+  const [customVoucherInput, setCustomVoucherInput] = useState<string>('');
+  const [validatingVoucher, setValidatingVoucher] = useState(false);
+  const [customVoucherFeedback, setCustomVoucherFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [productQuery, setProductQuery] = useState('');
   const [productMethodFilter, setProductMethodFilter] = useState<'all' | 'phin' | 'espresso' | 'drip' | 'instant' | 'nuts'>('all');
 
-  // Step 6: Created Card + Share / QR / Export
+  // Step 6: Created Card + Share / QR / Export + Basic Referral
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [createdGiftId, setCreatedGiftId] = useState('');
@@ -166,6 +173,7 @@ export const RoarWaxSealStudio: React.FC = () => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [exportRatio, setExportRatio] = useState<ShareAspectRatio>('1:1');
   const [exportingImg, setExportingImg] = useState(false);
+  const [referralCodeInput, setReferralCodeInput] = useState<string>(() => (searchParams.get('ref') || '').trim().toUpperCase());
 
   const parentGiftId = searchParams.get('thankYouFor') || '';
   const campaignId = searchParams.get('campaign') || '';
@@ -414,6 +422,67 @@ export const RoarWaxSealStudio: React.FC = () => {
     });
   };
 
+  const formatLocalDateTimeInput = (date: Date): string => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+
+  const applySchedulePreset = (preset: '1h' | 'tomorrow8' | 'weekend' | 'clear') => {
+    if (preset === 'clear') {
+      setOpenAt('');
+      return;
+    }
+    const now = new Date();
+    if (preset === '1h') {
+      now.setHours(now.getHours() + 1, now.getMinutes(), 0, 0);
+    } else if (preset === 'tomorrow8') {
+      now.setDate(now.getDate() + 1);
+      now.setHours(8, 0, 0, 0);
+    } else if (preset === 'weekend') {
+      const daysUntilSat = (6 - now.getDay() + 7) % 7 || 7;
+      now.setDate(now.getDate() + daysUntilSat);
+      now.setHours(9, 0, 0, 0);
+    }
+    setOpenAt(formatLocalDateTimeInput(now));
+  };
+
+  const handleValidateCustomVoucher = async () => {
+    const code = customVoucherInput.trim().toUpperCase();
+    if (!code) return;
+    setValidatingVoucher(true);
+    setCustomVoucherFeedback(null);
+    try {
+      const res = await apiFetch('/api/gift/vouchers/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok && data?.voucher) {
+        setSelectedVoucherCode(data.voucher.code);
+        setCustomVoucherFeedback({
+          ok: true,
+          msg: t(
+            `Hợp lệ! Đã gắn mã ${data.voucher.code} (${data.voucher.titleVi}).`,
+            `Verified! Attached ${data.voucher.code} (${data.voucher.titleEn}).`
+          ),
+        });
+      } else {
+        setCustomVoucherFeedback({
+          ok: false,
+          msg: data?.error || t('Mã ưu đãi không hợp lệ hoặc đã hết hạn.', 'Voucher is invalid or expired.'),
+        });
+      }
+    } catch {
+      setCustomVoucherFeedback({
+        ok: false,
+        msg: t('Không thể kiểm tra mã lúc này.', 'Unable to validate code right now.'),
+      });
+    } finally {
+      setValidatingVoucher(false);
+    }
+  };
+
   const handleSealAndCreate = async () => {
     setSubmitError('');
     const cleanRecipient = recipientName.trim();
@@ -436,9 +505,11 @@ export const RoarWaxSealStudio: React.FC = () => {
 
     setSubmitting(true);
     try {
+      const parsedMaxViews = maxViews ? Number(maxViews) : null;
       const payload = {
         senderName: senderName.trim() || user?.fullName || t('Người bạn từ ROAR COFFEE', 'Your ROAR COFFEE Friend'),
         senderIdentityMode,
+        senderHint: senderIdentityMode !== 'visible' ? senderHint.trim() : '',
         recipientName: cleanRecipient,
         occasionCode,
         customOccasion: customOccasion.trim(),
@@ -456,6 +527,10 @@ export const RoarWaxSealStudio: React.FC = () => {
         openAt: openAt ? new Date(openAt).toISOString() : null,
         timezone,
         pin: pin.trim(),
+        pinHint: pin.trim() ? pinHint.trim() : '',
+        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+        maxViews: parsedMaxViews && parsedMaxViews > 0 ? parsedMaxViews : null,
+        referralCode: referralCodeInput.trim().toUpperCase() || null,
         attachmentImageUrl,
         attachmentAudioUrl,
         attachmentVideoUrl: attachmentVideoUrl.trim(),
@@ -482,9 +557,9 @@ export const RoarWaxSealStudio: React.FC = () => {
       const id = String(data.giftId);
       setCreatedGiftId(id);
 
-      // Attach compact ?g= fallback ONLY when card is NOT PIN-locked and NOT secret-only, so cross-device static sharing works seamlessly without leaking private PINs!
+      // Attach compact ?g= fallback ONLY when card has no privacy locks (no PIN, no schedule, no expiry, no maxViews, visible sender)
       let sharePath = `/gift/${encodeURIComponent(id)}`;
-      if (!pin.trim() && !openAt && senderIdentityMode === 'visible') {
+      if (!pin.trim() && !openAt && !expiresAt && !parsedMaxViews && senderIdentityMode === 'visible') {
         const compact = encodeGiftQueryPayload({
           giftToken: id,
           senderName: payload.senderName,
@@ -1020,39 +1095,41 @@ export const RoarWaxSealStudio: React.FC = () => {
                 />
               </label>
 
-              {/* Optional Phase 2 Privacy, Schedule & Multimedia Drawer */}
+              {/* Phase 2: Secret Sender, Secret Message, Schedule, Private Card & Multimedia */}
               {featureFlags.phase2_multimedia_and_pin && (
-                <div className="pt-2 border-t border-[#202020]/10 dark:border-white/10">
+                <div className="pt-3 border-t border-[#202020]/10 dark:border-white/10">
                   <button
                     type="button"
                     onClick={() => setShowAdvancedStep3((v) => !v)}
                     className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline cursor-pointer"
                   >
                     {showAdvancedStep3
-                      ? t('− Ẩn tùy chọn nâng cao (Thông điệp bí mật, Hẹn giờ mở, Mã PIN, Ảnh/Ghi âm)', '− Hide optional privacy, schedule & media')
-                      : t('+ Mở rộng tùy chọn nâng cao (Thông điệp bí mật, Ẩn danh, Hẹn giờ mở, Mã PIN, Ảnh/Ghi âm)', '+ Optional: Secret message, Anonymous, Schedule, PIN, Photo & Voice')}
+                      ? t('− Thu gọn tính năng Phase 2 (Đa phương tiện · Hẹn giờ · Secret · Riêng tư)', '− Hide Phase 2 controls (Media · Schedule · Secret · Privacy)')
+                      : t('+ Mở tính năng Phase 2 (Đa phương tiện · Hẹn giờ · Secret · Riêng tư)', '+ Expand Phase 2 controls (Media · Schedule · Secret · Privacy)')}
                   </button>
 
                   {showAdvancedStep3 && (
-                    <div className="mt-4 space-y-4">
-                      {/* Sender Identity Mode */}
-                      <div className="space-y-1.5">
-                        <span className="text-xs font-semibold block">{t('Danh tính người gửi', 'Sender Identity')}</span>
+                    <div className="mt-4 space-y-5">
+                      {/* 1. Secret Sender */}
+                      <div className="space-y-2">
+                        <span className="text-xs font-semibold block">
+                          {t('Secret Sender · Danh tính người gửi', 'Secret Sender · Identity Mode')}
+                        </span>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           {(
                             [
                               ['visible', 'Hiển thị tên ngay', 'Show sender name'],
                               ['reveal_after_open', 'Tiết lộ sau khi mở', 'Reveal after unseal'],
-                              ['anonymous', 'Gửi ẩn danh', 'Send anonymously'],
+                              ['anonymous', 'Gửi ẩn danh hoàn toàn', 'Stay anonymous'],
                             ] as const
                           ).map(([mode, vi, en]) => (
                             <button
                               key={mode}
                               type="button"
                               onClick={() => setSenderIdentityMode(mode)}
-                              className={`px-3 py-2 rounded-lg border text-xs font-medium cursor-pointer ${
+                              className={`px-3 py-2 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                                 senderIdentityMode === mode
-                                  ? 'border-[#00552B] dark:border-[#C6A667] bg-[#00552B]/10 dark:bg-[#C6A667]/15'
+                                  ? 'border-[#00552B] dark:border-[#C6A667] bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#E6CC93]'
                                   : 'border-[#202020]/10 dark:border-white/10'
                               }`}
                             >
@@ -1060,11 +1137,26 @@ export const RoarWaxSealStudio: React.FC = () => {
                             </button>
                           ))}
                         </div>
+                        {senderIdentityMode !== 'visible' && (
+                          <input
+                            type="text"
+                            maxLength={140}
+                            value={senderHint}
+                            onChange={(e) => setSenderHint(e.target.value)}
+                            placeholder={t(
+                              'Gợi ý nhỏ về người gửi (VD: Người hay pha phin buổi sáng cùng bạn...)',
+                              'Optional sender clue (e.g. Your Monday morning espresso buddy...)'
+                            )}
+                            className="w-full px-3.5 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs"
+                          />
+                        )}
                       </div>
 
-                      {/* Secret message */}
+                      {/* 2. Secret Message */}
                       <label className="block space-y-1">
-                        <span className="text-xs font-semibold">{t('Thông điệp bí mật (tùy chọn — mở sau khi phá dấu sáp)', 'Secret Message (optional)')}</span>
+                        <span className="text-xs font-semibold">
+                          {t('Secret Message · Thông điệp bí mật (chạm mở riêng sau khi bóc sáp)', 'Secret Message (tapped separately after unsealing)')}
+                        </span>
                         <input
                           type="text"
                           maxLength={500}
@@ -1075,111 +1167,184 @@ export const RoarWaxSealStudio: React.FC = () => {
                         />
                       </label>
 
-                      {/* Schedule & PIN */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <label className="block space-y-1">
+                      {/* 3. Scheduled Open Time + Quick Presets */}
+                      <div className="space-y-2 pt-2 border-t border-[#202020]/8 dark:border-white/8">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-semibold flex items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
-                            <span>{t('Chỉ cho mở thiệp sau thời điểm', 'Unlock only after date/time')}</span>
+                            <span>{t('Thiệp hẹn giờ mở (Time-Lock)', 'Scheduled Time-Lock')}</span>
                           </span>
-                          <input
-                            type="datetime-local"
-                            value={openAt}
-                            onChange={(e) => setOpenAt(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs"
-                          />
-                          <span className="text-[10px] opacity-55 block">{t('Múi giờ:', 'Timezone:')} {timezone}</span>
-                        </label>
+                          <div className="flex flex-wrap gap-1">
+                            {(
+                              [
+                                ['1h', '+1 giờ', '+1 hr'],
+                                ['tomorrow8', '8:00 ngày mai', 'Tomorrow 8AM'],
+                                ['weekend', 'Cuối tuần', 'Weekend'],
+                                ['clear', 'Mở ngay', 'Instant'],
+                              ] as const
+                            ).map(([k, vi, en]) => (
+                              <button
+                                key={k}
+                                type="button"
+                                onClick={() => applySchedulePreset(k)}
+                                className="px-2 py-0.5 rounded-md border border-[#202020]/12 dark:border-white/15 text-[11px] hover:border-[#00552B] dark:hover:border-[#C6A667] cursor-pointer"
+                              >
+                                {t(vi, en)}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <label className="block space-y-1">
+                            <span className="text-[11px] opacity-70">{t('Chỉ cho mở thiệp sau thời điểm', 'Unlock after date/time')}</span>
+                            <input
+                              type="datetime-local"
+                              value={openAt}
+                              onChange={(e) => setOpenAt(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs"
+                            />
+                            <span className="text-[10px] opacity-55 block">{t('Múi giờ:', 'Timezone:')} {timezone}</span>
+                          </label>
+                          <label className="block space-y-1">
+                            <span className="text-[11px] opacity-70">{t('Ngày tự động hết hạn thiệp (tùy chọn)', 'Auto-expire card after (optional)')}</span>
+                            <input
+                              type="datetime-local"
+                              value={expiresAt}
+                              onChange={(e) => setExpiresAt(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs"
+                            />
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* 4. Private Card: PIN Lock + PIN Hint + Max Views */}
+                      <div className="space-y-2 pt-2 border-t border-[#202020]/8 dark:border-white/8">
+                        <span className="text-xs font-semibold flex items-center gap-1.5">
+                          <Lock className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                          <span>{t('Thiệp riêng tư · Mã PIN & Giới hạn lượt mở', 'Private Card · PIN Lock & View Limit')}</span>
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          <label className="block space-y-1">
+                            <span className="text-[11px] opacity-70">{t('Mã PIN (4–8 số)', 'PIN (4–8 digits)')}</span>
+                            <input
+                              type="password"
+                              inputMode="numeric"
+                              maxLength={8}
+                              value={pin}
+                              onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, ''))}
+                              placeholder={t('Để trống = không khóa', 'Optional')}
+                              className="w-full px-3 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs font-mono"
+                            />
+                          </label>
+                          <label className="block space-y-1">
+                            <span className="text-[11px] opacity-70">{t('Gợi ý mã PIN', 'PIN Hint')}</span>
+                            <input
+                              type="text"
+                              maxLength={100}
+                              disabled={!pin}
+                              value={pinHint}
+                              onChange={(e) => setPinHint(e.target.value)}
+                              placeholder={t('VD: Ngày sinh DDMM', 'e.g. Your birthday DDMM')}
+                              className="w-full px-3 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs disabled:opacity-45"
+                            />
+                          </label>
+                          <label className="block space-y-1">
+                            <span className="text-[11px] opacity-70">{t('Giới hạn lượt mở', 'Max Views')}</span>
+                            <select
+                              value={maxViews}
+                              onChange={(e) => setMaxViews(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs"
+                            >
+                              <option value="">{t('Không giới hạn', 'Unlimited')}</option>
+                              <option value="1">{t('1 lần (xem xong tự khóa)', '1 view (burn after read)')}</option>
+                              <option value="3">{t('Tối đa 3 lượt mở', 'Up to 3 views')}</option>
+                              <option value="5">{t('Tối đa 5 lượt mở', 'Up to 5 views')}</option>
+                              <option value="10">{t('Tối đa 10 lượt mở', 'Up to 10 views')}</option>
+                            </select>
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* 5. Multimedia: Photo + Voice Note + Embeddable Video URL */}
+                      <div className="space-y-3 pt-2 border-t border-[#202020]/8 dark:border-white/8">
+                        <span className="text-xs font-semibold block">
+                          {t('Thiệp đa phương tiện · Ảnh kỷ niệm, Ghi âm & Video', 'Multimedia Card · Photo, Voice Note & Video')}
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1.5">
+                            <span className="text-[11px] opacity-70 block">{t('Ảnh kỷ niệm đính kèm', 'Attach Memory Photo')}</span>
+                            <input
+                              ref={photoInputRef}
+                              type="file"
+                              accept="image/*"
+                              className="sr-only"
+                              onChange={(e) => handlePhotoUpload(e.target.files?.[0] || null)}
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => photoInputRef.current?.click()}
+                                className="px-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer hover:border-[#00552B]"
+                              >
+                                <ImageIcon className="w-3.5 h-3.5" />
+                                <span>{attachmentImageUrl ? t('Đổi ảnh', 'Replace Photo') : t('Tải ảnh lên', 'Upload Photo')}</span>
+                              </button>
+                              {attachmentImageUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setAttachmentImageUrl('')}
+                                  className="p-2 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
+                                  aria-label="Remove photo"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <span className="text-[11px] opacity-70 block">{t('Lời chúc ghi âm (tối đa 22 giây)', 'Voice Greeting (up to 22s)')}</span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={handleToggleVoiceRecord}
+                                className={`px-3 py-2 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+                                  recording
+                                    ? 'border-red-500 bg-red-500/15 text-red-600'
+                                    : 'border-[#202020]/15 dark:border-white/15 hover:border-[#00552B]'
+                                }`}
+                              >
+                                {recording ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                                <span>{recording ? t('Dừng ghi âm', 'Stop Recording') : t('Ghi âm lời chúc', 'Record Voice')}</span>
+                              </button>
+                              {attachmentAudioUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setAttachmentAudioUrl('')}
+                                  className="p-2 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
+                                  aria-label="Remove audio"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                            {attachmentAudioUrl && <audio controls src={attachmentAudioUrl} className="w-full h-8 mt-1" />}
+                          </div>
+                        </div>
+
                         <label className="block space-y-1">
-                          <span className="text-xs font-semibold flex items-center gap-1.5">
-                            <Lock className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
-                            <span>{t('Khóa thiệp bằng mã PIN (4–8 số)', 'Private PIN Lock (4–8 digits)')}</span>
+                          <span className="text-[11px] opacity-70">
+                            {t('Link video nhúng trực tiếp (YouTube / Vimeo HTTPS — phát ngay trong thiệp)', 'Embedded Video Link (YouTube / Vimeo HTTPS — plays inside card)')}
                           </span>
                           <input
-                            type="password"
-                            inputMode="numeric"
-                            maxLength={8}
-                            value={pin}
-                            onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, ''))}
-                            placeholder={t('Để trống nếu không khóa PIN', 'Leave blank for no PIN')}
-                            className="w-full px-3 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs font-mono"
+                            type="url"
+                            value={attachmentVideoUrl}
+                            onChange={(e) => setAttachmentVideoUrl(e.target.value)}
+                            placeholder="https://youtu.be/... hoặc https://vimeo.com/..."
+                            className="w-full px-3.5 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs"
                           />
                         </label>
                       </div>
-
-                      {/* Photo + Voice Note + Optional Video URL */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
-                          <span className="text-xs font-semibold block">{t('Ảnh kỷ niệm đính kèm', 'Attach Memory Photo')}</span>
-                          <input
-                            ref={photoInputRef}
-                            type="file"
-                            accept="image/*"
-                            className="sr-only"
-                            onChange={(e) => handlePhotoUpload(e.target.files?.[0] || null)}
-                          />
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => photoInputRef.current?.click()}
-                              className="px-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer hover:border-[#00552B]"
-                            >
-                              <ImageIcon className="w-3.5 h-3.5" />
-                              <span>{attachmentImageUrl ? t('Đổi ảnh', 'Replace Photo') : t('Tải ảnh lên', 'Upload Photo')}</span>
-                            </button>
-                            {attachmentImageUrl && (
-                              <button
-                                type="button"
-                                onClick={() => setAttachmentImageUrl('')}
-                                className="p-2 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
-                                aria-label="Remove photo"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <span className="text-xs font-semibold block">{t('Lời chúc ghi âm (tối đa 22 giây)', 'Voice Greeting (up to 22s)')}</span>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={handleToggleVoiceRecord}
-                              className={`px-3 py-2 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
-                                recording
-                                  ? 'border-red-500 bg-red-500/15 text-red-600'
-                                  : 'border-[#202020]/15 dark:border-white/15 hover:border-[#00552B]'
-                              }`}
-                            >
-                              {recording ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
-                              <span>{recording ? t('Dừng ghi âm', 'Stop Recording') : t('Ghi âm lời chúc', 'Record Voice')}</span>
-                            </button>
-                            {attachmentAudioUrl && (
-                              <button
-                                type="button"
-                                onClick={() => setAttachmentAudioUrl('')}
-                                className="p-2 rounded-lg text-red-600 hover:bg-red-500/10 cursor-pointer"
-                                aria-label="Remove audio"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                          {attachmentAudioUrl && <audio controls src={attachmentAudioUrl} className="w-full h-8 mt-1" />}
-                        </div>
-                      </div>
-
-                      <label className="block space-y-1">
-                        <span className="text-xs font-semibold">{t('Link video ngắn (YouTube / Vimeo HTTPS — tùy chọn)', 'Short Video Link (YouTube / Vimeo HTTPS — optional)')}</span>
-                        <input
-                          type="url"
-                          value={attachmentVideoUrl}
-                          onChange={(e) => setAttachmentVideoUrl(e.target.value)}
-                          placeholder="https://youtu.be/..."
-                          className="w-full px-3.5 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs"
-                        />
-                      </label>
                     </div>
                   )}
                 </div>
@@ -1378,12 +1543,44 @@ export const RoarWaxSealStudio: React.FC = () => {
                 })}
               </div>
 
-              {/* Option C: Verified Active Vouchers from CMS */}
+              {/* Option C: Verified Active Vouchers from CMS + Live Voucher Engine Validator */}
               {giftMode === 'promo_voucher' && (
-                <div className="space-y-2 pt-2 border-t border-[#202020]/10 dark:border-white/10">
+                <div className="space-y-3 pt-2 border-t border-[#202020]/10 dark:border-white/10">
                   <span className="text-xs font-semibold block">
-                    {t('Chọn mã ưu đãi đang hoạt động từ ROAR CMS', 'Select an Active Verified Voucher from ROAR CMS')}
+                    {t('Chọn mã ưu đãi đang hoạt động hoặc xác thực mã ROAR CMS', 'Select an Active Voucher or Verify a Custom CMS Code')}
                   </span>
+
+                  {/* Live Voucher Engine Validator */}
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      maxLength={32}
+                      value={customVoucherInput}
+                      onChange={(e) => setCustomVoucherInput(e.target.value.toUpperCase())}
+                      placeholder={t('Nhập mã Voucher CMS (VD: ROAR15)...', 'Enter CMS Voucher Code...')}
+                      className="flex-1 min-w-[180px] px-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs font-mono uppercase"
+                    />
+                    <button
+                      type="button"
+                      disabled={validatingVoucher || !customVoucherInput.trim()}
+                      onClick={handleValidateCustomVoucher}
+                      className="px-3.5 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {validatingVoucher ? t('Đang kiểm tra...', 'Checking...') : t('Xác thực & Gắn mã', 'Verify & Attach')}
+                    </button>
+                  </div>
+                  {customVoucherFeedback && (
+                    <p
+                      className={`text-xs ${
+                        customVoucherFeedback.ok
+                          ? 'text-[#00552B] dark:text-[#7CE0A6]'
+                          : 'text-red-600 dark:text-red-300'
+                      }`}
+                    >
+                      {customVoucherFeedback.msg}
+                    </p>
+                  )}
+
                   {activeVouchers.length === 0 ? (
                     <p className="text-xs opacity-65">
                       {t('Hiện chưa có mã ưu đãi công khai nào đang kích hoạt trong CMS. Bạn vẫn có thể gửi thiệp miễn phí hoặc gợi ý cà phê.', 'No public campaign vouchers are currently active in CMS.')}
@@ -1583,11 +1780,28 @@ export const RoarWaxSealStudio: React.FC = () => {
                     </div>
                     <div className="flex justify-between gap-3">
                       <span className="opacity-65">{t('Bảo mật & Hẹn giờ:', 'Privacy & Schedule:')}</span>
-                      <span className="font-semibold">
-                        {pin ? t('Có khóa PIN', 'PIN Protected') : t('Mở công khai theo link', 'Link Access')}
+                      <span className="font-semibold text-right">
+                        {pin ? t('Có khóa PIN', 'PIN Protected') : t('Mở theo link', 'Link Access')}
                         {openAt ? ` · ${t('Mở sau', 'Opens')} ${new Date(openAt).toLocaleString()}` : ''}
+                        {expiresAt ? ` · ${t('Hết hạn', 'Expires')} ${new Date(expiresAt).toLocaleDateString()}` : ''}
+                        {maxViews ? ` · ${t(`Tối đa ${maxViews} lượt`, `Max ${maxViews} views`)}` : ''}
                       </span>
                     </div>
+                    {(attachmentImageUrl || attachmentAudioUrl || attachmentVideoUrl || secretMessage) && (
+                      <div className="flex justify-between gap-3">
+                        <span className="opacity-65">{t('Đa phương tiện & Bí mật:', 'Multimedia & Secret:')}</span>
+                        <span className="font-semibold text-right">
+                          {[
+                            attachmentImageUrl ? t('Ảnh', 'Photo') : '',
+                            attachmentAudioUrl ? t('Ghi âm', 'Voice') : '',
+                            attachmentVideoUrl ? t('Video', 'Video') : '',
+                            secretMessage ? t('Secret Message', 'Secret Note') : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </div>
+                    )}
                     {selectedVoucherCode && giftMode === 'promo_voucher' && (
                       <div className="flex justify-between gap-3">
                         <span className="opacity-65">{t('Mã ưu đãi kèm thiệp:', 'Attached Voucher:')}</span>
@@ -1595,6 +1809,21 @@ export const RoarWaxSealStudio: React.FC = () => {
                       </div>
                     )}
                   </div>
+
+                  {/* Basic Gift Referral Attribution Field */}
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-semibold opacity-75">
+                      {t('Mã giới thiệu bạn bè (tùy chọn — người giới thiệu nhận +20 điểm ROAR)', 'Friend Referral Code (optional — referrer earns +20 ROAR pts)')}
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={32}
+                      value={referralCodeInput}
+                      onChange={(e) => setReferralCodeInput(e.target.value.toUpperCase())}
+                      placeholder="VD: ROAR-GIFT-12"
+                      className="w-full max-w-xs px-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs font-mono uppercase"
+                    />
+                  </label>
 
                   <button
                     type="button"

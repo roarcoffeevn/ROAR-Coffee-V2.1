@@ -304,13 +304,54 @@ export function ensureRoarGiftSchema(db: Database.Database): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS gift_referrals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      referrer_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      referrer_code TEXT NOT NULL,
+      referred_gift_id TEXT UNIQUE NOT NULL,
+      referred_user_id INTEGER,
+      reward_points INTEGER NOT NULL DEFAULT 20,
+      status TEXT NOT NULL DEFAULT 'credited',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS gift_quiz_results (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER,
+      primary_personality_id TEXT NOT NULL,
+      secondary_personality_id TEXT DEFAULT '',
+      session_hash TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_gift_cards_v2_gift_id ON gift_cards_v2(gift_id);
     CREATE INDEX IF NOT EXISTS idx_gift_cards_v2_sender ON gift_cards_v2(sender_user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_gift_cards_v2_parent ON gift_cards_v2(parent_gift_id);
     CREATE INDEX IF NOT EXISTS idx_gift_analytics_event ON gift_analytics_events(event_name, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_gift_analytics_gift ON gift_analytics_events(gift_id);
     CREATE INDEX IF NOT EXISTS idx_gift_calendar_user ON gift_calendar_events(user_id, event_date ASC);
+    CREATE INDEX IF NOT EXISTS idx_gift_referrals_referrer ON gift_referrals(referrer_user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_gift_quiz_primary ON gift_quiz_results(primary_personality_id);
   `);
+
+  // Safe additive Phase 2 columns on gift_cards_v2
+  const existingCols = new Set(
+    (db.prepare('PRAGMA table_info(gift_cards_v2)').all() as Array<{ name: string }>).map((c) => c.name)
+  );
+  const additiveCols: Array<[string, string]> = [
+    ['sender_hint', "TEXT DEFAULT ''"],
+    ['pin_hint', "TEXT DEFAULT ''"],
+    ['expires_at', "TEXT DEFAULT ''"],
+    ['max_views', 'INTEGER NOT NULL DEFAULT 0'],
+    ['referral_code', "TEXT DEFAULT ''"],
+    ['secret_revealed_count', 'INTEGER NOT NULL DEFAULT 0'],
+    ['sender_revealed_count', 'INTEGER NOT NULL DEFAULT 0'],
+  ];
+  for (const [col, def] of additiveCols) {
+    if (!existingCols.has(col)) {
+      db.exec(`ALTER TABLE gift_cards_v2 ADD COLUMN ${col} ${def}`);
+    }
+  }
 
   // Record migration idempotently
   db.prepare(`
@@ -487,9 +528,9 @@ function resolvePromoVoucher(db: Database.Database, rawCode: string) {
 
   const now = Date.now();
   const isActive = Number(promo.active ?? promo.is_active ?? 1) === 1;
-  const validUntil = promo.valid_until || promo.ends_at || null;
-  const validFrom = promo.valid_from || promo.starts_at || null;
-  const maxUses = Number(promo.max_uses || 0);
+  const validUntil = promo.end_date || promo.valid_until || promo.ends_at || null;
+  const validFrom = promo.start_date || promo.valid_from || promo.starts_at || null;
+  const maxUses = Number(promo.usage_limit ?? promo.max_uses ?? 0);
   const usedCount = Number(promo.used_count || 0);
 
   let isValid = isActive;
@@ -497,10 +538,10 @@ function resolvePromoVoucher(db: Database.Database, rawCode: string) {
   if (!isActive) {
     isValid = false;
     reason = 'inactive';
-  } else if (validFrom && new Date(validFrom).getTime() > now) {
+  } else if (validFrom && !Number.isNaN(new Date(validFrom).getTime()) && new Date(validFrom).getTime() > now) {
     isValid = false;
     reason = 'not_started';
-  } else if (validUntil && new Date(validUntil).getTime() < now) {
+  } else if (validUntil && !Number.isNaN(new Date(validUntil).getTime()) && new Date(validUntil).getTime() < now) {
     isValid = false;
     reason = 'expired';
   } else if (maxUses > 0 && usedCount >= maxUses) {
@@ -515,7 +556,10 @@ function resolvePromoVoucher(db: Database.Database, rawCode: string) {
     discountType: String(promo.discount_type || 'percent'),
     discountValue: Number(promo.discount_value || 0),
     minOrderValue: Number(promo.min_order_value || 0),
+    validFrom,
     validUntil,
+    usageLimit: maxUses,
+    usedCount,
     isValid,
     reason,
   };
@@ -641,9 +685,12 @@ function mapCardRowPublic(
 ) {
   const now = Date.now();
   const isTimeLocked = Boolean(row.open_at && new Date(row.open_at).getTime() > now);
+  const isExpired = Boolean(row.expires_at && !Number.isNaN(new Date(row.expires_at).getTime()) && new Date(row.expires_at).getTime() < now);
+  const maxViews = Number(row.max_views || 0);
+  const isViewLimitReached = maxViews > 0 && Number(row.opened_count || 0) > maxViews;
   const hasPin = Boolean(row.pin_hash);
   const isPinLocked = hasPin && !opts.pinVerified;
-  const locked = isTimeLocked || isPinLocked;
+  const locked = isTimeLocked || isPinLocked || isExpired || isViewLimitReached;
 
   const isAnonymous = row.sender_identity_mode === 'anonymous';
   const revealAfterOpen = row.sender_identity_mode === 'reveal_after_open';
@@ -660,9 +707,10 @@ function mapCardRowPublic(
   return {
     giftId: row.gift_id,
     isLegacy: false,
-    senderName: isAnonymous ? 'Người gửi ẩn danh · Secret Admirer' : row.sender_name,
+    senderName: isAnonymous || revealAfterOpen ? 'Người gửi bí mật · Secret Sender' : row.sender_name,
     senderIdentityMode: row.sender_identity_mode,
-    revealSenderName: revealAfterOpen ? row.sender_name : undefined,
+    senderHint: row.sender_hint || '',
+    revealSenderName: !locked && revealAfterOpen ? row.sender_name : undefined,
     recipientName: row.recipient_name,
     occasionCode: row.occasion_code,
     customOccasion: row.custom_occasion || '',
@@ -680,8 +728,13 @@ function mapCardRowPublic(
     language: row.language || 'vi',
     sendDate: row.send_date || null,
     openAt: row.open_at || null,
+    expiresAt: row.expires_at || null,
+    maxViews,
+    isExpired,
+    isViewLimitReached,
     timezone: row.timezone || 'Asia/Ho_Chi_Minh',
     hasPin,
+    pinHint: row.pin_hint || '',
     isPinLocked,
     isTimeLocked,
     attachmentImageUrl: locked ? '' : row.attachment_image_url || '',
@@ -696,6 +749,7 @@ function mapCardRowPublic(
     budgetVnd: row.budget_vnd || null,
     parentGiftId: row.parent_gift_id || null,
     campaignId: row.campaign_id || null,
+    referralCode: row.referral_code || '',
     status: row.status,
     openedCount: Number(row.opened_count || 0),
     sealBrokenCount: Number(row.seal_broken_count || 0),
@@ -889,6 +943,15 @@ export function registerRoarGiftRoutes(
 
     const sendDate = b.sendDate ? sanitizeText(b.sendDate, 32) : null;
     const openAt = flags.phase2_multimedia_and_pin && b.openAt ? sanitizeText(b.openAt, 40) : null;
+    const expiresAt = flags.phase2_multimedia_and_pin && b.expiresAt ? sanitizeText(b.expiresAt, 40) : '';
+    const maxViews = flags.phase2_multimedia_and_pin
+      ? [0, 1, 3, 5, 10].includes(Number(b.maxViews))
+        ? Number(b.maxViews)
+        : 0
+      : 0;
+    const senderHint = flags.phase2_multimedia_and_pin ? sanitizeText(b.senderHint, 140) : '';
+    const pinHint = flags.phase2_multimedia_and_pin ? sanitizeText(b.pinHint, 120) : '';
+    const referralCode = sanitizeText(b.referralCode, 40).toUpperCase();
     const timezone = sanitizeText(b.timezone, 64) || 'Asia/Ho_Chi_Minh';
 
     const rawPin = flags.phase2_multimedia_and_pin ? sanitizeText(b.pin, 12) : '';
@@ -931,33 +994,33 @@ export function registerRoarGiftRoutes(
 
     db.prepare(`
       INSERT INTO gift_cards_v2 (
-        gift_id, sender_user_id, sender_name, sender_identity_mode, recipient_name,
+        gift_id, sender_user_id, sender_name, sender_identity_mode, sender_hint, recipient_name,
         occasion_code, custom_occasion, template_code, personality_id,
         seal_code, seal_finish, seal_monogram, seal_effect_3d,
         card_title, message, signature, secret_message, language,
-        send_date, open_at, timezone, pin_hash,
+        send_date, open_at, expires_at, max_views, timezone, pin_hash, pin_hint,
         attachment_image_url, attachment_audio_url, attachment_video_url,
         audio_mood, gift_mode, voucher_code, product_slugs_json, budget_vnd,
-        parent_gift_id, campaign_id
+        parent_gift_id, campaign_id, referral_code
       ) VALUES (
-        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?
+        ?, ?, ?
       )
     `).run(
-      giftId, req.authUser?.userId || null, senderName, senderIdentityMode, recipientName,
+      giftId, req.authUser?.userId || null, senderName, senderIdentityMode, senderHint, recipientName,
       occasionCode, customOccasion, templateCode, personalityId,
       sealCode, sealFinish, sealMonogram, sealEffect3d,
       cardTitle, message, signature, secretMessage, language,
-      sendDate, openAt, timezone, pinHash,
+      sendDate, openAt, expiresAt, maxViews, timezone, pinHash, pinHint,
       attachmentImageUrl, attachmentAudioUrl, attachmentVideoUrl,
       audioMood, giftMode, voucherCode, JSON.stringify(productSlugs), budgetVnd,
-      parentGiftId, campaignId
+      parentGiftId, campaignId, referralCode
     );
 
     // Track real creation & viral loop events
@@ -965,10 +1028,61 @@ export function registerRoarGiftRoutes(
       INSERT INTO gift_analytics_events (gift_id, event_name, occasion_code, template_code, personality_id, user_id, meta_json)
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `);
-    insEvt.run(giftId, 'gift_created', occasionCode, templateCode, personalityId || '', req.authUser?.userId || null, JSON.stringify({ giftMode, hasPin: Boolean(pinHash), hasOpenAt: Boolean(openAt) }));
+    insEvt.run(
+      giftId,
+      'gift_created',
+      occasionCode,
+      templateCode,
+      personalityId || '',
+      req.authUser?.userId || null,
+      JSON.stringify({
+        giftMode,
+        hasPin: Boolean(pinHash),
+        hasOpenAt: Boolean(openAt),
+        hasSecretMessage: Boolean(secretMessage),
+        senderIdentityMode,
+        hasMultimedia: Boolean(attachmentImageUrl || attachmentAudioUrl || attachmentVideoUrl),
+      })
+    );
     if (parentGiftId) {
       insEvt.run(giftId, 'gift_thank_you_created', occasionCode, templateCode, personalityId || '', req.authUser?.userId || null, JSON.stringify({ parentGiftId }));
       insEvt.run(giftId, 'gift_recipient_became_sender', occasionCode, templateCode, personalityId || '', req.authUser?.userId || null, JSON.stringify({ parentGiftId }));
+    }
+
+    // Basic Gift Referral attribution & reward (+20 ROAR points for referrer, anti-self-referral & daily cap)
+    let referralCredited = false;
+    if (referralCode && referralCode.startsWith('ROAR-GIFT-')) {
+      const refNum = Number(referralCode.replace('ROAR-GIFT-', '').trim());
+      if (Number.isInteger(refNum) && refNum > 0 && refNum !== Number(req.authUser?.userId || 0)) {
+        const referrer = db.prepare('SELECT id FROM users WHERE id = ?').get(refNum) as { id: number } | undefined;
+        if (referrer) {
+          const todayRefs = (
+            db
+              .prepare("SELECT COUNT(*) as c FROM gift_referrals WHERE referrer_user_id = ? AND date(created_at) = date('now')")
+              .get(referrer.id) as { c: number }
+          ).c;
+          if (todayRefs < 10) {
+            const rewardPts = 20;
+            db.prepare(`
+              INSERT OR IGNORE INTO gift_referrals (referrer_user_id, referrer_code, referred_gift_id, referred_user_id, reward_points, status)
+              VALUES (?, ?, ?, ?, ?, 'credited')
+            `).run(referrer.id, referralCode, giftId, req.authUser?.userId || null, rewardPts);
+
+            db.prepare(`
+              INSERT INTO points_ledger (user_id, entry_type, points, description_vi, description_en)
+              VALUES (?, 'earn_available', ?, ?, ?)
+            `).run(
+              referrer.id,
+              rewardPts,
+              `Giới thiệu bạn bè tạo thiệp ROAR Gift (${giftId.slice(0, 12)}) — +${rewardPts} điểm ROAR`,
+              `ROAR Gift Referral reward (${giftId.slice(0, 12)}) — +${rewardPts} ROAR points`
+            );
+
+            insEvt.run(giftId, 'gift_referral_converted', occasionCode, templateCode, personalityId || '', referrer.id, JSON.stringify({ referralCode, rewardPts }));
+            referralCredited = true;
+          }
+        }
+      }
     }
 
     if (campaignId) {
@@ -979,6 +1093,7 @@ export function registerRoarGiftRoutes(
       ok: true,
       giftId,
       sharePath: `/gift/${giftId}`,
+      referralCredited,
     });
   });
 
@@ -1097,7 +1212,7 @@ export function registerRoarGiftRoutes(
     res.json({ ok: true, gift: mapCardRowPublic(db, row, { pinVerified: true }) });
   });
 
-  // 6. TRACK FUNNEL EVENT (seal_broken, scratch_completed, share_clicked, product_clicked, add_to_cart, etc.)
+  // 6. TRACK FUNNEL EVENT (seal_broken, scratch_completed, secret_revealed, share_clicked, product_clicked, add_to_cart, etc.)
   app.post('/api/gift/cards/:giftId/event', (req: any, res) => {
     const giftId = sanitizeText(req.params.giftId, 80);
     const allowedEvents = new Set([
@@ -1110,11 +1225,18 @@ export function registerRoarGiftRoutes(
       'gift_qr_downloaded',
       'gift_seal_broken',
       'gift_message_viewed',
+      'gift_secret_revealed',
+      'gift_secret_sender_revealed',
+      'gift_pin_unlocked',
+      'gift_video_played',
+      'gift_audio_played',
       'gift_scratch_completed',
       'gift_reward_revealed',
       'gift_voucher_claimed',
       'gift_product_clicked',
       'gift_add_to_cart',
+      'gift_quiz_completed',
+      'gift_referral_copied',
     ]);
     const eventName = sanitizeText(req.body?.eventName, 48);
     if (!allowedEvents.has(eventName)) {
@@ -1131,6 +1253,10 @@ export function registerRoarGiftRoutes(
         db.prepare('UPDATE gift_cards_v2 SET seal_broken_count = seal_broken_count + 1 WHERE id = ?').run(row.id);
       } else if (eventName === 'gift_scratch_completed') {
         db.prepare('UPDATE gift_cards_v2 SET scratch_completed_count = scratch_completed_count + 1 WHERE id = ?').run(row.id);
+      } else if (eventName === 'gift_secret_revealed') {
+        db.prepare('UPDATE gift_cards_v2 SET secret_revealed_count = secret_revealed_count + 1 WHERE id = ?').run(row.id);
+      } else if (eventName === 'gift_secret_sender_revealed') {
+        db.prepare('UPDATE gift_cards_v2 SET sender_revealed_count = sender_revealed_count + 1 WHERE id = ?').run(row.id);
       }
     }
 
@@ -1352,41 +1478,233 @@ export function registerRoarGiftRoutes(
     res.json({ ok: true });
   });
 
+  // 10b. PHASE 2: PERSONALITY QUIZ COMPLETION TRACKING
+  app.post('/api/gift/quiz-complete', (req: any, res) => {
+    const primaryId = sanitizeText(req.body?.primaryPersonalityId, 12).toUpperCase();
+    const secondaryId = sanitizeText(req.body?.secondaryPersonalityId, 12).toUpperCase();
+    const validIds = new Set<string>(ROAR_8_PERSONALITIES.map((p) => p.id));
+    if (!validIds.has(primaryId)) {
+      res.status(400).json({ error: 'Invalid personality ID' });
+      return;
+    }
+    db.prepare(`
+      INSERT INTO gift_quiz_results (user_id, primary_personality_id, secondary_personality_id)
+      VALUES (?, ?, ?)
+    `).run(req.authUser?.userId || null, primaryId, validIds.has(secondaryId) ? secondaryId : '');
+
+    db.prepare(`
+      INSERT INTO gift_analytics_events (gift_id, event_name, personality_id, user_id, meta_json)
+      VALUES ('quiz', 'gift_quiz_completed', ?, ?, ?)
+    `).run(primaryId, req.authUser?.userId || null, JSON.stringify({ secondaryId }));
+
+    res.status(201).json({ ok: true, primaryPersonalityId: primaryId });
+  });
+
+  // 10c. PHASE 2: LIVE VOUCHER ENGINE VALIDATOR (Public read-only check)
+  app.post('/api/gift/vouchers/validate', (req: any, res) => {
+    const code = sanitizeText(req.body?.code, 32).toUpperCase();
+    if (!code) {
+      res.status(400).json({ ok: false, error: 'Vui lòng nhập mã ưu đãi.' });
+      return;
+    }
+    const promo = resolvePromoVoucher(db, code);
+    if (!promo) {
+      res.status(404).json({ ok: false, error: 'Không tìm thấy mã ưu đãi này trong hệ thống ROAR CMS.' });
+      return;
+    }
+    res.json({ ok: promo.isValid, voucher: promo });
+  });
+
+  // 10d. PHASE 2: BASIC GIFT REFERRAL SUMMARY (Authenticated)
+  app.get('/api/gift/referral/me', deps.requireAuth, (req: any, res) => {
+    const uid = Number(req.authUser.userId);
+    const referralCode = `ROAR-GIFT-${uid}`;
+    const rows = db
+      .prepare(`
+        SELECT r.id, r.referred_gift_id, r.reward_points, r.status, r.created_at,
+               g.recipient_name, g.occasion_code, g.opened_count
+        FROM gift_referrals r
+        LEFT JOIN gift_cards_v2 g ON g.gift_id = r.referred_gift_id
+        WHERE r.referrer_user_id = ?
+        ORDER BY r.id DESC
+        LIMIT 30
+      `)
+      .all(uid) as any[];
+
+    const totalReferred = rows.length;
+    const totalPointsEarned = rows.reduce((s, r) => s + Number(r.reward_points || 0), 0);
+    const totalOpensFromReferrals = rows.reduce((s, r) => s + Number(r.opened_count || 0), 0);
+
+    res.json({
+      referralCode,
+      sharePath: `/gift/studio?ref=${referralCode}`,
+      rewardPerReferral: 20,
+      totalReferred,
+      totalPointsEarned,
+      totalOpensFromReferrals,
+      recentReferrals: rows,
+    });
+  });
+
   // ============================================================================
-  // 11. ROAR GIFT ADMIN CENTER APIs (RBAC Protected + Audit Logged)
+  // 11. ROAR GIFT ADMIN CENTER APIs (RBAC Protected + Audit Logged + Phase 2 Advanced Analytics)
   // ============================================================================
   const requireGiftAdmin = deps.requirePermission('promotions');
 
-  app.get('/api/admin/gift/dashboard', requireGiftAdmin, (_req, res) => {
-    const totalV2 = (db.prepare('SELECT COUNT(*) as c FROM gift_cards_v2').get() as { c: number }).c;
+  app.get('/api/admin/gift/dashboard', requireGiftAdmin, (req: any, res) => {
+    const range = ['7d', '30d', 'all'].includes(String(req.query?.range)) ? String(req.query.range) : 'all';
+    const cardWhere =
+      range === '7d'
+        ? "WHERE created_at >= datetime('now', '-7 days')"
+        : range === '30d'
+          ? "WHERE created_at >= datetime('now', '-30 days')"
+          : '';
+    const cardAnd = cardWhere ? cardWhere.replace(/^WHERE/, 'AND') : '';
+
+    const totalV2 = (db.prepare(`SELECT COUNT(*) as c FROM gift_cards_v2 ${cardWhere}`).get() as { c: number }).c;
     const totalLegacy = (db.prepare('SELECT COUNT(*) as c FROM gift_unboxings').get() as { c: number }).c;
-    const uniqueSenders = (db.prepare('SELECT COUNT(DISTINCT COALESCE(CAST(sender_user_id AS TEXT), sender_name)) as c FROM gift_cards_v2').get() as { c: number }).c;
-    const openedCards = (db.prepare('SELECT COUNT(*) as c FROM gift_cards_v2 WHERE opened_count > 0').get() as { c: number }).c;
-    const totalOpens = (db.prepare('SELECT COALESCE(SUM(opened_count), 0) as s FROM gift_cards_v2').get() as { s: number }).s;
-    const sealBrokenCards = (db.prepare('SELECT COUNT(*) as c FROM gift_cards_v2 WHERE seal_broken_count > 0').get() as { c: number }).c;
-    const scratchCards = (db.prepare('SELECT COUNT(*) as c FROM gift_cards_v2 WHERE scratch_completed_count > 0').get() as { c: number }).c;
-    const claimedCards = (db.prepare('SELECT COUNT(*) as c FROM gift_cards_v2 WHERE claimed_at IS NOT NULL').get() as { c: number }).c;
-    const thankYouCards = (db.prepare('SELECT COUNT(*) as c FROM gift_cards_v2 WHERE parent_gift_id IS NOT NULL').get() as { c: number }).c;
+    const uniqueSenders = (db.prepare(`SELECT COUNT(DISTINCT COALESCE(CAST(sender_user_id AS TEXT), sender_name)) as c FROM gift_cards_v2 ${cardWhere}`).get() as { c: number }).c;
+    const openedCards = (db.prepare(`SELECT COUNT(*) as c FROM gift_cards_v2 WHERE opened_count > 0 ${cardAnd}`).get() as { c: number }).c;
+    const totalOpens = (db.prepare(`SELECT COALESCE(SUM(opened_count), 0) as s FROM gift_cards_v2 ${cardWhere}`).get() as { s: number }).s;
+    const sealBrokenCards = (db.prepare(`SELECT COUNT(*) as c FROM gift_cards_v2 WHERE seal_broken_count > 0 ${cardAnd}`).get() as { c: number }).c;
+    const scratchCards = (db.prepare(`SELECT COUNT(*) as c FROM gift_cards_v2 WHERE scratch_completed_count > 0 ${cardAnd}`).get() as { c: number }).c;
+    const claimedCards = (db.prepare(`SELECT COUNT(*) as c FROM gift_cards_v2 WHERE claimed_at IS NOT NULL ${cardAnd}`).get() as { c: number }).c;
+    const thankYouCards = (db.prepare(`SELECT COUNT(*) as c FROM gift_cards_v2 WHERE parent_gift_id IS NOT NULL ${cardAnd}`).get() as { c: number }).c;
+
+    // Phase 2 feature adoption metrics
+    const multimediaCount = (
+      db
+        .prepare(`SELECT COUNT(*) as c FROM gift_cards_v2 WHERE (attachment_image_url != '' OR attachment_audio_url != '' OR attachment_video_url != '') ${cardAnd}`)
+        .get() as { c: number }
+    ).c;
+    const scheduledCount = (
+      db.prepare(`SELECT COUNT(*) as c FROM gift_cards_v2 WHERE open_at IS NOT NULL AND open_at != '' ${cardAnd}`).get() as { c: number }
+    ).c;
+    const secretMessageCount = (
+      db.prepare(`SELECT COUNT(*) as c FROM gift_cards_v2 WHERE secret_message IS NOT NULL AND secret_message != '' ${cardAnd}`).get() as { c: number }
+    ).c;
+    const secretSenderCount = (
+      db.prepare(`SELECT COUNT(*) as c FROM gift_cards_v2 WHERE sender_identity_mode IN ('anonymous', 'reveal_after_open') ${cardAnd}`).get() as { c: number }
+    ).c;
+    const privatePinCount = (
+      db.prepare(`SELECT COUNT(*) as c FROM gift_cards_v2 WHERE (pin_hash IS NOT NULL OR max_views > 0 OR (expires_at IS NOT NULL AND expires_at != '')) ${cardAnd}`).get() as { c: number }
+    ).c;
+    const secretRevealedCards = (
+      db.prepare(`SELECT COUNT(*) as c FROM gift_cards_v2 WHERE secret_revealed_count > 0 ${cardAnd}`).get() as { c: number }
+    ).c;
+
+    const quizCompletions = (db.prepare(`SELECT COUNT(*) as c FROM gift_quiz_results ${cardWhere}`).get() as { c: number }).c;
+    const quizDistribution = db
+      .prepare(`SELECT primary_personality_id as personality_id, COUNT(*) as count FROM gift_quiz_results ${cardWhere} GROUP BY primary_personality_id ORDER BY count DESC`)
+      .all();
+
+    const referralStats = db
+      .prepare(`SELECT COUNT(*) as conversions, COALESCE(SUM(reward_points), 0) as totalPoints FROM gift_referrals ${cardWhere}`)
+      .get() as { conversions: number; totalPoints: number };
 
     const eventCounts = db
-      .prepare('SELECT event_name, COUNT(*) as count FROM gift_analytics_events GROUP BY event_name')
+      .prepare(`SELECT event_name, COUNT(*) as count FROM gift_analytics_events ${cardWhere} GROUP BY event_name`)
       .all() as Array<{ event_name: string; count: number }>;
     const eventsMap: Record<string, number> = {};
     for (const e of eventCounts) eventsMap[e.event_name] = e.count;
 
+    // 14-day daily trend
+    const dailyCreated = db
+      .prepare(`
+        SELECT date(created_at) as d, COUNT(*) as c
+        FROM gift_cards_v2
+        WHERE created_at >= datetime('now', '-13 days')
+        GROUP BY date(created_at)
+      `)
+      .all() as Array<{ d: string; c: number }>;
+    const dailyOpened = db
+      .prepare(`
+        SELECT date(created_at) as d, COUNT(*) as c
+        FROM gift_analytics_events
+        WHERE event_name = 'gift_opened' AND created_at >= datetime('now', '-13 days')
+        GROUP BY date(created_at)
+      `)
+      .all() as Array<{ d: string; c: number }>;
+    const dailyClaimed = db
+      .prepare(`
+        SELECT date(created_at) as d, COUNT(*) as c
+        FROM gift_analytics_events
+        WHERE event_name = 'gift_voucher_claimed' AND created_at >= datetime('now', '-13 days')
+        GROUP BY date(created_at)
+      `)
+      .all() as Array<{ d: string; c: number }>;
+
+    const mapCreated = new Map(dailyCreated.map((r) => [r.d, Number(r.c)]));
+    const mapOpened = new Map(dailyOpened.map((r) => [r.d, Number(r.c)]));
+    const mapClaimed = new Map(dailyClaimed.map((r) => [r.d, Number(r.c)]));
+    const dailyTrend: Array<{ date: string; created: number; opened: number; claimed: number }> = [];
+    for (let i = 13; i >= 0; i--) {
+      const dt = new Date(Date.now() - i * 86400_000);
+      const iso = dt.toISOString().slice(0, 10);
+      dailyTrend.push({
+        date: iso,
+        created: mapCreated.get(iso) || 0,
+        opened: mapOpened.get(iso) || 0,
+        claimed: mapClaimed.get(iso) || 0,
+      });
+    }
+
     const byOccasion = db
-      .prepare('SELECT occasion_code, COUNT(*) as count FROM gift_cards_v2 GROUP BY occasion_code ORDER BY count DESC LIMIT 10')
+      .prepare(`SELECT occasion_code, COUNT(*) as count FROM gift_cards_v2 ${cardWhere} GROUP BY occasion_code ORDER BY count DESC LIMIT 10`)
       .all();
     const byTemplate = db
-      .prepare('SELECT template_code, COUNT(*) as count FROM gift_cards_v2 GROUP BY template_code ORDER BY count DESC LIMIT 10')
+      .prepare(`SELECT template_code, COUNT(*) as count FROM gift_cards_v2 ${cardWhere} GROUP BY template_code ORDER BY count DESC LIMIT 10`)
       .all();
     const byPersonality = db
-      .prepare("SELECT COALESCE(personality_id, 'none') as personality_id, COUNT(*) as count FROM gift_cards_v2 GROUP BY personality_id ORDER BY count DESC")
+      .prepare(`SELECT COALESCE(personality_id, 'none') as personality_id, COUNT(*) as count FROM gift_cards_v2 ${cardWhere} GROUP BY personality_id ORDER BY count DESC`)
       .all();
 
+    // Voucher Engine performance summary
+    const voucherRows = db.prepare('SELECT * FROM promotions ORDER BY id DESC LIMIT 40').all() as any[];
+    const attachedByCode = new Map<string, { attached: number; claimed: number }>();
+    const cardVoucherAgg = db
+      .prepare("SELECT UPPER(voucher_code) as code, COUNT(*) as attached, SUM(CASE WHEN claimed_at IS NOT NULL THEN 1 ELSE 0 END) as claimed FROM gift_cards_v2 WHERE voucher_code != '' GROUP BY UPPER(voucher_code)")
+      .all() as Array<{ code: string; attached: number; claimed: number }>;
+    for (const r of cardVoucherAgg) {
+      attachedByCode.set(r.code, { attached: Number(r.attached || 0), claimed: Number(r.claimed || 0) });
+    }
+    const vouchers = voucherRows.map((p) => {
+      const resolved = resolvePromoVoucher(db, p.code);
+      const stats = attachedByCode.get(String(p.code).toUpperCase()) || { attached: 0, claimed: 0 };
+      return {
+        id: p.id,
+        code: p.code,
+        title_vi: p.title_vi,
+        title_en: p.title_en,
+        promo_type: p.promo_type,
+        discount_type: p.discount_type,
+        discount_value: Number(p.discount_value || 0),
+        min_order_value: Number(p.min_order_value || 0),
+        start_date: p.start_date,
+        end_date: p.end_date,
+        usage_limit: Number(p.usage_limit || 0),
+        used_count: Number(p.used_count || 0),
+        active: Number(p.active || 0),
+        isValid: Boolean(resolved?.isValid),
+        invalidReason: resolved?.reason || '',
+        giftAttachedCount: stats.attached,
+        giftClaimedCount: stats.claimed,
+      };
+    });
+
     const recentCards = db
-      .prepare('SELECT gift_id, sender_name, recipient_name, occasion_code, template_code, personality_id, seal_code, gift_mode, voucher_code, status, opened_count, seal_broken_count, claimed_at, created_at FROM gift_cards_v2 ORDER BY id DESC LIMIT 60')
-      .all();
+      .prepare('SELECT gift_id, sender_name, sender_identity_mode, recipient_name, occasion_code, template_code, personality_id, seal_code, gift_mode, voucher_code, open_at, expires_at, max_views, pin_hash, secret_message, attachment_image_url, attachment_audio_url, attachment_video_url, campaign_id, referral_code, status, opened_count, seal_broken_count, claimed_at, created_at FROM gift_cards_v2 ORDER BY id DESC LIMIT 60')
+      .all()
+      .map((c: any) => ({
+        ...c,
+        hasPin: Boolean(c.pin_hash),
+        hasSecret: Boolean(c.secret_message),
+        hasMedia: Boolean(c.attachment_image_url || c.attachment_audio_url || c.attachment_video_url),
+        pin_hash: undefined,
+        secret_message: undefined,
+        attachment_image_url: undefined,
+        attachment_audio_url: undefined,
+      }));
 
     const occasions = db.prepare('SELECT * FROM gift_occasions ORDER BY sort_order ASC, id ASC').all();
     const templates = (db.prepare('SELECT * FROM gift_templates ORDER BY sort_order ASC, id ASC').all() as any[]).map(mapTemplateRow);
@@ -1398,9 +1716,11 @@ export function registerRoarGiftRoutes(
     const reports = db.prepare('SELECT * FROM gift_reports ORDER BY id DESC LIMIT 40').all();
 
     const openRatePct = totalV2 > 0 ? Math.round((openedCards / totalV2) * 1000) / 10 : 0;
-    const viralKFactor = uniqueSenders > 0 ? Math.round((thankYouCards / uniqueSenders) * 100) / 100 : 0;
+    const sealRatePct = openedCards > 0 ? Math.round((sealBrokenCards / openedCards) * 1000) / 10 : 0;
+    const viralKFactor = uniqueSenders > 0 ? Math.round(((thankYouCards + referralStats.conversions) / uniqueSenders) * 100) / 100 : 0;
 
     res.json({
+      range,
       kpis: {
         totalCreated: totalV2 + totalLegacy,
         totalV2,
@@ -1409,6 +1729,7 @@ export function registerRoarGiftRoutes(
         openedCards,
         totalOpens,
         openRatePct,
+        sealRatePct,
         sealBrokenCards,
         scratchCards,
         claimedCards,
@@ -1419,7 +1740,34 @@ export function registerRoarGiftRoutes(
         aiGenerations: eventsMap.gift_ai_greeting_generated || 0,
         productClicks: eventsMap.gift_product_clicked || 0,
         addToCartCount: eventsMap.gift_add_to_cart || 0,
+        quizCompletions,
+        referralConversions: referralStats.conversions,
+        referralPointsAwarded: referralStats.totalPoints,
       },
+      funnel: [
+        { key: 'studio_viewed', labelVi: 'Mở Studio', labelEn: 'Studio Viewed', count: Math.max(eventsMap.gift_studio_viewed || 0, totalV2) },
+        { key: 'created', labelVi: 'Tạo thiệp V2', labelEn: 'Cards Created', count: totalV2 },
+        { key: 'opened', labelVi: 'Mở phong thư', labelEn: 'Cards Opened', count: openedCards },
+        { key: 'seal_broken', labelVi: 'Phá dấu sáp', labelEn: 'Wax Seal Broken', count: sealBrokenCards },
+        { key: 'interactive_reveal', labelVi: 'Mở bí mật / Cào nhũ', labelEn: 'Secret / Scratch', count: Math.max(scratchCards, secretRevealedCards) },
+        { key: 'voucher_claimed', labelVi: 'Nhận Voucher', labelEn: 'Voucher Claimed', count: claimedCards },
+        { key: 'product_clicked', labelVi: 'Xem SP gợi ý', labelEn: 'Product Clicks', count: eventsMap.gift_product_clicked || 0 },
+        { key: 'add_to_cart', labelVi: 'Thêm giỏ hàng', labelEn: 'Add to Cart', count: eventsMap.gift_add_to_cart || 0 },
+      ],
+      dailyTrend,
+      phase2Adoption: {
+        multimediaCount,
+        scheduledCount,
+        secretMessageCount,
+        secretSenderCount,
+        privatePinCount,
+        secretRevealedCards,
+        quizCompletions,
+        referralConversions: referralStats.conversions,
+        referralPointsAwarded: referralStats.totalPoints,
+      },
+      quizDistribution,
+      vouchers,
       byOccasion,
       byTemplate,
       byPersonality,
@@ -1433,6 +1781,83 @@ export function registerRoarGiftRoutes(
       auditLogs,
       reports,
     });
+  });
+
+  // Admin: Voucher Engine Create/Upsert & Toggle (Phase 2)
+  app.post('/api/admin/gift/vouchers', requireGiftAdmin, (req: any, res) => {
+    const b = req.body || {};
+    const code = sanitizeText(b.code, 32).toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    const titleVi = sanitizeText(b.title_vi, 120);
+    const titleEn = sanitizeText(b.title_en, 120) || titleVi;
+    const discountType = ['percent', 'fixed', 'free_shipping'].includes(b.discount_type) ? b.discount_type : 'percent';
+    const discountValue = Math.max(0, Math.min(discountType === 'percent' ? 90 : 5_000_000, Math.floor(Number(b.discount_value || 0))));
+    const minOrderValue = Math.max(0, Math.floor(Number(b.min_order_value || 0)));
+    const usageLimit = Math.max(1, Math.min(100_000, Math.floor(Number(b.usage_limit || 200))));
+    const startDate = sanitizeText(b.start_date, 24) || new Date().toISOString().slice(0, 10);
+    const endDate = sanitizeText(b.end_date, 24) || new Date(Date.now() + 90 * 86400_000).toISOString().slice(0, 10);
+
+    if (!code || code.length < 4 || !titleVi) {
+      res.status(400).json({ error: 'Vui lòng nhập mã voucher (tối thiểu 4 ký tự) và tiêu đề.' });
+      return;
+    }
+
+    db.prepare(`
+      INSERT INTO promotions (
+        code, title_vi, title_en, description_vi, description_en,
+        promo_type, discount_type, discount_value, max_discount, min_order_value,
+        eligible_category, start_date, end_date, usage_limit, used_count,
+        per_customer_limit, combinable, member_only, min_tier, terms_vi, terms_en, active
+      ) VALUES (
+        ?, ?, ?, ?, ?,
+        'gift_campaign', ?, ?, ?, ?,
+        'all', ?, ?, ?, 0,
+        1, 0, 0, '', ?, ?, 1
+      )
+      ON CONFLICT(code) DO UPDATE SET
+        title_vi = excluded.title_vi,
+        title_en = excluded.title_en,
+        discount_type = excluded.discount_type,
+        discount_value = excluded.discount_value,
+        min_order_value = excluded.min_order_value,
+        start_date = excluded.start_date,
+        end_date = excluded.end_date,
+        usage_limit = excluded.usage_limit,
+        active = 1
+    `).run(
+      code,
+      titleVi,
+      titleEn,
+      sanitizeText(b.description_vi, 240) || titleVi,
+      sanitizeText(b.description_en, 240) || titleEn,
+      discountType,
+      discountValue,
+      discountType === 'percent' ? Math.max(0, Math.floor(Number(b.max_discount || 150000))) : discountValue,
+      minOrderValue,
+      startDate,
+      endDate,
+      usageLimit,
+      `Áp dụng cho đơn hàng từ ${minOrderValue.toLocaleString('vi-VN')}đ khi nhận qua thiệp ROAR Gift.`,
+      `Valid on orders from ${minOrderValue.toLocaleString('en-US')} VND redeemed via ROAR Gift.`
+    );
+
+    writeAudit(db, req, 'G14', 'upsert_gift_voucher', code, { discountType, discountValue, usageLimit, endDate });
+    res.status(201).json({ ok: true, code });
+  });
+
+  app.patch('/api/admin/gift/vouchers/:code', requireGiftAdmin, (req: any, res) => {
+    const code = sanitizeText(req.params.code, 32).toUpperCase();
+    const existing = db.prepare('SELECT * FROM promotions WHERE UPPER(code) = ?').get(code) as any;
+    if (!existing) {
+      res.status(404).json({ error: 'Không tìm thấy mã ưu đãi.' });
+      return;
+    }
+    const active = req.body?.active !== undefined ? (req.body.active ? 1 : 0) : existing.active;
+    const usageLimit = req.body?.usage_limit !== undefined ? Math.max(1, Math.floor(Number(req.body.usage_limit))) : existing.usage_limit;
+    const endDate = req.body?.end_date ? sanitizeText(req.body.end_date, 24) : existing.end_date;
+
+    db.prepare('UPDATE promotions SET active = ?, usage_limit = ?, end_date = ? WHERE id = ?').run(active, usageLimit, endDate, existing.id);
+    writeAudit(db, req, 'G14', 'update_gift_voucher', code, { active: active === 1, usageLimit, endDate });
+    res.json({ ok: true, code, active: active === 1 });
   });
 
   // Admin: Toggle/Update Feature Flag (G22)
@@ -1545,7 +1970,7 @@ export function registerRoarGiftRoutes(
     res.json({ ok: true });
   });
 
-  // Admin: Campaigns Upsert/Toggle (G15)
+  // Admin: Campaigns Upsert/Toggle/Delete (G15 — Full Phase 2 Campaign Manager)
   app.post('/api/admin/gift/campaigns', requireGiftAdmin, (req: any, res) => {
     const b = req.body || {};
     const code = sanitizeText(b.campaign_code, 64).toLowerCase().replace(/[^a-z0-9_-]/g, '-');
@@ -1554,10 +1979,26 @@ export function registerRoarGiftRoutes(
       res.status(400).json({ error: 'Thiếu mã chiến dịch hoặc tên tiếng Việt.' });
       return;
     }
+    const startsAt = sanitizeText(b.starts_at, 32) || null;
+    const endsAt = sanitizeText(b.ends_at, 32) || null;
+    const budgetLimit = Math.max(0, Math.floor(Number(b.budget_limit || 0)));
     db.prepare(`
-      INSERT INTO gift_campaigns (campaign_code, name_vi, name_en, subtitle_vi, subtitle_en, template_code, seal_code, personality_id, voucher_code, allow_no_voucher, is_active)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-      ON CONFLICT(campaign_code) DO UPDATE SET name_vi=excluded.name_vi, name_en=excluded.name_en, subtitle_vi=excluded.subtitle_vi, subtitle_en=excluded.subtitle_en, template_code=excluded.template_code, seal_code=excluded.seal_code, personality_id=excluded.personality_id, voucher_code=excluded.voucher_code, allow_no_voucher=excluded.allow_no_voucher, updated_at=datetime('now')
+      INSERT INTO gift_campaigns (campaign_code, name_vi, name_en, subtitle_vi, subtitle_en, template_code, seal_code, personality_id, voucher_code, allow_no_voucher, starts_at, ends_at, budget_limit, is_active)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      ON CONFLICT(campaign_code) DO UPDATE SET
+        name_vi=excluded.name_vi,
+        name_en=excluded.name_en,
+        subtitle_vi=excluded.subtitle_vi,
+        subtitle_en=excluded.subtitle_en,
+        template_code=excluded.template_code,
+        seal_code=excluded.seal_code,
+        personality_id=excluded.personality_id,
+        voucher_code=excluded.voucher_code,
+        allow_no_voucher=excluded.allow_no_voucher,
+        starts_at=excluded.starts_at,
+        ends_at=excluded.ends_at,
+        budget_limit=excluded.budget_limit,
+        updated_at=datetime('now')
     `).run(
       code,
       nameVi,
@@ -1568,9 +2009,12 @@ export function registerRoarGiftRoutes(
       sanitizeText(b.seal_code, 48) || 'roar_logo',
       sanitizeText(b.personality_id, 12),
       sanitizeText(b.voucher_code, 32).toUpperCase(),
-      b.allow_no_voucher === false ? 0 : 1
+      b.allow_no_voucher === false ? 0 : 1,
+      startsAt,
+      endsAt,
+      budgetLimit
     );
-    writeAudit(db, req, 'G15', 'upsert_campaign', code, { nameVi });
+    writeAudit(db, req, 'G15', 'upsert_campaign', code, { nameVi, startsAt, endsAt, budgetLimit });
     res.status(201).json({ ok: true, campaign_code: code });
   });
 
@@ -1579,6 +2023,13 @@ export function registerRoarGiftRoutes(
     const isActive = req.body?.is_active ? 1 : 0;
     db.prepare("UPDATE gift_campaigns SET is_active = ?, updated_at = datetime('now') WHERE campaign_code = ?").run(isActive, code);
     writeAudit(db, req, 'G15', 'toggle_campaign', code, { isActive: isActive === 1 });
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/admin/gift/campaigns/:code', requireGiftAdmin, (req: any, res) => {
+    const code = sanitizeText(req.params.code, 64);
+    db.prepare('DELETE FROM gift_campaigns WHERE campaign_code = ?').run(code);
+    writeAudit(db, req, 'G15', 'delete_campaign', code);
     res.json({ ok: true });
   });
 

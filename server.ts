@@ -650,8 +650,8 @@ app.post('/api/tts', async (req, res) => {
     res.status(400).json({ error: 'Nội dung cần đọc không hợp lệ.', code: 'INVALID_TEXT' });
     return;
   }
-  if (cleanText.length > 900) {
-    res.status(400).json({ error: 'Đoạn văn bản vượt quá độ dài cho phép (tối đa 900 ký tự).', code: 'TEXT_TOO_LONG' });
+  if (cleanText.length > 1800) {
+    res.status(400).json({ error: 'Đoạn văn bản vượt quá độ dài cho phép (tối đa 1800 ký tự).', code: 'TEXT_TOO_LONG' });
     return;
   }
 
@@ -681,6 +681,9 @@ app.post('/api/tts', async (req, res) => {
   } catch (err: any) {
     const status = err instanceof GeminiTranslationError ? err.status : 502;
     const code = err instanceof GeminiTranslationError ? err.code : 'TTS_ERROR';
+    if (status === 429 || status === 503) {
+      res.setHeader('Retry-After', '3');
+    }
     res.status(status).json({
       error: err?.message || 'Không thể khởi tạo giọng đọc studio lúc này.',
       code,

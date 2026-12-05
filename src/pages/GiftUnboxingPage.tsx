@@ -60,6 +60,32 @@ interface HydratedGiftV2 extends GiftCardV2Record {
   products: GiftProductItem[];
 }
 
+function getSafeVideoEmbedUrl(rawUrl?: string): string | null {
+  if (!rawUrl) return null;
+  try {
+    const u = new URL(rawUrl.trim());
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    const host = u.hostname.replace(/^www\./, '').toLowerCase();
+    if (host === 'youtu.be') {
+      const id = u.pathname.replace(/^\/+/, '').split('/')[0];
+      if (/^[A-Za-z0-9_-]{6,20}$/.test(id)) return `https://www.youtube-nocookie.com/embed/${id}`;
+    }
+    if (host === 'youtube.com' || host === 'm.youtube.com') {
+      let id = u.searchParams.get('v') || '';
+      if (!id && u.pathname.startsWith('/shorts/')) id = u.pathname.split('/')[2] || '';
+      if (!id && u.pathname.startsWith('/embed/')) id = u.pathname.split('/')[2] || '';
+      if (/^[A-Za-z0-9_-]{6,20}$/.test(id)) return `https://www.youtube-nocookie.com/embed/${id}`;
+    }
+    if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+      const match = u.pathname.match(/\/(\d{5,15})/);
+      if (match?.[1]) return `https://player.vimeo.com/video/${match[1]}`;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function toGiftProductItem(p: Product): GiftProductItem {
   return {
     id: p.id,
@@ -277,6 +303,9 @@ export const GiftUnboxingPage: React.FC = () => {
   const [pinError, setPinError] = useState('');
   const [verifyingPin, setVerifyingPin] = useState(false);
   const [secretRevealed, setSecretRevealed] = useState(false);
+  const [senderRevealed, setSenderRevealed] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [countdownMs, setCountdownMs] = useState<number>(0);
   const [claimed, setClaimed] = useState(false);
   const [copiedVoucher, setCopiedVoucher] = useState(false);
   const [savingKeepsake, setSavingKeepsake] = useState(false);
@@ -311,6 +340,7 @@ export const GiftUnboxingPage: React.FC = () => {
     setStage('sealed');
     setClaimed(false);
     setSecretRevealed(false);
+    setSenderRevealed(false);
 
     const loadAll = async () => {
       const [allProducts, v2Res] = await Promise.all([
@@ -421,7 +451,41 @@ export const GiftUnboxingPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [effectiveToken, encodedQuery, apiFetch]);
+  }, [effectiveToken, encodedQuery, apiFetch, reloadNonce]);
+
+  // Live countdown ticker for Time-Locked cards; automatically unlocks at 00:00:00
+  useEffect(() => {
+    if (!gift?.isTimeLocked || !gift.openAt) {
+      setCountdownMs(0);
+      return;
+    }
+    const target = new Date(gift.openAt).getTime();
+    if (!Number.isFinite(target)) return;
+    const tick = () => {
+      const rem = target - Date.now();
+      if (rem <= 0) {
+        setCountdownMs(0);
+        setReloadNonce((n) => n + 1);
+      } else {
+        setCountdownMs(rem);
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [gift?.isTimeLocked, gift?.openAt]);
+
+  const countdownParts = useMemo(() => {
+    const totalSec = Math.max(0, Math.floor(countdownMs / 1000));
+    return {
+      days: Math.floor(totalSec / 86400),
+      hours: Math.floor((totalSec % 86400) / 3600),
+      minutes: Math.floor((totalSec % 3600) / 60),
+      seconds: totalSec % 60,
+    };
+  }, [countdownMs]);
+
+  const videoEmbedUrl = useMemo(() => getSafeVideoEmbedUrl(gift?.attachmentVideoUrl), [gift?.attachmentVideoUrl]);
 
   const activeTemplate = useMemo(() => getTemplateByCode(gift?.templateCode), [gift?.templateCode]);
   const activePersonality = useMemo(() => getPersonalityById(gift?.personalityId), [gift?.personalityId]);
@@ -635,20 +699,70 @@ export const GiftUnboxingPage: React.FC = () => {
               </Link>
             </div>
           </div>
-        ) : gift.isTimeLocked && gift.openAt ? (
-          /* TIME-LOCKED GATE */
+        ) : gift.isExpired ? (
+          /* EXPIRED CARD GATE */
           <div className="rounded-xl border border-[#C6A667]/45 bg-[#0E1D15] p-6 sm:p-8 text-center space-y-3.5">
+            <Clock className="w-8 h-8 text-[#C6A667] mx-auto" />
+            <h1 className="text-xl font-serif font-bold">
+              {t('Tấm thiệp riêng tư này đã hết thời hạn mở', 'This Private Gift Card Has Expired')}
+            </h1>
+            <p className="text-xs sm:text-sm text-white/75 max-w-md mx-auto">
+              {t(
+                'Người gửi đã thiết lập thời hạn tự động khóa cho tấm thiệp này để bảo vệ sự riêng tư.',
+                'The sender configured an automatic expiry window on this private envelope.'
+              )}
+            </p>
+            <Link to={localePath('/gift/studio')} className="inline-block px-4 py-2 rounded-lg bg-[#C6A667] text-[#0E1512] text-xs font-bold">
+              {t('Tạo tấm thiệp mới của bạn', 'Create Your Own Card')}
+            </Link>
+          </div>
+        ) : gift.isMaxViewsReached ? (
+          /* MAX VIEWS / BURN-AFTER-READ GATE */
+          <div className="rounded-xl border border-[#C6A667]/45 bg-[#0E1D15] p-6 sm:p-8 text-center space-y-3.5">
+            <Lock className="w-8 h-8 text-[#C6A667] mx-auto" />
+            <h1 className="text-xl font-serif font-bold">
+              {t('Tấm thiệp riêng tư đã đạt giới hạn lượt mở', 'View Limit Reached for This Private Card')}
+            </h1>
+            <p className="text-xs sm:text-sm text-white/75 max-w-md mx-auto">
+              {t(
+                `Thiệp dành cho ${gift.recipientName} đã đạt giới hạn tối đa ${gift.maxViews || 1} lượt mở do người gửi thiết lập.`,
+                `This envelope for ${gift.recipientName} reached the sender's maximum limit of ${gift.maxViews || 1} views.`
+              )}
+            </p>
+            <Link to={localePath('/gift/studio')} className="inline-block px-4 py-2 rounded-lg bg-[#C6A667] text-[#0E1512] text-xs font-bold">
+              {t('Tạo tấm thiệp riêng tư khác', 'Craft a New Card')}
+            </Link>
+          </div>
+        ) : gift.isTimeLocked && gift.openAt ? (
+          /* TIME-LOCKED GATE WITH LIVE COUNTDOWN */
+          <div className="rounded-xl border border-[#C6A667]/45 bg-[#0E1D15] p-6 sm:p-8 text-center space-y-4">
             <Clock className="w-8 h-8 text-[#C6A667] mx-auto" />
             <h1 className="text-xl font-serif font-bold">
               {t('Tấm thiệp hẹn giờ mở đặc biệt', 'A Time-Locked Wax-Seal Card')}
             </h1>
             <p className="text-xs sm:text-sm text-white/75 max-w-md mx-auto">
               {t(
-                `Người gửi đã niêm phong tấm thiệp dành riêng cho ${gift.recipientName}. Bạn có thể chạm dấu sáp mở thiệp sau thời điểm:`,
-                `This envelope for ${gift.recipientName} is sealed until:`
+                `Người gửi đã niêm phong tấm thiệp dành riêng cho ${gift.recipientName}. Phong thư sẽ tự động sẵn sàng sau:`,
+                `This envelope for ${gift.recipientName} will unlock automatically in:`
               )}
             </p>
-            <p className="text-base font-mono font-bold text-[#E6CC93] tabular-nums">
+            <div className="grid grid-cols-4 gap-2 max-w-sm mx-auto">
+              {[
+                { val: countdownParts.days, label: t('Ngày', 'Days') },
+                { val: countdownParts.hours, label: t('Giờ', 'Hours') },
+                { val: countdownParts.minutes, label: t('Phút', 'Min') },
+                { val: countdownParts.seconds, label: t('Giây', 'Sec') },
+              ].map((u) => (
+                <div key={u.label} className="rounded-xl border border-[#C6A667]/35 bg-black/35 py-2.5 px-2">
+                  <p className="text-xl sm:text-2xl font-mono font-bold text-[#E6CC93] tabular-nums">
+                    {String(u.val).padStart(2, '0')}
+                  </p>
+                  <p className="text-[10px] text-white/65 mt-0.5">{u.label}</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs font-mono text-white/70 tabular-nums">
+              {t('Thời điểm mở:', 'Unlocks at:')}{' '}
               {new Date(gift.openAt).toLocaleString(lang === 'en' ? 'en-US' : 'vi-VN')}
             </p>
             <Link to={localePath('/gift')} className="inline-block text-xs text-[#C6A667] hover:underline pt-1">
@@ -665,6 +779,11 @@ export const GiftUnboxingPage: React.FC = () => {
             <p className="text-xs sm:text-sm text-white/75">
               {t(`Nhập mã PIN từ người gửi để mở phong thư dành cho ${gift.recipientName}.`, `Enter the sender's PIN to unseal this card for ${gift.recipientName}.`)}
             </p>
+            {gift.pinHint && (
+              <p className="text-xs text-[#E6CC93] bg-[#C6A667]/12 border border-[#C6A667]/30 rounded-lg px-3 py-1.5 max-w-xs mx-auto">
+                {t('Gợi ý mã PIN:', 'PIN Hint:')} {gift.pinHint}
+              </p>
+            )}
             <form onSubmit={handleVerifyPin} className="max-w-xs mx-auto space-y-2.5">
               <input
                 type="password"
@@ -731,6 +850,11 @@ export const GiftUnboxingPage: React.FC = () => {
                 </p>
                 {gift.senderIdentityMode === 'visible' && (
                   <h1 className="mt-1 text-xl sm:text-2xl font-serif font-bold">{gift.senderName}</h1>
+                )}
+                {gift.senderIdentityMode !== 'visible' && gift.senderHint && (
+                  <p className="mt-1.5 text-xs italic opacity-85" style={{ color: activeTemplate.accent_color }}>
+                    {t('Gợi ý người gửi:', 'Sender clue:')} “{gift.senderHint}”
+                  </p>
                 )}
                 <p className="mt-1 text-xs sm:text-sm" style={{ color: activeTemplate.subtext_color }}>
                   {t('Gửi riêng đến', 'Addressed to')}{' '}
@@ -832,21 +956,65 @@ export const GiftUnboxingPage: React.FC = () => {
                 )}
 
                 {gift.attachmentVideoUrl && (
-                  <a
-                    href={gift.attachmentVideoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-xs font-semibold underline"
-                    style={{ color: activeTemplate.accent_color }}
-                  >
-                    <span>{t('Xem video lời chúc đính kèm →', 'Watch attached video greeting →')}</span>
-                  </a>
+                  videoEmbedUrl ? (
+                    <div className="rounded-xl overflow-hidden border border-current/15 bg-black/40 aspect-video">
+                      <iframe
+                        src={videoEmbedUrl}
+                        title={t('Video lời chúc đính kèm', 'Attached video greeting')}
+                        className="w-full h-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        referrerPolicy="strict-origin-when-cross-origin"
+                      />
+                    </div>
+                  ) : (
+                    <a
+                      href={gift.attachmentVideoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 text-xs font-semibold underline"
+                      style={{ color: activeTemplate.accent_color }}
+                    >
+                      <span>{t('Xem video lời chúc đính kèm →', 'Watch attached video greeting →')}</span>
+                    </a>
+                  )
                 )}
 
-                <p className="pt-1 text-sm font-semibold" style={{ color: activeTemplate.accent_color }}>
-                  {gift.signature ? `${gift.signature} ` : '— '}
-                  {displaySenderAfterOpen}
-                </p>
+                {/* Secret Sender Reveal (reveal_after_open) or Signature */}
+                {gift.senderIdentityMode === 'reveal_after_open' && gift.revealSenderName && !senderRevealed ? (
+                  <div className="pt-2 space-y-1.5">
+                    {gift.senderHint && (
+                      <p className="text-xs italic opacity-75">
+                        {t('Gợi ý:', 'Clue:')} “{gift.senderHint}”
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSenderRevealed(true);
+                        if (soundEnabled) playGiftUnsealChime('chime_warm');
+                        postEvent('gift_sender_revealed');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-current/35 bg-black/20 hover:bg-black/30 text-xs font-semibold cursor-pointer"
+                      style={{ color: activeTemplate.accent_color }}
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{t('Chạm để tiết lộ danh tính người gửi', 'Tap to Reveal Secret Sender')}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="pt-1 space-y-0.5">
+                    <p className="text-sm font-semibold" style={{ color: activeTemplate.accent_color }}>
+                      {gift.signature ? `${gift.signature} ` : '— '}
+                      {displaySenderAfterOpen}
+                    </p>
+                    {gift.senderIdentityMode === 'anonymous' && gift.senderHint && (
+                      <p className="text-[11px] italic opacity-70">
+                        {t('Gợi ý người gửi bí mật:', 'Secret sender clue:')} “{gift.senderHint}”
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Secret Message Reveal */}
@@ -855,7 +1023,11 @@ export const GiftUnboxingPage: React.FC = () => {
                   {!secretRevealed ? (
                     <button
                       type="button"
-                      onClick={() => setSecretRevealed(true)}
+                      onClick={() => {
+                        setSecretRevealed(true);
+                        if (soundEnabled) playGiftUnsealChime('chime_warm');
+                        postEvent('gift_secret_revealed');
+                      }}
                       className="text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                       style={{ color: activeTemplate.accent_color }}
                     >
