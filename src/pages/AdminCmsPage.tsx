@@ -21,6 +21,7 @@ import {
   FileText,
   Fingerprint,
   Gamepad2,
+  Gift,
   HeartHandshake,
   Image as ImageIcon,
   ImagePlus,
@@ -119,8 +120,9 @@ import {
 const AdminMiniPosPanel = lazyNamedWithRetry(() => import('../components/admin/AdminMiniPosPanel'), 'AdminMiniPosPanel');
 const AdminOpsAutomationPanel = lazyNamedWithRetry(() => import('../components/admin/AdminOpsAutomationPanel'), 'AdminOpsAutomationPanel');
 const RealtimeOpsDashboard = lazyNamedWithRetry(() => import('../components/admin/RealtimeOpsDashboard'), 'RealtimeOpsDashboard');
+const AdminRoarGiftCenter = lazyNamedWithRetry(() => import('../components/admin/AdminRoarGiftCenter'), 'AdminRoarGiftCenter');
 
-type CmsSection = AdminPermission | 'ops_center' | 'mini_pos' | 'ops_automation' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact';
+type CmsSection = AdminPermission | 'ops_center' | 'mini_pos' | 'ops_automation' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'roar_gift' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact';
 
 const CATEGORY_LABELS_VI: Record<string, string> = {
   roasted: 'Cà phê Rang xay',
@@ -434,7 +436,7 @@ export const AdminCmsPage: React.FC = () => {
         ? hasAdminPermission(user, 'settings')
         : requestedSectionParam === 'distributors'
           ? hasAdminPermission(user, 'b2b')
-          : requestedSectionParam === 'games' || requestedSectionParam === 'roar_cube'
+          : requestedSectionParam === 'games' || requestedSectionParam === 'roar_cube' || requestedSectionParam === 'roar_gift'
             ? hasAdminPermission(user, 'promotions')
             : requestedSectionParam === 'combos'
               ? hasAdminPermission(user, 'promotions') || hasAdminPermission(user, 'products')
@@ -1040,6 +1042,7 @@ export const AdminCmsPage: React.FC = () => {
         { id: 'combos', label: t('Combo & Quà tặng', 'Combos & Bundles'), icon: <PackageCheck className="w-4 h-4" /> },
         { id: 'growth', label: t('Định kỳ · Mẻ rang · Referral', 'Subscriptions · Trace · Referral'), icon: <RefreshCw className="w-4 h-4" /> },
         { id: 'games', label: t('Game & Quà tặng', 'Games & Gifts'), icon: <Gamepad2 className="w-4 h-4" /> },
+        { id: 'roar_gift', label: t('ROAR Gift V2 CMS', 'ROAR Gift V2 CMS'), icon: <Gift className="w-4 h-4" /> },
         { id: 'roar_cube', label: t('ROAR Cube 3D CMS', 'ROAR Cube 3D CMS'), icon: <Boxes className="w-4 h-4" /> },
       ],
     },
@@ -1160,7 +1163,7 @@ export const AdminCmsPage: React.FC = () => {
           ? hasAdminPermission(user, 'settings')
           : item.id === 'distributors' || item.id === 'b2b_credit' || item.id === 'sample_pipeline' || item.id === 'supply_contracts' || item.id === 'partner_kit' || item.id === 'esg_impact'
             ? hasAdminPermission(user, 'b2b')
-            : item.id === 'games' || item.id === 'roar_cube'
+            : item.id === 'games' || item.id === 'roar_cube' || item.id === 'roar_gift'
               ? hasAdminPermission(user, 'promotions')
               : item.id === 'combos'
                 ? hasAdminPermission(user, 'promotions') || hasAdminPermission(user, 'products')
@@ -1347,7 +1350,7 @@ export const AdminCmsPage: React.FC = () => {
       {/* Mobile Slide-Over Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="w-[84vw] max-w-[300px] h-full shadow-2xl">
+          <div className="w-[84vw] max-w-[300px] h-full shadow-2xl bg-[#161B1E] pt-safe">
             <SidebarContent />
           </div>
           <div className="flex-1 bg-black/60 backdrop-blur-[1px]" onClick={() => setMobileMenuOpen(false)} />
@@ -1357,7 +1360,8 @@ export const AdminCmsPage: React.FC = () => {
       {/* Main Content Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top WordPress Admin Header — Airy & Uncluttered on Mobile */}
-        <header className="h-14 bg-white/96 dark:bg-[#141F1A]/96 backdrop-blur-md border-b border-slate-200 dark:border-[#2A3D34] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-30">
+        <header className="pt-safe bg-white/96 dark:bg-[#141F1A]/96 backdrop-blur-md border-b border-slate-200 dark:border-[#2A3D34] sticky top-0 z-30">
+          <div className="h-14 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
@@ -1440,6 +1444,7 @@ export const AdminCmsPage: React.FC = () => {
               <span className="sm:hidden">{t('Web', 'Site')}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
+          </div>
           </div>
         </header>
 
@@ -2727,6 +2732,13 @@ export const AdminCmsPage: React.FC = () => {
           {/* 7B2. ROAR CUBE 3D ENTERPRISE FIREBASE CMS */}
           {resolvedSection === 'roar_cube' && hasAdminPermission(user, 'promotions') && (
             <RoarCubeAdminPanel />
+          )}
+
+          {/* 7B3. ROAR GIFT ECOSYSTEM V2.0 ADMIN CENTER (G01-G23) */}
+          {resolvedSection === 'roar_gift' && hasAdminPermission(user, 'promotions') && (
+            <Suspense fallback={<div className="p-8 text-center text-xs opacity-60">{t('Đang tải ROAR Gift Admin Center...', 'Loading ROAR Gift Admin Center...')}</div>}>
+              <AdminRoarGiftCenter />
+            </Suspense>
           )}
 
           {/* 7C. BROADCAST & SELECTIVE MEMBER NOTIFICATIONS + PUSH ALERTS */}

@@ -79,6 +79,67 @@ import snacksDriedMango from '../assets/images/snacks_dried_mango_1796375317061.
 import snacksGoldenRaisins from '../assets/images/snacks_golden_raisins_1796375319093.jpg';
 import snacksGranolaBars from '../assets/images/snacks_granola_bars_1796375319143.jpg';
 import cacaoPurePowder from '../assets/images/cacao_pure_powder_1796375320567.jpg';
+// 6 Newly Generated Photorealistic Journal Editorial Photos
+import journalBurrGrinder from '../assets/images/journal_burr_grinder_1796467447927.jpg';
+import journalMokaAeropress from '../assets/images/journal_moka_aeropress_1796467448637.jpg';
+import journalSyphonPourover from '../assets/images/journal_syphon_pourover_1796467449277.jpg';
+import journalFrenchPressLab from '../assets/images/journal_french_press_lab_1796467450651.jpg';
+import journalEggCoffeeHanoi from '../assets/images/journal_egg_coffee_hanoi_1796467451395.jpg';
+import journalDirtyNitroCoffee from '../assets/images/journal_dirty_nitro_coffee_1796467452814.jpg';
+// Additional Real Coffee Bean, Green Bean, Roastery & Packaging Photos
+import greenArabicaCbu from '../assets/images/green_arabica_cbu_1795191797187.jpg';
+import greenArabicaHoney from '../assets/images/green_arabica_honey_1795191797512.jpg';
+import greenArabicaNatural from '../assets/images/green_arabica_natural_1795191797294.jpg';
+import greenCuliCbu from '../assets/images/green_culi_cbu_1795191798091.jpg';
+import greenCuliHoney from '../assets/images/green_culi_honey_1795191798195.jpg';
+import greenCuliNatural from '../assets/images/green_culi_natural_1795191799022.jpg';
+import greenRobustaCbu from '../assets/images/green_robusta_cbu_1795191797533.jpg';
+import greenRobustaHoney from '../assets/images/green_robusta_honey_1795191798202.jpg';
+import greenRobustaNatural from '../assets/images/green_robusta_natural_1795191797573.jpg';
+import roarGreenArabicaHon from '../assets/images/roar_green_arabica_hon_1795227142332.jpg';
+import roarGreenCuliCbu from '../assets/images/roar_green_culi_cbu_1795227145785.jpg';
+import roarGreenRobustaCbu from '../assets/images/roar_green_robusta_cbu_1795227141970.jpg';
+import roarGreenRobustaNat from '../assets/images/roar_green_robusta_nat_1795227142507.jpg';
+import arabicaS18Beans from '../assets/images/arabica_s18_beans_1795191495305.jpg';
+import arabicaS18CbuBeans from '../assets/images/arabica_s18_cbu_beans_1795191495083.jpg';
+import culiS18Beans from '../assets/images/culi_s18_beans_1795191494816.jpg';
+import robustaS18Beans from '../assets/images/robusta_s18_beans_1795191494372.jpg';
+import robustaS18CbuBeans from '../assets/images/robusta_s18_cbu_beans_1795191493993.jpg';
+import robustaS18HoneyBeans from '../assets/images/robusta_s18_honey_beans_1795191494759.jpg';
+import roarBeanArabicaCbu from '../assets/images/roar_bean_arabica_cbu_1795227141404.jpg';
+import roarBeanArabicaS18 from '../assets/images/roar_bean_arabica_s18_1795227140958.jpg';
+import roarBeanCuliS18 from '../assets/images/roar_bean_culi_s18_1795227141088.jpg';
+import roarBeanRobustaCbu from '../assets/images/roar_bean_robusta_cbu_1795227141928.jpg';
+import roarBeanRobustaHoney from '../assets/images/roar_bean_robusta_honey_1795227141717.jpg';
+import roarBeanRobustaS18 from '../assets/images/roar_bean_robusta_s18_1795227141410.jpg';
+import roastedArabicaSelection from '../assets/images/roasted_arabica_selection_1795226926394.jpg';
+import roastedDamBold from '../assets/images/roasted_dam_bold_1795226924527.jpg';
+import roastedEspresso from '../assets/images/roasted_espresso_1795226924761.jpg';
+import roastedEspressoGold from '../assets/images/roasted_espresso_gold_1795226925054.jpg';
+import roastedPhinHeritage from '../assets/images/roasted_phin_heritage_1795226925085.jpg';
+import roastedRobustaHouse from '../assets/images/roasted_robusta_house_1795226924940.jpg';
+import roastedSignatureReserve from '../assets/images/roasted_signature_reserve_1795226925261.jpg';
+import contactRoasteryHeroChill from '../assets/images/contact_roastery_hero_chill_1796038261657.jpg';
+import contactIconHorecaChill from '../assets/images/contact_icon_horeca_chill_1796038263740.jpg';
+import contactIconExportChill from '../assets/images/contact_icon_export_chill_1796038263499.jpg';
+import contactIconRetailChill from '../assets/images/contact_icon_retail_chill_1796038261902.jpg';
+import roarEspressoPack from '../assets/images/roar_espresso_1795227196940.jpg';
+import roarEspressoGoldPack from '../assets/images/roar_espresso_gold_1795227196091.jpg';
+import roarDamBoldPack from '../assets/images/roar_dam_bold_1795227141759.jpg';
+import roarPhinHeritagePack from '../assets/images/roar_phin_heritage_1795227147098.jpg';
+import roarRobustaHousePack from '../assets/images/roar_robusta_house_1795227140754.jpg';
+import roarArabicaSelectionPack from '../assets/images/roar_arabica_selection_1795227148622.jpg';
+import roarSignatureReservePack from '../assets/images/roar_signature_reserve_1795227141252.jpg';
+import instantGoldCollection from '../assets/images/instant_gold_collection_1795235519424.jpg';
+import instantSilverCollection from '../assets/images/instant_silver_collection_1795235517987.jpg';
+import studioOwlRoast from '../assets/images/product_owl_roast_1795963415949.jpg';
+import studioWolfRoast from '../assets/images/product_wolf_roast_1795963415753.jpg';
+import studioDragonRoast from '../assets/images/product_dragon_roast_1795963416577.jpg';
+import studioSignatureReserve from '../assets/images/product_signature_reserve_1794800571854.jpg';
+import studioRoarPhin from '../assets/images/merch_roar_phin_1796201689602.jpg';
+import studioRoarMug from '../assets/images/merch_roar_mug_1796201688783.jpg';
+import studioRoarThermos from '../assets/images/merch_roar_thermos_1796201688672.jpg';
+import studioRoarTote from '../assets/images/merch_roar_tote_1796201691534.jpg';
 
 export const OFFICIAL_LOGOS = {
   horizontal: '/assets/aistudio/ROAR_COFFEE_Logo_Ngang_1_Mau_e2b7f050.png',
@@ -168,6 +229,65 @@ export const MEDIA_ASSETS: Record<string, string> = {
   snacks_golden_raisins: snacksGoldenRaisins,
   snacks_granola_bars: snacksGranolaBars,
   cacao_pure_powder: cacaoPurePowder,
+  journal_burr_grinder: journalBurrGrinder,
+  journal_moka_aeropress: journalMokaAeropress,
+  journal_syphon_pourover: journalSyphonPourover,
+  journal_french_press_lab: journalFrenchPressLab,
+  journal_egg_coffee_hanoi: journalEggCoffeeHanoi,
+  journal_dirty_nitro_coffee: journalDirtyNitroCoffee,
+  green_arabica_cbu: greenArabicaCbu,
+  green_arabica_honey: greenArabicaHoney,
+  green_arabica_natural: greenArabicaNatural,
+  green_culi_cbu: greenCuliCbu,
+  green_culi_honey: greenCuliHoney,
+  green_culi_natural: greenCuliNatural,
+  green_robusta_cbu: greenRobustaCbu,
+  green_robusta_honey: greenRobustaHoney,
+  green_robusta_natural: greenRobustaNatural,
+  roar_green_arabica_hon: roarGreenArabicaHon,
+  roar_green_culi_cbu: roarGreenCuliCbu,
+  roar_green_robusta_cbu: roarGreenRobustaCbu,
+  roar_green_robusta_nat: roarGreenRobustaNat,
+  arabica_s18_beans: arabicaS18Beans,
+  arabica_s18_cbu_beans: arabicaS18CbuBeans,
+  culi_s18_beans: culiS18Beans,
+  robusta_s18_beans: robustaS18Beans,
+  robusta_s18_cbu_beans: robustaS18CbuBeans,
+  robusta_s18_honey_beans: robustaS18HoneyBeans,
+  roar_bean_arabica_cbu: roarBeanArabicaCbu,
+  roar_bean_arabica_s18: roarBeanArabicaS18,
+  roar_bean_culi_s18: roarBeanCuliS18,
+  roar_bean_robusta_cbu: roarBeanRobustaCbu,
+  roar_bean_robusta_honey: roarBeanRobustaHoney,
+  roar_bean_robusta_s18: roarBeanRobustaS18,
+  roasted_arabica_selection: roastedArabicaSelection,
+  roasted_dam_bold: roastedDamBold,
+  roasted_espresso: roastedEspresso,
+  roasted_espresso_gold: roastedEspressoGold,
+  roasted_phin_heritage: roastedPhinHeritage,
+  roasted_robusta_house: roastedRobustaHouse,
+  roasted_signature_reserve: roastedSignatureReserve,
+  contact_roastery_hero_chill: contactRoasteryHeroChill,
+  contact_icon_horeca_chill: contactIconHorecaChill,
+  contact_icon_export_chill: contactIconExportChill,
+  contact_icon_retail_chill: contactIconRetailChill,
+  roar_espresso_pack: roarEspressoPack,
+  roar_espresso_gold_pack: roarEspressoGoldPack,
+  roar_dam_bold_pack: roarDamBoldPack,
+  roar_phin_heritage_pack: roarPhinHeritagePack,
+  roar_robusta_house_pack: roarRobustaHousePack,
+  roar_arabica_selection_pack: roarArabicaSelectionPack,
+  roar_signature_reserve_pack: roarSignatureReservePack,
+  instant_gold_collection: instantGoldCollection,
+  instant_silver_collection: instantSilverCollection,
+  studio_owl_roast: studioOwlRoast,
+  studio_wolf_roast: studioWolfRoast,
+  studio_dragon_roast: studioDragonRoast,
+  studio_signature_reserve: studioSignatureReserve,
+  studio_roar_phin: studioRoarPhin,
+  studio_roar_mug: studioRoarMug,
+  studio_roar_thermos: studioRoarThermos,
+  studio_roar_tote: studioRoarTote,
   '/assets/pepper/tieu-den-xay.svg': pepperGroundBlackJar,
   '/assets/pepper/tieu-den-so.svg': pepperHulledWhiteJar,
   '/assets/pepper/tieu-den-coi-xay.svg': pepperBlackGrinderJar,
@@ -257,6 +377,12 @@ export const BUILTIN_MEDIA_ITEMS: BuiltinMediaItem[] = [
   { key: 'journal_climate_highlands', labelVi: 'Tạp chí: Đồi Cà phê Cao nguyên, Sương sớm & Biến đổi Khí hậu', labelEn: 'Journal: Misty Highland Coffee Hills & Climate', category: 'Tạp chí', url: journalClimateHighlands },
   { key: 'journal_commodity_exchange', labelVi: 'Tạp chí: Chuỗi Giá trị Cà phê & Thương hiệu Đặc sản', labelEn: 'Journal: Coffee Value Chain & Specialty Craft', category: 'Tạp chí', url: journalCommodityExchange },
   { key: 'journal_espresso_crema', labelVi: 'Tạp chí: Chiết xuất Espresso Bottomless & Lớp Crema Vằn Hổ', labelEn: 'Journal: Bottomless Espresso Tiger-Striped Crema', category: 'Tạp chí', url: journalEspressoCrema },
+  { key: 'journal_burr_grinder', labelVi: 'Tạp chí: Lưỡi xay Flat Burr & Conical Burr Cận Cảnh', labelEn: 'Journal: Flat Burr & Conical Burr Grinder Blades', category: 'Tạp chí', url: journalBurrGrinder },
+  { key: 'journal_moka_aeropress', labelVi: 'Tạp chí: Moka Pot & AeroPress Chiết Xuất Thủ Công', labelEn: 'Journal: Moka Pot & AeroPress Manual Extraction', category: 'Tạp chí', url: journalMokaAeropress },
+  { key: 'journal_syphon_pourover', labelVi: 'Tạp chí: Syphon Chân Không, Chemex & Kalita Wave', labelEn: 'Journal: Vacuum Syphon, Chemex & Kalita Wave', category: 'Tạp chí', url: journalSyphonPourover },
+  { key: 'journal_french_press_lab', labelVi: 'Tạp chí: French Press, Cân Barista & Khúc Xạ Kế TDS', labelEn: 'Journal: French Press, Barista Scale & TDS Refractometer', category: 'Tạp chí', url: journalFrenchPressLab },
+  { key: 'journal_egg_coffee_hanoi', labelVi: 'Tạp chí: Cà Phê Trứng Hà Nội Bông Mịn Truyền Thống', labelEn: 'Journal: Authentic Hanoi Egg Coffee Custard Foam', category: 'Tạp chí', url: journalEggCoffeeHanoi },
+  { key: 'journal_dirty_nitro_coffee', labelVi: 'Tạp chí: Dirty Espresso Sốc Nhiệt & Nitro Cold Brew', labelEn: 'Journal: Iced Dirty Espresso & Nitro Cold Brew', category: 'Tạp chí', url: journalDirtyNitroCoffee },
   { key: 'pepper_ground_black_jar', labelVi: 'Tiêu Đen Xay Nguyên Chất (Hũ 45g / 90g)', labelEn: 'Pure Ground Black Pepper Jar (45g / 90g)', category: 'Tiêu Tây Nguyên', url: pepperGroundBlackJar },
   { key: 'pepper_hulled_white_jar', labelVi: 'Tiêu Đen Sọ Nguyên Hạt (Hũ 45g / 90g)', labelEn: 'Whole Hulled Pepper Jar (45g / 90g)', category: 'Tiêu Tây Nguyên', url: pepperHulledWhiteJar },
   { key: 'pepper_black_grinder_jar', labelVi: 'Tiêu Đen Hạt Cối Xay 70g', labelEn: 'Black Peppercorns Built-In Grinder (70g)', category: 'Tiêu Tây Nguyên', url: pepperBlackGrinderJar },

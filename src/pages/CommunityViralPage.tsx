@@ -60,6 +60,7 @@ import { RoarQaHub } from '../components/RoarQaHub';
 import { CommunityEventsHub } from '../components/CommunityEventsHub';
 import { VerifiedPhotoReviewWall } from '../components/VerifiedPhotoReviewWall';
 import { CommunityLeaderboardPanel } from '../components/CommunityMemberModal';
+import { RoarLiveEngagementHub } from '../components/RoarLiveEngagementHub';
 
 export type CommunityHubTab =
   | 'feed'
@@ -496,6 +497,7 @@ export const CommunityViralPage: React.FC<{ defaultTab?: CommunityHubTab }> = ({
       {/* Active Feature Panel */}
       {activeTab === 'feed' && (
         <div className="space-y-6">
+          <RoarLiveEngagementHub />
           <DailyCoffeePollCard compact />
           <BrewCommunityFeed />
         </div>

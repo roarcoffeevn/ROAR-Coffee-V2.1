@@ -1,9 +1,12 @@
+import { roarGameThemeMusic } from './RoarGameThemeMusic';
+
 export type StageVfxEventType = 'impact' | 'lightning' | 'explosion' | 'victory' | 'combo' | 'boss';
 
 export interface StageVfxEvent {
   type: StageVfxEventType;
   intensity: number;
   color?: string;
+  label?: string;
 }
 
 export type DjTrackId =
@@ -12,7 +15,9 @@ export type DjTrackId =
   | 'epic_boss'
   | 'electro_funk'
   | 'highland_fest'
-  | 'chill_lofi';
+  | 'chill_lofi'
+  | 'eurobeat_nitro'
+  | 'highland_hardstyle';
 
 export interface DjTrackMeta {
   id: DjTrackId;
@@ -79,6 +84,24 @@ export const DJ_SOUNDTRACKS: DjTrackMeta[] = [
     vibeEn: 'Warm Rhodes jazz & gentle cafe rain',
     accent: '#A78BFA',
   },
+  {
+    id: 'eurobeat_nitro',
+    bpm: 148,
+    nameVi: 'Hyper Eurobeat Nitro 148',
+    nameEn: 'Hyper Eurobeat Nitro 148',
+    vibeVi: 'Tốc độ 148 BPM · Brass Synth rực lửa đua xe & hành động',
+    vibeEn: '148 BPM turbo eurobeat · Blazing synth brass & octave bass',
+    accent: '#F43F5E',
+  },
+  {
+    id: 'highland_hardstyle',
+    bpm: 144,
+    nameVi: 'Đại Ngàn Hardstyle Arena 144',
+    nameEn: 'Highland Hardstyle Arena 144',
+    vibeVi: 'Reverse Bass căng đét · Kèn trận Tây Nguyên săn Boss',
+    vibeEn: '144 BPM reverse-bass hardstyle & highland battle lead',
+    accent: '#F59E0B',
+  },
 ];
 
 // Hi-Fi Web Audio API Studio Synthesizer & Multi-Genre Soundtrack Engine for ROAR Play & Win
@@ -93,6 +116,13 @@ class RoarGameSoundEngine {
   private delaySend: GainNode | null = null;
   private reverbSend: GainNode | null = null;
   private vfxListeners = new Set<(evt: StageVfxEvent) => void>();
+  private beforeBgmStartListeners = new Set<() => void>();
+  private pausedSnapshot: {
+    djTrack: DjTrackId | null;
+    lofi: boolean;
+    dojo: boolean;
+    gameBgm: string | null;
+  } | null = null;
   public muted = false;
   public hifiMode = true;
   public masterVolume = 0.9;
@@ -100,6 +130,68 @@ class RoarGameSoundEngine {
 
   constructor() {
     this.loadPrefs();
+    roarGameThemeMusic.setMuted(this.muted);
+    roarGameThemeMusic.setVolume(this.masterVolume);
+    roarGameThemeMusic.onBeforeStart(() => {
+      this.stopAllBgm();
+    });
+  }
+
+  onBeforeBgmStart(listener: () => void): () => void {
+    this.beforeBgmStartListeners.add(listener);
+    return () => {
+      this.beforeBgmStartListeners.delete(listener);
+    };
+  }
+
+  private notifyBeforeBgmStart() {
+    roarGameThemeMusic.stopTheme();
+    this.beforeBgmStartListeners.forEach((cb) => {
+      try {
+        cb();
+      } catch {
+        // ignore
+      }
+    });
+  }
+
+  stopAllBgm() {
+    this.pausedSnapshot = null;
+    this.stopGameBgm();
+    this.stopDojoBgm();
+    this.stopDjTrack();
+    this.stopLofi();
+  }
+
+  pauseActiveBgm() {
+    if (this.pausedSnapshot) return;
+    const snap = {
+      djTrack: this.activeDjTrack,
+      lofi: this.lofiActive,
+      dojo: this.dojoBgmActive,
+      gameBgm: this.activeBgmTrack,
+    };
+    if (!snap.djTrack && !snap.lofi && !snap.dojo && !snap.gameBgm) return;
+    this.pausedSnapshot = snap;
+    this.stopGameBgm();
+    this.stopDojoBgm();
+    this.stopDjTrack();
+    this.stopLofi();
+  }
+
+  resumeActiveBgm() {
+    const snap = this.pausedSnapshot;
+    this.pausedSnapshot = null;
+    if (!snap || this.muted) return;
+    if (snap.djTrack) {
+      this.startDjTrack(snap.djTrack);
+    } else if (snap.lofi) {
+      this.startLofi();
+    } else if (snap.dojo) {
+      this.startDojoBgm();
+    } else if (snap.gameBgm) {
+      this.startGameBgm(snap.gameBgm as Parameters<RoarGameSoundEngine['startGameBgm']>[0]);
+    }
   }
 
   private loadPrefs() {
@@ -160,7 +252,7 @@ class RoarGameSoundEngine {
     };
   }
 
-  emitVfx(type: StageVfxEventType, intensity = 1, color?: string) {
+  emitVfx(type: StageVfxEventType, intensity = 1, color?: string, label?: string) {
     if (this.hapticsEnabled) {
       if (type === 'victory') this.vibrate([25, 35, 25, 35, 55]);
       else if (type === 'explosion' || type === 'boss') this.vibrate([32, 22, 40]);
@@ -169,7 +261,7 @@ class RoarGameSoundEngine {
       else if (intensity >= 0.9) this.vibrate(12);
     }
     if (this.vfxListeners.size === 0) return;
-    const payload: StageVfxEvent = { type, intensity, color };
+    const payload: StageVfxEvent = { type, intensity, color, label };
     this.vfxListeners.forEach((cb) => {
       try {
         cb(payload);
@@ -298,6 +390,7 @@ class RoarGameSoundEngine {
   setVolume(vol: number) {
     this.masterVolume = Math.max(0.1, Math.min(1, vol));
     this.savePrefs();
+    roarGameThemeMusic.setVolume(this.masterVolume);
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.03);
     }
@@ -317,20 +410,31 @@ class RoarGameSoundEngine {
   }
 
   getAudioEnergy(): { bass: number; mid: number; treble: number; bars: number[] } {
-    if (!this.analyser || !this.analyserBins || this.muted) {
+    const themeEnergy = roarGameThemeMusic.getAudioEnergy();
+    if (this.muted) {
       return { bass: 0, mid: 0, treble: 0, bars: [0.08, 0.08, 0.08, 0.08] };
     }
-    this.analyser.getByteFrequencyData(this.analyserBins);
-    const d = this.analyserBins;
-    const avg = (start: number, end: number) => {
-      let sum = 0;
-      const len = Math.max(1, end - start);
-      for (let i = start; i < end && i < d.length; i++) sum += d[i];
-      return Math.min(1, sum / (len * 255));
-    };
-    const bass = avg(0, 5);
-    const mid = avg(5, 18);
-    const treble = avg(18, 42);
+    let bass = 0;
+    let mid = 0;
+    let treble = 0;
+    if (this.analyser && this.analyserBins) {
+      this.analyser.getByteFrequencyData(this.analyserBins);
+      const d = this.analyserBins;
+      const avg = (start: number, end: number) => {
+        let sum = 0;
+        const len = Math.max(1, end - start);
+        for (let i = start; i < end && i < d.length; i++) sum += d[i];
+        return Math.min(1, sum / (len * 255));
+      };
+      bass = avg(0, 5);
+      mid = avg(5, 18);
+      treble = avg(18, 42);
+    }
+    if (themeEnergy > 0.01) {
+      bass = Math.max(bass, Math.min(1, themeEnergy * 0.95));
+      mid = Math.max(mid, Math.min(1, themeEnergy * 0.78));
+      treble = Math.max(treble, Math.min(1, themeEnergy * 0.62));
+    }
     return {
       bass,
       mid,
@@ -729,6 +833,7 @@ class RoarGameSoundEngine {
 
   startLofi(): boolean {
     if (this.lofiActive) return true;
+    this.notifyBeforeBgmStart();
     const prevMuted = this.muted;
     if (prevMuted) this.muted = false;
     const ctx = this.ensureContext();
@@ -815,6 +920,7 @@ class RoarGameSoundEngine {
 
   startDojoBgm(): boolean {
     if (this.dojoBgmActive) return true;
+    this.notifyBeforeBgmStart();
     if (this.lofiActive) this.stopLofi();
     if (this.muted) return false;
     const ctx = this.ensureContext();
@@ -1883,8 +1989,10 @@ class RoarGameSoundEngine {
       | 'dragonflight'
   ): boolean {
     if (this.activeBgmTrack === track) return true;
+    this.notifyBeforeBgmStart();
     this.stopLofi();
     this.stopDojoBgm();
+    this.stopDjTrack();
     this.stopGameBgm();
     if (this.muted) this.muted = false;
     const ctx = this.ensureContext();
@@ -2486,10 +2594,71 @@ class RoarGameSoundEngine {
       if (step === 0 || step === 8) {
         this.playSynthChord([roots[bar] * 2, roots[bar] * 3, roots[bar] * 4.5], 0.28, 'sine', 0.022, 2200);
       }
+      return;
+    }
+
+    if (track === 'eurobeat_nitro') {
+      // 148 BPM Hyper Eurobeat Nitro (Octave bassline + blazing synth brass riff + 4/4 turbo kick)
+      const roots = [130.81, 146.83, 164.81, 146.83]; // Cm - D - E - D high-octane
+      const brassRiffA = [523.25, 0, 622.25, 698.46, 783.99, 0, 932.33, 783.99, 698.46, 0, 622.25, 587.33, 523.25, 622.25, 783.99, 1046.5];
+      const brassRiffB = [783.99, 0, 932.33, 1046.5, 932.33, 0, 783.99, 698.46, 622.25, 698.46, 783.99, 0, 932.33, 783.99, 698.46, 622.25];
+      if (step % 4 === 0) {
+        this.playPitchSweep(172, 40, 0.125, 'sine', 0.12, 0);
+        this.playNoiseBurst(0.018, 2800, 'lowpass', 0.034, 0, 500);
+      }
+      if (step === 4 || step === 12) {
+        this.playNoiseBurst(0.08, 3400, 'highpass', 0.052, 0, 1400);
+        this.playPitchSweep(260, 120, 0.065, 'triangle', 0.045, 0);
+      }
+      if (step % 2 === 1) {
+        this.playNoiseBurst(0.022, 8600, 'highpass', 0.02, 0, 5400);
+      }
+      // Classic Eurobeat octave galloping bass
+      const oct = step % 2 === 0 ? 1 : 2;
+      this.playTone(roots[bar] * oct, 0.095, 'sawtooth', 0.032, 0);
+      this.playTone(roots[bar] * 0.5, 0.1, 'sine', 0.042, 0);
+      const lead = (phrase === 0 ? brassRiffA : brassRiffB)[step];
+      if (lead > 0) {
+        this.playTone(lead, 0.125, 'sawtooth', 0.03, 0, true);
+        this.playTone(lead * 1.005, 0.125, 'triangle', 0.024, 0);
+      }
+      if (step === 0 || step === 8) {
+        this.playSynthChord([roots[bar] * 2, roots[bar] * 2.5, roots[bar] * 3], 0.22, 'sawtooth', 0.022, 2600);
+      }
+      return;
+    }
+
+    if (track === 'highland_hardstyle') {
+      // 144 BPM Đại Ngàn Hardstyle Arena (Punchy Reverse-Bass Kick + Pentatonic War Horn Lead)
+      const roots = [110.0, 98.0, 87.31, 98.0]; // Am - G - F - G
+      const hornA = [440.0, 440.0, 0, 523.25, 659.25, 0, 587.33, 523.25, 440.0, 0, 392.0, 440.0, 523.25, 659.25, 783.99, 0];
+      const hornB = [659.25, 0, 783.99, 880.0, 783.99, 0, 659.25, 587.33, 523.25, 0, 587.33, 659.25, 783.99, 880.0, 1046.5, 0];
+      // Hardstyle Tok + Reverse-Bass Tail
+      if (step % 4 === 0) {
+        this.playPitchSweep(240, 42, 0.11, 'sawtooth', 0.115, 0);
+        this.playPitchSweep(110, 48, 0.13, 'sine', 0.13, 0.02);
+      } else if (step % 4 === 2) {
+        // Reverse-bass swell
+        this.playPitchSweep(46, 98, 0.11, 'sawtooth', 0.048, 0);
+        this.playNoiseBurst(0.055, 6400, 'highpass', 0.026, 0, 3200);
+      }
+      if (step === 4 || step === 12) {
+        this.playNoiseBurst(0.095, 2500, 'bandpass', 0.056, 0, 950);
+      }
+      const hn = (phrase === 0 ? hornA : hornB)[step];
+      if (hn > 0) {
+        this.playTone(hn, 0.15, 'sawtooth', 0.032, 0, true);
+        this.playTone(hn * 0.5, 0.14, 'triangle', 0.028, 0);
+      }
+      if (step === 0 || step === 8) {
+        this.playSynthChord([roots[bar] * 2, roots[bar] * 3, roots[bar] * 4], 0.3, 'sawtooth', 0.024, 2100);
+      }
     }
   }
 
   startDjTrack(track: DjTrackId): boolean {
+    this.notifyBeforeBgmStart();
+    this.pausedSnapshot = null;
     if (track === 'chill_lofi') {
       this.stopGameBgm();
       this.stopDojoBgm();
@@ -2501,7 +2670,10 @@ class RoarGameSoundEngine {
     this.stopDojoBgm();
     this.stopGameBgm();
     this.stopDjTrack();
-    if (this.muted) this.muted = false;
+    if (this.muted) {
+      this.muted = false;
+      roarGameThemeMusic.setMuted(false);
+    }
     const ctx = this.ensureContext();
     if (!ctx) return false;
     this.activeDjTrack = track;
@@ -2512,6 +2684,8 @@ class RoarGameSoundEngine {
       epic_boss: 106, // 142 BPM
       electro_funk: 123, // 122 BPM
       highland_fest: 114, // 132 BPM
+      eurobeat_nitro: 101, // 148 BPM
+      highland_hardstyle: 104, // 144 BPM
     };
     this.tickDjTrack(track);
     this.djTimer = window.setInterval(() => {
@@ -2522,16 +2696,16 @@ class RoarGameSoundEngine {
 
   triggerEpicShowcase() {
     this.victoryFanfare();
-    this.emitVfx('lightning', 1.5, '#38BDF8');
+    this.emitVfx('lightning', 1.5, '#38BDF8', 'ULTRA HD+ VFX!');
     window.setTimeout(() => {
-      this.emitVfx('explosion', 1.4, '#F59E0B');
+      this.emitVfx('explosion', 1.4, '#F59E0B', 'ROAR POWER!');
     }, 240);
   }
 
   comboStreakChime(streak: number) {
     const clamped = Math.max(1, Math.min(8, streak));
     const base = 523.25 * Math.pow(1.06, clamped - 1);
-    this.emitVfx('combo', Math.min(1.4, 0.8 + clamped * 0.08), '#C6A667');
+    this.emitVfx('combo', Math.min(1.4, 0.8 + clamped * 0.08), '#C6A667', `COMBO ×${clamped}!`);
     this.playTone(base, 0.14, 'triangle', 0.075, 0, true);
     this.playTone(base * 1.25, 0.16, 'sine', 0.07, 0.05);
     this.playTone(base * 1.5, 0.22, 'triangle', 0.08, 0.1, true);
@@ -2540,6 +2714,7 @@ class RoarGameSoundEngine {
   setMuted(muted: boolean) {
     this.muted = muted;
     this.savePrefs();
+    roarGameThemeMusic.setMuted(muted);
     if (muted) {
       this.stopGameBgm();
       this.stopDojoBgm();

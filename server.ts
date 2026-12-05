@@ -35,6 +35,8 @@ import { registerRoarProSuiteRoutes } from './src/server/roarProSuiteRoutes.ts';
 import { registerRoarSpecialtySuiteRoutes } from './src/server/roarSpecialtySuiteRoutes.ts';
 import { dispatchOperationalAlert, registerOpsPosRoutes } from './serverOpsPosRoutes.ts';
 import { registerCommunityRoutes } from './serverCommunityRoutes.ts';
+import { registerEngagementRoutes } from './serverEngagementRoutes.ts';
+import { registerRoarGiftRoutes } from './src/server/roarGiftRoutes.ts';
 import { attachRealtimeWebSocketServer, registerRealtimeSagaRoutes } from './server/realtimeSaga.ts';
 import { hashBackupCode, verifyTotpCode } from './server/totp.ts';
 import { dispatchB2BInquiryEmail, dispatchOrderConfirmationEmail } from './server/mailer.ts';
@@ -59,6 +61,9 @@ import {
 import {
   chatWithRoarBarista,
   GeminiTranslationError,
+  STUDIO_TTS_VOICES,
+  type StudioTtsVoiceId,
+  synthesizeArticleSpeech,
   translateProductViToEn,
 } from './server/gemini.ts';
 import {
@@ -311,6 +316,10 @@ app.get('/sitemap.xml', (_req, res) => {
     '/farm-membership',
     '/gia-thi-truong',
     '/journal',
+    '/gift',
+    '/gift/templates',
+    '/gift/personality',
+    '/gift/business',
     '/contact',
   ];
   const products = db.prepare("SELECT slug FROM products WHERE status != 'draft'").all() as Array<{ slug: string }>;
@@ -606,6 +615,79 @@ app.post('/api/auth/social', (req, res) => {
   });
 });
 
+// Sliding-window rate limit for Studio Neural TTS endpoint (60 chunk syntheses / minute / IP)
+const ttsRateWindowMs = 60_000;
+const ttsRateMaxPerWindow = 60;
+const ttsRateBuckets = new Map<string, number[]>();
+
+app.post('/api/tts', async (req, res) => {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+    .split(',')[0]
+    .trim();
+  const now = Date.now();
+  const recent = (ttsRateBuckets.get(ip) || []).filter((ts) => now - ts < ttsRateWindowMs);
+  if (recent.length >= ttsRateMaxPerWindow) {
+    res.status(429).json({
+      error: 'Bạn đang gửi yêu cầu đọc audio quá nhanh, vui lòng thử lại sau vài giây.',
+      code: 'RATE_LIMITED',
+    });
+    return;
+  }
+  recent.push(now);
+  ttsRateBuckets.set(ip, recent);
+  if (ttsRateBuckets.size > 500) {
+    for (const [k, v] of ttsRateBuckets.entries()) {
+      if (v.length === 0 || now - v[v.length - 1] > ttsRateWindowMs) {
+        ttsRateBuckets.delete(k);
+      }
+    }
+  }
+
+  const rawText = typeof req.body?.text === 'string' ? req.body.text : '';
+  // Strip control characters and enforce strict max length per chunk
+  const cleanText = rawText.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!cleanText || cleanText.length < 2) {
+    res.status(400).json({ error: 'Nội dung cần đọc không hợp lệ.', code: 'INVALID_TEXT' });
+    return;
+  }
+  if (cleanText.length > 900) {
+    res.status(400).json({ error: 'Đoạn văn bản vượt quá độ dài cho phép (tối đa 900 ký tự).', code: 'TEXT_TOO_LONG' });
+    return;
+  }
+
+  const rawLang = req.body?.lang === 'en' ? 'en' : 'vi';
+  const rawVoiceId = String(req.body?.voiceId || 'kore_north');
+  const voiceId: StudioTtsVoiceId = Object.prototype.hasOwnProperty.call(STUDIO_TTS_VOICES, rawVoiceId)
+    ? (rawVoiceId as StudioTtsVoiceId)
+    : 'kore_north';
+
+  const cacheKey = crypto
+    .createHash('sha256')
+    .update(`${rawLang}|${voiceId}|${cleanText}`)
+    .digest('hex');
+
+  try {
+    const { wavBuffer, cacheHit } = await synthesizeArticleSpeech({
+      text: cleanText,
+      voiceId,
+      lang: rawLang,
+      cacheKey,
+    });
+    res.setHeader('Content-Type', 'audio/wav');
+    res.setHeader('Content-Length', String(wavBuffer.length));
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('X-TTS-Cache', cacheHit ? 'HIT' : 'MISS');
+    res.status(200).send(wavBuffer);
+  } catch (err: any) {
+    const status = err instanceof GeminiTranslationError ? err.status : 502;
+    const code = err instanceof GeminiTranslationError ? err.code : 'TTS_ERROR';
+    res.status(status).json({
+      error: err?.message || 'Không thể khởi tạo giọng đọc studio lúc này.',
+      code,
+    });
+  }
+});
+
 app.post('/api/ai/chat', async (req, res) => {
   const { message, history = [], lang = 'vi' } = req.body || {};
   const cleanMsg = String(message || '').trim();
@@ -740,8 +822,8 @@ app.post('/api/ai/chat', async (req, res) => {
       quickLinks = [{ label: isEn ? 'View Promotions' : 'Xem tất cả Khuyến mãi', to: '/promotions' }];
     } else if (q.includes('vùng trồng') || q.includes('nguồn gốc') || q.includes('cầu đất') || q.includes('đắk lắk') || q.includes('tây nguyên') || q.includes('thương hiệu') || q.includes('giới thiệu') || q.includes('origin') || q.includes('story') || q.includes('about')) {
       reply = isEn
-        ? 'ROAR COFFEE® sources directly from Vietnam’s finest highlands: Cầu Đất (Đà Lạt, 1,500m+ Arabica), Buôn Ma Thuột / Đắk Lắk (Fine Robusta), Gia Lai, and Kon Tum — roasted fresh to express 7 distinct Brand Personalities.'
-        : 'ROAR COFFEE® tuyển chọn trực tiếp từ các vùng nguyên liệu trứ danh Việt Nam: Cầu Đất (Đà Lạt 1.500m+ cho Arabica), Buôn Ma Thuột / Đắk Lắk (Fine Robusta), Gia Lai & Kon Tum — rang mới mỗi mẻ theo 7 Cá tính thương hiệu riêng biệt.';
+        ? 'ROAR COFFEE® sources directly from Vietnam’s finest highlands: Cầu Đất (Đà Lạt, 1,500m+ Arabica), Buôn Ma Thuột / Đắk Lắk (Fine Robusta), Gia Lai, and Kon Tum — roasted fresh to express 8 distinct Brand Personalities including THE DRAGON.'
+        : 'ROAR COFFEE® tuyển chọn trực tiếp từ các vùng nguyên liệu trứ danh Việt Nam: Cầu Đất (Đà Lạt 1.500m+ cho Arabica), Buôn Ma Thuột / Đắk Lắk (Fine Robusta), Gia Lai & Kon Tum — rang mới mỗi mẻ theo 8 Cá tính thương hiệu riêng biệt (bao gồm Rồng Việt Nam).';
       quickLinks = [
         { label: isEn ? 'Growing Regions' : 'Khám phá Vùng trồng', to: '/regions' },
         { label: isEn ? 'Brand Story' : 'Câu chuyện ROAR', to: '/about' },
@@ -809,7 +891,10 @@ app.post('/api/ai/chat', async (req, res) => {
       reply = isEn
         ? 'For smooth Espresso, aromatic Arabica, or luxury gifting, explore Black Panther Signature Reserve, Fox Espresso, or Arabica S18 CBU below:'
         : 'Với gu Espresso hậu ngọt, hương thơm tinh tế hoặc làm quà biếu cao cấp, bạn hãy chọn Báo Đen Signature Reserve, Cáo Espresso hoặc Arabica S18 CBU bên dưới nhé:';
-      quickLinks = [{ label: isEn ? 'Explore 7 Personalities' : 'Khám phá 7 Cá tính ROAR', to: '/personalities' }];
+      quickLinks = [
+        { label: isEn ? 'Explore 8 Personalities' : 'Khám phá 8 Cá tính ROAR', to: '/personalities' },
+        { label: isEn ? 'ROAR Gift Ecosystem' : 'Tạo Thiệp Quà Tặng ROAR Gift', to: '/gift' },
+      ];
     } else {
       matched = allProducts.filter((p) => p.category === 'roasted' || p.category === 'roasted_beans').slice(0, 3);
       reply = isEn
@@ -10519,6 +10604,15 @@ registerCommunityRoutes(app, db, {
   requireAuth,
   createUserNotification,
   scheduleSnapshotSync,
+});
+registerEngagementRoutes(app, db, {
+  requireAuth,
+  createUserNotification,
+  scheduleSnapshotSync,
+});
+registerRoarGiftRoutes(app, db, {
+  requireAuth,
+  requirePermission,
 });
 
 // ---------- DAILY QUESTS & 6-SLOT COFFEE STAMP PASSPORT ----------

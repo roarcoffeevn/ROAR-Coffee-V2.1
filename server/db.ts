@@ -11,6 +11,8 @@ import {
 } from '../src/lib/gamesCatalog.ts';
 import { JOURNAL_SEEDS_BATCH_A } from './journalSeedsBatchA.ts';
 import { JOURNAL_SEEDS_BATCH_B } from './journalSeedsBatchB.ts';
+import { JOURNAL_SEEDS_BATCH_C1 } from './journalSeedsBatchC1.ts';
+import { JOURNAL_SEEDS_BATCH_C2 } from './journalSeedsBatchC2.ts';
 import { BREWING_HANDBOOK_ARTICLES } from '../src/data/brewingHandbook.ts';
 import { runNutsSnacksCacaoMigration } from './nutsSnacksSeed.ts';
 
@@ -3082,24 +3084,33 @@ function seedInitialData(): void {
     db.exec('ALTER TABLE journal_articles ADD COLUMN cms_edited INTEGER NOT NULL DEFAULT 0');
   }
 
-  // Idempotent full 50-node Journal Curriculum (B001–B050) from Batch A & Batch B seeds
-  const extraJournalArticles = [...JOURNAL_SEEDS_BATCH_A, ...JOURNAL_SEEDS_BATCH_B];
+  // Idempotent full 80-node Journal Curriculum (B001–B080) from Batch A, B, C1 & C2 seeds
+  const extraJournalArticles = [
+    ...JOURNAL_SEEDS_BATCH_A,
+    ...JOURNAL_SEEDS_BATCH_B,
+    ...JOURNAL_SEEDS_BATCH_C1,
+    ...JOURNAL_SEEDS_BATCH_C2,
+  ];
 
-  const checkJournal = db.prepare('SELECT id, content_vi, author, cms_edited FROM journal_articles WHERE slug = ?');
+  const checkJournal = db.prepare(
+    'SELECT id, content_vi, author, cms_edited, image_key, gallery_json, chart_type FROM journal_articles WHERE slug = ?'
+  );
   const insertJournal = db.prepare(`
-    INSERT INTO journal_articles (slug, category, tags_json, title_vi, title_en, excerpt_vi, excerpt_en, content_vi, content_en, author, read_minutes, image_key, published)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    INSERT INTO journal_articles (slug, category, tags_json, title_vi, title_en, excerpt_vi, excerpt_en, content_vi, content_en, author, read_minutes, image_key, gallery_json, chart_type, published)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
   const updateJournal = db.prepare(`
     UPDATE journal_articles
-    SET category = ?, tags_json = ?, title_vi = ?, title_en = ?, excerpt_vi = ?, excerpt_en = ?, content_vi = ?, content_en = ?, author = ?, read_minutes = ?, image_key = ?, published = 1
+    SET category = ?, tags_json = ?, title_vi = ?, title_en = ?, excerpt_vi = ?, excerpt_en = ?, content_vi = ?, content_en = ?, author = ?, read_minutes = ?, image_key = ?, gallery_json = ?, chart_type = ?, published = 1
     WHERE id = ?
   `);
 
   for (const a of extraJournalArticles) {
     const existing = checkJournal.get(a.slug) as
-      | { id: number; content_vi?: string; author?: string; cms_edited?: number }
+      | { id: number; content_vi?: string; author?: string; cms_edited?: number; image_key?: string; gallery_json?: string; chart_type?: string }
       | undefined;
+    const galleryJson = JSON.stringify(a.gallery || []);
+    const chartType = a.chartType || '';
     if (!existing) {
       insertJournal.run(
         a.slug,
@@ -3113,12 +3124,18 @@ function seedInitialData(): void {
         a.contentEn,
         a.author,
         a.readMinutes,
-        a.imageKey
+        a.imageKey,
+        galleryJson,
+        chartType
       );
     } else if (
       Number(existing.cms_edited || 0) !== 1 &&
       (!String(existing.content_vi || '').includes('](') ||
-        (String(existing.author || '').startsWith('ROAR') && String(existing.content_vi || '') !== a.contentVi))
+        String(existing.image_key || '').endsWith('.svg') ||
+        String(existing.gallery_json || '').includes('.svg') ||
+        (String(existing.author || '').startsWith('ROAR') &&
+          (String(existing.content_vi || '') !== a.contentVi ||
+            ((a.gallery?.length || 0) > 0 && (!existing.gallery_json || existing.gallery_json === '[]' || existing.gallery_json !== galleryJson)))))
     ) {
       // Sync expanded official ROAR seed articles cleanly while NEVER overwriting CMS-edited articles
       updateJournal.run(
@@ -3133,6 +3150,8 @@ function seedInitialData(): void {
         a.author,
         a.readMinutes,
         a.imageKey,
+        (a.gallery?.length || 0) > 0 ? galleryJson : existing.gallery_json || '[]',
+        chartType || existing.chart_type || '',
         existing.id
       );
     }
@@ -4963,7 +4982,7 @@ function runIncrementalMigrations(): void {
     insertEditorialAsset.run(asset.filename, asset.url, asset.title, asset.altText, sizeBytes);
   }
 
-  // 11c. Diversify cover images across all 50 Coffee Journal articles (max 2 uses/image; never overwrites cms_edited rows)
+  // 11c. Assign 80/80 100% unique real-photo cover images across all Coffee Journal articles (B001–B080; never overwrites cms_edited rows)
   const diverseJournalImageMap: Record<string, string> = {
     'understanding-cbu-washed-process-in-vietnam': 'journal_cbu_washed',
     'culi-peaberry-morphology-explained': 'journal_culi_peaberry',
@@ -4975,9 +4994,9 @@ function runIncrementalMigrations(): void {
     '7-ca-tinh-roar-va-gu-thuong-thuc-cua-ban': 'journal_tasting_archetypes',
     'van-hoa-cold-brew-va-qua-tang-ca-phe-cao-cap': 'journal_coldbrew_gifting',
     'nhiet-do-va-do-am-len-men-hat-nhan-xanh': 'journal_defect_sorting',
-    'quy-trinh-tach-vo-xat-nhot-cbu-khep-kin': 'journal_cbu_washed',
+    'quy-trinh-tach-vo-xat-nhot-cbu-khep-kin': 'green_robusta_cbu',
     'robusta-tr4-tr9-va-arabica-catimor-bourbon-viet-nam': 'product_robusta_house',
-    'tieu-chuan-sang-s14-s16-s18-trong-thuong-mai': 'journal_defect_sorting',
+    'tieu-chuan-sang-s14-s16-s18-trong-thuong-mai': 'robusta_s18_beans',
     'ty-le-bloom-chiet-xuat-va-can-bang-do-chua-ngot': 'journal_degassing_bloom',
     'kien-truc-tang-huong-espresso-crema-va-ristretto': 'journal_espresso_crema',
     'phan-ung-maillard-va-first-crack-trong-rang-ca-phe': 'product_roasting_drum_clean',
@@ -4987,34 +5006,65 @@ function runIncrementalMigrations(): void {
     'hanh-trinh-ca-phe-tu-ethiopia-den-viet-nam': 'journal_ethiopia_heritage',
     'cay-ca-phe-cau-tao-sinh-truong-va-vong-doi': 'journal_coffee_botany',
     'arabica-robusta-va-nhung-loai-ca-phe-tren-the-gioi': 'product_arabica_selection',
-    'ban-do-ca-phe-the-gioi-cac-quoc-gia-va-vung-trong': 'journal_ethiopia_heritage',
-    'do-cao-vung-trong-va-cac-giong-ca-phe-tren-the-gioi': 'journal_caudat_arabica',
-    'tu-hoa-den-hat-hanh-trinh-hinh-thanh-chat-luong': 'journal_coffee_botany',
+    'ban-do-ca-phe-the-gioi-cac-quoc-gia-va-vung-trong': 'green_arabica_honey',
+    'do-cao-vung-trong-va-cac-giong-ca-phe-tren-the-gioi': 'arabica_s18_cbu_beans',
+    'tu-hoa-den-hat-hanh-trinh-hinh-thanh-chat-luong': 'green_culi_natural',
     'giai-ma-huong-vi-ca-phe-tu-huong-thom-den-hau-vi': 'journal_cupping_lab',
     'mua-vu-ca-phe-thu-hoach-chon-loc-va-chat-luong': 'hero_highland_harvest_banner',
     'nguoi-trong-ca-phe-nen-tang-cua-mot-ly-ca-phe-tot': 'journal_farmer_harvest',
     'loi-hat-ca-phe-nhan-xanh-nhin-hat-doan-chat-luong': 'product_green_coffee_beans',
-    'cupping-cach-chuyen-gia-danh-gia-chat-luong-ca-phe': 'journal_cupping_lab',
-    'light-medium-dark-roast-ba-cap-do-rang-khac-nhau-the-nao': 'journal_roast_degrees',
-    'ca-phe-sau-khi-rang-degassing-co2-va-thoi-diem-pha': 'journal_degassing_bloom',
+    'cupping-cach-chuyen-gia-danh-gia-chat-luong-ca-phe': 'merch_roar_mug',
+    'light-medium-dark-roast-ba-cap-do-rang-khac-nhau-the-nao': 'roasted_dam_bold',
+    'ca-phe-sau-khi-rang-degassing-co2-va-thoi-diem-pha': 'roar_bean_arabica_cbu',
     'nghe-thuat-phoi-tron-ca-phe-tao-nen-mot-ban-sac': 'product_signature_reserve',
     'ca-phe-sua-da-bieu-tuong-van-hoa-ca-phe-viet': 'journal_sua_da_culture',
-    'doc-vi-ca-phe-huong-vi-body-va-hau-vi-trong-thuc-hanh': 'journal_tasting_archetypes',
+    'doc-vi-ca-phe-huong-vi-body-va-hau-vi-trong-thuc-hanh': 'roasted_arabica_selection',
     'anaerobic-carbonic-maceration-va-phuong-phap-so-che-moi': 'journal_anaerobic_ferment',
     'bao-quan-ca-phe-nhan-xanh-tu-kho-hang-den-on-dinh-lau-dai': 'journal_green_warehouse',
-    'ma-tran-rang-ca-phe-giong-so-che-va-chien-luoc-nhiet': 'journal_s18_roastery',
-    'tu-hat-den-tach-kiem-soat-chat-luong-sau-rang': 'journal_espresso_crema',
+    'ma-tran-rang-ca-phe-giong-so-che-va-chien-luoc-nhiet': 'roasted_signature_reserve',
+    'tu-hat-den-tach-kiem-soat-chat-luong-sau-rang': 'roasted_espresso_gold',
     'phoi-tron-robusta-va-arabica-khoa-hoc-cua-su-can-bang': 'hero_signature_reserve_banner',
     'xay-dung-dai-san-pham-ca-phe-tu-nguyen-lieu-den-khau-vi': 'journal_commodity_exchange',
     'nuoc-pha-ca-phe-do-cung-khoang-chat-va-huong-vi': 'journal_water_chemistry',
     'tu-ca-phe-den-den-ca-phe-sua-cach-can-bang-huong-vi': 'journal_latte_art_milk',
-    'chuoi-gia-tri-ca-phe-tu-nong-dan-den-nguoi-thuong-thuc': 'journal_farmer_harvest',
+    'chuoi-gia-tri-ca-phe-tu-nong-dan-den-nguoi-thuong-thuc': 'contact_icon_export_chill',
     'truy-xuat-nguon-goc-minh-bach-hanh-trinh-hat-ca-phe': 'journal_traceability_lot',
     'ca-phe-ben-vung-nuoc-dat-khi-hau-va-sinh-ke': 'journal_sustainable_farm',
-    'bien-doi-khi-hau-va-tuong-lai-vung-trong-ca-phe': 'journal_climate_highlands',
-    'thi-truong-ca-phe-tu-gia-hang-hoa-den-gia-tri-thuong-hieu': 'journal_commodity_exchange',
+    'bien-doi-khi-hau-va-tuong-lai-vung-trong-ca-phe': 'green_arabica_natural',
+    'thi-truong-ca-phe-tu-gia-hang-hoa-den-gia-tri-thuong-hieu': 'contact_roastery_hero_chill',
     'tuong-lai-ca-phe-viet-nam-chat-luong-cong-nghe-va-ban-sac': 'hero_roar_coffee',
     'roar-coffee-khoi-ban-linh-dam-chat-rieng': 'product_brewing_ritual',
+    // Pillar 11–14 (B051–B080)
+    'co-xay-va-luoi-xay-flat-burr-vs-conical-burr': 'journal_burr_grinder',
+    'moka-pot-khoa-hoc-ap-suat-hoi-va-cach-pha-khong-khet': 'journal_moka_aeropress',
+    'aeropress-standard-va-inverted-cong-thuc-da-nang': 'studio_roar_phin',
+    'syphon-ca-phe-chan-khong-va-nghe-thuat-nhiet-dong-luc': 'journal_syphon_pourover',
+    'kalita-wave-vs-hario-v60-va-chemex-chon-pheu-pour-over': 'product_owl_roast',
+    'french-press-ngam-u-sach-can-va-toi-uu-body': 'journal_french_press_lab',
+    'ca-phe-phin-giay-drip-bag-khoa-hoc-chiet-xuat-10g': 'drip_gu_viet_box10',
+    'tds-extraction-yield-va-khuc-xa-ke-trong-pha-che': 'studio_roar_mug',
+    'channeling-wdt-rdt-va-ky-thuat-nen-puck-espresso': 'roasted_espresso',
+    'pre-infusion-va-ap-suat-6-bar-vs-9-bar-trong-espresso': 'roar_espresso_pack',
+    'nhiet-do-nuoc-pha-ca-phe-cho-light-medium-va-dark-roast': 'roar_espresso_gold_pack',
+    'khoa-hoc-caffeine-adenosine-va-thoi-diem-vang-uong-ca-phe': 'merch_roar_thermos',
+    'ca-phe-va-hieu-suat-the-thao-chay-bo-tap-luyen': 'snacks_granola_bars',
+    'chat-chong-oxy-hoa-chlorogenic-acid-va-polyphenol-ca-phe': 'green_arabica_cbu',
+    'uong-ca-phe-khong-bi-say-con-cao-va-cach-can-bang-da-day': 'instant_gold_chill',
+    'ca-phe-decaf-swiss-water-va-co2-sieu-toi-han': 'green_culi_cbu',
+    'ket-hop-ca-phe-va-hat-dinh-duong-can-bang-nang-luong': 'nuts_cafe_pairing_flight_roar',
+    'ca-phe-muoi-hue-hoa-hoc-vi-man-lam-diu-vi-dang': 'instant_salted_coffee_chill',
+    'ca-phe-trung-ha-noi-ky-thuat-danh-bong-khong-tanh': 'journal_egg_coffee_hanoi',
+    'bac-xiu-sai-gon-ty-le-ba-tang-sua-va-ban-sac-cho-lon': 'instant_3in1_box_chill',
+    'cold-brew-nitro-va-u-lanh-trai-cay-nhiet-doi': 'snacks_dried_mango',
+    'dirty-espresso-nghe-thuat-soc-nhiet-sua-lanh-va-ristretto': 'journal_dirty_nitro_coffee',
+    'cacao-mocha-phoi-hop-bot-cacao-nguyen-chat-va-espresso': 'cacao_pure_powder',
+    'bao-quan-ca-phe-rang-xay-van-1-chieu-oxy-hoa-va-do-am': 'roar_dam_bold_pack',
+    'bao-tri-ve-sinh-may-pha-espresso-va-may-xay-giu-huong-sach': 'contact_icon_horeca_chill',
+    'tinh-cost-cogs-mot-ly-ca-phe-chuan-cho-chu-quan-moi-mo': 'contact_icon_retail_chill',
+    'fine-robusta-vs-specialty-arabica-chon-hat-cho-menu-signature': 'robusta_s18_cbu_beans',
+    'giong-ca-phe-quy-geisha-pacamara-typica-va-liberica-mit': 'culi_s18_beans',
+    'doc-nhan-bao-bi-ca-phe-chuyen-nghiep-agtron-ngay-rang-coa': 'roar_signature_reserve_pack',
+    'mo-hinh-rang-gia-cong-oem-va-xay-dung-thuong-hieu-ca-phe-rieng': 'product_dragon_roast',
   };
   const updateJournalImgIfNotEdited = db.prepare(
     'UPDATE journal_articles SET image_key = ? WHERE slug = ? AND COALESCE(cms_edited, 0) = 0 AND image_key != ?'

@@ -40,6 +40,7 @@ const OrderTrackPage = lazyNamedWithRetry(() => import('./pages/CartCheckoutPage
 const CoffeeLabPage = lazyNamedWithRetry(() => import('./pages/CoffeeLabPage'), 'CoffeeLabPage');
 const CommunityViralPage = lazyNamedWithRetry(() => import('./pages/CommunityViralPage'), 'CommunityViralPage');
 const GiftUnboxingPage = lazyNamedWithRetry(() => import('./pages/GiftUnboxingPage'), 'GiftUnboxingPage');
+const RoarGiftHubPage = lazyNamedWithRetry(() => import('./pages/RoarGiftHubPage'), 'RoarGiftHubPage');
 const GreenCoffeePage = lazyNamedWithRetry(() => import('./pages/GreenCoffeePage'), 'GreenCoffeePage');
 const JournalArticlePage = lazyNamedWithRetry(() => import('./pages/JournalPromotionsPages'), 'JournalArticlePage');
 const JournalPage = lazyNamedWithRetry(() => import('./pages/JournalPromotionsPages'), 'JournalPage');
@@ -374,8 +375,17 @@ function renderPublicRoutes() {
     <Route path="trace" element={<RoastBatchTrackerPage />} />
     <Route path="trace/:code" element={<RoastBatchTrackerPage />} />
     <Route path="truy-xuat-me-rang" element={<RoastBatchTrackerPage />} />
-    <Route path="gift" element={<GiftUnboxingPage />} />
+    <Route path="gift" element={<RoarGiftHubPage section="home" />} />
+    <Route path="gift/studio" element={<RoarGiftHubPage section="studio" />} />
+    <Route path="gift/templates" element={<RoarGiftHubPage section="templates" />} />
+    <Route path="gift/card" element={<RoarGiftHubPage section="card" />} />
+    <Route path="gift/shop" element={<RoarGiftHubPage section="shop" />} />
+    <Route path="gift/box" element={<RoarGiftHubPage section="box" />} />
+    <Route path="gift/personality" element={<RoarGiftHubPage section="personality" />} />
+    <Route path="gift/calendar" element={<RoarGiftHubPage section="calendar" />} />
+    <Route path="gift/business" element={<RoarGiftHubPage section="business" />} />
     <Route path="gift/:token" element={<GiftUnboxingPage />} />
+    <Route path="account/gifts" element={<RoarGiftHubPage section="my_gifts" />} />
     <Route path="community" element={<CommunityViralPage defaultTab="feed" />} />
     <Route path="cong-dong" element={<CommunityViralPage defaultTab="feed" />} />
     <Route path="hop-gu-ca-phe" element={<CommunityViralPage defaultTab="match" />} />

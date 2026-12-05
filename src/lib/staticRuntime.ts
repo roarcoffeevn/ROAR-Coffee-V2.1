@@ -9,6 +9,7 @@ import {
 import { calculateShippingFee, resolveVolumeTier } from './pricing';
 import { ALL_ADMIN_PERMISSIONS } from './rbac';
 import { buildLiveShippingTracking } from './shippingTracking';
+import { handleStaticGiftFallback } from './staticGiftRuntime';
 import {
   getTierIndexByName,
   normalizeMembershipTierName,
@@ -6773,6 +6774,18 @@ export async function handleStaticApiFallback(
     },
   });
   if (communityRes) return communityRes;
+
+  // ROAR Gift Ecosystem V2.0 static fallback (Studio, Unseal, PIN, Calendar, Admin Gift Center)
+  const giftRes = handleStaticGiftFallback({
+    pathname,
+    method,
+    body,
+    state,
+    snap,
+    resolveTokenUser: () => resolveTokenUser(headers, state),
+    jsonResponse,
+  });
+  if (giftRes) return giftRes;
 
   return null;
 }

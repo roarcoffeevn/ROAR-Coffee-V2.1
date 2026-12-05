@@ -874,8 +874,8 @@ export async function fetchJournalWithFallback(queryParams?: URLSearchParams): P
       ? live.articles
       : snap?.tables?.journal_articles || [];
 
-  // Always merge with the 50-article bundled curriculum unless filtered server-side
-  const merged = qs && live && Array.isArray(live.articles) && live.articles.length >= 50
+  // Always merge with the 80-article bundled curriculum unless filtered server-side
+  const merged = qs && live && Array.isArray(live.articles) && live.articles.length >= 80
     ? live.articles.map(normalizeJournalArticle)
     : mergeJournalLists(bundled, primary);
 
