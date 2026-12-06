@@ -673,6 +673,96 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
     descVi: 'Định lượng thu nhập Direct Trade về nông hộ, CO₂ tiết giảm và cấp Chứng nhận ESG PDF cho doanh nghiệp.',
     descEn: 'Quantify Direct Trade farmer premiums, CO₂e savings, and issue printable Corporate ESG Certificates.',
   },
+  '/cong-cu-quan-fnb': {
+    titleVi: 'Bộ 8 Công Cụ Vận Hành & Tăng Trưởng Quán F&B | ROAR COFFEE®',
+    titleEn: 'F&B Cafe Operations & Growth Toolkit | ROAR COFFEE®',
+    descVi: 'Bộ công cụ miễn phí cho chủ quán cà phê: dự báo nguyên liệu, giao ca, xếp ca tính lương, định giá Grab/Shopee, thẻ tích điểm, QR Wi-Fi + VietQR, sổ Dial-In và dự toán mở quán.',
+    descEn: 'All-in-one free toolkit for cafe owners: par-level inventory, shift handover, payroll, delivery app pricing, stamp cards, Wi-Fi + VietQR standees, espresso dial-in, and CAPEX payback.',
+  },
+  '/du-bao-nguyen-lieu': {
+    titleVi: 'Dự Báo Hết Hàng & Kế Hoạch Nhập Nguyên Liệu Quán (Par-Level) | ROAR COFFEE®',
+    titleEn: 'Cafe Par-Level & Ingredient Reorder Planner | ROAR COFFEE®',
+    descVi: 'Tính số ngày đủ dùng của hạt cà phê, sữa, syrup theo sản lượng ly/ngày, tự tính lượng nhập và xuất phiếu đặt hàng CSV/PDF.',
+    descEn: 'Forecast ingredient runway days and restock quantities from daily cup volume with CSV/PDF purchase order export.',
+  },
+  '/checklist-giao-ca': {
+    titleVi: 'Checklist Mở/Đóng Ca & Kiểm Kê Quầy Bar F&B | ROAR COFFEE®',
+    titleEn: 'Cafe Shift Checklist & Bar Inventory Reconciliation | ROAR COFFEE®',
+    descVi: 'Checklist vận hành mở/giao/đóng ca, kiểm kê hao hụt hạt cà phê theo gram & % và đối soát két tiền mặt cuối ca.',
+    descEn: 'Standardize cafe opening/closing checklists, bean variance tracking, and cash drawer reconciliation.',
+  },
+  '/lich-ca-tinh-luong': {
+    titleVi: 'Xếp Lịch Ca Nhân Viên & Bảng Lương Quán Mini | ROAR COFFEE®',
+    titleEn: 'Cafe Staff Shift Scheduler & Payroll Calculator | ROAR COFFEE®',
+    descVi: 'Phân ca 7 ngày trực quan, tự tính tổng giờ công, quỹ lương tháng và cảnh báo tỷ lệ chi phí nhân sự trên doanh thu.',
+    descEn: 'Interactive 7-day staff shift roster with automated payroll calculation and labor cost percentage alerts.',
+  },
+  '/tinh-gia-app-giao-hang': {
+    titleVi: 'Tính Giá Bán App Giao Hàng GrabFood · ShopeeFood · BeFood | ROAR COFFEE®',
+    titleEn: 'Delivery App Menu Pricing Calculator (Grab / Shopee / Be) | ROAR COFFEE®',
+    descVi: 'Tính giá bán đề xuất trên GrabFood, ShopeeFood, BeFood sau chiết khấu, voucher và bao bì để giữ nguyên biên lãi tại quán.',
+    descEn: 'Calculate recommended delivery app prices after commissions, vouchers, ads, and packaging to protect your profit margin.',
+  },
+  '/tao-the-tich-diem': {
+    titleVi: 'Trình Tạo Thẻ Tích Điểm & Standee Khuyến Mãi QR | ROAR COFFEE®',
+    titleEn: 'Cafe Loyalty Stamp Card & Promo Standee QR Builder | ROAR COFFEE®',
+    descVi: 'Thiết kế thẻ tích điểm 6/8/10 dấu và standee ưu đãi A5/A6 kèm mã QR quét thật, tải in PDF ngay cho quán cà phê.',
+    descEn: 'Design printable loyalty stamp cards and scannable QR promo standees for coffee shops.',
+  },
+  '/tao-bien-qr-wifi-vietqr': {
+    titleVi: 'Tạo Biển QR Wi-Fi Tự Động & VietQR Chuyển Khoản 2-trong-1 | ROAR COFFEE®',
+    titleEn: '2-in-1 Wi-Fi Auto-Connect QR & VietQR Counter Standee | ROAR COFFEE®',
+    descVi: 'Tạo biển đặt quầy A5 tích hợp mã QR kết nối Wi-Fi tự động và VietQR chuyển khoản ngân hàng thật, in PDF miễn phí.',
+    descEn: 'Build printable A5 counter standees with auto-connect Wi-Fi QR and live VietQR bank transfer codes.',
+  },
+  '/so-dial-in-espresso': {
+    titleVi: 'Sổ Dial-In Espresso Hằng Ngày & Trợ Lý Chỉnh Vị Quầy Bar | ROAR COFFEE®',
+    titleEn: 'Daily Espresso Dial-In Log & Extraction Coach | ROAR COFFEE®',
+    descVi: 'Lưu thông số xay, liều bột, tỷ lệ chiết xuất, thời gian và nhiệt độ pha Espresso kèm chẩn đoán chỉnh vị chua/đắng cho Barista.',
+    descEn: 'Log daily espresso recipes and receive live extraction troubleshooting tips for baristas.',
+  },
+  '/du-toan-mo-quan-capex': {
+    titleVi: 'Dự Toán Đầu Tư Mở Quán Cà Phê (CAPEX) & Hoàn Vốn | ROAR COFFEE®',
+    titleEn: 'New Cafe CAPEX Investment & Payback Calculator | ROAR COFFEE®',
+    descVi: 'Lập dự toán vốn đầu tư mở quán Kiosk, Quán phố, Specialty Lounge, tính điểm hòa vốn ly/ngày, số tháng hoàn vốn và ROI năm đầu.',
+    descEn: 'Plan cafe startup CAPEX and monthly OPEX to calculate break-even cups/day, payback period, and Year-1 ROI.',
+  },
+  '/ma-tran-menu': {
+    titleVi: 'Ma Trận Tối Ưu Thực Đơn Quán Cà Phê (Menu Engineering) | ROAR COFFEE®',
+    titleEn: 'Cafe Menu Engineering 4-Quadrant Matrix | ROAR COFFEE®',
+    descVi: 'Phân loại món Ngôi sao, Ngựa thồ, Ẩn số, Cần cắt bỏ theo sản lượng và lãi gộp để tối ưu doanh thu và lợi nhuận menu quán.',
+    descEn: 'Analyze drink popularity and profit margins in a 4-quadrant menu engineering matrix.',
+  },
+  '/tem-han-dung-quay-bar': {
+    titleVi: 'Trình Tạo Tem Hạn Dùng Quầy Bar & Kiểm Soát FIFO | ROAR COFFEE®',
+    titleEn: 'Bar FIFO & HACCP Shelf-Life Label Printer | ROAR COFFEE®',
+    descVi: 'Tự tính hạn dùng chuẩn ATTP cho sữa, Cold Brew, trà ủ, kem muối và in tem nhãn A4 hoặc máy in tem nhiệt 50×30mm.',
+    descEn: 'Calculate HACCP bar shelf-life expiry times and print A4 or 50×30mm thermal labels.',
+  },
+  '/mo-phong-khuyen-mai': {
+    titleVi: 'Mô Phỏng Lãi/Lỗ Khuyến Mãi, BOGO & Giờ Vàng F&B | ROAR COFFEE®',
+    titleEn: 'Cafe Promo, Happy Hour & Combo Profit Simulator | ROAR COFFEE®',
+    descVi: 'Tính toán chính xác sản lượng cần tăng khi chạy Mua 1 Tặng 1, Giảm % giờ vàng hay Combo Upsell để đảm bảo lợi nhuận ròng.',
+    descEn: 'Simulate discounts, BOGO, and bundle promos to find your break-even order volume lift.',
+  },
+  '/nhat-ky-huy-hang': {
+    titleVi: 'Sổ Ghi Nhận Hủy Hàng & Kiểm Soát Thất Thoát Quầy Bar | ROAR COFFEE®',
+    titleEn: 'Cafe Bar Waste & Shrinkage Cost Log | ROAR COFFEE®',
+    descVi: 'Theo dõi món pha lỗi, sữa hết hạn, test máy theo ca và quy đổi tổng thất thoát hằng tháng so với doanh thu quán.',
+    descEn: 'Log daily bar waste and shrinkage by reason to protect monthly profit margins.',
+  },
+  '/tao-bien-danh-gia-qr': {
+    titleVi: 'Biển QR Đánh Giá 5★ Google Maps & Thu Góp Ý Quán | ROAR COFFEE®',
+    titleEn: 'QR Google Maps 5-Star Review & Feedback Standee | ROAR COFFEE®',
+    descVi: 'Tạo và in biển standee A5 tích hợp QR đánh giá 5 sao Google Maps kèm QR góp ý riêng về Zalo/Hotline quản lý quán.',
+    descEn: 'Design printable A5 standees combining Google Maps review QR and private owner feedback routing.',
+  },
+  '/bao-cao-lai-lo-quan': {
+    titleVi: 'Báo Cáo Lãi/Lỗ Quán Cà Phê Theo Tháng (Mini P&L) | ROAR COFFEE®',
+    titleEn: '1-Page Monthly Cafe P&L Financial Snapshot | ROAR COFFEE®',
+    descVi: 'Lập báo cáo lãi lỗ 1 trang chuẩn F&B với tỷ lệ COGS, Nhân sự, Mặt bằng, Prime Cost và xuất PDF/CSV ngay.',
+    descEn: 'Build a monthly cafe P&L snapshot with F&B industry cost ratio benchmarks.',
+  },
 };
 
 function upsertMetaTag(attr: 'name' | 'property', key: string, content: string) {

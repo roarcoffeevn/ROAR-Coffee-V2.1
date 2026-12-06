@@ -18,6 +18,7 @@ import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { MediaImage } from '../components/MediaImage';
 import { localizeVariantLabel } from '../lib/i18nHelpers';
 import { printBrandCatalogue } from '../lib/printDocuments';
+import { printThermalOrderReceipt, type ThermalPaperFormat } from '../components/fnb/fnbPrintUtils';
 
 export const QuickOrderPage: React.FC = () => {
   const { lang, t, localePath } = useI18n();
@@ -315,7 +316,39 @@ export const QuickOrderPage: React.FC = () => {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {(['k80', 'k58', 'a4'] as ThermalPaperFormat[]).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() =>
+                  printThermalOrderReceipt({
+                    format: fmt,
+                    shopName: settings?.companyName || 'ROAR COFFEE® B2B',
+                    docTitle: t('PHIẾU ĐẶT HÀNG NHANH QUÁN', 'CAFE QUICK ORDER SLIP'),
+                    docCode: `QO-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`,
+                    metaLines: [
+                      { label: t('Số mã hàng', 'SKUs'), value: `${selectedRows.length} SKU (${totalUnits} SP)` },
+                      { label: t('Khổ in', 'Paper'), value: fmt === 'a4' ? 'Khổ A4' : fmt === 'k80' ? 'Máy in nhiệt K80 (80mm)' : 'Máy in nhiệt K58 (58mm)' },
+                    ],
+                    items: selectedRows.map((row) => ({
+                      name: lang === 'en' ? row.product.name_en : row.product.name_vi,
+                      note: row.variantLabel || row.product.sku,
+                      qtyText: `x${row.qty}`,
+                      totalText: formatPrice(row.unitPriceVnd * row.qty),
+                    })),
+                    totalLabel: t('TỔNG TẠM TÍNH', 'ESTIMATED TOTAL'),
+                    totalValue: formatPrice(totalVnd),
+                    footerNote: t('Đặt sỉ nhanh tại roarcoffee.vn/dat-nhanh', 'Rapid B2B restock at roarcoffee.vn/dat-nhanh'),
+                  })
+                }
+                className="px-2.5 py-2 rounded-lg border border-[#C6A667]/45 text-[#E6C987] text-[11px] font-bold hover:bg-white/10 inline-flex items-center gap-1 cursor-pointer"
+                title={fmt === 'a4' ? 'In phiếu khổ A4' : `In máy in nhiệt ${fmt.toUpperCase()}`}
+              >
+                <Printer className="w-3.5 h-3.5" />
+                {fmt === 'a4' ? 'In A4' : `In ${fmt.toUpperCase()}`}
+              </button>
+            ))}
             <button
               type="button"
               onClick={() => setQtyById({})}

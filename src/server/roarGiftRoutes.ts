@@ -955,6 +955,7 @@ function mapCardRowPublic(
     maxViews,
     isExpired,
     isViewLimitReached,
+    isMaxViewsReached: isViewLimitReached,
     timezone: row.timezone || 'Asia/Ho_Chi_Minh',
     hasPin,
     pinHint: row.pin_hint || '',
@@ -1173,11 +1174,11 @@ export function registerRoarGiftRoutes(
         : 0
       : 0;
     const senderHint = flags.phase2_multimedia_and_pin ? sanitizeText(b.senderHint, 140) : '';
-    const pinHint = flags.phase2_multimedia_and_pin ? sanitizeText(b.pinHint, 120) : '';
     const referralCode = sanitizeText(b.referralCode, 40).toUpperCase();
     const timezone = sanitizeText(b.timezone, 64) || 'Asia/Ho_Chi_Minh';
 
-    const rawPin = flags.phase2_multimedia_and_pin ? sanitizeText(b.pin, 12) : '';
+    const rawPin = sanitizeText(b.pin, 12);
+    const pinHint = rawPin ? sanitizeText(b.pinHint, 120) : '';
     if (rawPin && !/^[0-9]{4,8}$/.test(rawPin)) {
       res.status(400).json({ error: 'Mã PIN thiệp riêng tư cần từ 4 đến 8 chữ số.' });
       return;
@@ -1337,33 +1338,63 @@ export function registerRoarGiftRoutes(
       return;
     }
 
-    const row = db.prepare('SELECT * FROM gift_cards_v2 WHERE gift_id = ?').get(giftId) as any;
+    let row = db
+      .prepare('SELECT * FROM gift_cards_v2 WHERE gift_id = ? OR LOWER(gift_id) = LOWER(?)')
+      .get(giftId, giftId) as any;
+
+    // Also allow opening directly via digital gift card code or group board code
+    if (!row) {
+      const dc = db
+        .prepare('SELECT linked_gift_id FROM digital_gift_cards WHERE UPPER(card_code) = UPPER(?) AND linked_gift_id != ""')
+        .get(giftId) as any;
+      const linkedId = dc?.linked_gift_id;
+      if (linkedId) {
+        row = db.prepare('SELECT * FROM gift_cards_v2 WHERE gift_id = ?').get(linkedId) as any;
+      }
+    }
+    if (!row) {
+      const gb = db
+        .prepare('SELECT sealed_gift_id FROM group_card_boards WHERE UPPER(board_code) = UPPER(?) AND sealed_gift_id != ""')
+        .get(giftId) as any;
+      if (gb?.sealed_gift_id) {
+        row = db.prepare('SELECT * FROM gift_cards_v2 WHERE gift_id = ?').get(gb.sealed_gift_id) as any;
+      }
+    }
+
     if (row) {
       if (row.status === 'revoked' || row.status === 'archived') {
         res.status(410).json({ error: 'Thiệp quà tặng này đã bị người gửi thu hồi quyền truy cập.', status: row.status });
         return;
       }
 
-      db.prepare(`
-        UPDATE gift_cards_v2
-        SET opened_count = opened_count + 1,
-            first_opened_at = COALESCE(first_opened_at, datetime('now'))
-        WHERE id = ?
-      `).run(row.id);
+      if (!row.pin_hash) {
+        db.prepare(`
+          UPDATE gift_cards_v2
+          SET opened_count = opened_count + 1,
+              first_opened_at = COALESCE(first_opened_at, datetime('now'))
+          WHERE id = ?
+        `).run(row.id);
 
-      db.prepare(`
-        INSERT INTO gift_analytics_events (gift_id, event_name, occasion_code, template_code, personality_id, user_id)
-        VALUES (?, 'gift_opened', ?, ?, ?, ?)
-      `).run(giftId, row.occasion_code, row.template_code, row.personality_id || '', req.authUser?.userId || null);
+        db.prepare(`
+          INSERT INTO gift_analytics_events (gift_id, event_name, occasion_code, template_code, personality_id, user_id)
+          VALUES (?, 'gift_opened', ?, ?, ?, ?)
+        `).run(row.gift_id, row.occasion_code, row.template_code, row.personality_id || '', req.authUser?.userId || null);
+      }
 
       res.json({
-        gift: mapCardRowPublic(db, { ...row, opened_count: Number(row.opened_count || 0) + 1 }, { pinVerified: false }),
+        gift: mapCardRowPublic(
+          db,
+          { ...row, opened_count: Number(row.opened_count || 0) + (row.pin_hash ? 0 : 1) },
+          { pinVerified: false }
+        ),
       });
       return;
     }
 
     // Backwards compatibility: check legacy gift_unboxings table (e.g. roar-reserve-gift-demo & existing links)
-    const legacy = db.prepare('SELECT * FROM gift_unboxings WHERE gift_token = ?').get(giftId) as any;
+    const legacy = db
+      .prepare('SELECT * FROM gift_unboxings WHERE gift_token = ? OR LOWER(gift_token) = LOWER(?)')
+      .get(giftId, giftId) as any;
     if (legacy) {
       db.prepare(`
         UPDATE gift_unboxings
@@ -1432,16 +1463,32 @@ export function registerRoarGiftRoutes(
       return;
     }
     const pin = sanitizeText(req.body?.pin, 12);
-    const row = db.prepare('SELECT * FROM gift_cards_v2 WHERE gift_id = ?').get(giftId) as any;
-    if (!row || row.status !== 'active') {
+    const row = db
+      .prepare('SELECT * FROM gift_cards_v2 WHERE gift_id = ? OR LOWER(gift_id) = LOWER(?)')
+      .get(giftId, giftId) as any;
+    if (!row || row.status === 'revoked' || row.status === 'archived') {
       res.status(404).json({ error: 'Thiệp không tồn tại hoặc đã bị thu hồi.' });
       return;
     }
     if (!row.pin_hash || !verifyPinHash(pin, row.pin_hash)) {
-      res.status(403).json({ error: 'Mã PIN không chính xác.' });
+      res.status(403).json({ error: 'Mã PIN không chính xác. Vui lòng kiểm tra lại với người gửi.' });
       return;
     }
-    res.json({ ok: true, gift: mapCardRowPublic(db, row, { pinVerified: true }) });
+    db.prepare(`
+      UPDATE gift_cards_v2
+      SET opened_count = opened_count + 1,
+          first_opened_at = COALESCE(first_opened_at, datetime('now'))
+      WHERE id = ?
+    `).run(row.id);
+    db.prepare(`
+      INSERT INTO gift_analytics_events (gift_id, event_name, occasion_code, template_code, personality_id, user_id)
+      VALUES (?, 'gift_pin_unlocked', ?, ?, ?, ?)
+    `).run(row.gift_id, row.occasion_code, row.template_code, row.personality_id || '', req.authUser?.userId || null);
+
+    res.json({
+      ok: true,
+      gift: mapCardRowPublic(db, { ...row, opened_count: Number(row.opened_count || 0) + 1 }, { pinVerified: true }),
+    });
   });
 
   // 6. TRACK FUNNEL EVENT (seal_broken, scratch_completed, secret_revealed, share_clicked, product_clicked, add_to_cart, etc.)
@@ -1636,8 +1683,10 @@ export function registerRoarGiftRoutes(
     const b = req.body || {};
     const nextStatus = ['active', 'draft', 'revoked', 'archived'].includes(b.status) ? b.status : existing.status;
     let nextPinHash = existing.pin_hash;
+    let nextPinHint = existing.pin_hint || '';
     if (b.clearPin === true) {
       nextPinHash = null;
+      nextPinHint = '';
     } else if (typeof b.pin === 'string' && b.pin.trim()) {
       const cleanPin = b.pin.trim();
       if (!/^[0-9]{4,8}$/.test(cleanPin)) {
@@ -1645,6 +1694,9 @@ export function registerRoarGiftRoutes(
         return;
       }
       nextPinHash = hashPin(cleanPin);
+      if (typeof b.pinHint === 'string') nextPinHint = sanitizeText(b.pinHint, 120);
+    } else if (typeof b.pinHint === 'string' && nextPinHash) {
+      nextPinHint = sanitizeText(b.pinHint, 120);
     }
 
     const nextSenderName = typeof b.senderName === 'string' && b.senderName.trim() ? sanitizeText(b.senderName, 80) : existing.sender_name;
@@ -1667,17 +1719,17 @@ export function registerRoarGiftRoutes(
 
     db.prepare(`
       UPDATE gift_cards_v2
-      SET status = ?, pin_hash = ?, sender_user_id = ?, sender_name = ?, recipient_name = ?,
+      SET status = ?, pin_hash = ?, pin_hint = ?, sender_user_id = ?, sender_name = ?, recipient_name = ?,
           card_title = ?, message = ?, signature = ?, occasion_code = ?, template_code = ?,
           seal_code = ?, seal_finish = ?, voucher_code = ?, open_at = ?, updated_at = datetime('now')
       WHERE id = ?
     `).run(
-      nextStatus, nextPinHash, nextOwnerId, nextSenderName, nextRecipientName,
+      nextStatus, nextPinHash, nextPinHint, nextOwnerId, nextSenderName, nextRecipientName,
       nextCardTitle, nextMessage, nextSignature, nextOccasion, nextTemplate,
       nextSeal, nextSealFinish, nextVoucher, nextOpenAt, existing.id
     );
 
-    res.json({ ok: true, status: nextStatus, hasPin: Boolean(nextPinHash) });
+    res.json({ ok: true, status: nextStatus, hasPin: Boolean(nextPinHash), pinHint: nextPinHint });
   });
 
   app.delete('/api/gift/cards/:giftId', deps.requireAuth, (req: any, res) => {
@@ -2373,6 +2425,22 @@ export function registerRoarGiftRoutes(
     }
     const b = req.body || {};
     const status = ['active', 'draft', 'revoked', 'archived'].includes(b.status) ? b.status : existing.status;
+    let nextPinHash = existing.pin_hash;
+    let nextPinHint = existing.pin_hint || '';
+    if (b.clearPin === true) {
+      nextPinHash = null;
+      nextPinHint = '';
+    } else if (typeof b.pin === 'string' && b.pin.trim()) {
+      const cleanPin = b.pin.trim();
+      if (!/^[0-9]{4,8}$/.test(cleanPin)) {
+        res.status(400).json({ error: 'Mã PIN cần từ 4 đến 8 chữ số.' });
+        return;
+      }
+      nextPinHash = hashPin(cleanPin);
+      if (typeof b.pinHint === 'string') nextPinHint = sanitizeText(b.pinHint, 120);
+    } else if (typeof b.pinHint === 'string' && nextPinHash) {
+      nextPinHint = sanitizeText(b.pinHint, 120);
+    }
     const senderName = typeof b.senderName === 'string' && b.senderName.trim() ? sanitizeText(b.senderName, 80) : existing.sender_name;
     const recipientName = typeof b.recipientName === 'string' && b.recipientName.trim() ? sanitizeText(b.recipientName, 80) : existing.recipient_name;
     const cardTitle = typeof b.cardTitle === 'string' ? sanitizeText(b.cardTitle, 120) : existing.card_title;
@@ -2383,6 +2451,7 @@ export function registerRoarGiftRoutes(
     const sealCode = typeof b.sealCode === 'string' && b.sealCode.trim() ? sanitizeText(b.sealCode, 48) : existing.seal_code;
     const sealFinish = typeof b.sealFinish === 'string' && b.sealFinish.trim() ? sanitizeText(b.sealFinish, 32) : existing.seal_finish;
     const voucherCode = typeof b.voucherCode === 'string' ? sanitizeText(b.voucherCode, 32).toUpperCase() : existing.voucher_code;
+    const openAt = b.openAt !== undefined ? (b.openAt ? sanitizeText(b.openAt, 40) : null) : existing.open_at;
     const ownerId =
       b.targetOwnerUserId !== undefined
         ? Number(b.targetOwnerUserId) > 0
@@ -2392,19 +2461,19 @@ export function registerRoarGiftRoutes(
 
     db.prepare(`
       UPDATE gift_cards_v2
-      SET status = ?, sender_user_id = ?, sender_name = ?, recipient_name = ?,
+      SET status = ?, pin_hash = ?, pin_hint = ?, sender_user_id = ?, sender_name = ?, recipient_name = ?,
           card_title = ?, message = ?, signature = ?, occasion_code = ?,
-          template_code = ?, seal_code = ?, seal_finish = ?, voucher_code = ?,
+          template_code = ?, seal_code = ?, seal_finish = ?, voucher_code = ?, open_at = ?,
           updated_at = datetime('now')
       WHERE gift_id = ?
     `).run(
-      status, ownerId, senderName, recipientName,
+      status, nextPinHash, nextPinHint, ownerId, senderName, recipientName,
       cardTitle, message, signature, occasionCode,
-      templateCode, sealCode, sealFinish, voucherCode,
+      templateCode, sealCode, sealFinish, voucherCode, openAt,
       giftId
     );
-    writeAudit(db, req, 'G09', 'moderate_gift_card', giftId, { status, ownerId });
-    res.json({ ok: true, status });
+    writeAudit(db, req, 'G09', 'moderate_gift_card', giftId, { status, ownerId, hasPin: Boolean(nextPinHash) });
+    res.json({ ok: true, status, hasPin: Boolean(nextPinHash), pinHint: nextPinHint });
   });
 
   // ============================================================================

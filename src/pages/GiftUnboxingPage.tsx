@@ -6,6 +6,8 @@ import {
   Coffee,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   Flag,
   Gift,
   Heart,
@@ -37,6 +39,7 @@ import {
   loadWaxSealGiftCard,
   markWaxSealGiftClaimed,
 } from '../lib/growthCloudService';
+import { lookupLocalStaticGiftCard, verifyLocalStaticGiftPin } from '../lib/staticGiftRuntime';
 import {
   getOccasionByCode,
   getPersonalityById,
@@ -308,8 +311,10 @@ export const GiftUnboxingPage: React.FC = () => {
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   );
   const [pinInput, setPinInput] = useState('');
+  const [showPinDigits, setShowPinDigits] = useState(false);
   const [pinError, setPinError] = useState('');
   const [verifyingPin, setVerifyingPin] = useState(false);
+  const retailListRef = useRef<Product[]>([]);
   const [secretRevealed, setSecretRevealed] = useState(false);
   const [senderRevealed, setSenderRevealed] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -359,6 +364,7 @@ export const GiftUnboxingPage: React.FC = () => {
       const retailList = allProducts.filter(
         (p) => p.status !== 'draft' && p.category !== 'green_bean' && !p.slug.startsWith('gift-voucher-')
       );
+      retailListRef.current = retailList;
 
       if (v2Res && v2Res.status === 410) {
         setErrorMsg(t('Tấm thiệp này đã được người gửi thu hồi quyền truy cập.', 'This card was revoked by its sender.'));
@@ -380,6 +386,20 @@ export const GiftUnboxingPage: React.FC = () => {
           if (g.claimedAt) setClaimed(true);
           return;
         }
+      }
+
+      // Local static V2 store fallback (handles cards created in static/offline fallback or across rapid dev restarts)
+      const localV2 = lookupLocalStaticGiftCard(effectiveToken);
+      if (localV2) {
+        if ((!localV2.products || localV2.products.length === 0) && localV2.productSlugs?.length && !localV2.isPinLocked && !localV2.isTimeLocked) {
+          localV2.products = localV2.productSlugs
+            .map((s: string) => retailList.find((p) => p.slug === s))
+            .filter((x: Product | undefined): x is Product => Boolean(x))
+            .map(toGiftProductItem);
+        }
+        setGift(localV2 as HydratedGiftV2);
+        if (localV2.claimedAt) setClaimed(true);
+        return;
       }
 
       // Backwards-compatible fallback to legacy cloud/URL-encoded/?g=/roar-reserve-gift-demo cards
@@ -511,23 +531,62 @@ export const GiftUnboxingPage: React.FC = () => {
   const handleVerifyPin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!gift || !pinInput.trim()) return;
+    const cleanPin = pinInput.trim();
+    if (!/^[0-9]{4,8}$/.test(cleanPin)) {
+      setPinError(t('Mã PIN gồm 4 đến 8 chữ số.', 'PIN must be 4 to 8 digits.'));
+      return;
+    }
     setVerifyingPin(true);
     setPinError('');
+    const hydrateUnlocked = (rawGift: HydratedGiftV2): HydratedGiftV2 => {
+      if ((!rawGift.products || rawGift.products.length === 0) && rawGift.productSlugs?.length && retailListRef.current.length) {
+        return {
+          ...rawGift,
+          products: rawGift.productSlugs
+            .map((s) => retailListRef.current.find((p) => p.slug === s))
+            .filter((x): x is Product => Boolean(x))
+            .map(toGiftProductItem),
+        };
+      }
+      return rawGift;
+    };
     try {
       const res = await apiFetch(`/api/gift/cards/${encodeURIComponent(gift.giftId)}/verify-pin`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: pinInput.trim() }),
+        body: JSON.stringify({ pin: cleanPin }),
       });
-      const data = await res.json();
-      if (!res.ok || !data?.gift) {
-        setPinError(data?.error || t('Mã PIN không chính xác.', 'Incorrect PIN.'));
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.gift) {
+        setGift(hydrateUnlocked(data.gift as HydratedGiftV2));
+        setPinInput('');
+        setShowPinDigits(false);
+        showToast(t('Đã mở khóa thiệp riêng tư!', 'Private card unlocked!'));
         return;
       }
-      setGift(data.gift as HydratedGiftV2);
-      setPinInput('');
-      showToast(t('Đã mở khóa thiệp riêng tư!', 'Private card unlocked!'));
+      // If card lives in local static fallback store, verify against it when backend returns 404
+      if (res.status === 404) {
+        const localCheck = verifyLocalStaticGiftPin(gift.giftId, cleanPin);
+        if (localCheck.ok && localCheck.gift) {
+          setGift(hydrateUnlocked(localCheck.gift as HydratedGiftV2));
+          setPinInput('');
+          setShowPinDigits(false);
+          showToast(t('Đã mở khóa thiệp riêng tư!', 'Private card unlocked!'));
+          return;
+        }
+        setPinError(localCheck.error || data?.error || t('Mã PIN không chính xác.', 'Incorrect PIN.'));
+        return;
+      }
+      setPinError(data?.error || t('Mã PIN không chính xác.', 'Incorrect PIN.'));
     } catch {
+      const localCheck = verifyLocalStaticGiftPin(gift.giftId, cleanPin);
+      if (localCheck.ok && localCheck.gift) {
+        setGift(hydrateUnlocked(localCheck.gift as HydratedGiftV2));
+        setPinInput('');
+        setShowPinDigits(false);
+        showToast(t('Đã mở khóa thiệp riêng tư!', 'Private card unlocked!'));
+        return;
+      }
       setPinError(t('Không thể xác thực mã PIN lúc này.', 'Could not verify PIN right now.'));
     } finally {
       setVerifyingPin(false);
@@ -793,15 +852,36 @@ export const GiftUnboxingPage: React.FC = () => {
               </p>
             )}
             <form onSubmit={handleVerifyPin} className="max-w-xs mx-auto space-y-2.5">
-              <input
-                type="password"
-                inputMode="numeric"
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value.replace(/[^0-9]/g, ''))}
-                placeholder={t('Nhập mã PIN (4–8 số)', 'Enter PIN (4–8 digits)')}
-                className="w-full text-center tracking-[0.35em] font-mono text-base px-3.5 py-2.5 rounded-lg bg-black/40 border border-[#C6A667]/45 text-white focus:border-[#C6A667] outline-none"
-              />
-              {pinError && <p className="text-xs text-red-300">{pinError}</p>}
+              <div className="relative">
+                <input
+                  type={showPinDigits ? 'text' : 'password'}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  maxLength={8}
+                  value={pinInput}
+                  onChange={(e) => {
+                    setPinInput(e.target.value.replace(/[^0-9]/g, '').slice(0, 8));
+                    if (pinError) setPinError('');
+                  }}
+                  placeholder={t('Nhập mã PIN (4–8 số)', 'Enter PIN (4–8 digits)')}
+                  className="w-full text-center tracking-[0.35em] font-mono text-base pl-4 pr-10 py-2.5 rounded-lg bg-black/40 border border-[#C6A667]/45 text-white focus:border-[#C6A667] outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPinDigits((v) => !v)}
+                  aria-label={showPinDigits ? t('Ẩn mã PIN', 'Hide PIN') : t('Hiện mã PIN', 'Show PIN')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/60 hover:text-[#E6CC93] p-1 cursor-pointer"
+                >
+                  {showPinDigits ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <p className="text-[11px] text-white/55">
+                {pinInput.length > 0 && pinInput.length < 4
+                  ? t(`Đã nhập ${pinInput.length}/4 số tối thiểu`, `${pinInput.length}/4 digits minimum`)
+                  : t('Nhập đúng mã PIN gồm 4–8 chữ số từ người gửi', 'Enter the 4–8 digit numeric PIN shared by the sender')}
+              </p>
+              {pinError && <p className="text-xs text-red-300 font-medium">{pinError}</p>}
               <button
                 type="submit"
                 disabled={verifyingPin || pinInput.length < 4}

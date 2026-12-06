@@ -5,10 +5,12 @@ import {
   ArrowUp,
   BellRing,
   Bot,
+  CalendarPlus,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Circle,
+  Download,
   ExternalLink,
   Gamepad2,
   Gift,
@@ -22,6 +24,7 @@ import {
   Send,
   ShoppingBag,
   Sparkles,
+  Trash2,
   Trophy,
   X,
 } from 'lucide-react';
@@ -170,10 +173,109 @@ export const FloatingAssistDock: React.FC = () => {
 
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [hubOpen, setHubOpen] = useState(false);
-  const [hubTab, setHubTab] = useState<'tools' | 'quest'>('tools');
+  const [hubTab, setHubTab] = useState<'tools' | 'calendar' | 'quest'>('tools');
   const [scrollingDown, setScrollingDown] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [quest, setQuest] = useState<DailyQuestState>(() => getDailyQuestState());
+
+  // Quick Calendar / Schedule Creator inside ROAR Hub
+  interface HubScheduleItem {
+    id: string;
+    title: string;
+    date: string;
+    time: string;
+    note: string;
+  }
+  const HUB_CAL_KEY = 'roar_hub_quick_calendar_v1';
+  const [calTitle, setCalTitle] = useState('');
+  const [calDate, setCalDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [calTime, setCalTime] = useState('09:00');
+  const [calNote, setCalNote] = useState('');
+  const [calItems, setCalItems] = useState<HubScheduleItem[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(HUB_CAL_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const persistCalItems = (next: HubScheduleItem[]) => {
+    setCalItems(next);
+    try {
+      window.localStorage.setItem(HUB_CAL_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota
+    }
+  };
+
+  const handleAddHubEvent = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = calTitle.trim();
+    if (!cleanTitle || !calDate) {
+      showToast(t('Vui lòng nhập tiêu đề và chọn ngày hẹn.', 'Please enter an event title and date.'));
+      return;
+    }
+    const item: HubScheduleItem = {
+      id: `cal-${Date.now()}`,
+      title: cleanTitle,
+      date: calDate,
+      time: calTime || '09:00',
+      note: calNote.trim(),
+    };
+    persistCalItems([item, ...calItems].slice(0, 30));
+    setCalTitle('');
+    setCalNote('');
+    showToast(t('Đã tạo lịch hẹn vào ROAR Hub!', 'Saved schedule to ROAR Hub!'));
+  };
+
+  const formatIcsStamp = (dateStr: string, timeStr: string, addHours = 0) => {
+    const [y, m, d] = dateStr.split('-').map((n) => Number(n) || 1);
+    const [hh, mm] = (timeStr || '09:00').split(':').map((n) => Number(n) || 0);
+    const dt = new Date(y, m - 1, d, hh + addHours, mm, 0);
+    const pad = (v: number) => String(v).padStart(2, '0');
+    return `${dt.getFullYear()}${pad(dt.getMonth() + 1)}${pad(dt.getDate())}T${pad(dt.getHours())}${pad(dt.getMinutes())}00`;
+  };
+
+  const handleDownloadIcs = (ev: HubScheduleItem) => {
+    const start = formatIcsStamp(ev.date, ev.time, 0);
+    const end = formatIcsStamp(ev.date, ev.time, 1);
+    const esc = (s: string) => s.replace(/[\\;,]/g, (m) => `\\${m}`).replace(/\n/g, '\\n');
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//ROAR COFFEE//ROAR Hub Scheduler//VI',
+      'BEGIN:VEVENT',
+      `UID:${ev.id}@roarcoffee.vn`,
+      `DTSTART:${start}`,
+      `DTEND:${end}`,
+      `SUMMARY:${esc(ev.title)}`,
+      `DESCRIPTION:${esc(ev.note || 'Tạo từ ROAR Hub · roarcoffee.vn')}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `roar-lich-${ev.date}.ics`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(t('Đã tải file lịch .ICS (mở được trên iPhone/Android/Outlook)!', 'Downloaded .ICS calendar file!'));
+  };
+
+  const buildGoogleCalUrl = (ev: HubScheduleItem) => {
+    const start = formatIcsStamp(ev.date, ev.time, 0);
+    const end = formatIcsStamp(ev.date, ev.time, 1);
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: ev.title,
+      dates: `${start}/${end}`,
+      details: ev.note || 'Tạo từ ROAR Hub · roarcoffee.vn',
+    });
+    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  };
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -460,7 +562,8 @@ export const FloatingAssistDock: React.FC = () => {
 
         return (
           <div
-            className={`fixed ${
+            data-floating-dock="true"
+            className={`print:hidden fixed ${
               pathname.includes('/product/')
                 ? 'bottom-[calc(134px+var(--roar-unfinished-bar-h,0px)+env(safe-area-inset-bottom,0px))]'
                 : 'bottom-[calc(74px+var(--roar-unfinished-bar-h,0px)+env(safe-area-inset-bottom,0px))]'
@@ -476,34 +579,46 @@ export const FloatingAssistDock: React.FC = () => {
                 className="mb-1.5 w-[min(calc(100vw-1.5rem),320px)] max-h-[min(70dvh,520px)] overflow-y-auto rounded-2xl bg-white/98 dark:bg-[#131F19]/98 backdrop-blur-md border border-[#202020]/12 dark:border-[#C6A667]/35 shadow-2xl text-xs"
               >
                 {/* Segmented Header Tabs */}
-                <div className="sticky top-0 z-10 p-2 bg-[#003D25] text-white flex items-center gap-1">
+                <div className="sticky top-0 z-10 p-1.5 bg-[#003D25] text-white grid grid-cols-3 gap-1">
                   <button
                     type="button"
                     onClick={() => setHubTab('tools')}
-                    className={`flex-1 min-h-[36px] py-1.5 px-2.5 rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                    className={`min-h-[34px] py-1.5 px-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                       hubTab === 'tools'
                         ? 'bg-[#C6A667] text-[#111111]'
                         : 'text-white/80 hover:bg-white/10'
                     }`}
                   >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                    <span>{t('Tiện ích', 'Utilities')}</span>
+                    <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{t('Tiện ích', 'Tools')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHubTab('calendar')}
+                    className={`min-h-[34px] py-1.5 px-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                      hubTab === 'calendar'
+                        ? 'bg-[#C6A667] text-[#111111]'
+                        : 'text-white/80 hover:bg-white/10'
+                    }`}
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{t('Tạo lịch', 'Schedule')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setHubTab('quest')}
-                    className={`flex-1 min-h-[36px] py-1.5 px-2.5 rounded-lg font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                    className={`min-h-[34px] py-1.5 px-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                       hubTab === 'quest'
                         ? 'bg-[#C6A667] text-[#111111]'
                         : 'text-white/80 hover:bg-white/10'
                     }`}
                   >
-                    <Trophy className="w-3.5 h-3.5" />
-                    <span>
-                      {t('Nhiệm vụ', 'Quest')} ({cappedCount}/{DAILY_QUEST_TARGET})
+                    <Trophy className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {cappedCount}/{DAILY_QUEST_TARGET}
                     </span>
                     {readyToClaim && (
-                      <span className="w-2 h-2 rounded-full bg-red-500" />
+                      <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
                     )}
                   </button>
                 </div>
@@ -630,6 +745,136 @@ export const FloatingAssistDock: React.FC = () => {
                         <PhoneCall className="w-3.5 h-3.5" />
                         <span>{t('Gọi ngay', 'Hotline')}</span>
                       </a>
+                    </div>
+                  </div>
+                ) : hubTab === 'calendar' ? (
+                  <div className="p-3 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] font-bold text-[#003D25] dark:text-[#E6C987] flex items-center gap-1.5">
+                        <CalendarPlus className="w-3.5 h-3.5" />
+                        <span>{t('Tạo Lịch Hẹn & Nhắc Việc Nhanh', 'Quick Event & Reminder')}</span>
+                      </p>
+                      <Link
+                        to={localePath('/gift/calendar')}
+                        onClick={() => setHubOpen(false)}
+                        className="text-[10px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
+                      >
+                        {t('Lịch quà →', 'Gift Cal →')}
+                      </Link>
+                    </div>
+
+                    {/* Quick 1-tap presets */}
+                    <div className="flex flex-wrap gap-1">
+                      {[
+                        { label: t('☕ Hẹn cà phê', '☕ Coffee Meet'), title: t('Hẹn cà phê cùng bạn', 'Coffee catch-up') },
+                        { label: t('🎁 Gửi thiệp', '🎁 Send Card'), title: t('Gửi thiệp sáp vàng ROAR', 'Send ROAR Wax-Seal Card') },
+                        { label: t('📦 Nhập hạt', '📦 Restock'), title: t('Đặt hạt rang mộc ROAR cho quán', 'Restock ROAR coffee beans') },
+                        { label: t('🤝 Họp B2B', '🤝 B2B Call'), title: t('Trao đổi hợp tác đối tác ROAR', 'ROAR B2B Partner Meeting') },
+                      ].map((p) => (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => setCalTitle(p.title)}
+                          className="px-2 py-1 rounded-md bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 text-[10px] font-semibold hover:border-[#00552B] dark:hover:border-[#C6A667] cursor-pointer"
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <form onSubmit={handleAddHubEvent} className="space-y-2">
+                      <input
+                        type="text"
+                        value={calTitle}
+                        onChange={(e) => setCalTitle(e.target.value)}
+                        placeholder={t('Tên lịch hẹn / lời nhắc...', 'Event or reminder title...')}
+                        className="w-full px-2.5 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="date"
+                          value={calDate}
+                          onChange={(e) => setCalDate(e.target.value)}
+                          className="px-2 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-[11px] font-mono"
+                        />
+                        <input
+                          type="time"
+                          value={calTime}
+                          onChange={(e) => setCalTime(e.target.value)}
+                          className="px-2 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-[11px] font-mono"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        value={calNote}
+                        onChange={(e) => setCalNote(e.target.value)}
+                        placeholder={t('Ghi chú / địa điểm (tùy chọn)', 'Notes or location (optional)')}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-[11px]"
+                      />
+                      <button
+                        type="submit"
+                        className="w-full py-2 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <CalendarPlus className="w-3.5 h-3.5 text-[#E6C987]" />
+                        <span>{t('Lưu vào Lịch ROAR Hub', 'Save to ROAR Hub')}</span>
+                      </button>
+                    </form>
+
+                    {/* Saved schedules */}
+                    <div className="space-y-1.5 pt-1 border-t border-[#202020]/10 dark:border-white/10">
+                      <p className="text-[10px] font-semibold opacity-65">
+                        {t(`Lịch đã tạo (${calItems.length})`, `Saved Schedules (${calItems.length})`)}
+                      </p>
+                      {calItems.length === 0 ? (
+                        <p className="text-[11px] opacity-55 py-2 text-center">
+                          {t('Chưa có lịch hẹn nào. Nhập phía trên để tạo nhanh!', 'No events yet. Add one above!')}
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
+                          {calItems.map((ev) => (
+                            <div
+                              key={ev.id}
+                              className="p-2 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 space-y-1.5"
+                            >
+                              <div className="flex items-start justify-between gap-1.5">
+                                <div className="min-w-0">
+                                  <p className="text-[11px] font-bold truncate">{ev.title}</p>
+                                  <p className="text-[10px] font-mono opacity-70">
+                                    {ev.date} · {ev.time}
+                                  </p>
+                                  {ev.note && <p className="text-[10px] opacity-65 truncate">{ev.note}</p>}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => persistCalItems(calItems.filter((x) => x.id !== ev.id))}
+                                  aria-label={t('Xóa lịch', 'Delete event')}
+                                  className="p-1 opacity-45 hover:opacity-100 hover:text-red-500 cursor-pointer shrink-0"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadIcs(ev)}
+                                  className="flex-1 py-1 px-2 rounded-md bg-white dark:bg-[#16221C] border border-[#202020]/12 dark:border-white/12 text-[10px] font-semibold inline-flex items-center justify-center gap-1 hover:border-[#00552B] cursor-pointer"
+                                >
+                                  <Download className="w-2.5 h-2.5" /> .ICS
+                                </button>
+                                <a
+                                  href={buildGoogleCalUrl(ev)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex-1 py-1 px-2 rounded-md bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#E6C987] text-[10px] font-semibold inline-flex items-center justify-center gap-1 hover:underline"
+                                >
+                                  <span>Google Cal</span>
+                                  <ExternalLink className="w-2.5 h-2.5" />
+                                </a>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 ) : (

@@ -950,28 +950,35 @@ html.dark.roar-app-mode::before {
 
 @media print {
   @page {
-    size: A4;
-    margin: 12mm;
+    size: A4 portrait;
+    margin: 10mm;
   }
 
   html,
   body,
   html.dark,
-  html.dark body {
+  html.dark body,
+  #root,
+  #root > div {
+    display: block !important;
+    min-height: 0 !important;
+    height: auto !important;
+    width: 100% !important;
     background: #ffffff !important;
     color: #111111 !important;
     overflow: visible !important;
-    height: auto !important;
+    overflow-x: visible !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  /* Hide global chrome, floating docks, audio players, and non-printable controls when printing regular pages */
+  /* Hide global chrome, floating docks, audio players, fixed overlays, and non-printable controls */
   body:not(.roar-direct-print-active) header,
   body:not(.roar-direct-print-active) footer,
   body:not(.roar-direct-print-active) nav,
   body:not(.roar-direct-print-active) aside,
   .print\:hidden,
+  .fixed,
   [data-floating-dock="true"],
   [role="status"] {
     display: none !important;
@@ -980,10 +987,33 @@ html.dark.roar-app-mode::before {
   body:not(.roar-direct-print-active) main {
     display: block !important;
     width: 100% !important;
+    max-width: 190mm !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    overflow: visible !important;
+  }
+
+  body:not(.roar-direct-print-active) main > div {
     max-width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
-    overflow: visible !important;
+  }
+
+  /* Prevent giant flex/grid sections from being pushed to page 2 leaving page 1 blank */
+  section,
+  article,
+  table,
+  tr {
+    break-inside: auto;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr,
+  .break-inside-avoid {
+    break-inside: avoid;
   }
 }
 

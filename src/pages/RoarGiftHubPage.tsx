@@ -713,25 +713,25 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
                   <Link
-                    to={localePath('/gift/studio')}
+                    to={localePath('/gift/studio?mode=quick')}
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#C6A667] hover:bg-[#d6b778] text-[#141414] font-bold text-xs shadow-md"
                   >
-                    <Wand2 className="w-3.5 h-3.5" />
-                    <span>{t('Tạo Thiệp Sáp Vàng', 'Create Wax-Seal Card')}</span>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{t('Gửi Thiệp Nhanh (Đơn Giản)', 'Quick Simple Card')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                   <Link
-                    to={localePath('/gift/roar-reserve-gift-demo')}
+                    to={localePath('/gift/studio?mode=full')}
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-[#C6A667]/60 hover:bg-[#C6A667]/15 text-[#F8F5EF] font-semibold text-xs transition-colors"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-[#C6A667]" />
-                    <span>{t('Mở Thiệp Mẫu', 'Try Demo Card')}</span>
+                    <Wand2 className="w-3.5 h-3.5 text-[#C6A667]" />
+                    <span>{t('Studio Sáp Vàng (Đầy Đủ)', 'Full Wax-Seal Studio')}</span>
                   </Link>
                   <Link
-                    to={localePath('/gift/personality')}
+                    to={localePath('/gift/roar-reserve-gift-demo')}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-[#F8F5EF] font-semibold text-xs transition-colors"
                   >
-                    <span>{t('Quiz 8 Cá Tính', '8-Personality Quiz')}</span>
+                    <span>{t('Mở Thiệp Mẫu', 'Try Demo Card')}</span>
                   </Link>
                 </div>
                 <div className="grid grid-cols-3 gap-3 pt-3 border-t border-white/10 max-w-md">

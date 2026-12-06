@@ -22,6 +22,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { AdaptiveLogo } from './AdaptiveLogo';
 import { generateGiftQrDataUrl } from './gift/giftExportUtils';
+import { PoweredByRoarFooter } from './fnb/FnbOpsToolsPart1';
 
 interface MenuCategory {
   id: string;
@@ -1037,24 +1038,12 @@ export const CafeMenuQrBuilder: React.FC = () => {
             </div>
 
             {/* Powered by ROAR Coffee with Official Logo Icon */}
-            <div className="pt-3 border-t border-current/10 flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-2">
-                <img
-                  src="/favicon.svg"
-                  alt="ROAR Coffee Icon"
-                  className="w-6 h-6 rounded-md object-contain shadow-xs shrink-0"
-                />
-                <div className="flex items-center gap-1.5 leading-none">
-                  <span className="text-[10px] uppercase tracking-[0.14em] opacity-70 font-medium">
-                    Powered by
-                  </span>
-                  <span className="text-xs font-extrabold tracking-wide text-[#C6A667]">
-                    ROAR Coffee
-                  </span>
-                </div>
-              </div>
-              <span className="text-[10px] font-mono opacity-60">roarcoffee.vn</span>
-            </div>
+            <PoweredByRoarFooter
+              dark={isDarkSheet}
+              light={!isDarkSheet}
+              compact
+              subtitle="Proudly Serving ROAR"
+            />
           </div>
         </div>
       </div>

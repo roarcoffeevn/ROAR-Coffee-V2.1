@@ -11687,8 +11687,63 @@ app.post('/api/gifts/unboxing/:token/claim', (req, res) => {
 });
 
 app.get('/api/admin/gifts/unboxings', requirePermission('promotions'), (_req, res) => {
-  const rows = db.prepare('SELECT * FROM gift_unboxings ORDER BY id DESC LIMIT 100').all();
-  res.json({ gifts: rows });
+  const legacyRows = (
+    db.prepare('SELECT * FROM gift_unboxings ORDER BY id DESC LIMIT 100').all() as any[]
+  ).map((r) => ({
+    ...r,
+    source: 'legacy',
+    status: r.claimed_at ? 'claimed' : 'active',
+    card_title: r.gift_summary_vi || 'Thiệp Mở Quà Sáp Vàng',
+    seal_broken_count: r.opened_count || 0,
+  }));
+
+  let v2Rows: any[] = [];
+  try {
+    v2Rows = (
+      db
+        .prepare(
+          `SELECT id, gift_id, sender_name, recipient_name, card_title, message, voucher_code,
+                  occasion_code, seal_code, seal_finish, status, opened_count, seal_broken_count,
+                  claimed_at, created_at
+           FROM gift_cards_v2
+           WHERE status != 'archived'
+           ORDER BY id DESC LIMIT 150`
+        )
+        .all() as any[]
+    ).map((r) => ({
+      id: `v2-${r.id}`,
+      gift_token: r.gift_id,
+      sender_name: r.sender_name || 'ROAR COFFEE',
+      recipient_name: r.recipient_name || 'Người nhận',
+      card_title: r.card_title || 'Thiệp Mở Quà Sáp Vàng',
+      message: r.message || '',
+      voucher_code: r.voucher_code || '—',
+      occasion_code: r.occasion_code || '',
+      seal_code: r.seal_code || '',
+      seal_finish: r.seal_finish || '',
+      status: r.status || 'active',
+      opened_count: r.opened_count || 0,
+      seal_broken_count: r.seal_broken_count || 0,
+      claimed_at: r.claimed_at || null,
+      created_at: r.created_at || '',
+      source: 'v2',
+    }));
+  } catch {
+    v2Rows = [];
+  }
+
+  const seenTokens = new Set<string>();
+  const merged = [...v2Rows, ...legacyRows]
+    .filter((item) => {
+      const key = String(item.gift_token || item.id);
+      if (seenTokens.has(key)) return false;
+      seenTokens.add(key);
+      return true;
+    })
+    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+    .slice(0, 150);
+
+  res.json({ gifts: merged });
 });
 
 registerMarketPricesRoutes(app, db, { isProd: IS_PROD, requirePermission });

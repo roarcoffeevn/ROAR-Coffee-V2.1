@@ -248,6 +248,86 @@ function resolveStaticVouchers(snap: any) {
     }));
 }
 
+export function listStaticGiftCardsForAdmin(): any[] {
+  const store = readGiftStore();
+  return (store.cards || [])
+    .filter((c: any) => c.status !== 'archived')
+    .map((c: any) => ({
+      id: `v2-${c.id || c.giftId}`,
+      gift_token: c.giftId,
+      sender_name: c.senderName || 'ROAR COFFEE',
+      recipient_name: c.recipientName || 'Người nhận',
+      card_title: c.cardTitle || 'Thiệp Mở Quà Sáp Vàng',
+      message: c.message || '',
+      voucher_code: c.voucherCode || '—',
+      occasion_code: c.occasionCode || '',
+      seal_code: c.sealCode || '',
+      seal_finish: c.sealFinish || '',
+      status: c.status || 'active',
+      opened_count: Number(c.openedCount || 0),
+      seal_broken_count: Number(c.sealBrokenCount || 0),
+      claimed_at: c.claimedAt || null,
+      created_at: c.createdAt || '',
+      source: 'v2',
+    }));
+}
+
+export function lookupLocalStaticGiftCard(giftId: string): any | null {
+  const clean = String(giftId || '').trim().toLowerCase();
+  if (!clean) return null;
+  const store = readGiftStore();
+  const card = (store.cards || []).find(
+    (c: any) => String(c.giftId || '').toLowerCase() === clean && c.status !== 'revoked' && c.status !== 'archived'
+  );
+  if (!card) return null;
+  const hasPin = Boolean(card.pin);
+  const isTimeLocked = Boolean(card.openAt && new Date(card.openAt).getTime() > Date.now());
+  const locked = hasPin || isTimeLocked;
+  return {
+    ...card,
+    pin: undefined,
+    pinHint: card.pinHint || '',
+    hasPin,
+    isPinLocked: hasPin,
+    isTimeLocked,
+    cardTitle: locked ? '' : card.cardTitle || '',
+    message: locked ? '' : card.message || '',
+    signature: locked ? '' : card.signature || '',
+    secretMessage: locked ? '' : card.secretMessage || '',
+    voucherCode: locked ? '' : card.voucherCode || '',
+    hasSecretMessage: Boolean(card.secretMessage),
+    products: locked ? [] : Array.isArray(card.products) ? card.products : [],
+  };
+}
+
+export function verifyLocalStaticGiftPin(giftId: string, pinInput: string): { ok: boolean; gift?: any; error?: string } {
+  const clean = String(giftId || '').trim().toLowerCase();
+  const cleanPin = String(pinInput || '').trim();
+  if (!clean || !cleanPin) return { ok: false, error: 'Mã PIN không hợp lệ.' };
+  const store = readGiftStore();
+  const card = (store.cards || []).find(
+    (c: any) => String(c.giftId || '').toLowerCase() === clean && c.status !== 'revoked' && c.status !== 'archived'
+  );
+  if (!card) return { ok: false, error: 'Thiệp không tồn tại hoặc đã bị thu hồi.' };
+  if (!card.pin || cleanPin !== String(card.pin).trim()) {
+    return { ok: false, error: 'Mã PIN không chính xác. Vui lòng kiểm tra lại với người gửi.' };
+  }
+  const isTimeLocked = Boolean(card.openAt && new Date(card.openAt).getTime() > Date.now());
+  return {
+    ok: true,
+    gift: {
+      ...card,
+      pin: undefined,
+      pinHint: card.pinHint || '',
+      hasPin: true,
+      isPinLocked: false,
+      isTimeLocked,
+      hasSecretMessage: Boolean(card.secretMessage),
+      products: Array.isArray(card.products) ? card.products : [],
+    },
+  };
+}
+
 export function handleStaticGiftFallback(ctx: {
   pathname: string;
   method: string;
@@ -374,8 +454,12 @@ export function handleStaticGiftFallback(ctx: {
       language: body?.language || 'vi',
       sendDate: body?.sendDate || null,
       openAt: body?.openAt || null,
+      expiresAt: body?.expiresAt || '',
+      maxViews: [0, 1, 3, 5, 10].includes(Number(body?.maxViews)) ? Number(body?.maxViews) : 0,
+      senderHint: String(body?.senderHint || '').trim().slice(0, 140),
       timezone: body?.timezone || 'Asia/Ho_Chi_Minh',
       pin: rawPin,
+      pinHint: rawPin ? String(body?.pinHint || '').trim().slice(0, 120) : '',
       attachmentImageUrl: String(body?.attachmentImageUrl || ''),
       attachmentAudioUrl: String(body?.attachmentAudioUrl || ''),
       attachmentVideoUrl: String(body?.attachmentVideoUrl || ''),
@@ -457,9 +541,12 @@ export function handleStaticGiftFallback(ctx: {
     const card = store.cards.find((c) => c.giftId === giftId);
     const formatPublic = (c: any, pinVerified: boolean) => {
       const isTimeLocked = Boolean(c.openAt && new Date(c.openAt).getTime() > Date.now());
+      const isExpired = Boolean(c.expiresAt && !Number.isNaN(new Date(c.expiresAt).getTime()) && new Date(c.expiresAt).getTime() < Date.now());
+      const maxViews = Number(c.maxViews || 0);
+      const isViewLimitReached = maxViews > 0 && Number(c.openedCount || 0) > maxViews;
       const hasPin = Boolean(c.pin);
       const isPinLocked = hasPin && !pinVerified;
-      const locked = isTimeLocked || isPinLocked;
+      const locked = isTimeLocked || isPinLocked || isExpired || isViewLimitReached;
       const vouchers = resolveStaticVouchers(snap);
       const vMeta = !locked && c.voucherCode ? vouchers.find((v: any) => v.code.toUpperCase() === c.voucherCode.toUpperCase()) || null : null;
       return {
@@ -473,8 +560,13 @@ export function handleStaticGiftFallback(ctx: {
         secretMessage: locked ? '' : c.secretMessage,
         hasSecretMessage: Boolean(c.secretMessage),
         hasPin,
+        pinHint: c.pinHint || '',
         isPinLocked,
         isTimeLocked,
+        isExpired,
+        maxViews,
+        isViewLimitReached,
+        isMaxViewsReached: isViewLimitReached,
         attachmentImageUrl: locked ? '' : c.attachmentImageUrl,
         attachmentAudioUrl: locked ? '' : c.attachmentAudioUrl,
         attachmentVideoUrl: locked ? '' : c.attachmentVideoUrl,
@@ -485,20 +577,38 @@ export function handleStaticGiftFallback(ctx: {
     };
 
     if (!sub && method === 'GET') {
-      if (!card) return jsonResponse({ error: 'Không tìm thấy thiệp quà tặng này.' }, 404);
-      if (card.status !== 'active') return jsonResponse({ error: 'Thiệp quà tặng này đã bị người gửi thu hồi quyền truy cập.', status: card.status }, 410);
-      card.openedCount = Number(card.openedCount || 0) + 1;
-      store.events.push({ gift_id: giftId, event_name: 'gift_opened', created_at: nowIso() });
-      writeGiftStore(store);
-      return jsonResponse({ gift: formatPublic(card, false) });
+      const matched =
+        card ||
+        store.cards.find((c: any) => String(c.giftId || '').toLowerCase() === giftId.toLowerCase());
+      if (!matched) return jsonResponse({ error: 'Không tìm thấy thiệp quà tặng này.' }, 404);
+      if (matched.status === 'revoked' || matched.status === 'archived') {
+        return jsonResponse(
+          { error: 'Thiệp quà tặng này đã bị người gửi thu hồi quyền truy cập.', status: matched.status },
+          410
+        );
+      }
+      if (!matched.pin) {
+        matched.openedCount = Number(matched.openedCount || 0) + 1;
+        store.events.push({ gift_id: matched.giftId, event_name: 'gift_opened', created_at: nowIso() });
+        writeGiftStore(store);
+      }
+      return jsonResponse({ gift: formatPublic(matched, false) });
     }
 
     if (sub === 'verify-pin' && method === 'POST') {
-      if (!card || card.status !== 'active') return jsonResponse({ error: 'Thiệp không tồn tại.' }, 404);
-      if (!card.pin || String(body?.pin || '').trim() !== card.pin) {
-        return jsonResponse({ error: 'Mã PIN không chính xác.' }, 403);
+      const matched =
+        card ||
+        store.cards.find((c: any) => String(c.giftId || '').toLowerCase() === giftId.toLowerCase());
+      if (!matched || matched.status === 'revoked' || matched.status === 'archived') {
+        return jsonResponse({ error: 'Thiệp không tồn tại hoặc đã bị thu hồi.' }, 404);
       }
-      return jsonResponse({ ok: true, gift: formatPublic(card, true) });
+      if (!matched.pin || String(body?.pin || '').trim() !== matched.pin) {
+        return jsonResponse({ error: 'Mã PIN không chính xác. Vui lòng kiểm tra lại với người gửi.' }, 403);
+      }
+      matched.openedCount = Number(matched.openedCount || 0) + 1;
+      store.events.push({ gift_id: matched.giftId, event_name: 'gift_pin_unlocked', created_at: nowIso() });
+      writeGiftStore(store);
+      return jsonResponse({ ok: true, gift: formatPublic(matched, true) });
     }
 
     if (sub === 'claim' && method === 'POST') {
@@ -515,8 +625,16 @@ export function handleStaticGiftFallback(ctx: {
       const isAdmin = u.role === 'admin';
       if (Number(card.senderUserId) !== Number(u.id) && !isAdmin) return jsonResponse({ error: 'Forbidden' }, 403);
       if (body?.status && ['active', 'draft', 'revoked', 'archived'].includes(body.status)) card.status = body.status;
-      if (body?.clearPin) card.pin = '';
-      if (body?.pin) card.pin = String(body.pin).trim();
+      if (body?.clearPin) {
+        card.pin = '';
+        card.pinHint = '';
+      }
+      if (body?.pin) {
+        card.pin = String(body.pin).trim();
+        if (typeof body?.pinHint === 'string') card.pinHint = body.pinHint.trim().slice(0, 120);
+      } else if (typeof body?.pinHint === 'string' && card.pin) {
+        card.pinHint = body.pinHint.trim().slice(0, 120);
+      }
       if (typeof body?.senderName === 'string' && body.senderName.trim()) card.senderName = body.senderName.trim().slice(0, 80);
       if (typeof body?.recipientName === 'string' && body.recipientName.trim()) card.recipientName = body.recipientName.trim().slice(0, 80);
       if (typeof body?.cardTitle === 'string') card.cardTitle = body.cardTitle.trim().slice(0, 120);
@@ -532,7 +650,7 @@ export function handleStaticGiftFallback(ctx: {
         card.senderUserId = Number(body.targetOwnerUserId) > 0 ? Number(body.targetOwnerUserId) : null;
       }
       writeGiftStore(store);
-      return jsonResponse({ ok: true, status: card.status, hasPin: Boolean(card.pin) });
+      return jsonResponse({ ok: true, status: card.status, hasPin: Boolean(card.pin), pinHint: card.pinHint || '' });
     }
 
     if (!sub && method === 'DELETE') {

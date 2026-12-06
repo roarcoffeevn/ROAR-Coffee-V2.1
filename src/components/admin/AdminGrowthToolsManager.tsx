@@ -943,13 +943,32 @@ export const AdminGrowthToolsManager: React.FC<AdminGrowthToolsManagerProps> = (
       {/* TAB 4: GIFT UNBOXINGS */}
       {activeTab === 'gifts' && (
         <div className="bg-white dark:bg-[#131D19] border border-[#202020]/12 dark:border-white/12 rounded-xl overflow-x-auto">
+          <div className="px-4 py-3 border-b border-[#202020]/10 dark:border-[#2E443A] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-bold text-[#202020] dark:text-white">
+                Thiệp Mở Quà Sáp Vàng ({gifts.length})
+              </p>
+              <p className="text-[11px] text-[#202020]/60 dark:text-white/60">
+                Tự động đồng bộ từ ROAR Gift Studio, Trung tâm Quản trị Quà tặng &amp; Lịch chúc sinh nhật/ngày lễ.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadTabData('gifts')}
+              disabled={loading}
+              className="px-3 py-1.5 rounded-lg border border-[#202020]/15 dark:border-[#3D5B4D] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#00552B]/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Làm mới
+            </button>
+          </div>
           <table className="w-full text-left text-xs">
             <thead className="border-b border-[#202020]/10 dark:border-[#2E443A] text-[#202020]/60 dark:text-white/60 uppercase font-mono">
               <tr>
                 <th className="p-3">Người gửi → Người nhận</th>
-                <th className="p-3">Lời chúc</th>
+                <th className="p-3">Lời chúc &amp; Trạng thái</th>
                 <th className="p-3">Mã ưu đãi</th>
-                <th className="p-3">Lượt mở / Nhận quà</th>
+                <th className="p-3">Lượt mở / Phá sáp / Nhận quà</th>
                 <th className="p-3 text-right">Link thiệp</th>
               </tr>
             </thead>
@@ -957,12 +976,35 @@ export const AdminGrowthToolsManager: React.FC<AdminGrowthToolsManagerProps> = (
               {gifts.map((g) => (
                 <tr key={g.id}>
                   <td className="p-3 font-medium">
-                    {g.sender_name} → <span className="text-[#00552B] dark:text-[#C6A667]">{g.recipient_name}</span>
+                    <div>
+                      {g.sender_name} → <span className="text-[#00552B] dark:text-[#C6A667]">{g.recipient_name}</span>
+                    </div>
+                    {g.created_at && (
+                      <div className="text-[10px] font-mono text-[#202020]/50 dark:text-white/50 mt-0.5">
+                        {String(g.created_at).slice(0, 16).replace('T', ' ')}
+                        {g.occasion_code ? ` · ${g.occasion_code}` : ''}
+                      </div>
+                    )}
                   </td>
-                  <td className="p-3 max-w-xs truncate">{g.message}</td>
-                  <td className="p-3 font-mono font-semibold">{g.voucher_code}</td>
+                  <td className="p-3 max-w-xs">
+                    <div className="truncate font-medium text-[#202020] dark:text-white">
+                      {g.message || g.card_title || '—'}
+                    </div>
+                    <div className="text-[10px] text-[#202020]/55 dark:text-white/55 mt-0.5">
+                      {g.status === 'draft'
+                        ? 'Bản nháp đã lưu'
+                        : g.status === 'scheduled'
+                          ? 'Đã lên lịch gửi'
+                          : 'Đang hoạt động'}
+                      {g.seal_code ? ` · Dấu sáp: ${g.seal_code}` : ''}
+                    </div>
+                  </td>
+                  <td className="p-3 font-mono font-semibold">{g.voucher_code || '—'}</td>
                   <td className="p-3 font-mono tabular-nums">
-                    {g.opened_count || 0} lượt · {g.claimed_at ? 'Đã nhận' : 'Chưa nhận'}
+                    {g.opened_count || 0} mở · {g.seal_broken_count || 0} phá sáp ·{' '}
+                    <span className={g.claimed_at ? 'text-[#00552B] dark:text-[#7CE0A3] font-semibold' : ''}>
+                      {g.claimed_at ? 'Đã nhận' : 'Chưa nhận'}
+                    </span>
                   </td>
                   <td className="p-3 text-right">
                     <div className="inline-flex items-center gap-2">

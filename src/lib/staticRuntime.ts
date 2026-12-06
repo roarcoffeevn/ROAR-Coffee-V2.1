@@ -9,7 +9,7 @@ import {
 import { calculateShippingFee, resolveVolumeTier } from './pricing';
 import { ALL_ADMIN_PERMISSIONS } from './rbac';
 import { buildLiveShippingTracking } from './shippingTracking';
-import { handleStaticGiftFallback } from './staticGiftRuntime';
+import { handleStaticGiftFallback, listStaticGiftCardsForAdmin } from './staticGiftRuntime';
 import {
   getTierIndexByName,
   normalizeMembershipTierName,
@@ -6716,7 +6716,18 @@ export async function handleStaticApiFallback(
   if (pathname === '/api/admin/gifts/unboxings' && method === 'GET') {
     const adminCheck = requireStaticAdmin(state, headers);
     if (!adminCheck.ok) return adminCheck.response;
-    return jsonResponse({ gifts: state.giftUnboxings || [] });
+    const v2Cards = listStaticGiftCardsForAdmin();
+    const legacy = [...(state.giftUnboxings || []), ...(((snap?.tables as any)?.gift_unboxings as any[]) || [])];
+    const seen = new Set<string>();
+    const merged = [...v2Cards, ...legacy]
+      .filter((item: any) => {
+        const key = String(item.gift_token || item.id);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    return jsonResponse({ gifts: merged });
   }
 
   // Personalized Picks & Exchange Rate (Static Parity)

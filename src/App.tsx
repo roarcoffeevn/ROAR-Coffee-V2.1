@@ -88,6 +88,10 @@ const OpsCenterPage = lazyNamedWithRetry(() => import('./pages/OpsCenterPage'), 
 const ComboBuilderPage = lazyNamedWithRetry(() => import('./pages/ComboBuilderPage'), 'ComboBuilderPage');
 const NutritionPlannerPage = lazyNamedWithRetry(() => import('./pages/NutritionPlannerPage'), 'NutritionPlannerPage');
 const CafeArenaPage = lazyNamedWithRetry(() => import('./pages/CafeArenaPage'), 'CafeArenaPage');
+const FnbSuiteHubPage = lazyNamedWithRetry(
+  () => import('./components/fnb/FnbSuiteHubPage'),
+  'FnbSuiteHubPage'
+);
 
 function RouteLoadingFallback() {
   return (
@@ -378,8 +382,10 @@ function renderPublicRoutes() {
     <Route path="truy-xuat-me-rang" element={<RoastBatchTrackerPage />} />
     <Route path="gift" element={<RoarGiftHubPage section="home" />} />
     <Route path="gift/studio" element={<RoarGiftHubPage section="studio" />} />
+    <Route path="gift/quick" element={<RoarGiftHubPage section="studio" />} />
     <Route path="gift/templates" element={<RoarGiftHubPage section="templates" />} />
     <Route path="gift/card" element={<RoarGiftHubPage section="card" />} />
+    <Route path="gift/cards" element={<RoarGiftHubPage section="card" />} />
     <Route path="gift/shop" element={<RoarGiftHubPage section="shop" />} />
     <Route path="gift/box" element={<RoarGiftHubPage section="box" />} />
     <Route path="gift/personality" element={<RoarGiftHubPage section="personality" />} />
@@ -494,6 +500,22 @@ function renderPublicRoutes() {
     <Route path="rma" element={<RmaSupportPage />} />
     <Route path="sop-barista" element={<BaristaSopPage />} />
     <Route path="barista-sop" element={<BaristaSopPage />} />
+    <Route path="cong-cu-quan-fnb" element={<FnbSuiteHubPage />} />
+    <Route path="fnb-toolkit" element={<FnbSuiteHubPage />} />
+    <Route path="du-bao-nguyen-lieu" element={<FnbSuiteHubPage initialTool="par_reorder" />} />
+    <Route path="checklist-giao-ca" element={<FnbSuiteHubPage initialTool="shift_checklist" />} />
+    <Route path="lich-ca-tinh-luong" element={<FnbSuiteHubPage initialTool="staff_payroll" />} />
+    <Route path="tinh-gia-app-giao-hang" element={<FnbSuiteHubPage initialTool="app_pricing" />} />
+    <Route path="tao-the-tich-diem" element={<FnbSuiteHubPage initialTool="stamp_voucher" />} />
+    <Route path="tao-bien-qr-wifi-vietqr" element={<FnbSuiteHubPage initialTool="wifi_vietqr" />} />
+    <Route path="so-dial-in-espresso" element={<FnbSuiteHubPage initialTool="espresso_dialin" />} />
+    <Route path="du-toan-mo-quan-capex" element={<FnbSuiteHubPage initialTool="capex_payback" />} />
+    <Route path="ma-tran-menu" element={<FnbSuiteHubPage initialTool="menu_engineering" />} />
+    <Route path="tem-han-dung-quay-bar" element={<FnbSuiteHubPage initialTool="fifo_labels" />} />
+    <Route path="mo-phong-khuyen-mai" element={<FnbSuiteHubPage initialTool="promo_simulator" />} />
+    <Route path="nhat-ky-huy-hang" element={<FnbSuiteHubPage initialTool="waste_log" />} />
+    <Route path="tao-bien-danh-gia-qr" element={<FnbSuiteHubPage initialTool="review_standee" />} />
+    <Route path="bao-cao-lai-lo-quan" element={<FnbSuiteHubPage initialTool="mini_pnl" />} />
     <Route path="tools" element={<ToolsHubPage />} />
     <Route path="tien-ich" element={<ToolsHubPage />} />
     <Route path="account" element={<AccountPage />} />

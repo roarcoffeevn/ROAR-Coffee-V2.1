@@ -129,6 +129,7 @@ export const QuickGiftCardComposer: React.FC<QuickGiftCardComposerProps> = ({
   const [voucherCode, setVoucherCode] = useState(initialCard?.voucherCode || '');
   const [openAt, setOpenAt] = useState(initialCard?.openAt ? String(initialCard.openAt).slice(0, 16) : '');
   const [pin, setPin] = useState('');
+  const [pinHint, setPinHint] = useState('');
   const [statusEdit, setStatusEdit] = useState<'active' | 'draft' | 'revoked' | 'archived'>(
     (['active', 'draft', 'revoked', 'archived'].includes(String(initialCard?.status))
       ? initialCard?.status
@@ -211,7 +212,10 @@ export const QuickGiftCardComposer: React.FC<QuickGiftCardComposerProps> = ({
           openAt: openAt ? new Date(openAt).toISOString() : null,
           status: statusEdit,
         };
-        if (pin.trim()) payload.pin = pin.trim();
+        if (pin.trim()) {
+          payload.pin = pin.trim();
+          payload.pinHint = pinHint.trim();
+        }
         if (mode === 'admin') {
           payload.targetOwnerUserId = targetOwnerUserId ? Number(targetOwnerUserId) : 0;
         }
@@ -239,6 +243,7 @@ export const QuickGiftCardComposer: React.FC<QuickGiftCardComposerProps> = ({
           voucherCode: voucherCode.trim().toUpperCase(),
           openAt: openAt ? new Date(openAt).toISOString() : undefined,
           pin: pin.trim() || undefined,
+          pinHint: pin.trim() ? pinHint.trim() : undefined,
           status: targetStatus,
           language: lang === 'en' ? 'en' : 'vi',
         };
@@ -502,10 +507,25 @@ export const QuickGiftCardComposer: React.FC<QuickGiftCardComposerProps> = ({
                 inputMode="numeric"
                 maxLength={8}
                 value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, ''))}
-                placeholder="••••"
+                onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, '').slice(0, 8))}
+                placeholder="4–8 số (VD: 2026)"
                 className="w-full rounded-lg border border-[#202020]/15 dark:border-white/15 bg-transparent px-3 py-2 text-xs font-mono"
               />
+              {pin.length > 0 && (
+                <input
+                  type="text"
+                  maxLength={100}
+                  value={pinHint}
+                  onChange={(e) => setPinHint(e.target.value)}
+                  placeholder={t('Gợi ý mã PIN (VD: Ngày sinh DDMM)', 'PIN hint (e.g. Birthday DDMM)')}
+                  className="mt-1.5 w-full rounded-lg border border-[#202020]/15 dark:border-white/15 bg-transparent px-3 py-1.5 text-[11px]"
+                />
+              )}
+              {pin.length > 0 && pin.length < 4 && (
+                <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1">
+                  {t('Cần nhập tối thiểu 4 chữ số.', 'Minimum 4 digits required.')}
+                </p>
+              )}
             </div>
           </div>
 
@@ -660,6 +680,7 @@ export const AccountGiftCardManager: React.FC<AccountGiftCardManagerProps> = ({ 
   // Inline PIN & QR state
   const [pinEditGiftId, setPinEditGiftId] = useState<string | null>(null);
   const [pinDraft, setPinDraft] = useState('');
+  const [pinHintDraft, setPinHintDraft] = useState('');
   const [qrPreview, setQrPreview] = useState<{ giftId: string; recipientName: string; shareUrl: string; dataUrl: string } | null>(null);
 
   const loadMyCards = useCallback(async () => {
@@ -739,13 +760,14 @@ export const AccountGiftCardManager: React.FC<AccountGiftCardManagerProps> = ({ 
     const res = await apiFetch(`/api/gift/cards/${encodeURIComponent(giftId)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(clearPin ? { clearPin: true } : { pin: pinDraft.trim() }),
+      body: JSON.stringify(clearPin ? { clearPin: true } : { pin: pinDraft.trim(), pinHint: pinHintDraft.trim() }),
     });
     const d = await res.json().catch(() => ({}));
     if (res.ok) {
       setCards((prev) => prev.map((x) => (x.giftId === giftId ? { ...x, hasPin: Boolean(d.hasPin) } : x)));
       setPinEditGiftId(null);
       setPinDraft('');
+      setPinHintDraft('');
       showToast(clearPin ? t('Đã gỡ mã PIN khỏi thiệp.', 'Removed PIN lock.') : t('Đã cập nhật mã PIN bảo mật.', 'Updated card PIN.'));
     } else {
       showToast(d.error || t('Không thể cập nhật PIN.', 'Failed to update PIN.'));
@@ -1167,9 +1189,17 @@ export const AccountGiftCardManager: React.FC<AccountGiftCardManagerProps> = ({ 
                       inputMode="numeric"
                       maxLength={8}
                       value={pinDraft}
-                      onChange={(e) => setPinDraft(e.target.value.replace(/[^0-9]/g, ''))}
+                      onChange={(e) => setPinDraft(e.target.value.replace(/[^0-9]/g, '').slice(0, 8))}
                       placeholder={t('Nhập PIN mới (4–8 số)...', 'New 4–8 digit PIN...')}
                       className="rounded-lg border border-[#202020]/15 dark:border-white/15 bg-transparent px-3 py-1.5 text-xs font-mono"
+                    />
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={pinHintDraft}
+                      onChange={(e) => setPinHintDraft(e.target.value)}
+                      placeholder={t('Gợi ý PIN (tùy chọn)...', 'PIN hint (optional)...')}
+                      className="rounded-lg border border-[#202020]/15 dark:border-white/15 bg-transparent px-3 py-1.5 text-xs"
                     />
                     <button
                       type="button"
@@ -1189,7 +1219,11 @@ export const AccountGiftCardManager: React.FC<AccountGiftCardManagerProps> = ({ 
                     )}
                     <button
                       type="button"
-                      onClick={() => setPinEditGiftId(null)}
+                      onClick={() => {
+                        setPinEditGiftId(null);
+                        setPinDraft('');
+                        setPinHintDraft('');
+                      }}
                       className="px-2.5 py-1.5 rounded-lg text-xs opacity-65 cursor-pointer"
                     >
                       {t('Hủy', 'Cancel')}

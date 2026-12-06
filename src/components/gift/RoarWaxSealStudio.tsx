@@ -9,6 +9,7 @@ import {
   Copy,
   Download,
   Eye,
+  EyeOff,
   Gift,
   Image as ImageIcon,
   Lock,
@@ -23,6 +24,7 @@ import {
   Sparkles,
   Trash2,
   Wand2,
+  Zap,
 } from 'lucide-react';
 import { AdaptiveLogo } from '../AdaptiveLogo';
 import { MediaImage } from '../MediaImage';
@@ -96,6 +98,15 @@ export const RoarWaxSealStudio: React.FC = () => {
   const [aiConfigured, setAiConfigured] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
 
+  // Parallel Composer Mode: 'quick' (1-screen simple card) vs 'full' (6-step luxury studio)
+  const [studioMode, setStudioMode] = useState<'quick' | 'full'>(() => {
+    const modeParam = (searchParams.get('mode') || '').toLowerCase();
+    if (modeParam === 'quick' || modeParam === 'simple') return 'quick';
+    if (typeof window !== 'undefined' && window.location.pathname.endsWith('/gift/quick')) return 'quick';
+    return 'full';
+  });
+  const [showPinInput, setShowPinInput] = useState(false);
+
   // 6-Step Navigation
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
   const [previewDevice, setPreviewDevice] = useState<'mobile' | 'desktop'>('mobile');
@@ -168,9 +179,11 @@ export const RoarWaxSealStudio: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [createdGiftId, setCreatedGiftId] = useState('');
+  const [createdSharePath, setCreatedSharePath] = useState('');
   const [createdShareUrl, setCreatedShareUrl] = useState('');
   const [qrPngUrl, setQrPngUrl] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedLinkWithPin, setCopiedLinkWithPin] = useState(false);
   const [exportRatio, setExportRatio] = useState<ShareAspectRatio>('1:1');
   const [exportingImg, setExportingImg] = useState(false);
   const [referralCodeInput, setReferralCodeInput] = useState<string>(() => (searchParams.get('ref') || '').trim().toUpperCase());
@@ -488,18 +501,22 @@ export const RoarWaxSealStudio: React.FC = () => {
     const cleanRecipient = recipientName.trim();
     const cleanMessage = message.trim();
     if (!cleanRecipient) {
-      setSubmitError(t('Vui lòng nhập tên người nhận ở Bước 3 trước khi đóng dấu sáp.', 'Please enter the recipient name in Step 3 before sealing.'));
-      setStep(3);
+      setSubmitError(
+        studioMode === 'quick'
+          ? t('Vui lòng nhập tên người nhận trước khi gửi thiệp.', 'Please enter the recipient name before sealing.')
+          : t('Vui lòng nhập tên người nhận ở Bước 3 trước khi đóng dấu sáp.', 'Please enter the recipient name in Step 3 before sealing.')
+      );
+      if (studioMode === 'full') setStep(3);
       return;
     }
     if (cleanMessage.length < 4) {
-      setSubmitError(t('Vui lòng nhập lời chúc (tối thiểu 4 ký tự) ở Bước 3 hoặc Bước 4.', 'Please write a greeting message (at least 4 characters).'));
-      setStep(3);
+      setSubmitError(t('Vui lòng nhập lời chúc (tối thiểu 4 ký tự).', 'Please write a greeting message (at least 4 characters).'));
+      if (studioMode === 'full') setStep(3);
       return;
     }
-    if (pin && !/^[0-9]{4,8}$/.test(pin.trim())) {
-      setSubmitError(t('Mã PIN cần từ 4 đến 8 chữ số.', 'PIN must be 4 to 8 digits.'));
-      setStep(3);
+    if (pin.trim() && !/^[0-9]{4,8}$/.test(pin.trim())) {
+      setSubmitError(t('Mã PIN cần từ 4 đến 8 chữ số (chỉ nhập số 0–9).', 'PIN must be 4 to 8 numeric digits.'));
+      if (studioMode === 'full') setStep(3);
       return;
     }
 
@@ -576,6 +593,7 @@ export const RoarWaxSealStudio: React.FC = () => {
         if (compact) sharePath = `/gift/${encodeURIComponent(id)}?g=${encodeURIComponent(compact)}`;
       }
       const fullUrl = `${window.location.origin}${localePath(sharePath)}`;
+      setCreatedSharePath(sharePath);
       setCreatedShareUrl(fullUrl);
       generateGiftQrDataUrl(fullUrl, 320).then(setQrPngUrl).catch(() => {});
       showToast(t('Đã đóng dấu sáp vàng thành công! Link & mã QR đã sẵn sàng.', 'Wax seal stamped! Your share link & QR code are ready.'));
@@ -601,6 +619,22 @@ export const RoarWaxSealStudio: React.FC = () => {
     setCopiedLink(true);
     trackShareClick('copy_link');
     setTimeout(() => setCopiedLink(false), 1800);
+  };
+
+  const handleCopyShareLinkWithPin = () => {
+    if (!createdShareUrl) return;
+    const cleanPin = pin.trim();
+    const text = cleanPin
+      ? t(
+          `Mình vừa gửi bạn một tấm thiệp riêng tư từ ROAR COFFEE:\n${createdShareUrl}\nMã PIN mở thiệp: ${cleanPin}${pinHint.trim() ? ` (Gợi ý: ${pinHint.trim()})` : ''}`,
+          `I sent you a private ROAR COFFEE card:\n${createdShareUrl}\nUnlock PIN: ${cleanPin}${pinHint.trim() ? ` (Hint: ${pinHint.trim()})` : ''}`
+        )
+      : createdShareUrl;
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedLinkWithPin(true);
+    trackShareClick('copy_link_pin');
+    showToast(t('Đã sao chép Link thiệp kèm Mã PIN!', 'Copied gift link with PIN!'));
+    setTimeout(() => setCopiedLinkWithPin(false), 2000);
   };
 
   const handleNativeShare = async () => {
@@ -688,53 +722,409 @@ export const RoarWaxSealStudio: React.FC = () => {
   );
   const encodedShareUrl = encodeURIComponent(createdShareUrl);
 
+  const QUICK_MESSAGE_PRESETS = [
+    {
+      label: t('🎂 Sinh nhật', '🎂 Birthday'),
+      occasion: 'birthday',
+      title: t('Chúc Mừng Sinh Nhật!', 'Happy Birthday!'),
+      text: t(
+        'Chúc bạn tuổi mới thật nhiều sức khỏe, niềm vui và những buổi sáng tràn đầy năng lượng cùng hương cà phê thơm ngon!',
+        'Wishing you a joyful year ahead filled with warm mornings, good health, and great coffee!'
+      ),
+    },
+    {
+      label: t('🙏 Cảm ơn', '🙏 Thank You'),
+      occasion: 'thank_you',
+      title: t('Gửi Lời Cảm Ơn Chân Thành', 'A Heartfelt Thank You'),
+      text: t(
+        'Cảm ơn bạn đã luôn đồng hành và hỗ trợ mình thời gian qua. Chúc bạn mỗi ngày đều nhẹ nhàng và nhiều niềm vui!',
+        'Thank you so much for your kindness and support. Wishing you bright days ahead!'
+      ),
+    },
+    {
+      label: t('☕ Ngày mới', '☕ Good Morning'),
+      occasion: 'just_because',
+      title: t('Chúc Ngày Mới Đầy Cảm Hứng', 'Have an Inspiring Day'),
+      text: t(
+        'Gửi bạn một chút năng lượng tích cực cho ngày hôm nay. Dù bận rộn đến đâu cũng nhớ dành vài phút thư thả bên tách cà phê nhé!',
+        'Sending warm energy your way today. Take a quiet moment to breathe and enjoy a great cup of coffee!'
+      ),
+    },
+    {
+      label: t('💛 Người thương', '💛 Love & Warmth'),
+      occasion: 'love',
+      title: t('Gửi Người Đặc Biệt', 'For Someone Special'),
+      text: t(
+        'Cảm ơn vì đã luôn ở bên cạnh và làm những ngày bình thường trở nên thật đáng nhớ. Mong mọi điều dịu dàng nhất luôn đến với bạn!',
+        'Thank you for making ordinary days extraordinary. Wishing you all the warmth and joy today!'
+      ),
+    },
+    {
+      label: t('🤝 Đối tác', '🤝 Partner'),
+      occasion: 'corporate_partner',
+      title: t('Trân Trọng Tri Ân', 'With Sincere Appreciation'),
+      text: t(
+        'Trân trọng cảm ơn Quý đối tác đã tin tưởng và đồng hành. Kính chúc Quý vị sức khỏe, thịnh vượng và hợp tác bền vững!',
+        'Thank you for your valued partnership. Wishing you continued success and prosperity!'
+      ),
+    },
+  ];
+
+  const QUICK_THEMES = [
+    { code: 'black_gold', label: t('Đen Vàng Luxury', 'Black & Gold'), swatch: 'from-[#181612] to-[#2C2415] border-[#C6A667]' },
+    { code: 'forest_green', label: t('Xanh Rừng ROAR', 'ROAR Forest'), swatch: 'from-[#063A22] to-[#0E5634] border-[#C6A667]' },
+    { code: 'natural_cream', label: t('Kem Tinh Tế', 'Warm Cream'), swatch: 'from-[#FAF6EE] to-[#EFE6D4] border-[#B69454]' },
+    { code: 'tet_crimson', label: t('Đỏ Lễ Hội', 'Festive Crimson'), swatch: 'from-[#6B1218] to-[#911C24] border-[#E6C987]' },
+  ];
+
   return (
     <div className="space-y-4">
-      {/* Studio Stepper Bar */}
-      <div className="bg-white dark:bg-[#121C17] border border-[#202020]/10 dark:border-white/10 rounded-xl p-2.5 sm:p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#202020]/8 dark:border-white/8">
+      {/* Mode Switcher + Studio Stepper Bar */}
+      <div className="bg-white dark:bg-[#121C17] border border-[#202020]/10 dark:border-white/10 rounded-xl p-2.5 sm:p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[11px] text-[#202020]/70 dark:text-[#F1EFEA]/70">
-            <span className="font-bold text-[#00552B] dark:text-[#C6A667]">ROAR WAX-SEAL STUDIO 2.0</span>
+            <span className="font-bold text-[#00552B] dark:text-[#C6A667]">ROAR WAX-SEAL STUDIO</span>
             <span aria-hidden="true">·</span>
-            <span>{t('Tạo thiệp trong 30–60s · Không cần đăng nhập', 'Craft in 30–60s · Free without sign-in')}</span>
-          </div>
-          {parentGiftId && (
-            <span className="text-[11px] font-medium text-[#00552B] dark:text-[#C6A667]">
-              {t('Đang viết thiệp cảm ơn tiếp nối', 'Composing a Thank-You reply card')}
+            <span>
+              {studioMode === 'quick'
+                ? t('Phiên bản Gửi Nhanh 15 giây · Đơn giản & tinh tế', '15-second Quick Card · Simple & instant')
+                : t('Phiên bản Đầy Đủ 6 bước · AI, Đa phương tiện & Quà tặng', 'Full 6-Step Studio · AI, Media & Gifting')}
             </span>
-          )}
+          </div>
+          <div className="inline-flex rounded-lg bg-[#F4F0E8] dark:bg-[#0B120F] p-1 border border-[#202020]/10 dark:border-white/10">
+            <button
+              type="button"
+              onClick={() => setStudioMode('quick')}
+              className={`px-3 py-1.5 rounded-md text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                studioMode === 'quick'
+                  ? 'bg-[#00552B] text-white shadow-xs'
+                  : 'text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#202020] dark:hover:text-white'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5 text-[#E6C987]" />
+              <span>{t('Gửi Nhanh (Đơn Giản)', 'Quick Simple')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioMode('full')}
+              className={`px-3 py-1.5 rounded-md text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                studioMode === 'full'
+                  ? 'bg-[#00552B] text-white shadow-xs'
+                  : 'text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#202020] dark:hover:text-white'
+              }`}
+            >
+              <Wand2 className="w-3.5 h-3.5 text-[#E6C987]" />
+              <span>{t('Studio Đầy Đủ (6 Bước)', 'Full Studio (6 Steps)')}</span>
+            </button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-3 lg:grid-cols-6 gap-1.5">
-          {stepLabels.map((s) => {
-            const active = step === s.num;
-            const completed = step > s.num;
-            return (
-              <button
-                key={s.num}
-                type="button"
-                onClick={() => setStep(s.num)}
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-left transition-colors cursor-pointer whitespace-nowrap truncate ${
-                  active
-                    ? 'bg-[#00552B] text-white'
-                    : completed
-                      ? 'bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#E5C67E]'
-                      : 'bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#202020] dark:hover:text-white'
-                }`}
-              >
-                {t(s.vi, s.en)}
-              </button>
-            );
-          })}
-        </div>
+        {parentGiftId && (
+          <p className="text-[11px] font-medium text-[#00552B] dark:text-[#C6A667]">
+            {t('Đang viết thiệp cảm ơn tiếp nối', 'Composing a Thank-You reply card')}
+          </p>
+        )}
+
+        {studioMode === 'full' && (
+          <div className="grid grid-cols-3 lg:grid-cols-6 gap-1.5 pt-2 border-t border-[#202020]/8 dark:border-white/8">
+            {stepLabels.map((s) => {
+              const active = step === s.num;
+              const completed = step > s.num;
+              return (
+                <button
+                  key={s.num}
+                  type="button"
+                  onClick={() => setStep(s.num)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-left transition-colors cursor-pointer whitespace-nowrap truncate ${
+                    active
+                      ? 'bg-[#00552B] text-white'
+                      : completed
+                        ? 'bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#E5C67E]'
+                        : 'bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#202020] dark:hover:text-white'
+                  }`}
+                >
+                  {t(s.vi, s.en)}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Main 2-Column Studio Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* LEFT: Step Controls (7 cols) */}
+        {/* LEFT: Quick Simple Composer OR Full 6-Step Controls (7 cols) */}
         <div className="lg:col-span-7 bg-white dark:bg-[#121C17] border border-[#202020]/10 dark:border-white/10 rounded-xl p-4 sm:p-5 space-y-4">
-          {/* STEP 1: OCCASION */}
-          {step === 1 && (
+          {studioMode === 'quick' ? (
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-[#202020] dark:text-[#F1EFEA] flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-[#C6A667]" />
+                  {t('Gửi Thiệp Sáp Vàng Nhanh (1 Bước Đơn Giản)', 'Quick Wax-Seal Card (1 Simple Step)')}
+                </h2>
+                <p className="text-xs text-[#202020]/65 dark:text-[#F1EFEA]/65 mt-0.5">
+                  {t(
+                    'Nhập tên & lời nhắn để tạo ngay phong thư sáp vàng gửi qua Zalo, Messenger hoặc mã QR — không cần qua nhiều bước cấu hình.',
+                    'Enter names and your message to create a wax-sealed greeting link & QR in seconds.'
+                  )}
+                </p>
+              </div>
+
+              {submitError && (
+                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-500/30 text-xs text-red-700 dark:text-red-300">
+                  {submitError}
+                </div>
+              )}
+
+              {!createdGiftId ? (
+                <div className="space-y-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold">
+                        {t('Gửi đến (Tên người nhận) *', 'Recipient Name *')}
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={recipientName}
+                        onChange={(e) => setRecipientName(e.target.value)}
+                        placeholder={t('VD: Minh Anh, Chị Lan...', 'e.g. Alex, Linh...')}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-sm"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold">{t('Từ (Tên người gửi)', 'From (Your Name)')}</span>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={senderName}
+                        onChange={(e) => setSenderName(e.target.value)}
+                        placeholder={user?.fullName || t('Tên của bạn...', 'Your name...')}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-sm"
+                      />
+                    </label>
+                  </div>
+
+                  {/* 1-tap quick greeting chips */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-semibold opacity-70">
+                      {t('Chọn nhanh mẫu lời chúc 1 chạm:', '1-Tap Quick Messages:')}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {QUICK_MESSAGE_PRESETS.map((preset) => (
+                        <button
+                          key={preset.occasion}
+                          type="button"
+                          onClick={() => {
+                            setOccasionCode(preset.occasion);
+                            setCardTitle(preset.title);
+                            setMessage(preset.text);
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/12 dark:border-white/12 hover:border-[#00552B] dark:hover:border-[#C6A667] cursor-pointer transition-colors"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label className="block space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold">{t('Thông điệp / Lời chúc *', 'Your Message *')}</span>
+                      <span className="text-[11px] opacity-55">{message.length}/1200</span>
+                    </div>
+                    <textarea
+                      rows={4}
+                      maxLength={1200}
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      placeholder={t(
+                        'Viết vài dòng ngắn gọn gửi đến người nhận...',
+                        'Write a short, heartfelt message...'
+                      )}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-sm leading-relaxed"
+                    />
+                  </label>
+
+                  {/* 4 Quick Card Styles */}
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-semibold block">{t('Phong cách thiệp', 'Card Style')}</span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {QUICK_THEMES.map((qt) => {
+                        const active = templateCode === qt.code;
+                        return (
+                          <button
+                            key={qt.code}
+                            type="button"
+                            onClick={() => setTemplateCode(qt.code)}
+                            className={`p-2 rounded-xl border text-left cursor-pointer transition-all ${
+                              active
+                                ? 'border-[#00552B] dark:border-[#C6A667] ring-2 ring-[#00552B]/20 dark:ring-[#C6A667]/25 bg-[#00552B]/5 dark:bg-[#C6A667]/10'
+                                : 'border-[#202020]/12 dark:border-white/12 hover:border-[#00552B]/40'
+                            }`}
+                          >
+                            <div className={`h-6 w-full rounded-md bg-gradient-to-r border mb-1.5 ${qt.swatch}`} />
+                            <p className="text-[11px] font-bold truncate">{qt.label}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Optional PIN Lock in Quick Mode */}
+                  <div className="rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 p-3 space-y-2">
+                    <p className="text-xs font-semibold flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                      <span>{t('Đặt mã PIN riêng tư (Tùy chọn)', 'Optional Private PIN Lock')}</span>
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="relative">
+                        <input
+                          type={showPinInput ? 'text' : 'password'}
+                          inputMode="numeric"
+                          maxLength={8}
+                          value={pin}
+                          onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, '').slice(0, 8))}
+                          placeholder={t('Nhập 4–8 số (để trống = không khóa)', '4–8 digits (blank = open link)')}
+                          className="w-full pl-3 pr-9 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] text-xs font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPinInput((v) => !v)}
+                          aria-label={showPinInput ? t('Ẩn PIN', 'Hide PIN') : t('Hiện PIN', 'Show PIN')}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100 p-1 cursor-pointer"
+                        >
+                          {showPinInput ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        maxLength={100}
+                        disabled={!pin}
+                        value={pinHint}
+                        onChange={(e) => setPinHint(e.target.value)}
+                        placeholder={t('Gợi ý PIN (VD: Ngày sinh DDMM)', 'PIN Hint (e.g. Birthday DDMM)')}
+                        className="w-full px-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] text-xs disabled:opacity-45"
+                      />
+                    </div>
+                    {pin.length > 0 && pin.length < 4 && (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                        {t(`Mã PIN cần đủ 4–8 chữ số (hiện tại ${pin.length}/4 số).`, `PIN needs 4–8 digits (${pin.length}/4).`)}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleSealAndCreate}
+                      className="flex-1 min-w-[220px] py-3.5 px-5 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition-colors"
+                    >
+                      <Gift className="w-4 h-4 text-[#E6C987]" />
+                      <span>
+                        {submitting
+                          ? t('Đang niêm phong dấu sáp...', 'Sealing Envelope...')
+                          : t('Niêm Phong & Tạo Link Gửi Ngay', 'Seal & Create Share Link Now')}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStudioMode('full');
+                        setStep(2);
+                      }}
+                      className="px-3.5 py-3.5 rounded-xl border border-[#202020]/15 dark:border-white/15 text-xs font-semibold hover:border-[#00552B] dark:hover:border-[#C6A667] cursor-pointer"
+                    >
+                      {t('Tùy biến nâng cao →', 'Advanced Options →')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-xl bg-[#00552B]/10 dark:bg-[#00552B]/25 border border-[#00552B]/30 dark:border-[#C6A667]/40 space-y-3">
+                    <p className="text-sm font-bold text-[#00552B] dark:text-[#E5C67E]">
+                      {t('Đã niêm phong thiệp nhanh! Sẵn sàng gửi ngay.', 'Quick card sealed! Ready to share.')}
+                    </p>
+                    <div className="flex flex-col sm:flex-row gap-4 items-center">
+                      {qrPngUrl && (
+                        <div className="bg-[#FBF8F1] p-2 rounded-xl border border-[#C6A667]/40 shrink-0">
+                          <img src={qrPngUrl} alt="ROAR Gift QR Code" className="w-28 h-28" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0 space-y-2.5 w-full">
+                        <p className="text-[11px] font-mono break-all bg-white dark:bg-[#0E1512] p-2.5 rounded-lg border border-[#202020]/10 dark:border-white/10">
+                          {createdShareUrl}
+                        </p>
+                        {pin.trim() && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#C6A667]/15 border border-[#C6A667]/45 text-xs">
+                            <span className="inline-flex items-center gap-1.5 font-semibold">
+                              <Lock className="w-3.5 h-3.5 text-[#00552B] dark:text-[#E6C987]" />
+                              {t('Mã PIN mở thiệp:', 'Card PIN:')}{' '}
+                              <strong className="font-mono tracking-widest">
+                                {showPinInput ? pin.trim() : '•'.repeat(pin.trim().length)}
+                              </strong>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowPinInput((v) => !v)}
+                              className="text-[11px] underline opacity-80 hover:opacity-100 cursor-pointer"
+                            >
+                              {showPinInput ? t('Ẩn', 'Hide') : t('Hiện PIN', 'Show PIN')}
+                            </button>
+                          </div>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={handleCopyShareLink}
+                            className="px-3.5 py-2 rounded-lg bg-[#00552B] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{copiedLink ? t('Đã sao chép', 'Copied') : t('Sao chép link', 'Copy Link')}</span>
+                          </button>
+                          {pin.trim() && (
+                            <button
+                              type="button"
+                              onClick={handleCopyShareLinkWithPin}
+                              className="px-3.5 py-2 rounded-lg bg-[#C6A667] text-[#111111] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              {copiedLinkWithPin ? <Check className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                              <span>{copiedLinkWithPin ? t('Đã chép Link + PIN', 'Copied!') : t('Chép Link + Mã PIN', 'Copy Link + PIN')}</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => navigate(localePath(createdSharePath || `/gift/${encodeURIComponent(createdGiftId)}`))}
+                            className="px-3.5 py-2 rounded-lg border border-[#202020]/20 dark:border-white/20 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>{t('Mở phong thư xem thử →', 'Preview Envelope →')}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreatedGiftId('');
+                      setCreatedSharePath('');
+                      setCreatedShareUrl('');
+                      setQrPngUrl('');
+                    }}
+                    className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline cursor-pointer"
+                  >
+                    + {t('Tạo nhanh tấm thiệp khác', 'Create another quick card')}
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {/* STEP 1: OCCASION */}
+              {step === 1 && (
             <div className="space-y-3">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-[#202020] dark:text-[#F1EFEA]">
@@ -1226,15 +1616,30 @@ export const RoarWaxSealStudio: React.FC = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                           <label className="block space-y-1">
                             <span className="text-[11px] opacity-70">{t('Mã PIN (4–8 số)', 'PIN (4–8 digits)')}</span>
-                            <input
-                              type="password"
-                              inputMode="numeric"
-                              maxLength={8}
-                              value={pin}
-                              onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, ''))}
-                              placeholder={t('Để trống = không khóa', 'Optional')}
-                              className="w-full px-3 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs font-mono"
-                            />
+                            <div className="relative">
+                              <input
+                                type={showPinInput ? 'text' : 'password'}
+                                inputMode="numeric"
+                                maxLength={8}
+                                value={pin}
+                                onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, '').slice(0, 8))}
+                                placeholder={t('Để trống = không khóa', 'Optional')}
+                                className="w-full pl-3 pr-8 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs font-mono"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowPinInput((v) => !v)}
+                                aria-label={showPinInput ? t('Ẩn mã PIN', 'Hide PIN') : t('Hiện mã PIN', 'Show PIN')}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100 p-1 cursor-pointer"
+                              >
+                                {showPinInput ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
+                            {pin.length > 0 && pin.length < 4 && (
+                              <span className="text-[10px] text-amber-700 dark:text-amber-300 font-medium block">
+                                {t(`Cần đủ 4–8 số (${pin.length}/4)`, `Need 4–8 digits (${pin.length}/4)`)}
+                              </span>
+                            )}
                           </label>
                           <label className="block space-y-1">
                             <span className="text-[11px] opacity-70">{t('Gợi ý mã PIN', 'PIN Hint')}</span>
@@ -1855,6 +2260,24 @@ export const RoarWaxSealStudio: React.FC = () => {
                         <p className="text-[11px] font-mono break-all bg-white dark:bg-[#0E1512] p-2.5 rounded-lg border border-[#202020]/10 dark:border-white/10">
                           {createdShareUrl}
                         </p>
+                        {pin.trim() && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#C6A667]/15 border border-[#C6A667]/45 text-xs">
+                            <span className="inline-flex items-center gap-1.5 font-semibold">
+                              <Lock className="w-3.5 h-3.5 text-[#00552B] dark:text-[#E6C987]" />
+                              {t('Mã PIN mở thiệp:', 'Card PIN:')}{' '}
+                              <strong className="font-mono tracking-widest">
+                                {showPinInput ? pin.trim() : '•'.repeat(pin.trim().length)}
+                              </strong>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowPinInput((v) => !v)}
+                              className="text-[11px] underline opacity-80 hover:opacity-100 cursor-pointer"
+                            >
+                              {showPinInput ? t('Ẩn', 'Hide') : t('Hiện PIN', 'Show PIN')}
+                            </button>
+                          </div>
+                        )}
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
@@ -1864,17 +2287,27 @@ export const RoarWaxSealStudio: React.FC = () => {
                             {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                             <span>{copiedLink ? t('Đã sao chép', 'Copied') : t('Sao chép link', 'Copy Link')}</span>
                           </button>
+                          {pin.trim() && (
+                            <button
+                              type="button"
+                              onClick={handleCopyShareLinkWithPin}
+                              className="px-3.5 py-2 rounded-lg bg-[#C6A667] text-[#111111] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              {copiedLinkWithPin ? <Check className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                              <span>{copiedLinkWithPin ? t('Đã chép Link + PIN', 'Copied!') : t('Chép Link + Mã PIN', 'Copy Link + PIN')}</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={handleNativeShare}
-                            className="px-3.5 py-2 rounded-lg bg-[#C6A667] text-[#111111] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                            className="px-3.5 py-2 rounded-lg bg-[#C6A667]/85 text-[#111111] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                           >
                             <Share2 className="w-3.5 h-3.5" />
                             <span>{t('Gửi yêu thương', 'Share Now')}</span>
                           </button>
                           <button
                             type="button"
-                            onClick={() => navigate(localePath(`/gift/${encodeURIComponent(createdGiftId)}`))}
+                            onClick={() => navigate(localePath(createdSharePath || `/gift/${encodeURIComponent(createdGiftId)}`))}
                             className="px-3.5 py-2 rounded-lg border border-[#202020]/20 dark:border-white/20 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -2062,6 +2495,8 @@ export const RoarWaxSealStudio: React.FC = () => {
               </button>
             ) : null}
           </div>
+            </>
+          )}
         </div>
 
         {/* RIGHT: Live Real-Time Recipient Preview (5 cols, sticky) */}
