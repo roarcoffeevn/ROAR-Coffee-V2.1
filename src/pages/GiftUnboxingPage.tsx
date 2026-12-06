@@ -20,6 +20,7 @@ import {
 import { AdaptiveLogo } from '../components/AdaptiveLogo';
 import { MediaImage } from '../components/MediaImage';
 import { WaxSealBadge } from '../components/gift/WaxSealBadge';
+import { CoffeeRecipientAddressClaimCard } from '../components/gift/RoarGiftPhase34Panels';
 import {
   playGiftUnsealChime,
   renderGiftCardImage,
@@ -290,6 +291,7 @@ export const GiftUnboxingPage: React.FC = () => {
 
   const effectiveToken = token || 'roar-reserve-gift-demo';
   const encodedQuery = searchParams.get('g');
+  const coffeeClaimCode = searchParams.get('claim') || '';
 
   const [gift, setGift] = useState<HydratedGiftV2 | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1175,6 +1177,11 @@ export const GiftUnboxingPage: React.FC = () => {
                   })}
                 </div>
               </div>
+            )}
+
+            {/* PHASE 3: BUY SOMEONE A COFFEE — RECIPIENT SHIPPING ADDRESS CLAIM */}
+            {coffeeClaimCode && (
+              <CoffeeRecipientAddressClaimCard initialClaimCode={coffeeClaimCode} compact />
             )}
 
             {/* SCENE 06 – PASS THE WARMTH FORWARD (Organic Viral Loop — Never Forced!) */}

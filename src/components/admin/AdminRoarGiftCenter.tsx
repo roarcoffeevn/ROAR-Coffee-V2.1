@@ -35,6 +35,7 @@ import { ROAR_8_PERSONALITIES } from '../../lib/roarGiftCatalog';
 type GiftAdminTab =
   | 'dashboard'
   | 'vouchers_campaigns'
+  | 'phase34'
   | 'cards'
   | 'catalog'
   | 'greetings'
@@ -109,6 +110,54 @@ interface GiftDashboardResponse {
     quizCompletions: number;
     referralConversions: number;
     referralPointsAwarded: number;
+  };
+  phase34?: {
+    summary: {
+      digitalCardsIssued: number;
+      totalPrepaidVnd: number;
+      totalRemainingVnd: number;
+      coffeeClaimsTotal: number;
+      coffeeAddressSubmitted: number;
+      groupBoardsTotal: number;
+      groupSignaturesTotal: number;
+    };
+    digitalCards: Array<{
+      id: number;
+      card_code: string;
+      buyer_name: string;
+      recipient_name: string;
+      initial_balance_vnd: number;
+      remaining_balance_vnd: number;
+      status: string;
+      expires_at?: string;
+      created_at: string;
+    }>;
+    coffeeClaims: Array<{
+      id: number;
+      claim_code: string;
+      sender_name: string;
+      recipient_name: string;
+      product_name: string;
+      variant_label: string;
+      price_vnd: number;
+      status: string;
+      recipient_phone?: string;
+      recipient_address?: string;
+      grind_preference?: string;
+      tracking_code?: string;
+      created_at: string;
+    }>;
+    groupBoards: Array<{
+      id: number;
+      board_code: string;
+      title: string;
+      recipient_name: string;
+      creator_name: string;
+      status: string;
+      sealed_gift_id?: string;
+      signatures_count: number;
+      created_at: string;
+    }>;
   };
   quizDistribution: Array<{ personality_id: string; count: number }>;
   vouchers: GiftVoucherItem[];
@@ -639,6 +688,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
           [
             { id: 'dashboard', icon: <BarChart3 className="w-3.5 h-3.5" />, vi: 'Analytics Nâng Cao', en: 'Advanced Analytics' },
             { id: 'vouchers_campaigns', icon: <Tag className="w-3.5 h-3.5" />, vi: 'Voucher & Chiến Dịch', en: 'Vouchers & Campaigns' },
+            { id: 'phase34', icon: <Sparkles className="w-3.5 h-3.5" />, vi: 'Phase 3-4 · Thẻ, Cà Phê & Nhóm', en: 'Phase 3-4 · Cards & Group' },
             { id: 'cards', icon: <Gift className="w-3.5 h-3.5" />, vi: 'Thiệp & Kiểm Duyệt', en: 'Cards & Reports' },
             { id: 'catalog', icon: <Layers className="w-3.5 h-3.5" />, vi: 'Mẫu · Dịp · Dấu Sáp', en: 'Templates · Seals' },
             { id: 'greetings', icon: <BookOpen className="w-3.5 h-3.5" />, vi: 'Thư Viện Lời Chúc', en: 'Greeting Library' },
@@ -1807,6 +1857,182 @@ export const AdminRoarGiftCenter: React.FC = () => {
                     ))}
                   </div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB: PHASE 3 & 4 COMMERCIAL LEDGER, COFFEE CLAIMS & GROUP BOARDS */}
+          {activeTab === 'phase34' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {[
+                  {
+                    label: t('Thẻ Quà Tặng Điện Tử', 'Digital Gift Cards'),
+                    value: data.phase34?.summary.digitalCardsIssued ?? 0,
+                    sub: `${Math.round((data.phase34?.summary.totalPrepaidVnd ?? 0) / 1000).toLocaleString('vi-VN')}K ₫ ${t('tổng phát hành', 'issued')}`,
+                  },
+                  {
+                    label: t('Số Dư Khả Dụng Đang Mở', 'Outstanding Balance'),
+                    value: `${Math.round((data.phase34?.summary.totalRemainingVnd ?? 0) / 1000).toLocaleString('vi-VN')}K ₫`,
+                    sub: t('Sẵn sàng quy đổi Ví ROAR', 'Redeemable to ROAR Wallet'),
+                  },
+                  {
+                    label: t('Đơn Tặng Cà Phê (Phase 3)', 'Buy-a-Coffee Claims'),
+                    value: data.phase34?.summary.coffeeClaimsTotal ?? 0,
+                    sub: `${data.phase34?.summary.coffeeAddressSubmitted ?? 0} ${t('đã nhập địa chỉ giao', 'addresses submitted')}`,
+                  },
+                  {
+                    label: t('Bảng Đồng Ký Tập Thể', 'Group Signing Boards'),
+                    value: data.phase34?.summary.groupBoardsTotal ?? 0,
+                    sub: `${data.phase34?.summary.groupSignaturesTotal ?? 0} ${t('chữ ký lời chúc', 'signatures')}`,
+                  },
+                ].map((k) => (
+                  <div
+                    key={k.label}
+                    className="rounded-2xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#16221C] p-4 space-y-1"
+                  >
+                    <p className="text-[11px] opacity-65">{k.label}</p>
+                    <p className="font-serif text-2xl font-bold text-[#00552B] dark:text-[#E6C987] tabular-nums">{k.value}</p>
+                    <p className="text-[11px] opacity-70">{k.sub}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Buy-a-Coffee Fulfillment Queue */}
+              <div className="rounded-2xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#16221C] p-5 space-y-3">
+                <h3 className="font-bold text-sm">
+                  {t('Hàng Đợi Giao Cà Phê Tặng (Người Nhận Tự Nhập Địa Chỉ)', 'Buy-a-Coffee Fulfillment Queue')}
+                </h3>
+                {!data.phase34?.coffeeClaims?.length ? (
+                  <p className="text-xs opacity-60">{t('Chưa có đơn Mua Tặng Cà Phê nào.', 'No coffee gift claims yet.')}</p>
+                ) : (
+                  <div className="overflow-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-[#202020]/10 dark:border-white/10 opacity-70">
+                        <tr>
+                          <th className="py-2 pr-3">{t('Mã Quà', 'Claim Code')}</th>
+                          <th className="py-2 pr-3">{t('Sản Phẩm', 'Coffee')}</th>
+                          <th className="py-2 pr-3">{t('Người Nhận & Địa Chỉ', 'Recipient & Address')}</th>
+                          <th className="py-2 pr-3">{t('Trạng Thái', 'Status')}</th>
+                          <th className="py-2 text-right">{t('Xử Lý', 'Action')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#202020]/5 dark:divide-white/5">
+                        {data.phase34.coffeeClaims.map((cl) => (
+                          <tr key={cl.claim_code}>
+                            <td className="py-2.5 pr-3 font-mono font-bold text-[#00552B] dark:text-[#E6C987]">{cl.claim_code}</td>
+                            <td className="py-2.5 pr-3">
+                              <div className="font-semibold">{cl.product_name}</div>
+                              <div className="text-[11px] opacity-65">{cl.variant_label} · {cl.grind_preference || 'phin'}</div>
+                            </td>
+                            <td className="py-2.5 pr-3">
+                              <div className="font-semibold">{cl.recipient_name}</div>
+                              <div className="text-[11px] opacity-70">
+                                {cl.recipient_address ? `${cl.recipient_address} (${cl.recipient_phone})` : t('Đang chờ người nhận nhập địa chỉ', 'Awaiting recipient address')}
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-3 font-semibold">{cl.status}</td>
+                            <td className="py-2.5 text-right">
+                              {cl.status !== 'shipped' && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const res = await apiFetch(`/api/admin/gift/coffee-claims/${encodeURIComponent(cl.claim_code)}`, {
+                                      method: 'PATCH',
+                                      body: JSON.stringify({ status: 'shipped', tracking_code: `ROAR-SHIP-${cl.id}` }),
+                                    });
+                                    if (res.ok) {
+                                      showToast(t(`Đã đánh dấu xuất kho cho ${cl.claim_code}!`, `Marked ${cl.claim_code} as shipped!`));
+                                      loadDashboard(range);
+                                    }
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-[#00552B] text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  {t('Đánh dấu Đã Giao', 'Mark Shipped')}
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Digital Gift Cards Ledger */}
+              <div className="grid lg:grid-cols-2 gap-5">
+                <div className="rounded-2xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#16221C] p-5 space-y-3">
+                  <h3 className="font-bold text-sm">
+                    {t('Sổ Cái Thẻ Quà Tặng Điện Tử (Digital Gift Cards)', 'Digital Gift Card Ledger')}
+                  </h3>
+                  {!data.phase34?.digitalCards?.length ? (
+                    <p className="text-xs opacity-60">{t('Chưa có thẻ quà tặng điện tử nào.', 'No digital gift cards issued yet.')}</p>
+                  ) : (
+                    <div className="space-y-2 max-h-80 overflow-auto">
+                      {data.phase34.digitalCards.map((dc) => (
+                        <div key={dc.card_code} className="rounded-xl border border-[#202020]/10 dark:border-white/10 p-3 text-xs flex items-center justify-between gap-3">
+                          <div>
+                            <p className="font-mono font-bold text-[#00552B] dark:text-[#E6C987]">{dc.card_code}</p>
+                            <p className="opacity-75">{dc.buyer_name} → <strong>{dc.recipient_name}</strong></p>
+                            <p className="font-mono tabular-nums font-semibold">
+                              {dc.remaining_balance_vnd.toLocaleString('vi-VN')} ₫ / {dc.initial_balance_vnd.toLocaleString('vi-VN')} ₫ · {dc.status}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const nextStatus = dc.status === 'active' ? 'revoked' : 'active';
+                              const res = await apiFetch(`/api/admin/gift/digital-cards/${encodeURIComponent(dc.card_code)}`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ status: nextStatus }),
+                              });
+                              if (res.ok) {
+                                showToast(t(`Đã cập nhật trạng thái thẻ ${dc.card_code} -> ${nextStatus}`, `Updated ${dc.card_code} -> ${nextStatus}`));
+                                loadDashboard(range);
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-lg border border-[#202020]/15 dark:border-white/15 text-[11px] font-bold cursor-pointer shrink-0"
+                          >
+                            {dc.status === 'active' ? t('Thu hồi', 'Revoke') : t('Kích hoạt lại', 'Restore')}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Collaborative Group Signing Boards */}
+                <div className="rounded-2xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#16221C] p-5 space-y-3">
+                  <h3 className="font-bold text-sm">
+                    {t('Bảng Thiệp Đồng Ký Tên Tập Thể (Phase 4)', 'Collaborative Group Boards')}
+                  </h3>
+                  {!data.phase34?.groupBoards?.length ? (
+                    <p className="text-xs opacity-60">{t('Chưa có bảng đồng ký tên nào.', 'No collaborative boards yet.')}</p>
+                  ) : (
+                    <div className="space-y-2 max-h-80 overflow-auto">
+                      {data.phase34.groupBoards.map((gb) => (
+                        <div key={gb.board_code} className="rounded-xl border border-[#202020]/10 dark:border-white/10 p-3 text-xs flex items-center justify-between gap-3">
+                          <div>
+                            <p className="font-mono font-bold text-[#00552B] dark:text-[#E6C987]">{gb.board_code}</p>
+                            <p className="font-semibold">{gb.title}</p>
+                            <p className="opacity-70">
+                              {t('Gửi:', 'To:')} {gb.recipient_name} · {gb.signatures_count} {t('chữ ký', 'signatures')} · {gb.status}
+                            </p>
+                          </div>
+                          {gb.sealed_gift_id && (
+                            <Link
+                              to={`/gift/${gb.sealed_gift_id}`}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#00552B] dark:text-[#E6C987] shrink-0"
+                            >
+                              <ExternalLink className="w-3 h-3" /> {t('Mở thiệp', 'Open')}
+                            </Link>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}

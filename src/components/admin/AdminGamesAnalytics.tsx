@@ -96,6 +96,11 @@ const SHORT_GAME_LABELS: Record<GameKey, string> = {
   roardripdraw: 'ROAR Drip Draw Cốt Phin',
   roarespressopipe: 'ROAR Espresso Pipe 9-Bar',
   roarothello: 'ROAR Cờ Lật Bazan 8×8',
+  roarcaromaster: 'ROAR Cờ Caro Cao Nguyên 13×13',
+  roarbaucuatet: 'ROAR Bầu Cua Cao Nguyên',
+  roarcuppinglab: 'ROAR Cupping Master Thử Nếm',
+  roarroastcurve: 'ROAR Nhịp Rang 210°C',
+  roarwordsearch: 'ROAR Ô Chữ Cà Phê & Linh Vật',
 };
 
 const REWARD_BAR_COLORS = ['#00552B', '#C6A667', '#16A34A', '#0284C7', '#9333EA'];

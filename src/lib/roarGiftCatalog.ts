@@ -231,13 +231,111 @@ export interface GiftCardV2Record {
   createdAt: string;
 }
 
+export interface DigitalGiftCardTxnRecord {
+  id: number;
+  card_code: string;
+  txn_type: 'issue' | 'redeem' | 'refund' | 'adjust';
+  amount_vnd: number;
+  order_code?: string;
+  note?: string;
+  created_at: string;
+}
+
+export interface DigitalGiftCardRecord {
+  id: number;
+  card_code: string;
+  buyer_user_id?: number | null;
+  buyer_name: string;
+  recipient_name: string;
+  recipient_email?: string;
+  skin: 'emerald_gold' | 'obsidian_reserve' | 'ivory_heritage';
+  message: string;
+  initial_balance_vnd: number;
+  remaining_balance_vnd: number;
+  status: 'active' | 'depleted' | 'expired' | 'revoked';
+  expires_at?: string | null;
+  linked_gift_id?: string | null;
+  created_at: string;
+  transactions?: DigitalGiftCardTxnRecord[];
+}
+
+export interface CoffeeGiftClaimRecord {
+  id: number;
+  claim_code: string;
+  gift_id: string;
+  sender_user_id?: number | null;
+  sender_name: string;
+  recipient_name: string;
+  product_slug: string;
+  product_name: string;
+  variant_label: string;
+  price_vnd: number;
+  note: string;
+  status: 'pending_address' | 'address_submitted' | 'shipped' | 'cancelled';
+  recipient_phone?: string;
+  recipient_address?: string;
+  grind_preference?: 'whole_bean' | 'phin' | 'pour_over' | 'espresso';
+  tracking_code?: string;
+  submitted_at?: string | null;
+  created_at: string;
+}
+
+export interface GroupGiftSignatureRecord {
+  id: number;
+  board_code: string;
+  signer_name: string;
+  signer_role: string;
+  personality_id: string;
+  message: string;
+  created_at: string;
+}
+
+export interface GroupGiftBoardRecord {
+  id: number;
+  board_code: string;
+  title: string;
+  recipient_name: string;
+  occasion_code: string;
+  template_code: string;
+  seal_code: string;
+  creator_user_id?: number | null;
+  creator_name: string;
+  target_date?: string | null;
+  status: 'collecting' | 'sealed';
+  sealed_gift_id?: string | null;
+  signatures_count?: number;
+  signatures?: GroupGiftSignatureRecord[];
+  created_at: string;
+}
+
+export interface VietnamHolidayPreset {
+  id: string;
+  occasion_code: string;
+  title_vi: string;
+  title_en: string;
+  month: number;
+  day: number;
+  note_vi: string;
+  note_en: string;
+}
+
+export const VIETNAM_HOLIDAY_PRESETS: VietnamHolidayPreset[] = [
+  { id: 'tet', occasion_code: 'tet', title_vi: 'Tết Nguyên Đán · Quà Biếu Đầu Xuân', title_en: 'Lunar New Year Gifting', month: 1, day: 29, note_vi: 'Hộp quà Sơn Mài & Thiệp Hoa Mai Sáp Vàng', note_en: 'Lacquer Gift Box & Apricot Wax-Seal Card' },
+  { id: 'valentine', occasion_code: 'valentine', title_vi: 'Lễ Tình Nhân 14/2', title_en: 'Valentine’s Day (Feb 14)', month: 2, day: 14, note_vi: 'Arabica Cầu Đất hương hoa & Cacao Đắk Lắk', note_en: 'Floral Cau Dat Arabica & Highland Cacao' },
+  { id: 'womens_day', occasion_code: 'womens_day', title_vi: 'Quốc Tế Phụ Nữ 8/3', title_en: 'International Women’s Day (Mar 8)', month: 3, day: 8, note_vi: 'Phin Giấy tiện lợi & Thiệp Sáp Vàng', note_en: 'Artisan Drip Bags & Wax-Seal Card' },
+  { id: 'vn_womens', occasion_code: 'vn_womens_day', title_vi: 'Ngày Phụ Nữ Việt Nam 20/10', title_en: 'Vietnamese Women’s Day (Oct 20)', month: 10, day: 20, note_vi: 'Bộ quà 3 tầng hương & Hạt dinh dưỡng', note_en: 'Specialty Roast & Artisan Nuts Gift Box' },
+  { id: 'teachers', occasion_code: 'teachers_day', title_vi: 'Ngày Nhà Giáo Việt Nam 20/11', title_en: 'Vietnamese Teachers’ Day (Nov 20)', month: 11, day: 20, note_vi: 'Hộp quà Tri Ân Khắc Tên Riêng', note_en: 'Engraved Gratitude Coffee Gift Box' },
+  { id: 'vn_coffee', occasion_code: 'just_because', title_vi: 'Ngày Cà Phê Việt Nam 10/12', title_en: 'Vietnam Coffee Day (Dec 10)', month: 12, day: 10, note_vi: 'Tặng ly cà phê đặc sản Việt Nam', note_en: 'Buy a Friend a Specialty Vietnamese Coffee' },
+  { id: 'christmas', occasion_code: 'christmas', title_vi: 'Giáng Sinh Ấm Hương 24/12', title_en: 'Christmas Eve (Dec 24)', month: 12, day: 24, note_vi: 'Thiệp Giáng Sinh Bông Tuyết & Espresso Reserve', note_en: 'Snowflake Wax-Seal & Espresso Reserve' },
+];
+
 export const DEFAULT_GIFT_FEATURE_FLAGS: GiftFeatureFlags = {
   phase1_studio_v2: true,
   phase1_ai_greeting: true,
   phase2_multimedia_and_pin: true,
   phase2_personality_quiz: true,
   phase3_digital_gift_card: true,
-  phase3_buy_coffee_gift: false, // Feature-flagged until recipient-address shipping workflow is approved
+  phase3_buy_coffee_gift: true,
   phase3_gift_box_builder: true,
   phase4_gift_calendar: true,
   phase5_corporate_gifting: true,

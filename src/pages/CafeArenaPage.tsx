@@ -48,6 +48,11 @@ interface ArenaScore {
 }
 
 const ARENA_GAMES = [
+  { key: 'roarcaromaster', labelVi: 'ROAR Cờ Caro Cao Nguyên — Gomoku 13×13 AI', labelEn: 'ROAR Highland Gomoku 13×13', badge: 'NEW' },
+  { key: 'roarbaucuatet', labelVi: 'ROAR Bầu Cua Cao Nguyên — Lắc Bát Gốm 3 Xúc Xắc', labelEn: 'ROAR Highland Bầu Cua', badge: 'NEW' },
+  { key: 'roarcuppinglab', labelVi: 'ROAR Cupping Master — Thử Nếm Đặc Sản Q-Grader', labelEn: 'ROAR Specialty Cupping Lab', badge: 'NEW' },
+  { key: 'roarroastcurve', labelVi: 'ROAR Nhịp Rang 210°C — Trống Rang Thủ Công', labelEn: 'ROAR 210°C Roast Curve Pro', badge: 'NEW' },
+  { key: 'roarwordsearch', labelVi: 'ROAR Ô Chữ Cà Phê — Tìm Từ 8×8 Dễ Đọc', labelEn: 'ROAR Coffee Word Search', badge: 'NEW' },
   { key: 'roaroanquan', labelVi: 'ROAR Ô Ăn Quan Cao Nguyên — Dân Gian AI', labelEn: 'ROAR Highland Mancala', badge: 'NEW' },
   { key: 'roarludo', labelVi: 'ROAR Cờ Cá Ngựa Hoàng Gia — Ludo 4 Linh Vật', labelEn: 'ROAR Royal Ludo', badge: 'NEW' },
   { key: 'roardripdraw', labelVi: 'ROAR Drip Draw — Vẽ Đường Dẫn Cốt Phin', labelEn: 'ROAR Drip Draw', badge: 'NEW' },

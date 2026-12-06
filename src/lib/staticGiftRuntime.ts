@@ -29,6 +29,11 @@ interface StaticGiftStore {
   calendar: any[];
   auditLogs: any[];
   reports: any[];
+  digitalCards: any[];
+  digitalCardTxns: any[];
+  coffeeClaims: any[];
+  groupBoards: any[];
+  groupSignatures: any[];
 }
 
 function defaultGiftStore(): StaticGiftStore {
@@ -93,6 +98,11 @@ function defaultGiftStore(): StaticGiftStore {
     calendar: [],
     auditLogs: [],
     reports: [],
+    digitalCards: [],
+    digitalCardTxns: [],
+    coffeeClaims: [],
+    groupBoards: [],
+    groupSignatures: [],
   };
 }
 
@@ -111,12 +121,17 @@ function readGiftStore(): StaticGiftStore {
         vouchers: Array.isArray(parsed.vouchers) ? parsed.vouchers : [],
         quizResults: Array.isArray(parsed.quizResults) ? parsed.quizResults : [],
         referrals: Array.isArray(parsed.referrals) ? parsed.referrals : [],
-        featureFlags: { ...def.featureFlags, ...(parsed.featureFlags || {}) },
+        featureFlags: { ...def.featureFlags, ...(parsed.featureFlags || {}), phase3_buy_coffee_gift: parsed.featureFlags?.phase3_buy_coffee_gift ?? true },
         cards: Array.isArray(parsed.cards) ? parsed.cards : [],
         events: Array.isArray(parsed.events) ? parsed.events : [],
         calendar: Array.isArray(parsed.calendar) ? parsed.calendar : [],
         auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
         reports: Array.isArray(parsed.reports) ? parsed.reports : [],
+        digitalCards: Array.isArray(parsed.digitalCards) ? parsed.digitalCards : [],
+        digitalCardTxns: Array.isArray(parsed.digitalCardTxns) ? parsed.digitalCardTxns : [],
+        coffeeClaims: Array.isArray(parsed.coffeeClaims) ? parsed.coffeeClaims : [],
+        groupBoards: Array.isArray(parsed.groupBoards) ? parsed.groupBoards : [],
+        groupSignatures: Array.isArray(parsed.groupSignatures) ? parsed.groupSignatures : [],
       };
     }
   } catch {
@@ -571,6 +586,399 @@ export function handleStaticGiftFallback(ctx: {
     });
   }
 
+  // 6c. PHASE 3: DIGITAL GIFT CARD LEDGER
+  if (pathname === '/api/gift/digital-cards/issue' && method === 'POST') {
+    const u = resolveTokenUser();
+    const recipientName = String(body?.recipientName || '').trim();
+    if (!recipientName) return jsonResponse({ error: 'Vui lòng nhập tên người nhận thẻ quà tặng.' }, 400);
+    const buyerName = String(body?.buyerName || u?.fullName || 'ROAR Member').trim();
+    const amountVnd = Math.min(10_000_000, Math.max(50_000, Math.round(Number(body?.amountVnd || 200_000) / 1000) * 1000));
+    const skin = ['emerald_gold', 'obsidian_reserve', 'ivory_heritage'].includes(String(body?.skin))
+      ? String(body.skin)
+      : 'emerald_gold';
+    const message = String(body?.message || 'Chúc bạn những tách cà phê Cao Nguyên trọn vị cùng ROAR!').trim();
+    const randHex = () => Math.floor(Math.random() * 0xffff).toString(16).toUpperCase().padStart(4, '0');
+    const cardCode = `ROAR-GC-${randHex()}-${randHex()}`;
+    const expiresAt = new Date(Date.now() + 365 * 86400_000).toISOString().slice(0, 10);
+    let linkedGiftId = '';
+    if (body?.createCompanionCard !== false) {
+      linkedGiftId = randomGiftId();
+      store.cards.unshift({
+        giftId: linkedGiftId,
+        senderUserId: u?.id || null,
+        senderName: buyerName,
+        senderIdentityMode: 'visible',
+        recipientName,
+        occasionCode: 'just_because',
+        templateCode: 'black_gold',
+        sealCode: 'roar_logo',
+        sealFinish: 'gold',
+        cardTitle: `Thẻ Quà Tặng ROAR ${amountVnd.toLocaleString('vi-VN')}đ`,
+        message: `${message}\n\nMã Thẻ Quà Tặng Trả Trước: ${cardCode} (Hạn dùng: ${expiresAt}). Nhập mã tại roarcoffee.vn/gift/cards để quy đổi vào Ví ROAR.`,
+        signature: buyerName,
+        giftMode: 'card_voucher',
+        productSlugs: [],
+        budgetVnd: amountVnd,
+        status: 'active',
+        openedCount: 0,
+        sealBrokenCount: 0,
+        scratchCompletedCount: 0,
+        createdAt: nowIso(),
+      });
+    }
+    const card = {
+      id: Date.now(),
+      card_code: cardCode,
+      buyer_user_id: u?.id || null,
+      buyer_name: buyerName,
+      recipient_name: recipientName,
+      recipient_email: String(body?.recipientEmail || '').trim(),
+      skin,
+      message,
+      initial_balance_vnd: amountVnd,
+      remaining_balance_vnd: amountVnd,
+      status: 'active',
+      expires_at: expiresAt,
+      linked_gift_id: linkedGiftId,
+      created_at: nowIso(),
+    };
+    store.digitalCards.unshift(card);
+    store.digitalCardTxns.unshift({
+      id: Date.now() + 1,
+      card_code: cardCode,
+      txn_type: 'issue',
+      amount_vnd: amountVnd,
+      order_code: '',
+      note: `Phát hành bởi ${buyerName} cho ${recipientName}`,
+      created_at: nowIso(),
+    });
+    writeGiftStore(store);
+    return jsonResponse({ ok: true, card, linkedGiftId }, 201);
+  }
+
+  if (pathname === '/api/gift/digital-cards/mine' && method === 'GET') {
+    const u = resolveTokenUser();
+    if (!u) return jsonResponse({ error: 'Unauthorized' }, 401);
+    return jsonResponse({
+      cards: store.digitalCards.filter((c) => Number(c.buyer_user_id) === Number(u.id)).slice(0, 30),
+    });
+  }
+
+  if (pathname === '/api/gift/digital-cards/lookup' && method === 'POST') {
+    const code = String(body?.cardCode || '').trim().toUpperCase();
+    const card = store.digitalCards.find((c) => String(c.card_code).toUpperCase() === code);
+    if (!card) return jsonResponse({ error: 'Không tìm thấy mã Thẻ Quà Tặng ROAR này.' }, 404);
+    const transactions = store.digitalCardTxns.filter((t) => String(t.card_code).toUpperCase() === code).slice(0, 20);
+    return jsonResponse({ ok: true, card: { ...card, transactions } });
+  }
+
+  if (pathname === '/api/gift/digital-cards/redeem' && method === 'POST') {
+    const u = resolveTokenUser();
+    const code = String(body?.cardCode || '').trim().toUpperCase();
+    const card = store.digitalCards.find((c) => String(c.card_code).toUpperCase() === code);
+    if (!card) return jsonResponse({ error: 'Không tìm thấy thẻ quà tặng.' }, 404);
+    if (card.status !== 'active' || Number(card.remaining_balance_vnd) <= 0) {
+      return jsonResponse({ error: 'Thẻ quà tặng đã hết số dư hoặc bị thu hồi.' }, 400);
+    }
+    const requested = Number(body?.amountVnd || card.remaining_balance_vnd);
+    const redeemAmount = Math.min(Number(card.remaining_balance_vnd), Math.max(10_000, Math.round(requested)));
+    card.remaining_balance_vnd = Number(card.remaining_balance_vnd) - redeemAmount;
+    card.status = card.remaining_balance_vnd <= 0 ? 'depleted' : 'active';
+    store.digitalCardTxns.unshift({
+      id: Date.now(),
+      card_code: card.card_code,
+      txn_type: 'redeem',
+      amount_vnd: redeemAmount,
+      order_code: String(body?.orderCode || 'WALLET_REDEEM'),
+      note: u?.email ? `Quy đổi vào ví ${u.email}` : 'Quy đổi trực tuyến',
+      created_at: nowIso(),
+    });
+    if (u && body?.redeemToWallet !== false && Array.isArray(state?.users)) {
+      const target = state.users.find((x: any) => x.id === u.id);
+      if (target) target.walletBalance = Number(target.walletBalance || 0) + redeemAmount;
+    }
+    writeGiftStore(store);
+    const transactions = store.digitalCardTxns.filter((t) => t.card_code === card.card_code).slice(0, 20);
+    return jsonResponse({ ok: true, redeemedVnd: redeemAmount, card: { ...card, transactions } });
+  }
+
+  // 6d. PHASE 3: BUY SOMEONE A COFFEE (RECIPIENT ADDRESS CLAIM)
+  if (pathname === '/api/gift/coffee-gift' && method === 'POST') {
+    const u = resolveTokenUser();
+    const recipientName = String(body?.recipientName || '').trim();
+    const productSlug = String(body?.productSlug || '').trim();
+    if (!recipientName || !productSlug) {
+      return jsonResponse({ error: 'Thiếu tên người nhận hoặc sản phẩm cà phê.' }, 400);
+    }
+    const senderName = String(body?.senderName || u?.fullName || 'Một người bạn ROAR').trim();
+    const productName = String(body?.productName || productSlug).trim();
+    const variantLabel = String(body?.variantLabel || '250g').trim();
+    const priceVnd = Math.max(0, Math.round(Number(body?.priceVnd || 0)));
+    const note = String(body?.note || 'Mời bạn thưởng thức một mẻ cà phê đặc sản Cao Nguyên từ ROAR!').trim();
+    const claimCode = `ROAR-CAFE-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const giftId = randomGiftId();
+    store.cards.unshift({
+      giftId,
+      senderUserId: u?.id || null,
+      senderName,
+      senderIdentityMode: 'visible',
+      recipientName,
+      occasionCode: 'just_because',
+      templateCode: 'emerald_heritage',
+      sealCode: 'roar_logo',
+      sealFinish: 'gold',
+      cardTitle: `${senderName} mời bạn ${productName}`,
+      message: note,
+      signature: senderName,
+      giftMode: 'card_product',
+      productSlugs: [productSlug],
+      budgetVnd: priceVnd,
+      status: 'active',
+      openedCount: 0,
+      sealBrokenCount: 0,
+      scratchCompletedCount: 0,
+      createdAt: nowIso(),
+    });
+    const claim = {
+      id: Date.now(),
+      claim_code: claimCode,
+      gift_id: giftId,
+      sender_user_id: u?.id || null,
+      sender_name: senderName,
+      recipient_name: recipientName,
+      product_slug: productSlug,
+      product_name: productName,
+      variant_label: variantLabel,
+      price_vnd: priceVnd,
+      note,
+      status: 'pending_address',
+      recipient_phone: '',
+      recipient_address: '',
+      grind_preference: 'phin',
+      tracking_code: '',
+      submitted_at: null,
+      created_at: nowIso(),
+    };
+    store.coffeeClaims.unshift(claim);
+    writeGiftStore(store);
+    return jsonResponse({ ok: true, claim, sharePath: `/gift/${giftId}?claim=${claimCode}` }, 201);
+  }
+
+  if (pathname === '/api/gift/coffee-gift/mine' && method === 'GET') {
+    const u = resolveTokenUser();
+    if (!u) return jsonResponse({ error: 'Unauthorized' }, 401);
+    return jsonResponse({
+      claims: store.coffeeClaims.filter((c) => Number(c.sender_user_id) === Number(u.id)).slice(0, 30),
+    });
+  }
+
+  const coffeeClaimAddrMatch = pathname.match(/^\/api\/gift\/coffee-gift\/([^/]+)\/claim-address$/);
+  if (coffeeClaimAddrMatch && method === 'POST') {
+    const code = decodeURIComponent(coffeeClaimAddrMatch[1]).toUpperCase();
+    const claim = store.coffeeClaims.find((c) => String(c.claim_code).toUpperCase() === code);
+    if (!claim) return jsonResponse({ error: 'Không tìm thấy mã quà tặng cà phê.' }, 404);
+    const phone = String(body?.phone || '').trim();
+    const address = String(body?.address || '').trim();
+    if (!phone || !address) return jsonResponse({ error: 'Vui lòng nhập đầy đủ số điện thoại và địa chỉ.' }, 400);
+    claim.recipient_phone = phone;
+    claim.recipient_address = address;
+    claim.grind_preference = ['whole_bean', 'phin', 'pour_over', 'espresso'].includes(String(body?.grindPreference))
+      ? String(body.grindPreference)
+      : 'phin';
+    claim.status = 'address_submitted';
+    claim.submitted_at = nowIso();
+    const linked = store.cards.find((c) => c.giftId === claim.gift_id);
+    if (linked && !linked.claimedAt) linked.claimedAt = nowIso();
+    writeGiftStore(store);
+    return jsonResponse({ ok: true, claim });
+  }
+
+  const coffeeClaimGetMatch = pathname.match(/^\/api\/gift\/coffee-gift\/([^/]+)$/);
+  if (coffeeClaimGetMatch && method === 'GET') {
+    const code = decodeURIComponent(coffeeClaimGetMatch[1]).toUpperCase();
+    const claim = store.coffeeClaims.find((c) => String(c.claim_code).toUpperCase() === code);
+    if (!claim) return jsonResponse({ error: 'Không tìm thấy mã quà tặng cà phê.' }, 404);
+    return jsonResponse({ ok: true, claim });
+  }
+
+  // 6e. PHASE 4: COLLABORATIVE GROUP GIFT BOARDS
+  if (pathname === '/api/gift/group-boards' && method === 'POST') {
+    const u = resolveTokenUser();
+    const title = String(body?.title || '').trim();
+    const recipientName = String(body?.recipientName || '').trim();
+    if (!title || !recipientName) return jsonResponse({ error: 'Vui lòng nhập tiêu đề thiệp nhóm và người nhận.' }, 400);
+    const creatorName = String(body?.creatorName || u?.fullName || 'ROAR Team').trim();
+    const boardCode = `ROAR-GRP-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const board = {
+      id: Date.now(),
+      board_code: boardCode,
+      title,
+      recipient_name: recipientName,
+      occasion_code: String(body?.occasionCode || 'birthday'),
+      template_code: String(body?.templateCode || 'black_gold'),
+      seal_code: String(body?.sealCode || 'roar_logo'),
+      creator_user_id: u?.id || null,
+      creator_name: creatorName,
+      target_date: String(body?.targetDate || ''),
+      status: 'collecting',
+      sealed_gift_id: '',
+      created_at: nowIso(),
+    };
+    store.groupBoards.unshift(board);
+    const firstMsg = String(body?.firstMessage || '').trim();
+    if (firstMsg) {
+      store.groupSignatures.push({
+        id: Date.now() + 1,
+        board_code: boardCode,
+        signer_name: creatorName,
+        signer_role: String(body?.creatorRole || 'Người khởi xướng'),
+        personality_id: String(body?.personalityId || 'P01'),
+        message: firstMsg,
+        created_at: nowIso(),
+      });
+    }
+    writeGiftStore(store);
+    const signatures = store.groupSignatures.filter((s) => s.board_code === boardCode);
+    return jsonResponse({ ok: true, board: { ...board, signatures_count: signatures.length, signatures } }, 201);
+  }
+
+  if (pathname === '/api/gift/group-boards/mine' && method === 'GET') {
+    const u = resolveTokenUser();
+    if (!u) return jsonResponse({ error: 'Unauthorized' }, 401);
+    const boards = store.groupBoards
+      .filter((b) => Number(b.creator_user_id) === Number(u.id))
+      .map((b) => ({
+        ...b,
+        signatures_count: store.groupSignatures.filter((s) => s.board_code === b.board_code).length,
+      }));
+    return jsonResponse({ boards });
+  }
+
+  const groupBoardSignMatch = pathname.match(/^\/api\/gift\/group-boards\/([^/]+)\/sign$/);
+  if (groupBoardSignMatch && method === 'POST') {
+    const code = decodeURIComponent(groupBoardSignMatch[1]).toUpperCase();
+    const board = store.groupBoards.find((b) => String(b.board_code).toUpperCase() === code);
+    if (!board) return jsonResponse({ error: 'Không tìm thấy bảng đồng ký tên.' }, 404);
+    if (board.status === 'sealed') return jsonResponse({ error: 'Thiệp tập thể đã được niêm phong.' }, 400);
+    const signerName = String(body?.signerName || '').trim();
+    const message = String(body?.message || '').trim();
+    if (!signerName || !message) return jsonResponse({ error: 'Vui lòng nhập tên người ký và lời chúc.' }, 400);
+    store.groupSignatures.push({
+      id: Date.now(),
+      board_code: board.board_code,
+      signer_name: signerName,
+      signer_role: String(body?.signerRole || 'Đồng nghiệp / Bạn bè').trim(),
+      personality_id: String(body?.personalityId || 'P01'),
+      message,
+      created_at: nowIso(),
+    });
+    writeGiftStore(store);
+    const signatures = store.groupSignatures.filter((s) => s.board_code === board.board_code);
+    return jsonResponse({ ok: true, board: { ...board, signatures_count: signatures.length, signatures } }, 201);
+  }
+
+  const groupBoardSealMatch = pathname.match(/^\/api\/gift\/group-boards\/([^/]+)\/seal$/);
+  if (groupBoardSealMatch && method === 'POST') {
+    const code = decodeURIComponent(groupBoardSealMatch[1]).toUpperCase();
+    const board = store.groupBoards.find((b) => String(b.board_code).toUpperCase() === code);
+    if (!board) return jsonResponse({ error: 'Không tìm thấy bảng đồng ký tên.' }, 404);
+    if (board.status === 'sealed' && board.sealed_gift_id) {
+      return jsonResponse({ ok: true, giftId: board.sealed_gift_id, sharePath: `/gift/${board.sealed_gift_id}` });
+    }
+    const signatures = store.groupSignatures.filter((s) => s.board_code === board.board_code);
+    if (signatures.length === 0) return jsonResponse({ error: 'Cần ít nhất 1 lời chúc trước khi niêm phong.' }, 400);
+    const compiled = signatures
+      .map((s) => `• ${s.signer_name}${s.signer_role ? ` (${s.signer_role})` : ''}: "${s.message}"`)
+      .join('\n\n')
+      .slice(0, 1800);
+    const giftId = randomGiftId();
+    store.cards.unshift({
+      giftId,
+      senderUserId: board.creator_user_id || null,
+      senderName: `${board.creator_name} & ${signatures.length} thành viên`,
+      senderIdentityMode: 'visible',
+      recipientName: board.recipient_name,
+      occasionCode: board.occasion_code,
+      templateCode: board.template_code,
+      sealCode: board.seal_code,
+      sealFinish: 'gold',
+      cardTitle: board.title,
+      message: compiled,
+      signature: `Tập thể đồng ký tên (${signatures.length} lời chúc)`,
+      giftMode: 'card_only',
+      productSlugs: [],
+      status: 'active',
+      openedCount: 0,
+      sealBrokenCount: 0,
+      scratchCompletedCount: 0,
+      createdAt: nowIso(),
+    });
+    board.status = 'sealed';
+    board.sealed_gift_id = giftId;
+    writeGiftStore(store);
+    return jsonResponse({ ok: true, giftId, sharePath: `/gift/${giftId}` });
+  }
+
+  const groupBoardGetMatch = pathname.match(/^\/api\/gift\/group-boards\/([^/]+)$/);
+  if (groupBoardGetMatch && method === 'GET') {
+    const code = decodeURIComponent(groupBoardGetMatch[1]).toUpperCase();
+    const board = store.groupBoards.find((b) => String(b.board_code).toUpperCase() === code);
+    if (!board) return jsonResponse({ error: 'Không tìm thấy bảng đồng ký tên.' }, 404);
+    const signatures = store.groupSignatures.filter((s) => s.board_code === board.board_code);
+    return jsonResponse({ ok: true, board: { ...board, signatures_count: signatures.length, signatures } });
+  }
+
+  // 6f. PHASE 4: B2B CORPORATE BULK CARD ISSUANCE
+  if (pathname === '/api/gift/corporate/batch-issue' && method === 'POST') {
+    const u = resolveTokenUser();
+    const companyName = String(body?.companyName || 'ROAR Corporate Partner').trim();
+    const templateCode = String(body?.templateCode || 'corporate_prestige');
+    const sealCode = String(body?.sealCode || 'corporate_seal');
+    const voucherCode = String(body?.voucherCode || '').trim().toUpperCase();
+    const rows = Array.isArray(body?.rows) ? body.rows.slice(0, 50) : [];
+    if (rows.length === 0) return jsonResponse({ error: 'Danh sách người nhận trống.' }, 400);
+    const batchId = `B2B-${Date.now().toString(36).toUpperCase()}`;
+    const issued: Array<{ recipientName: string; recipientEmail: string; giftId: string; sharePath: string }> = [];
+    for (const r of rows) {
+      const recipientName = String(r.recipientName || '').trim();
+      if (!recipientName) continue;
+      const giftId = randomGiftId();
+      store.cards.unshift({
+        giftId,
+        senderUserId: u?.id || null,
+        senderName: companyName,
+        senderIdentityMode: 'visible',
+        recipientName,
+        occasionCode: String(r.occasion || 'corporate_partner'),
+        templateCode,
+        sealCode,
+        sealFinish: 'gold',
+        cardTitle: `Tri Ân Từ ${companyName}`,
+        message:
+          String(r.personalMessage || '').trim() ||
+          `${companyName} trân trọng gửi lời tri ân sâu sắc tới ${recipientName}. Chúc bạn sức khỏe, bản lĩnh và thành công rực rỡ!`,
+        signature: companyName,
+        giftMode: voucherCode ? 'card_voucher' : 'card_only',
+        voucherCode,
+        campaignId: batchId,
+        productSlugs: [],
+        status: 'active',
+        openedCount: 0,
+        sealBrokenCount: 0,
+        scratchCompletedCount: 0,
+        createdAt: nowIso(),
+      });
+      issued.push({
+        recipientName,
+        recipientEmail: String(r.recipientEmail || ''),
+        giftId,
+        sharePath: `/gift/${giftId}`,
+      });
+    }
+    writeGiftStore(store);
+    return jsonResponse({ ok: true, batchId, count: issued.length, issued }, 201);
+  }
+
   // 7. ADMIN GIFT CENTER FALLBACK (Full Phase 2 Parity)
   if (pathname.startsWith('/api/admin/gift')) {
     const u = resolveTokenUser();
@@ -718,6 +1126,25 @@ export function handleStaticGiftFallback(ctx: {
           quizCompletions: quizInRange.length,
           referralConversions: refInRange.length,
           referralPointsAwarded,
+        },
+        phase34: {
+          summary: {
+            digitalCardsIssued: store.digitalCards.length,
+            totalPrepaidVnd: store.digitalCards.reduce((s, c) => s + Number(c.initial_balance_vnd || 0), 0),
+            totalRemainingVnd: store.digitalCards
+              .filter((c) => c.status === 'active')
+              .reduce((s, c) => s + Number(c.remaining_balance_vnd || 0), 0),
+            coffeeClaimsTotal: store.coffeeClaims.length,
+            coffeeAddressSubmitted: store.coffeeClaims.filter((c) => c.status === 'address_submitted' || c.status === 'shipped').length,
+            groupBoardsTotal: store.groupBoards.length,
+            groupSignaturesTotal: store.groupSignatures.length,
+          },
+          digitalCards: store.digitalCards.slice(0, 40),
+          coffeeClaims: store.coffeeClaims.slice(0, 40),
+          groupBoards: store.groupBoards.slice(0, 30).map((b) => ({
+            ...b,
+            signatures_count: store.groupSignatures.filter((s) => s.board_code === b.board_code).length,
+          })),
         },
         quizDistribution: countBy(quizInRange, (q) => String(q.primary_personality_id || 'P01')).map(([personality_id, count]) => ({
           personality_id,
@@ -907,6 +1334,27 @@ export function handleStaticGiftFallback(ctx: {
       if (c && body?.status) c.status = body.status;
       writeGiftStore(store);
       return jsonResponse({ ok: true });
+    }
+
+    const adminDigitalCardMatch = pathname.match(/^\/api\/admin\/gift\/digital-cards\/([^/]+)$/);
+    if (adminDigitalCardMatch && method === 'PATCH') {
+      const code = decodeURIComponent(adminDigitalCardMatch[1]).toUpperCase();
+      const card = store.digitalCards.find((x) => String(x.card_code).toUpperCase() === code);
+      if (card && body?.status) card.status = body.status;
+      writeGiftStore(store);
+      return jsonResponse({ ok: true, status: card?.status });
+    }
+
+    const adminCoffeeClaimMatch = pathname.match(/^\/api\/admin\/gift\/coffee-claims\/([^/]+)$/);
+    if (adminCoffeeClaimMatch && method === 'PATCH') {
+      const code = decodeURIComponent(adminCoffeeClaimMatch[1]).toUpperCase();
+      const claim = store.coffeeClaims.find((x) => String(x.claim_code).toUpperCase() === code);
+      if (claim) {
+        if (body?.status) claim.status = body.status;
+        if (body?.tracking_code) claim.tracking_code = String(body.tracking_code);
+      }
+      writeGiftStore(store);
+      return jsonResponse({ ok: true, status: claim?.status });
     }
   }
 

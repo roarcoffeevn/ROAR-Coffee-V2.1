@@ -115,6 +115,11 @@ const GAME_LABELS: Record<GameKey, string> = {
   roardripdraw: 'ROAR Drip Draw · Vẽ Đường Dẫn Cốt Phin',
   roarespressopipe: 'ROAR Espresso Pipe · Nối Ống Chiết Xuất',
   roarothello: 'ROAR Cờ Lật Bazan · Othello 8×8',
+  roarcaromaster: 'ROAR Cờ Caro Cao Nguyên · Gomoku 13×13 AI',
+  roarbaucuatet: 'ROAR Bầu Cua Cao Nguyên · 6 Linh Vật & Bát Gốm',
+  roarcuppinglab: 'ROAR Cupping Master · Thử Nếm Đặc Sản Q-Grader',
+  roarroastcurve: 'ROAR Nhịp Rang 210°C · Artisan Drum Roaster',
+  roarwordsearch: 'ROAR Ô Chữ Cà Phê · Tìm Từ 8×8 Cỡ Chữ Lớn',
 };
 
 const REWARD_TYPE_LABELS: Record<GameRewardType, string> = {

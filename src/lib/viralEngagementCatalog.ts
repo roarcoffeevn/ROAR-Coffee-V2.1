@@ -56,6 +56,11 @@ export const WEEKLY_FEATURED_GAMES: Array<{
   titleEn: string;
   bonusMultiplier: number;
 }> = [
+  { gameKey: 'roarcaromaster', titleVi: 'ROAR Cờ Caro Cao Nguyên', titleEn: 'ROAR Highland Gomoku', bonusMultiplier: 2.0 },
+  { gameKey: 'roarbaucuatet', titleVi: 'ROAR Bầu Cua Cao Nguyên', titleEn: 'ROAR Highland Bau Cua', bonusMultiplier: 2.0 },
+  { gameKey: 'roarcuppinglab', titleVi: 'ROAR Cupping Master · Thử Nếm', titleEn: 'ROAR Cupping Lab', bonusMultiplier: 2.0 },
+  { gameKey: 'roarroastcurve', titleVi: 'ROAR Nhịp Rang 210°C', titleEn: 'ROAR Roast Curve Pro', bonusMultiplier: 2.0 },
+  { gameKey: 'roarwordsearch', titleVi: 'ROAR Ô Chữ Cà Phê', titleEn: 'ROAR Coffee Word Search', bonusMultiplier: 1.8 },
   { gameKey: 'roaroanquan', titleVi: 'ROAR Ô Ăn Quan Cao Nguyên', titleEn: 'ROAR Highland Mancala', bonusMultiplier: 2.0 },
   { gameKey: 'roarludo', titleVi: 'ROAR Cờ Cá Ngựa Hoàng Gia', titleEn: 'ROAR Royal Ludo', bonusMultiplier: 2.0 },
   { gameKey: 'roardripdraw', titleVi: 'ROAR Drip Draw · Vẽ Cốt Phin', titleEn: 'ROAR Drip Draw', bonusMultiplier: 2.0 },

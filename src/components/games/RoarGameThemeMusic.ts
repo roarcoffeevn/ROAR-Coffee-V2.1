@@ -152,6 +152,11 @@ const RAW_GAME_THEMES: RawThemeDef[] = [
   ['roardripdraw', 'Giọt Phin Sáng Tạo', 'Golden Drip Physics Groove', 'Lo-Fi Bossa', 114, 60, 'lydian', 'sine', 'chill', '#10B981'],
   ['roarespressopipe', 'Áp Suất 9 Bar Đồng Thau', '9-Bar Copper Steam Groove', 'Steampunk Funk', 128, 58, 'dorian', 'square', 'four_floor', '#EA580C'],
   ['roarothello', 'Bàn Cờ Bazan Chiến Lược', 'Basalt Reversi Duel', 'Tactical Chillhop', 122, 57, 'harmonic', 'triangle', 'halftime', '#EAB308'],
+  ['roarcaromaster', 'Kỳ Đài Gỗ Cao Nguyên', 'Highland Gomoku Focus', 'Zen Acoustic', 112, 60, 'pentatonic', 'triangle', 'chill', '#D97706'],
+  ['roarbaucuatet', 'Lễ Hội Bầu Cua Tây Nguyên', 'Highland Festive Dice', 'Festive Folk Pop', 136, 65, 'major', 'sawtooth', 'march', '#DC2626'],
+  ['roarcuppinglab', 'Hương Vị Phòng Thử Nếm', 'Q-Grader Aroma Lounge', 'Nu-Jazz Bossa', 108, 62, 'lydian', 'sine', 'chill', '#10B981'],
+  ['roarroastcurve', 'Nhịp Trống Rang 210°C', '210C Drum Roaster Pulse', 'Analog Synth Groove', 132, 58, 'dorian', 'sawtooth', 'four_floor', '#F97316'],
+  ['roarwordsearch', 'Thư Viện Chữ Cà Phê', 'Morning Roast Word Calm', 'Warm Lo-Fi', 98, 64, 'major', 'sine', 'chill', '#C6A667'],
 ];
 
 export const GAME_THEME_CATALOG: Record<GameKey, GameThemeSpec> = RAW_GAME_THEMES.reduce(

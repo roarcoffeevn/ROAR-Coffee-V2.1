@@ -324,6 +324,86 @@ export function ensureRoarGiftSchema(db: Database.Database): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- Phase 3: Prepaid Digital Gift Card Ledger
+    CREATE TABLE IF NOT EXISTS gift_digital_cards (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      card_code TEXT UNIQUE NOT NULL,
+      buyer_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      buyer_name TEXT NOT NULL DEFAULT 'ROAR Member',
+      recipient_name TEXT NOT NULL,
+      recipient_email TEXT DEFAULT '',
+      skin TEXT NOT NULL DEFAULT 'emerald_gold',
+      message TEXT DEFAULT '',
+      initial_balance_vnd INTEGER NOT NULL DEFAULT 200000,
+      remaining_balance_vnd INTEGER NOT NULL DEFAULT 200000,
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'depleted', 'expired', 'revoked')),
+      expires_at TEXT,
+      linked_gift_id TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS gift_digital_card_txns (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      card_code TEXT NOT NULL,
+      txn_type TEXT NOT NULL DEFAULT 'issue' CHECK(txn_type IN ('issue', 'redeem', 'refund', 'adjust')),
+      amount_vnd INTEGER NOT NULL DEFAULT 0,
+      order_code TEXT DEFAULT '',
+      note TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Phase 3: Buy Someone a Coffee (Recipient Enters Shipping Address)
+    CREATE TABLE IF NOT EXISTS gift_coffee_claims (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      claim_code TEXT UNIQUE NOT NULL,
+      gift_id TEXT NOT NULL DEFAULT '',
+      sender_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      sender_name TEXT NOT NULL,
+      recipient_name TEXT NOT NULL,
+      product_slug TEXT NOT NULL,
+      product_name TEXT NOT NULL,
+      variant_label TEXT DEFAULT '',
+      price_vnd INTEGER NOT NULL DEFAULT 0,
+      note TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending_address' CHECK(status IN ('pending_address', 'address_submitted', 'shipped', 'cancelled')),
+      recipient_phone TEXT DEFAULT '',
+      recipient_address TEXT DEFAULT '',
+      grind_preference TEXT DEFAULT 'phin',
+      tracking_code TEXT DEFAULT '',
+      submitted_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Phase 4: Collaborative Group Gift Boards & Signatures
+    CREATE TABLE IF NOT EXISTS gift_group_boards (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      board_code TEXT UNIQUE NOT NULL,
+      title TEXT NOT NULL,
+      recipient_name TEXT NOT NULL,
+      occasion_code TEXT NOT NULL DEFAULT 'birthday',
+      template_code TEXT NOT NULL DEFAULT 'black_gold',
+      seal_code TEXT NOT NULL DEFAULT 'roar_logo',
+      creator_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      creator_name TEXT NOT NULL,
+      target_date TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'collecting' CHECK(status IN ('collecting', 'sealed')),
+      sealed_gift_id TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS gift_group_signatures (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      board_code TEXT NOT NULL,
+      signer_name TEXT NOT NULL,
+      signer_role TEXT DEFAULT '',
+      personality_id TEXT DEFAULT 'P01',
+      message TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_gift_cards_v2_gift_id ON gift_cards_v2(gift_id);
     CREATE INDEX IF NOT EXISTS idx_gift_cards_v2_sender ON gift_cards_v2(sender_user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_gift_cards_v2_parent ON gift_cards_v2(parent_gift_id);
@@ -332,6 +412,10 @@ export function ensureRoarGiftSchema(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_gift_calendar_user ON gift_calendar_events(user_id, event_date ASC);
     CREATE INDEX IF NOT EXISTS idx_gift_referrals_referrer ON gift_referrals(referrer_user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_gift_quiz_primary ON gift_quiz_results(primary_personality_id);
+    CREATE INDEX IF NOT EXISTS idx_gift_digital_cards_code ON gift_digital_cards(card_code);
+    CREATE INDEX IF NOT EXISTS idx_gift_coffee_claims_code ON gift_coffee_claims(claim_code);
+    CREATE INDEX IF NOT EXISTS idx_gift_group_boards_code ON gift_group_boards(board_code);
+    CREATE INDEX IF NOT EXISTS idx_gift_group_sigs_board ON gift_group_signatures(board_code);
   `);
 
   // Safe additive Phase 2 columns on gift_cards_v2
@@ -1719,6 +1803,16 @@ export function registerRoarGiftRoutes(
     const sealRatePct = openedCards > 0 ? Math.round((sealBrokenCards / openedCards) * 1000) / 10 : 0;
     const viralKFactor = uniqueSenders > 0 ? Math.round(((thankYouCards + referralStats.conversions) / uniqueSenders) * 100) / 100 : 0;
 
+    const digitalCards = db.prepare('SELECT * FROM gift_digital_cards ORDER BY id DESC LIMIT 40').all() as any[];
+    const coffeeClaims = db.prepare('SELECT * FROM gift_coffee_claims ORDER BY id DESC LIMIT 40').all() as any[];
+    const groupBoards = (db.prepare(`
+      SELECT b.*, (SELECT COUNT(*) FROM gift_group_signatures s WHERE s.board_code = b.board_code) as signatures_count
+      FROM gift_group_boards b
+      ORDER BY b.id DESC LIMIT 30
+    `).all() as any[]);
+    const totalPrepaidVnd = (db.prepare('SELECT COALESCE(SUM(initial_balance_vnd), 0) as s FROM gift_digital_cards').get() as { s: number }).s;
+    const totalRemainingVnd = (db.prepare("SELECT COALESCE(SUM(remaining_balance_vnd), 0) as s FROM gift_digital_cards WHERE status = 'active'").get() as { s: number }).s;
+
     res.json({
       range,
       kpis: {
@@ -1765,6 +1859,20 @@ export function registerRoarGiftRoutes(
         quizCompletions,
         referralConversions: referralStats.conversions,
         referralPointsAwarded: referralStats.totalPoints,
+      },
+      phase34: {
+        summary: {
+          digitalCardsIssued: digitalCards.length,
+          totalPrepaidVnd,
+          totalRemainingVnd,
+          coffeeClaimsTotal: coffeeClaims.length,
+          coffeeAddressSubmitted: coffeeClaims.filter((c) => c.status === 'address_submitted' || c.status === 'shipped').length,
+          groupBoardsTotal: groupBoards.length,
+          groupSignaturesTotal: groupBoards.reduce((s, b) => s + Number(b.signatures_count || 0), 0),
+        },
+        digitalCards,
+        coffeeClaims,
+        groupBoards,
       },
       quizDistribution,
       vouchers,
@@ -2039,6 +2147,488 @@ export function registerRoarGiftRoutes(
     const status = ['active', 'revoked', 'archived'].includes(req.body?.status) ? req.body.status : 'revoked';
     db.prepare("UPDATE gift_cards_v2 SET status = ?, updated_at = datetime('now') WHERE gift_id = ?").run(status, giftId);
     writeAudit(db, req, 'G09', 'moderate_gift_card', giftId, { status });
+    res.json({ ok: true, status });
+  });
+
+  // ============================================================================
+  // PHASE 3: DIGITAL GIFT CARD LEDGER (/api/gift/digital-cards/*)
+  // ============================================================================
+  app.post('/api/gift/digital-cards/issue', (req: any, res) => {
+    const b = req.body || {};
+    const recipientName = sanitizeText(b.recipientName, 80);
+    const buyerName = sanitizeText(b.buyerName, 80) || req.user?.fullName || 'ROAR Member';
+    const amountVnd = Math.min(10_000_000, Math.max(50_000, Math.round(Number(b.amountVnd || 200_000) / 1000) * 1000));
+    const skin = ['emerald_gold', 'obsidian_reserve', 'ivory_heritage'].includes(String(b.skin))
+      ? String(b.skin)
+      : 'emerald_gold';
+    const message = sanitizeText(b.message, 320) || 'Chúc bạn những tách cà phê Cao Nguyên trọn vị cùng ROAR!';
+    const recipientEmail = sanitizeText(b.recipientEmail, 120);
+    if (!recipientName) {
+      res.status(400).json({ error: 'Vui lòng nhập tên người nhận thẻ quà tặng.' });
+      return;
+    }
+
+    const partA = crypto.randomBytes(2).toString('hex').toUpperCase();
+    const partB = crypto.randomBytes(2).toString('hex').toUpperCase();
+    const cardCode = `ROAR-GC-${partA}-${partB}`;
+    const expiresAt = new Date(Date.now() + 365 * 86400_000).toISOString().slice(0, 10);
+
+    let linkedGiftId = '';
+    if (b.createCompanionCard !== false) {
+      linkedGiftId = generateUnguessableGiftId();
+      db.prepare(`
+        INSERT INTO gift_cards_v2 (
+          gift_id, sender_user_id, sender_name, recipient_name, occasion_code, template_code,
+          seal_code, seal_finish, card_title, message, signature, gift_mode, budget_vnd, status
+        ) VALUES (?, ?, ?, ?, 'just_because', 'black_gold', 'roar_logo', 'gold', ?, ?, ?, 'card_voucher', ?, 'active')
+      `).run(
+        linkedGiftId,
+        req.user?.id || null,
+        buyerName,
+        recipientName,
+        `Thẻ Quà Tặng ROAR ${amountVnd.toLocaleString('vi-VN')}đ`,
+        `${message}\n\nMã Thẻ Quà Tặng Trả Trước: ${cardCode} (Hạn dùng: ${expiresAt}). Nhập mã tại roarcoffee.vn/gift/cards để quy đổi vào Ví ROAR.`,
+        buyerName,
+        amountVnd
+      );
+    }
+
+    db.prepare(`
+      INSERT INTO gift_digital_cards (
+        card_code, buyer_user_id, buyer_name, recipient_name, recipient_email, skin, message,
+        initial_balance_vnd, remaining_balance_vnd, status, expires_at, linked_gift_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+    `).run(
+      cardCode,
+      req.user?.id || null,
+      buyerName,
+      recipientName,
+      recipientEmail,
+      skin,
+      message,
+      amountVnd,
+      amountVnd,
+      expiresAt,
+      linkedGiftId
+    );
+
+    db.prepare(`
+      INSERT INTO gift_digital_card_txns (card_code, txn_type, amount_vnd, note)
+      VALUES (?, 'issue', ?, ?)
+    `).run(cardCode, amountVnd, `Phát hành bởi ${buyerName} cho ${recipientName}`);
+
+    const created = db.prepare('SELECT * FROM gift_digital_cards WHERE card_code = ?').get(cardCode);
+    res.status(201).json({ ok: true, card: created, linkedGiftId });
+  });
+
+  app.get('/api/gift/digital-cards/mine', deps.requireAuth, (req: any, res) => {
+    const rows = db
+      .prepare('SELECT * FROM gift_digital_cards WHERE buyer_user_id = ? ORDER BY id DESC LIMIT 30')
+      .all(req.user.id);
+    res.json({ cards: rows });
+  });
+
+  app.post('/api/gift/digital-cards/lookup', (req: any, res) => {
+    const code = sanitizeText(req.body?.cardCode, 40).toUpperCase();
+    if (!code) {
+      res.status(400).json({ error: 'Vui lòng nhập mã thẻ quà tặng.' });
+      return;
+    }
+    const card = db.prepare('SELECT * FROM gift_digital_cards WHERE UPPER(card_code) = ?').get(code) as any;
+    if (!card) {
+      res.status(404).json({ error: 'Không tìm thấy mã Thẻ Quà Tặng ROAR này.' });
+      return;
+    }
+    const transactions = db
+      .prepare('SELECT * FROM gift_digital_card_txns WHERE card_code = ? ORDER BY id DESC LIMIT 20')
+      .all(card.card_code);
+    res.json({ ok: true, card: { ...card, transactions } });
+  });
+
+  app.post('/api/gift/digital-cards/redeem', (req: any, res) => {
+    const code = sanitizeText(req.body?.cardCode, 40).toUpperCase();
+    const card = db.prepare('SELECT * FROM gift_digital_cards WHERE UPPER(card_code) = ?').get(code) as any;
+    if (!card) {
+      res.status(404).json({ error: 'Không tìm thấy thẻ quà tặng.' });
+      return;
+    }
+    if (card.status !== 'active' || Number(card.remaining_balance_vnd) <= 0) {
+      res.status(400).json({ error: 'Thẻ quà tặng đã hết số dư hoặc bị thu hồi.' });
+      return;
+    }
+    const requested = Number(req.body?.amountVnd || card.remaining_balance_vnd);
+    const redeemAmount = Math.min(Number(card.remaining_balance_vnd), Math.max(10_000, Math.round(requested)));
+    const nextBalance = Number(card.remaining_balance_vnd) - redeemAmount;
+    const nextStatus = nextBalance <= 0 ? 'depleted' : 'active';
+
+    db.prepare(`
+      UPDATE gift_digital_cards
+      SET remaining_balance_vnd = ?, status = ?, updated_at = datetime('now')
+      WHERE card_code = ?
+    `).run(nextBalance, nextStatus, card.card_code);
+
+    db.prepare(`
+      INSERT INTO gift_digital_card_txns (card_code, txn_type, amount_vnd, order_code, note)
+      VALUES (?, 'redeem', ?, ?, ?)
+    `).run(
+      card.card_code,
+      redeemAmount,
+      sanitizeText(req.body?.orderCode, 40) || 'WALLET_REDEEM',
+      req.user?.email ? `Quy đổi vào ví ${req.user.email}` : 'Quy đổi trực tuyến'
+    );
+
+    if (req.user?.id && req.body?.redeemToWallet !== false) {
+      try {
+        db.prepare('UPDATE users SET wallet_balance = COALESCE(wallet_balance, 0) + ? WHERE id = ?').run(redeemAmount, req.user.id);
+      } catch {
+        // wallet_balance column optional in older snapshots
+      }
+    }
+
+    const updated = db.prepare('SELECT * FROM gift_digital_cards WHERE card_code = ?').get(card.card_code);
+    const transactions = db
+      .prepare('SELECT * FROM gift_digital_card_txns WHERE card_code = ? ORDER BY id DESC LIMIT 20')
+      .all(card.card_code);
+    res.json({ ok: true, redeemedVnd: redeemAmount, card: { ...(updated as any), transactions } });
+  });
+
+  // ============================================================================
+  // PHASE 3: BUY SOMEONE A COFFEE — RECIPIENT ENTERS SHIPPING ADDRESS
+  // ============================================================================
+  app.post('/api/gift/coffee-gift', (req: any, res) => {
+    const b = req.body || {};
+    const senderName = sanitizeText(b.senderName, 80) || req.user?.fullName || 'Một người bạn ROAR';
+    const recipientName = sanitizeText(b.recipientName, 80);
+    const productSlug = sanitizeText(b.productSlug, 100);
+    const productName = sanitizeText(b.productName, 140) || productSlug;
+    const variantLabel = sanitizeText(b.variantLabel, 80) || '250g';
+    const priceVnd = Math.max(0, Math.round(Number(b.priceVnd || 0)));
+    const note = sanitizeText(b.note, 360) || 'Mời bạn thưởng thức một mẻ cà phê đặc sản Cao Nguyên từ ROAR!';
+
+    if (!recipientName || !productSlug) {
+      res.status(400).json({ error: 'Thiếu tên người nhận hoặc sản phẩm cà phê.' });
+      return;
+    }
+
+    const claimCode = `ROAR-CAFE-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const giftId = generateUnguessableGiftId();
+
+    db.prepare(`
+      INSERT INTO gift_cards_v2 (
+        gift_id, sender_user_id, sender_name, recipient_name, occasion_code, template_code,
+        seal_code, seal_finish, card_title, message, signature, gift_mode, product_slugs_json, budget_vnd, status
+      ) VALUES (?, ?, ?, ?, 'just_because', 'emerald_heritage', 'roar_logo', 'gold', ?, ?, ?, 'card_product', ?, ?, 'active')
+    `).run(
+      giftId,
+      req.user?.id || null,
+      senderName,
+      recipientName,
+      `${senderName} mời bạn ${productName}`,
+      note,
+      senderName,
+      JSON.stringify([productSlug]),
+      priceVnd
+    );
+
+    db.prepare(`
+      INSERT INTO gift_coffee_claims (
+        claim_code, gift_id, sender_user_id, sender_name, recipient_name,
+        product_slug, product_name, variant_label, price_vnd, note, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_address')
+    `).run(
+      claimCode,
+      giftId,
+      req.user?.id || null,
+      senderName,
+      recipientName,
+      productSlug,
+      productName,
+      variantLabel,
+      priceVnd,
+      note
+    );
+
+    const claim = db.prepare('SELECT * FROM gift_coffee_claims WHERE claim_code = ?').get(claimCode);
+    res.status(201).json({
+      ok: true,
+      claim,
+      sharePath: `/gift/${giftId}?claim=${claimCode}`,
+    });
+  });
+
+  app.get('/api/gift/coffee-gift/mine', deps.requireAuth, (req: any, res) => {
+    const claims = db
+      .prepare('SELECT * FROM gift_coffee_claims WHERE sender_user_id = ? ORDER BY id DESC LIMIT 30')
+      .all(req.user.id);
+    res.json({ claims });
+  });
+
+  app.get('/api/gift/coffee-gift/:claimCode', (req: any, res) => {
+    const claimCode = sanitizeText(req.params.claimCode, 40).toUpperCase();
+    const claim = db.prepare('SELECT * FROM gift_coffee_claims WHERE UPPER(claim_code) = ?').get(claimCode);
+    if (!claim) {
+      res.status(404).json({ error: 'Không tìm thấy mã quà tặng cà phê này.' });
+      return;
+    }
+    res.json({ ok: true, claim });
+  });
+
+  app.post('/api/gift/coffee-gift/:claimCode/claim-address', (req: any, res) => {
+    const claimCode = sanitizeText(req.params.claimCode, 40).toUpperCase();
+    const claim = db.prepare('SELECT * FROM gift_coffee_claims WHERE UPPER(claim_code) = ?').get(claimCode) as any;
+    if (!claim) {
+      res.status(404).json({ error: 'Không tìm thấy mã quà tặng cà phê.' });
+      return;
+    }
+    if (claim.status === 'shipped' || claim.status === 'cancelled') {
+      res.status(400).json({ error: 'Quà tặng cà phê này đã được xử lý hoặc đã hủy.' });
+      return;
+    }
+    const recipientPhone = sanitizeText(req.body?.phone, 24);
+    const recipientAddress = sanitizeText(req.body?.address, 280);
+    const grindPreference = ['whole_bean', 'phin', 'pour_over', 'espresso'].includes(String(req.body?.grindPreference))
+      ? String(req.body.grindPreference)
+      : 'phin';
+    if (!recipientPhone || !recipientAddress) {
+      res.status(400).json({ error: 'Vui lòng nhập đầy đủ số điện thoại và địa chỉ giao hàng.' });
+      return;
+    }
+
+    db.prepare(`
+      UPDATE gift_coffee_claims
+      SET recipient_phone = ?, recipient_address = ?, grind_preference = ?, status = 'address_submitted',
+          submitted_at = datetime('now'), updated_at = datetime('now')
+      WHERE claim_code = ?
+    `).run(recipientPhone, recipientAddress, grindPreference, claim.claim_code);
+
+    if (claim.gift_id) {
+      db.prepare("UPDATE gift_cards_v2 SET claimed_at = COALESCE(claimed_at, datetime('now')) WHERE gift_id = ?").run(claim.gift_id);
+    }
+
+    const updated = db.prepare('SELECT * FROM gift_coffee_claims WHERE claim_code = ?').get(claim.claim_code);
+    res.json({ ok: true, claim: updated });
+  });
+
+  // ============================================================================
+  // PHASE 4: COLLABORATIVE GROUP GIFT BOARDS (THIỆP ĐỒNG KÝ TÊN TẬP THỂ)
+  // ============================================================================
+  app.post('/api/gift/group-boards', (req: any, res) => {
+    const b = req.body || {};
+    const title = sanitizeText(b.title, 120);
+    const recipientName = sanitizeText(b.recipientName, 80);
+    const creatorName = sanitizeText(b.creatorName, 80) || req.user?.fullName || 'ROAR Team';
+    const occasionCode = sanitizeText(b.occasionCode, 40) || 'birthday';
+    const templateCode = sanitizeText(b.templateCode, 48) || 'black_gold';
+    const sealCode = sanitizeText(b.sealCode, 48) || 'roar_logo';
+    const targetDate = sanitizeText(b.targetDate, 24) || '';
+
+    if (!title || !recipientName) {
+      res.status(400).json({ error: 'Vui lòng nhập tiêu đề thiệp nhóm và tên người nhận.' });
+      return;
+    }
+
+    const boardCode = `ROAR-GRP-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    db.prepare(`
+      INSERT INTO gift_group_boards (
+        board_code, title, recipient_name, occasion_code, template_code, seal_code,
+        creator_user_id, creator_name, target_date, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'collecting')
+    `).run(boardCode, title, recipientName, occasionCode, templateCode, sealCode, req.user?.id || null, creatorName, targetDate);
+
+    if (sanitizeText(b.firstMessage, 320)) {
+      db.prepare(`
+        INSERT INTO gift_group_signatures (board_code, signer_name, signer_role, personality_id, message)
+        VALUES (?, ?, ?, ?, ?)
+      `).run(
+        boardCode,
+        creatorName,
+        sanitizeText(b.creatorRole, 50) || 'Người khởi xướng',
+        sanitizeText(b.personalityId, 10) || 'P01',
+        sanitizeText(b.firstMessage, 320)
+      );
+    }
+
+    const board = db.prepare('SELECT * FROM gift_group_boards WHERE board_code = ?').get(boardCode);
+    const signatures = db.prepare('SELECT * FROM gift_group_signatures WHERE board_code = ? ORDER BY id ASC').all(boardCode);
+    res.status(201).json({ ok: true, board: { ...(board as any), signatures } });
+  });
+
+  app.get('/api/gift/group-boards/mine', deps.requireAuth, (req: any, res) => {
+    const boards = db
+      .prepare(`
+        SELECT b.*, (SELECT COUNT(*) FROM gift_group_signatures s WHERE s.board_code = b.board_code) as signatures_count
+        FROM gift_group_boards b
+        WHERE b.creator_user_id = ?
+        ORDER BY b.id DESC LIMIT 20
+      `)
+      .all(req.user.id);
+    res.json({ boards });
+  });
+
+  app.get('/api/gift/group-boards/:boardCode', (req: any, res) => {
+    const boardCode = sanitizeText(req.params.boardCode, 40).toUpperCase();
+    const board = db.prepare('SELECT * FROM gift_group_boards WHERE UPPER(board_code) = ?').get(boardCode) as any;
+    if (!board) {
+      res.status(404).json({ error: 'Không tìm thấy bảng đồng ký tên này.' });
+      return;
+    }
+    const signatures = db.prepare('SELECT * FROM gift_group_signatures WHERE board_code = ? ORDER BY id ASC').all(board.board_code);
+    res.json({ ok: true, board: { ...board, signatures_count: signatures.length, signatures } });
+  });
+
+  app.post('/api/gift/group-boards/:boardCode/sign', (req: any, res) => {
+    const boardCode = sanitizeText(req.params.boardCode, 40).toUpperCase();
+    const board = db.prepare('SELECT * FROM gift_group_boards WHERE UPPER(board_code) = ?').get(boardCode) as any;
+    if (!board) {
+      res.status(404).json({ error: 'Không tìm thấy bảng đồng ký tên.' });
+      return;
+    }
+    if (board.status === 'sealed') {
+      res.status(400).json({ error: 'Thiệp tập thể này đã được niêm phong dấu sáp.' });
+      return;
+    }
+    const signerName = sanitizeText(req.body?.signerName, 60);
+    const signerRole = sanitizeText(req.body?.signerRole, 50) || 'Đồng nghiệp / Bạn bè';
+    const personalityId = sanitizeText(req.body?.personalityId, 10) || 'P01';
+    const message = sanitizeText(req.body?.message, 320);
+    if (!signerName || !message) {
+      res.status(400).json({ error: 'Vui lòng nhập tên người ký và lời chúc.' });
+      return;
+    }
+    db.prepare(`
+      INSERT INTO gift_group_signatures (board_code, signer_name, signer_role, personality_id, message)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(board.board_code, signerName, signerRole, personalityId, message);
+    const signatures = db.prepare('SELECT * FROM gift_group_signatures WHERE board_code = ? ORDER BY id ASC').all(board.board_code);
+    res.status(201).json({ ok: true, board: { ...board, signatures_count: signatures.length, signatures } });
+  });
+
+  app.post('/api/gift/group-boards/:boardCode/seal', (req: any, res) => {
+    const boardCode = sanitizeText(req.params.boardCode, 40).toUpperCase();
+    const board = db.prepare('SELECT * FROM gift_group_boards WHERE UPPER(board_code) = ?').get(boardCode) as any;
+    if (!board) {
+      res.status(404).json({ error: 'Không tìm thấy bảng đồng ký tên.' });
+      return;
+    }
+    if (board.status === 'sealed' && board.sealed_gift_id) {
+      res.json({ ok: true, giftId: board.sealed_gift_id, sharePath: `/gift/${board.sealed_gift_id}` });
+      return;
+    }
+    const signatures = db.prepare('SELECT * FROM gift_group_signatures WHERE board_code = ? ORDER BY id ASC').all(board.board_code) as any[];
+    if (signatures.length === 0) {
+      res.status(400).json({ error: 'Cần ít nhất 1 lời chúc ký tên trước khi niêm phong.' });
+      return;
+    }
+
+    const compiled = signatures
+      .map((s) => `• ${s.signer_name}${s.signer_role ? ` (${s.signer_role})` : ''}: "${s.message}"`)
+      .join('\n\n')
+      .slice(0, 1800);
+
+    const giftId = generateUnguessableGiftId();
+    db.prepare(`
+      INSERT INTO gift_cards_v2 (
+        gift_id, sender_user_id, sender_name, recipient_name, occasion_code, template_code,
+        seal_code, seal_finish, card_title, message, signature, gift_mode, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'gold', ?, ?, ?, 'card_only', 'active')
+    `).run(
+      giftId,
+      req.user?.id || board.creator_user_id || null,
+      `${board.creator_name} & ${signatures.length} thành viên`,
+      board.recipient_name,
+      board.occasion_code,
+      board.template_code,
+      board.seal_code,
+      board.title,
+      compiled,
+      `Tập thể đồng ký tên (${signatures.length} lời chúc)`
+    );
+
+    db.prepare("UPDATE gift_group_boards SET status = 'sealed', sealed_gift_id = ?, updated_at = datetime('now') WHERE board_code = ?").run(
+      giftId,
+      board.board_code
+    );
+
+    res.json({ ok: true, giftId, sharePath: `/gift/${giftId}` });
+  });
+
+  // ============================================================================
+  // PHASE 4: B2B CORPORATE BULK CARD ISSUANCE
+  // ============================================================================
+  app.post('/api/gift/corporate/batch-issue', (req: any, res) => {
+    const b = req.body || {};
+    const companyName = sanitizeText(b.companyName, 100) || 'ROAR Corporate Partner';
+    const templateCode = sanitizeText(b.templateCode, 48) || 'corporate_prestige';
+    const sealCode = sanitizeText(b.sealCode, 48) || 'corporate_seal';
+    const voucherCode = sanitizeText(b.voucherCode, 32).toUpperCase();
+    const rows = Array.isArray(b.rows) ? b.rows.slice(0, 50) : [];
+    if (rows.length === 0) {
+      res.status(400).json({ error: 'Danh sách người nhận trống.' });
+      return;
+    }
+
+    const batchId = `B2B-${Date.now().toString(36).toUpperCase()}`;
+    const issued: Array<{ recipientName: string; recipientEmail: string; giftId: string; sharePath: string }> = [];
+    const ins = db.prepare(`
+      INSERT INTO gift_cards_v2 (
+        gift_id, sender_user_id, sender_name, recipient_name, occasion_code, template_code,
+        seal_code, seal_finish, card_title, message, signature, gift_mode, voucher_code, campaign_id, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'gold', ?, ?, ?, ?, ?, ?, 'active')
+    `);
+
+    for (const r of rows) {
+      const recipientName = sanitizeText(r.recipientName, 80);
+      if (!recipientName) continue;
+      const recipientEmail = sanitizeText(r.recipientEmail, 120);
+      const occasion = sanitizeText(r.occasion, 40) || 'corporate_partner';
+      const personalMsg =
+        sanitizeText(r.personalMessage, 500) ||
+        `${companyName} trân trọng gửi lời tri ân sâu sắc tới ${recipientName}. Chúc bạn sức khỏe, bản lĩnh và thành công rực rỡ!`;
+      const giftId = generateUnguessableGiftId();
+      ins.run(
+        giftId,
+        req.user?.id || null,
+        companyName,
+        recipientName,
+        occasion,
+        templateCode,
+        sealCode,
+        `Tri Ân Từ ${companyName}`,
+        personalMsg,
+        companyName,
+        voucherCode ? 'card_voucher' : 'card_only',
+        voucherCode,
+        batchId
+      );
+      issued.push({ recipientName, recipientEmail, giftId, sharePath: `/gift/${giftId}` });
+    }
+
+    res.status(201).json({ ok: true, batchId, count: issued.length, issued });
+  });
+
+  // Admin Phase 3 & 4 Controls
+  app.patch('/api/admin/gift/digital-cards/:code', requireGiftAdmin, (req: any, res) => {
+    const code = sanitizeText(req.params.code, 40).toUpperCase();
+    const status = ['active', 'depleted', 'expired', 'revoked'].includes(String(req.body?.status))
+      ? String(req.body.status)
+      : 'revoked';
+    db.prepare("UPDATE gift_digital_cards SET status = ?, updated_at = datetime('now') WHERE UPPER(card_code) = ?").run(status, code);
+    writeAudit(db, req, 'P3', 'update_digital_card_status', code, { status });
+    res.json({ ok: true, status });
+  });
+
+  app.patch('/api/admin/gift/coffee-claims/:claimCode', requireGiftAdmin, (req: any, res) => {
+    const claimCode = sanitizeText(req.params.claimCode, 40).toUpperCase();
+    const status = ['pending_address', 'address_submitted', 'shipped', 'cancelled'].includes(String(req.body?.status))
+      ? String(req.body.status)
+      : 'shipped';
+    const trackingCode = sanitizeText(req.body?.tracking_code, 60);
+    db.prepare(`
+      UPDATE gift_coffee_claims
+      SET status = ?, tracking_code = CASE WHEN ? != '' THEN ? ELSE tracking_code END, updated_at = datetime('now')
+      WHERE UPPER(claim_code) = ?
+    `).run(status, trackingCode, trackingCode, claimCode);
+    writeAudit(db, req, 'P3', 'update_coffee_claim', claimCode, { status, trackingCode });
     res.json({ ok: true, status });
   });
 }

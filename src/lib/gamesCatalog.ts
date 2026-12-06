@@ -77,7 +77,12 @@ export type GameKey =
   | 'roarludo'
   | 'roardripdraw'
   | 'roarespressopipe'
-  | 'roarothello';
+  | 'roarothello'
+  | 'roarcaromaster'
+  | 'roarbaucuatet'
+  | 'roarcuppinglab'
+  | 'roarroastcurve'
+  | 'roarwordsearch';
 
 export type GameCategoryKey =
   | 'all'
@@ -125,7 +130,9 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   clawmachine: 'arcade',
   harvest: 'arcade',
 
-  // Pha chế & Thư giãn (9)
+  // Pha chế & Thư giãn (11)
+  roarcuppinglab: 'barista',
+  roarroastcurve: 'barista',
   roarespressopipe: 'barista',
   roarrhythmchef: 'barista',
   baristarush: 'barista',
@@ -151,7 +158,8 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   layersort: 'puzzle',
   woodbolts: 'puzzle',
 
-  // Cờ, Bài & Chiến thuật (10)
+  // Cờ, Bài & Chiến thuật (11)
+  roarcaromaster: 'strategy',
   roaroanquan: 'strategy',
   roarludo: 'strategy',
   roarothello: 'strategy',
@@ -163,7 +171,8 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   roartower: 'strategy',
   coffeejam: 'strategy',
 
-  // Trí tuệ & Giải mã (10)
+  // Trí tuệ & Giải mã (11)
+  roarwordsearch: 'brain',
   roardripdraw: 'brain',
   roarnutsort: 'brain',
   roarsudoku: 'brain',
@@ -175,7 +184,8 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   memory: 'brain',
   quiz: 'brain',
 
-  // Săn Lộc & Quay thưởng (6)
+  // Săn Lộc & Quay thưởng (7)
+  roarbaucuatet: 'lucky',
   wheel: 'lucky',
   mystery: 'lucky',
   fortune: 'lucky',
@@ -264,6 +274,11 @@ export const GAME_URL_SLUGS: Record<GameKey, string> = {
   roardripdraw: 'roar-drip-draw',
   roarespressopipe: 'roar-espresso-pipe',
   roarothello: 'roar-co-lat-bazan',
+  roarcaromaster: 'roar-caro-master',
+  roarbaucuatet: 'roar-bau-cua',
+  roarcuppinglab: 'roar-cupping-lab',
+  roarroastcurve: 'roar-roast-curve',
+  roarwordsearch: 'roar-word-search',
 };
 
 export function resolveGameKeyFromParam(raw?: string | null): GameKey | null {
@@ -1326,6 +1341,61 @@ export const DEFAULT_GAME_CONFIGS: GameConfigRecord[] = [
     daily_free_plays: 2,
     extra_play_cost_points: 20,
     min_score_to_win: 280,
+    active: 1,
+  },
+  {
+    game_key: 'roarcaromaster',
+    title_vi: 'ROAR Cờ Caro Cao Nguyên · Gomoku AI 13×13',
+    title_en: 'ROAR Highland Gomoku · 5-in-a-Row AI',
+    subtitle_vi: 'Đấu trí Cờ Caro 13×13 giữa Hạt Robusta Đậm và Hạt Arabica Vàng cùng 3 cấp AI chiến thuật, có đi lại & gợi ý nước hay!',
+    subtitle_en: 'Classic 13×13 Robusta vs Golden Arabica Gomoku against 3-tier tactical AI with Undo & Move Hint!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 280,
+    active: 1,
+  },
+  {
+    game_key: 'roarbaucuatet',
+    title_vi: 'ROAR Bầu Cua Cao Nguyên · 6 Linh Vật',
+    title_en: 'ROAR Highland Bau Cua · 6 Symbols',
+    subtitle_vi: 'Lắc bát gốm 3 xúc xắc 6 biểu tượng Cao Nguyên (Bầu Phin, Cua Đồng, Hạt ROAR, Cá Suối, Gà Rừng, Nai) qua 6 vòng nhân thưởng kịch tính!',
+    subtitle_en: 'Shake the ceramic bowl with 3 dice across 6 handcrafted Highland symbols over 6 multiplier rounds!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 260,
+    active: 1,
+  },
+  {
+    game_key: 'roarcuppinglab',
+    title_vi: 'ROAR Cupping Master · Phòng Thử Nếm Q-Grader',
+    title_en: 'ROAR Cupping Lab · Q-Grader Tasting',
+    subtitle_vi: 'Đọc biểu đồ cảm quan (Độ chua, Thể chất, Độ ngọt, Mức rang) và chọn đúng 3 nốt hương vị trên bánh xe Flavor Wheel cho 5 mẻ cà phê đặc sản!',
+    subtitle_en: 'Read live sensory telemetry & aroma notes to identify all 3 matching flavor wheel notes across 5 specialty ROAR lots!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 260,
+    active: 1,
+  },
+  {
+    game_key: 'roarroastcurve',
+    title_vi: 'ROAR Nhịp Rang 210°C · Roast Curve Pro',
+    title_en: 'ROAR 210°C Roast Curve Pro',
+    subtitle_vi: 'Điều khiển cần Tăng Lửa & Quạt Mát theo thời gian thực để giữ đường nhiệt độ hạt nằm trọn trong vùng Vàng Kim qua điểm nổ First Crack!',
+    subtitle_en: 'Modulate Gas Burner & Cooling Airflow in real time to hug the Golden Roast Target Curve through First Crack!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 260,
+    active: 1,
+  },
+  {
+    game_key: 'roarwordsearch',
+    title_vi: 'ROAR Ô Chữ Cà Phê · Word Search Dễ Nhìn',
+    title_en: 'ROAR Coffee Word Search · Large Grid',
+    subtitle_vi: 'Tìm từ khóa cà phê Cao Nguyên & 8 Linh Vật trên lưới chữ cỡ lớn 8×8 dễ nhìn, hỗ trợ gợi ý 3 tầng thư giãn không áp lực thời gian!',
+    subtitle_en: 'Accessible high-contrast 8×8 Highland coffee & 8 Spirits word search with relaxed 3-tier hints!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 240,
     active: 1,
   },
 ];
@@ -5231,6 +5301,11 @@ export const DEFAULT_GAME_REWARDS: Omit<GameRewardRecord, 'id'>[] = [
     'roardripdraw',
     'roarespressopipe',
     'roarothello',
+    'roarcaromaster',
+    'roarbaucuatet',
+    'roarcuppinglab',
+    'roarroastcurve',
+    'roarwordsearch',
   ] as const).flatMap((gk) => [
     {
       game_key: gk,

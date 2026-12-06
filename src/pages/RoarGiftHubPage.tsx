@@ -38,6 +38,13 @@ import { MediaImage } from '../components/MediaImage';
 import { compressImageFileToDataUrl } from '../components/MemberAvatar';
 import { RoarWaxSealStudio } from '../components/gift/RoarWaxSealStudio';
 import { WaxSealBadge } from '../components/gift/WaxSealBadge';
+import {
+  BuyCoffeeGiftModal,
+  CalendarPhase4AutoPilotBar,
+  CoffeeRecipientAddressClaimCard,
+  DigitalGiftCardStudioPanel,
+  GroupGiftBoardPanel,
+} from '../components/gift/RoarGiftPhase34Panels';
 import { useStore, type Product } from '../context/StoreContext';
 import { useI18n } from '../i18n/I18nContext';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
@@ -204,13 +211,65 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
     }>;
   } | null>(null);
 
-  // Corporate Batch CSV/Excel state
+  // Corporate Batch CSV/Excel state + Phase 3 Buy Coffee Modal
   const [corpCompanyName, setCorpCompanyName] = useState('');
   const [corpLogoDataUrl, setCorpLogoDataUrl] = useState('');
   const [corpBatchRows, setCorpBatchRows] = useState<CorporateBatchRow[]>([]);
   const [corpFileName, setCorpFileName] = useState('');
+  const [corpVoucherCode, setCorpVoucherCode] = useState('');
+  const [issuingBatch, setIssuingBatch] = useState(false);
+  const [issuedBatchLinks, setIssuedBatchLinks] = useState<Array<{ recipientName: string; recipientEmail: string; giftId: string; sharePath: string }>>([]);
+  const [buyCoffeeModalProduct, setBuyCoffeeModalProduct] = useState<{ slug: string; name: string; variantLabel: string; priceVnd: number } | null>(null);
   const corpFileInputRef = useRef<HTMLInputElement | null>(null);
   const corpLogoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const initialBoardCode = useMemo(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('board') || '';
+  }, []);
+
+  const handleIssueCorporateBatch = async () => {
+    const validRows = corpBatchRows.filter((r) => r.valid);
+    if (validRows.length === 0) {
+      showToast(t('Chưa có dòng hợp lệ nào để phát hành.', 'No valid rows to issue.'));
+      return;
+    }
+    setIssuingBatch(true);
+    try {
+      const res = await apiFetch('/api/gift/corporate/batch-issue', {
+        method: 'POST',
+        body: JSON.stringify({
+          companyName: corpCompanyName.trim() || 'ROAR Corporate Partner',
+          voucherCode: corpVoucherCode.trim().toUpperCase(),
+          rows: validRows.slice(0, 50),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Batch issue failed');
+      setIssuedBatchLinks(Array.isArray(data.issued) ? data.issued : []);
+      showToast(t(`Đã phát hành hàng loạt ${data.count} Thiệp Sáp Vàng (${data.batchId})!`, `Issued ${data.count} corporate Wax-Seal cards (${data.batchId})!`));
+    } catch (err: any) {
+      showToast(err?.message || t('Không thể phát hành hàng loạt.', 'Batch issuance failed.'));
+    } finally {
+      setIssuingBatch(false);
+    }
+  };
+
+  const handleDownloadBatchLinksCsv = () => {
+    if (issuedBatchLinks.length === 0) return;
+    const header = 'recipient_name,recipient_email,gift_id,gift_url';
+    const lines = issuedBatchLinks.map((r) => {
+      const fullUrl = `${window.location.origin}${r.sharePath}`;
+      return `"${r.recipientName.replace(/"/g, '""')}","${r.recipientEmail.replace(/"/g, '""')}","${r.giftId}","${fullUrl}"`;
+    });
+    const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'roar-corporate-gift-links.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     let active = true;
@@ -1455,11 +1514,13 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
             </div>
           </div>
 
-          {!featureFlags.phase3_digital_gift_card && (
+          {featureFlags.phase3_digital_gift_card ? (
+            <DigitalGiftCardStudioPanel />
+          ) : (
             <div className="rounded-xl border border-[#C6A667]/40 bg-[#C6A667]/10 p-4 text-xs">
               {t(
-                'Tính năng phát hành ví Thẻ Quà Tặng tự động đang được triển khai theo lộ trình Phase 3 (quản trị qua Feature Flags). Bạn vẫn có thể đặt mua các Phiếu Quà Tặng chính thức từ ROAR CMS bên dưới.',
-                'Automated Digital Gift Card ledger issuance is staged for Phase 3 (governed by Feature Flags). You can order official ROAR CMS Gift Vouchers directly below.'
+                'Tính năng phát hành ví Thẻ Quà Tặng tự động đang được tạm tắt qua Feature Flags. Bạn vẫn có thể đặt mua các Phiếu Quà Tặng chính thức từ ROAR CMS bên dưới.',
+                'Automated Digital Gift Card ledger issuance is currently paused via Feature Flags. You can order official ROAR CMS Gift Vouchers directly below.'
               )}
             </div>
           )}
@@ -1570,19 +1631,7 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
             </div>
           </div>
 
-          {!featureFlags.phase3_buy_coffee_gift && (
-            <div className="rounded-xl border border-[#C6A667]/40 bg-[#C6A667]/10 px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2">
-              <span>
-                {t(
-                  'Tính năng "Mua tặng cà phê để người nhận tự nhập địa chỉ giao hàng" đang trong lộ trình Phase 3. Hiện tại bạn có thể đặt giao trực tiếp hoặc tạo thiệp gợi ý sản phẩm miễn phí.',
-                  '"Buy Someone a Coffee (recipient enters shipping address)" is staged for Phase 3. You can order for direct delivery or attach any product recommendation to your Wax-Seal card right now.'
-                )}
-              </span>
-              <Link to={localePath('/gift/studio')} className="font-bold text-[#00552B] dark:text-[#E6C987] hover:underline">
-                {t('Tạo thiệp ngay →', 'Open Studio →')}
-              </Link>
-            </div>
-          )}
+          {featureFlags.phase3_buy_coffee_gift && <CoffeeRecipientAddressClaimCard />}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {retailGiftProducts.map((prod) => {
@@ -1617,6 +1666,23 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
                       >
                         {t('Thêm vào giỏ hàng', 'Add to Cart')}
                       </button>
+                      {featureFlags.phase3_buy_coffee_gift && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setBuyCoffeeModalProduct({
+                              slug: prod.slug,
+                              name: lang === 'vi' ? prod.name_vi : prod.name_en,
+                              variantLabel: firstVar?.label || '250g',
+                              priceVnd: Number(firstVar?.priceVnd || prod.price_vnd || 0),
+                            })
+                          }
+                          className="w-full inline-flex items-center justify-center gap-1 py-2 rounded-lg bg-[#C6A667]/20 hover:bg-[#C6A667]/30 text-[#141414] dark:text-[#E6C987] text-xs font-bold cursor-pointer"
+                        >
+                          <Coffee className="w-3.5 h-3.5" />
+                          {t('Mua Tặng (Người nhận nhập ĐC)', 'Buy as Gift (Recipient Address)')}
+                        </button>
+                      )}
                       <Link
                         to={localePath(`/gift/studio?product=${encodeURIComponent(prod.slug)}`)}
                         className="w-full inline-flex items-center justify-center gap-1 py-2 rounded-lg border border-[#C6A667]/50 text-[#00552B] dark:text-[#E6C987] hover:bg-[#C6A667]/15 text-xs font-bold"
@@ -1630,6 +1696,10 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
               );
             })}
           </div>
+          <BuyCoffeeGiftModal
+            product={buyCoffeeModalProduct}
+            onClose={() => setBuyCoffeeModalProduct(null)}
+          />
         </div>
       )}
 
@@ -1668,6 +1738,20 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
               {t('Không Bao Giờ Quên Dịp Quan Trọng', 'Never Miss a Meaningful Occasion')}
             </h1>
           </div>
+
+          {user && (
+            <CalendarPhase4AutoPilotBar
+              events={calendarEvents}
+              onSelectPreset={(preset, nextDateIso) => {
+                setCalOccasion(preset.occasion_code);
+                setCalTitle(lang === 'vi' ? preset.title_vi : preset.title_en);
+                setCalDate(nextDateIso);
+                setCalNotes(lang === 'vi' ? preset.note_vi : preset.note_en);
+                if (!calRecipient) setCalRecipient(t('Người thân / Đối tác', 'Loved Ones / Partners'));
+                showToast(t(`Đã điền mẫu dịp "${preset.title_vi}" — nhấn Lưu để kích hoạt nhắc!`, `Pre-filled "${preset.title_en}" — click Save to enable reminder!`));
+              }}
+            />
+          )}
 
           {!user ? (
             <div className="rounded-2xl border border-[#C6A667]/40 bg-white dark:bg-[#16221C] p-8 text-center space-y-4">
@@ -2043,9 +2127,63 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
                     </table>
                   </div>
                 )}
+                {corpBatchRows.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                    <input
+                      type="text"
+                      value={corpVoucherCode}
+                      onChange={(e) => setCorpVoucherCode(e.target.value.toUpperCase())}
+                      placeholder={t('Mã voucher kèm theo (tuỳ chọn)', 'Optional Voucher Code')}
+                      className="rounded-lg border border-[#202020]/15 dark:border-white/15 bg-transparent px-3 py-2 text-xs font-mono uppercase w-52"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={issuingBatch || corpBatchRows.filter((r) => r.valid).length === 0}
+                        onClick={handleIssueCorporateBatch}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-[#E6C987]" />
+                        {issuingBatch
+                          ? t('Đang phát hành...', 'Issuing...')
+                          : t(`Phát Hành Hàng Loạt (${corpBatchRows.filter((r) => r.valid).length} thiệp)`, `Batch Issue (${corpBatchRows.filter((r) => r.valid).length} Cards)`)}
+                      </button>
+                      {issuedBatchLinks.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleDownloadBatchLinksCsv}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C6A667] text-[#141414] text-xs font-bold cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          {t(`Tải CSV ${issuedBatchLinks.length} Link Thiệp`, `Download ${issuedBatchLinks.length} Links CSV`)}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {issuedBatchLinks.length > 0 && (
+                  <div className="rounded-xl border border-[#00552B]/30 bg-[#00552B]/10 p-3 space-y-2 text-xs">
+                    <p className="font-bold text-[#00552B] dark:text-[#7CE0A8]">
+                      {t(`Đã phát hành thành công ${issuedBatchLinks.length} link Thiệp Sáp Vàng cá nhân hóa:`, `Generated ${issuedBatchLinks.length} personalized Wax-Seal gift links:`)}
+                    </p>
+                    <div className="max-h-36 overflow-auto space-y-1">
+                      {issuedBatchLinks.slice(0, 10).map((item) => (
+                        <div key={item.giftId} className="flex items-center justify-between gap-2">
+                          <span className="truncate font-semibold">{item.recipientName}</span>
+                          <Link to={item.sharePath} className="text-[#00552B] dark:text-[#E6C987] font-mono hover:underline shrink-0">
+                            {item.sharePath}
+                          </Link>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </section>
+
+          <GroupGiftBoardPanel initialBoardCode={initialBoardCode} />
 
           <div className="space-y-4">
             <h2 className="font-serif text-2xl sm:text-3xl font-bold">
