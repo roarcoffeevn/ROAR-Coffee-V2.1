@@ -120,6 +120,12 @@ interface GiftDashboardResponse {
       coffeeAddressSubmitted: number;
       groupBoardsTotal: number;
       groupSignaturesTotal: number;
+      budgetGiftsTotal?: number;
+      subscriptionGiftsTotal?: number;
+      corporateOrdersTotal?: number;
+      corporateRevenueVnd?: number;
+      autoDispatchesTotal?: number;
+      membersWithBirthdayCount?: number;
     };
     digitalCards: Array<{
       id: number;
@@ -157,6 +163,87 @@ interface GiftDashboardResponse {
       sealed_gift_id?: string;
       signatures_count: number;
       created_at: string;
+    }>;
+    budgetGifts?: Array<{
+      id: number;
+      budget_code: string;
+      sender_name: string;
+      recipient_name: string;
+      budget_vnd: number;
+      status: string;
+      selected_items?: Array<{ slug: string; name: string; qty: number; priceVnd: number }>;
+      recipient_phone?: string;
+      recipient_address?: string;
+      grind_preference?: string;
+      tracking_code?: string;
+      created_at: string;
+    }>;
+    subscriptionGifts?: Array<{
+      id: number;
+      sub_code: string;
+      sender_name: string;
+      recipient_name: string;
+      duration_months: number;
+      bag_size_g: number;
+      roast_style: string;
+      grind_preference: string;
+      delivery_day: number;
+      total_price_vnd: number;
+      status: string;
+      cycles_delivered: number;
+      recipient_phone?: string;
+      recipient_address?: string;
+      next_delivery_date?: string;
+      created_at: string;
+    }>;
+    corporateOrders?: Array<{
+      id: number;
+      order_code: string;
+      company_name: string;
+      tax_code: string;
+      contact_name: string;
+      contact_phone: string;
+      box_tier: string;
+      quantity: number;
+      discount_pct: number;
+      total_vnd: number;
+      delivery_mode: string;
+      seal_monogram: string;
+      status: string;
+      created_at: string;
+    }>;
+    autoSchedules?: Array<{
+      id: number;
+      schedule_key: string;
+      event_type: 'birthday' | 'holiday' | 'custom_event';
+      title_vi: string;
+      title_en: string;
+      month: number;
+      day: number;
+      voucher_code: string;
+      message_vi: string;
+      enabled: boolean;
+      total_sent: number;
+      last_run_year?: number | null;
+    }>;
+    autoDispatches?: Array<{
+      id: number;
+      schedule_key: string;
+      event_type: string;
+      recipient_name: string;
+      recipient_email: string;
+      gift_id: string;
+      trigger_year: number;
+      title_vi: string;
+      created_at: string;
+    }>;
+    membersWithBirthdays?: Array<{
+      id: number;
+      full_name: string;
+      email: string;
+      phone: string;
+      tier: string;
+      birthday: string;
     }>;
   };
   quizDistribution: Array<{ personality_id: string; count: number }>;
@@ -314,6 +401,14 @@ export const AdminRoarGiftCenter: React.FC = () => {
   const [newVoucherLimit, setNewVoucherLimit] = useState('300');
   const [newVoucherStart, setNewVoucherStart] = useState(todayIso());
   const [newVoucherEnd, setNewVoucherEnd] = useState(plusDaysIso(90));
+
+  // Phase 5 Auto-Event Scheduler Form
+  const [newAutoTitleVi, setNewAutoTitleVi] = useState('');
+  const [newAutoMonth, setNewAutoMonth] = useState('12');
+  const [newAutoDay, setNewAutoDay] = useState('25');
+  const [newAutoVoucher, setNewAutoVoucher] = useState('ROAR10');
+  const [newAutoMessageVi, setNewAutoMessageVi] = useState('');
+  const [runningAutoSweep, setRunningAutoSweep] = useState(false);
 
   const loadDashboard = useCallback(
     async (targetRange: AnalyticsRange = range) => {
@@ -688,7 +783,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
           [
             { id: 'dashboard', icon: <BarChart3 className="w-3.5 h-3.5" />, vi: 'Analytics Nâng Cao', en: 'Advanced Analytics' },
             { id: 'vouchers_campaigns', icon: <Tag className="w-3.5 h-3.5" />, vi: 'Voucher & Chiến Dịch', en: 'Vouchers & Campaigns' },
-            { id: 'phase34', icon: <Sparkles className="w-3.5 h-3.5" />, vi: 'Phase 3-4 · Thẻ, Cà Phê & Nhóm', en: 'Phase 3-4 · Cards & Group' },
+            { id: 'phase34', icon: <Sparkles className="w-3.5 h-3.5" />, vi: 'Phase 3-5 · Tự Động SN/Lễ, Thẻ & B2B', en: 'Phase 3-5 · Auto Birthday, Cards & B2B' },
             { id: 'cards', icon: <Gift className="w-3.5 h-3.5" />, vi: 'Thiệp & Kiểm Duyệt', en: 'Cards & Reports' },
             { id: 'catalog', icon: <Layers className="w-3.5 h-3.5" />, vi: 'Mẫu · Dịp · Dấu Sáp', en: 'Templates · Seals' },
             { id: 'greetings', icon: <BookOpen className="w-3.5 h-3.5" />, vi: 'Thư Viện Lời Chúc', en: 'Greeting Library' },
@@ -2032,6 +2127,426 @@ export const AdminRoarGiftCenter: React.FC = () => {
                       ))}
                     </div>
                   )}
+                </div>
+              </div>
+
+              {/* PHASE 5: BUDGET-CHOICE GIFTS & COFFEE SUBSCRIPTION GIFTS */}
+              <div className="grid lg:grid-cols-2 gap-5">
+                <div className="rounded-2xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#16221C] p-5 space-y-3">
+                  <h3 className="font-bold text-sm">
+                    {t(`Quà Theo Ngân Sách Tự Chọn (${data.phase34?.budgetGifts?.length ?? 0})`, `Budget-Choice Gifts (${data.phase34?.budgetGifts?.length ?? 0})`)}
+                  </h3>
+                  {!data.phase34?.budgetGifts?.length ? (
+                    <p className="text-xs opacity-60">{t('Chưa có đơn quà theo ngân sách nào.', 'No budget-choice gifts yet.')}</p>
+                  ) : (
+                    <div className="space-y-2 max-h-80 overflow-auto">
+                      {data.phase34.budgetGifts.map((bg) => (
+                        <div key={bg.budget_code} className="rounded-xl border border-[#202020]/10 dark:border-white/10 p-3 text-xs flex items-start justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <p className="font-mono font-bold text-[#00552B] dark:text-[#E6C987]">
+                              {bg.budget_code} · {bg.budget_vnd.toLocaleString('vi-VN')}₫
+                            </p>
+                            <p>{bg.sender_name} → <strong>{bg.recipient_name}</strong> ({bg.status})</p>
+                            {bg.selected_items && bg.selected_items.length > 0 && (
+                              <p className="opacity-75">
+                                {bg.selected_items.map((it) => `${it.qty}× ${it.name}`).join(', ')}
+                              </p>
+                            )}
+                            {bg.recipient_address && (
+                              <p className="text-[11px] opacity-70">{bg.recipient_address} ({bg.recipient_phone})</p>
+                            )}
+                          </div>
+                          {bg.status !== 'shipped' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await apiFetch(`/api/admin/gift/budget-gifts/${encodeURIComponent(bg.budget_code)}`, {
+                                  method: 'PATCH',
+                                  body: JSON.stringify({ status: 'shipped', tracking_code: `ROAR-BDG-${bg.id}` }),
+                                });
+                                if (res.ok) {
+                                  showToast(t(`Đã xuất kho quà ngân sách ${bg.budget_code}!`, `Marked ${bg.budget_code} shipped!`));
+                                  loadDashboard(range);
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-[#00552B] text-white text-[11px] font-bold cursor-pointer shrink-0"
+                            >
+                              {t('Đã Giao', 'Ship')}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#16221C] p-5 space-y-3">
+                  <h3 className="font-bold text-sm">
+                    {t(`Quà Gói Cà Phê Định Kỳ (${data.phase34?.subscriptionGifts?.length ?? 0})`, `Coffee Subscription Gifts (${data.phase34?.subscriptionGifts?.length ?? 0})`)}
+                  </h3>
+                  {!data.phase34?.subscriptionGifts?.length ? (
+                    <p className="text-xs opacity-60">{t('Chưa có gói định kỳ quà tặng nào.', 'No subscription gifts yet.')}</p>
+                  ) : (
+                    <div className="space-y-2 max-h-80 overflow-auto">
+                      {data.phase34.subscriptionGifts.map((sg) => (
+                        <div key={sg.sub_code} className="rounded-xl border border-[#202020]/10 dark:border-white/10 p-3 text-xs flex items-start justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <p className="font-mono font-bold text-[#00552B] dark:text-[#E6C987]">
+                              {sg.sub_code} · {sg.duration_months} {t('tháng', 'mo')} ({sg.bag_size_g}g)
+                            </p>
+                            <p>{sg.sender_name} → <strong>{sg.recipient_name}</strong> · {sg.cycles_delivered}/{sg.duration_months} {t('kỳ', 'cycles')} ({sg.status})</p>
+                            {sg.recipient_address && (
+                              <p className="text-[11px] opacity-70">{sg.recipient_address} ({sg.recipient_phone}) · {sg.roast_style}</p>
+                            )}
+                          </div>
+                          {sg.status === 'active' && sg.cycles_delivered < sg.duration_months && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await apiFetch(`/api/admin/gift/subscription-gifts/${encodeURIComponent(sg.sub_code)}`, {
+                                  method: 'PATCH',
+                                  body: JSON.stringify({ incrementCycle: true }),
+                                });
+                                if (res.ok) {
+                                  showToast(t(`Đã ghi nhận giao kỳ tiếp theo cho ${sg.sub_code}!`, `Dispatched next cycle for ${sg.sub_code}!`));
+                                  loadDashboard(range);
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-[#C6A667] text-[#141414] text-[11px] font-bold cursor-pointer shrink-0"
+                            >
+                              +1 {t('Giao Kỳ', 'Cycle')}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* PHASE 5: CORPORATE B2B ORDERS PIPELINE */}
+              <div className="rounded-2xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#16221C] p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-bold text-sm">
+                    {t(`Đơn Quà Tặng Doanh Nghiệp B2B (${data.phase34?.corporateOrders?.length ?? 0})`, `Corporate B2B Gift Orders (${data.phase34?.corporateOrders?.length ?? 0})`)}
+                  </h3>
+                  <span className="text-xs font-mono font-bold text-[#00552B] dark:text-[#E6C987]">
+                    {t('Tổng giá trị B2B:', 'Total B2B Value:')} {(data.phase34?.summary.corporateRevenueVnd ?? 0).toLocaleString('vi-VN')}₫
+                  </span>
+                </div>
+                {!data.phase34?.corporateOrders?.length ? (
+                  <p className="text-xs opacity-60">{t('Chưa có đơn đặt hàng B2B nào.', 'No corporate B2B gift orders yet.')}</p>
+                ) : (
+                  <div className="overflow-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-[#202020]/10 dark:border-white/10 opacity-70">
+                        <tr>
+                          <th className="py-2 pr-3">{t('Mã Đơn', 'Order')}</th>
+                          <th className="py-2 pr-3">{t('Doanh Nghiệp & Liên Hệ', 'Company & Contact')}</th>
+                          <th className="py-2 pr-3">{t('Hạng Mục & SL', 'Tier & Qty')}</th>
+                          <th className="py-2 pr-3">{t('Tổng VAT', 'Total VAT')}</th>
+                          <th className="py-2 text-right">{t('Trạng Thái', 'Status')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#202020]/5 dark:divide-white/5">
+                        {data.phase34.corporateOrders.map((ord) => (
+                          <tr key={ord.order_code}>
+                            <td className="py-2.5 pr-3 font-mono font-bold text-[#00552B] dark:text-[#E6C987]">{ord.order_code}</td>
+                            <td className="py-2.5 pr-3">
+                              <div className="font-bold">{ord.company_name} {ord.tax_code ? `(MST: ${ord.tax_code})` : ''}</div>
+                              <div className="text-[11px] opacity-70">{ord.contact_name} · {ord.contact_phone}</div>
+                            </td>
+                            <td className="py-2.5 pr-3">
+                              <div>{ord.box_tier} × <strong>{ord.quantity}</strong> (-{ord.discount_pct}%)</div>
+                              <div className="text-[11px] opacity-65">{ord.delivery_mode}{ord.seal_monogram ? ` · Seal: ${ord.seal_monogram}` : ''}</div>
+                            </td>
+                            <td className="py-2.5 pr-3 font-mono font-bold">{ord.total_vnd.toLocaleString('vi-VN')}₫</td>
+                            <td className="py-2.5 text-right">
+                              <select
+                                value={ord.status}
+                                onChange={async (e) => {
+                                  const nextStatus = e.target.value;
+                                  const res = await apiFetch(`/api/admin/gift/corporate/orders/${encodeURIComponent(ord.order_code)}`, {
+                                    method: 'PATCH',
+                                    body: JSON.stringify({ status: nextStatus }),
+                                  });
+                                  if (res.ok) {
+                                    showToast(t(`Cập nhật đơn ${ord.order_code} -> ${nextStatus}`, `Updated ${ord.order_code} -> ${nextStatus}`));
+                                    loadDashboard(range);
+                                  }
+                                }}
+                                className="rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] px-2 py-1 text-[11px] font-bold"
+                              >
+                                <option value="pending_review">pending_review</option>
+                                <option value="approved">approved</option>
+                                <option value="in_production">in_production</option>
+                                <option value="dispatched">dispatched</option>
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* AUTOMATIC BIRTHDAY & NATIONAL HOLIDAY / EVENT GIFT CARD SCHEDULER */}
+              <div className="rounded-2xl border border-[#C6A667]/45 bg-white dark:bg-[#16221C] p-5 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#00552B] dark:text-[#E6C987]">
+                      {t('HỆ THỐNG TỰ ĐỘNG GỬI THIỆP SINH NHẬT & NGÀY LỄ LỚN / SỰ KIỆN', 'AUTOMATIC BIRTHDAY & HOLIDAY GIFT CARD SCHEDULER')}
+                    </p>
+                    <h3 className="font-serif text-lg font-bold mt-0.5">
+                      {t(
+                        `Lịch Phát Sóng Tự Động (${data.phase34?.autoSchedules?.length ?? 0} quy tắc · ${data.phase34?.summary.membersWithBirthdayCount ?? 0} khách có ngày sinh · ${data.phase34?.summary.autoDispatchesTotal ?? 0} thiệp đã gửi)`,
+                        `Auto-Scheduler (${data.phase34?.autoSchedules?.length ?? 0} rules · ${data.phase34?.summary.membersWithBirthdayCount ?? 0} member birthdays · ${data.phase34?.summary.autoDispatchesTotal ?? 0} sent)`
+                      )}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={runningAutoSweep}
+                    onClick={async () => {
+                      setRunningAutoSweep(true);
+                      try {
+                        const res = await apiFetch('/api/admin/gift/auto-schedules/run', {
+                          method: 'POST',
+                          body: JSON.stringify({}),
+                        });
+                        const d = await res.json();
+                        if (res.ok) {
+                          showToast(
+                            t(
+                              `Đã quét tự động hôm nay: phát hành mới ${d.createdCount} Thiệp Sáp Vàng!`,
+                              `Daily auto-sweep complete: issued ${d.createdCount} Wax-Seal cards!`
+                            )
+                          );
+                          loadDashboard(range);
+                        }
+                      } finally {
+                        setRunningAutoSweep(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[#E6C987]" />
+                    {runningAutoSweep ? t('Đang quét...', 'Running...') : t('Chạy Quét Sinh Nhật & Lễ Hôm Nay', 'Run Daily Birthday & Holiday Sweep')}
+                  </button>
+                </div>
+
+                {/* Auto Schedule Rules List */}
+                <div className="grid md:grid-cols-2 gap-3">
+                  {(data.phase34?.autoSchedules || []).map((sc) => (
+                    <div
+                      key={sc.schedule_key}
+                      className={`rounded-xl border p-3.5 text-xs space-y-2 ${
+                        sc.enabled
+                          ? 'border-[#00552B]/30 dark:border-[#C6A667]/35 bg-[#F8F5EF]/60 dark:bg-black/20'
+                          : 'border-[#202020]/10 dark:border-white/10 opacity-60'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#00552B]/10 text-[#00552B] dark:bg-[#C6A667]/20 dark:text-[#E6C987]">
+                            {sc.event_type === 'birthday'
+                              ? t('Tự Động Sinh Nhật', 'Auto Birthday')
+                              : `${String(sc.day).padStart(2, '0')}/${String(sc.month).padStart(2, '0')} · ${sc.event_type === 'holiday' ? t('Ngày Lễ', 'Holiday') : t('Sự Kiện', 'Custom')}`}
+                          </span>
+                          <p className="font-bold mt-1">{sc.title_vi}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await apiFetch(`/api/admin/gift/auto-schedules/${encodeURIComponent(sc.schedule_key)}`, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ enabled: !sc.enabled }),
+                            });
+                            if (res.ok) {
+                              showToast(sc.enabled ? t('Đã tạm tắt lịch tự động', 'Paused schedule') : t('Đã bật tự động gửi thiệp', 'Enabled auto-schedule'));
+                              loadDashboard(range);
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer shrink-0 ${
+                            sc.enabled ? 'bg-[#00552B] text-white' : 'bg-black/10 dark:bg-white/10'
+                          }`}
+                        >
+                          {sc.enabled ? t('Đang Bật', 'ON') : t('Đang Tắt', 'OFF')}
+                        </button>
+                      </div>
+                      <p className="text-[11px] opacity-80 line-clamp-2">{sc.message_vi}</p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-current/10">
+                        <span className="text-[11px] opacity-70">
+                          {sc.voucher_code ? `Voucher: ${sc.voucher_code} · ` : ''}
+                          {t('Đã gửi:', 'Sent:')} <strong>{sc.total_sent}</strong>
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await apiFetch('/api/admin/gift/auto-schedules/run', {
+                                method: 'POST',
+                                body: JSON.stringify({ scheduleKey: sc.schedule_key }),
+                              });
+                              const d = await res.json();
+                              if (res.ok) {
+                                showToast(t(`Đã phát sóng "${sc.title_vi}" tới ${d.createdCount} khách hàng!`, `Broadcast "${sc.title_vi}" to ${d.createdCount} members!`));
+                                loadDashboard(range);
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-[#C6A667] text-[#141414] text-[11px] font-bold cursor-pointer"
+                          >
+                            {t('Phát Sóng Ngay', 'Send Now')}
+                          </button>
+                          {sc.event_type === 'custom_event' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await apiFetch(`/api/admin/gift/auto-schedules/${encodeURIComponent(sc.schedule_key)}`, {
+                                  method: 'DELETE',
+                                });
+                                if (res.ok) loadDashboard(range);
+                              }}
+                              className="px-2 py-1 rounded-lg border border-red-500/30 text-red-600 text-[11px] font-bold cursor-pointer"
+                            >
+                              {t('Xóa', 'Del')}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Add New Custom Event Auto-Schedule */}
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const res = await apiFetch('/api/admin/gift/auto-schedules', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        title_vi: newAutoTitleVi,
+                        month: Number(newAutoMonth),
+                        day: Number(newAutoDay),
+                        voucher_code: newAutoVoucher,
+                        message_vi: newAutoMessageVi,
+                      }),
+                    });
+                    if (res.ok) {
+                      setNewAutoTitleVi('');
+                      setNewAutoMessageVi('');
+                      showToast(t('Đã thêm lịch sự kiện tự động mới!', 'Added custom auto-event schedule!'));
+                      loadDashboard(range);
+                    }
+                  }}
+                  className="rounded-xl border border-dashed border-[#C6A667]/50 p-4 space-y-2.5 text-xs"
+                >
+                  <p className="font-bold text-[#00552B] dark:text-[#E6C987]">
+                    + {t('Lên Lịch Tự Động Cho Sự Kiện / Ngày Lễ Mới', 'Add New Automatic Holiday / Event Card')}
+                  </p>
+                  <div className="grid sm:grid-cols-4 gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={newAutoTitleVi}
+                      onChange={(e) => setNewAutoTitleVi(e.target.value)}
+                      placeholder={t('Tên sự kiện (VD: Sinh Nhật ROAR 15/06)', 'Event name')}
+                      className="sm:col-span-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-transparent px-3 py-2"
+                    />
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="number"
+                        min={1}
+                        max={31}
+                        value={newAutoDay}
+                        onChange={(e) => setNewAutoDay(e.target.value)}
+                        placeholder="Ngày"
+                        className="rounded-lg border border-[#202020]/15 dark:border-white/15 bg-transparent px-2 py-2"
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        max={12}
+                        value={newAutoMonth}
+                        onChange={(e) => setNewAutoMonth(e.target.value)}
+                        placeholder="Tháng"
+                        className="rounded-lg border border-[#202020]/15 dark:border-white/15 bg-transparent px-2 py-2"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={newAutoVoucher}
+                      onChange={(e) => setNewAutoVoucher(e.target.value.toUpperCase())}
+                      placeholder={t('Mã voucher (tùy chọn)', 'Voucher code')}
+                      className="rounded-lg border border-[#202020]/15 dark:border-white/15 bg-transparent px-3 py-2 font-mono uppercase"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={newAutoMessageVi}
+                      onChange={(e) => setNewAutoMessageVi(e.target.value)}
+                      placeholder={t('Lời chúc in trên Thiệp Sáp Vàng tự động gửi khách...', 'Greeting message printed on the automatic Wax-Seal card...')}
+                      className="flex-1 min-w-[240px] rounded-lg border border-[#202020]/15 dark:border-white/15 bg-transparent px-3 py-2"
+                    />
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-lg bg-[#00552B] text-white font-bold cursor-pointer"
+                    >
+                      {t('Lưu Lịch Tự Động', 'Save Schedule')}
+                    </button>
+                  </div>
+                </form>
+
+                {/* Member Birthdays & Recent Auto-Dispatches */}
+                <div className="grid lg:grid-cols-2 gap-4 pt-2">
+                  <div className="space-y-2">
+                    <h4 className="font-bold text-xs uppercase tracking-wider opacity-75">
+                      {t(`Khách Hàng Đã Cập Nhật Sinh Nhật (${data.phase34?.membersWithBirthdays?.length ?? 0})`, `Members With Saved Birthday (${data.phase34?.membersWithBirthdays?.length ?? 0})`)}
+                    </h4>
+                    {!data.phase34?.membersWithBirthdays?.length ? (
+                      <p className="text-xs opacity-60">{t('Chưa có khách hàng nào cập nhật ngày sinh nhật.', 'No member birthdays recorded yet.')}</p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-56 overflow-auto">
+                        {data.phase34.membersWithBirthdays.map((m) => (
+                          <div key={m.id} className="rounded-lg bg-black/5 dark:bg-white/5 px-3 py-2 text-xs flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-bold truncate">{m.full_name}</p>
+                              <p className="text-[11px] opacity-65 truncate">{m.email} · {m.tier}</p>
+                            </div>
+                            <span className="font-mono font-bold text-[#00552B] dark:text-[#E6C987] shrink-0">
+                              🎂 {m.birthday.split('-').reverse().join('/')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <h4 className="font-bold text-xs uppercase tracking-wider opacity-75">
+                      {t(`Nhật Ký Thiệp Tự Động Đã Phát Sóng (${data.phase34?.autoDispatches?.length ?? 0})`, `Auto-Dispatched Cards Log (${data.phase34?.autoDispatches?.length ?? 0})`)}
+                    </h4>
+                    {!data.phase34?.autoDispatches?.length ? (
+                      <p className="text-xs opacity-60">{t('Chưa có thiệp tự động nào được phát sóng.', 'No auto-dispatched cards yet.')}</p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-56 overflow-auto">
+                        {data.phase34.autoDispatches.slice(0, 20).map((dp) => (
+                          <div key={dp.id} className="rounded-lg bg-black/5 dark:bg-white/5 px-3 py-2 text-xs flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-bold truncate">{dp.recipient_name} · <span className="opacity-75 font-normal">{dp.title_vi}</span></p>
+                              <p className="text-[11px] opacity-60">{dp.created_at}</p>
+                            </div>
+                            <Link to={`/gift/${dp.gift_id}`} className="text-[11px] font-bold text-[#00552B] dark:text-[#E6C987] shrink-0 inline-flex items-center gap-1">
+                              <ExternalLink className="w-3 h-3" /> {t('Xem', 'Open')}
+                            </Link>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

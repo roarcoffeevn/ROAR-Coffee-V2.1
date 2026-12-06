@@ -45,6 +45,13 @@ import {
   DigitalGiftCardStudioPanel,
   GroupGiftBoardPanel,
 } from '../components/gift/RoarGiftPhase34Panels';
+import {
+  BudgetChoiceGiftStudioPanel,
+  BudgetGiftRecipientClaimCard,
+  CorporateB2BOrderQuotePanel,
+  MemberBirthdayAutoGiftCard,
+  SubscriptionGiftStudioPanel,
+} from '../components/gift/RoarGiftPhase5Panels';
 import { useStore, type Product } from '../context/StoreContext';
 import { useI18n } from '../i18n/I18nContext';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
@@ -1525,6 +1532,8 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
             </div>
           )}
 
+          <SubscriptionGiftStudioPanel />
+
           <div className="space-y-4">
             <h2 className="font-serif text-2xl font-bold">
               {t('Phiếu & Thẻ Quà Tặng Chính Thức Từ ROAR CMS', 'Official ROAR CMS Gift Vouchers')}
@@ -1632,6 +1641,8 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
           </div>
 
           {featureFlags.phase3_buy_coffee_gift && <CoffeeRecipientAddressClaimCard />}
+          <BudgetChoiceGiftStudioPanel />
+          <BudgetGiftRecipientClaimCard />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {retailGiftProducts.map((prod) => {
@@ -1738,6 +1749,8 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
               {t('Không Bao Giờ Quên Dịp Quan Trọng', 'Never Miss a Meaningful Occasion')}
             </h1>
           </div>
+
+          {user && <MemberBirthdayAutoGiftCard compact />}
 
           {user && (
             <CalendarPhase4AutoPilotBar
@@ -2183,6 +2196,8 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
             </div>
           </section>
 
+          {featureFlags.phase5_corporate_gifting && <CorporateB2BOrderQuotePanel />}
+
           <GroupGiftBoardPanel initialBoardCode={initialBoardCode} />
 
           <div className="space-y-4">
@@ -2236,6 +2251,7 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
             </div>
           ) : (
             <div className="space-y-8">
+              <MemberBirthdayAutoGiftCard />
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {[
                   { label: t('Thiệp đã tạo', 'Cards Sent'), value: giftStats.activeSent },

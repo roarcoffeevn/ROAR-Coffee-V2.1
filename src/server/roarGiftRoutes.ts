@@ -2,12 +2,15 @@ import type { Express, RequestHandler } from 'express';
 import type Database from 'better-sqlite3';
 import crypto from 'node:crypto';
 import {
+  CORPORATE_BOX_TIERS,
+  DEFAULT_GIFT_AUTO_SCHEDULES,
   DEFAULT_GIFT_FEATURE_FLAGS,
   DEFAULT_GIFT_OCCASIONS,
   DEFAULT_GIFT_TEMPLATES,
   DEFAULT_GREETING_LIBRARY,
   DEFAULT_WAX_SEALS,
   ROAR_8_PERSONALITIES,
+  getCorporateVolumeDiscountPct,
   type GiftFeatureFlags,
 } from '../lib/roarGiftCatalog.ts';
 import { generateRoarGiftGreetings, type RoarGreetingOption } from '../../server/gemini.ts';
@@ -404,6 +407,112 @@ export function ensureRoarGiftSchema(db: Database.Database): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- Phase 5: Budget-Choice Gift (Recipient Picks Coffee Within Budget)
+    CREATE TABLE IF NOT EXISTS gift_budget_gifts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      budget_code TEXT UNIQUE NOT NULL,
+      gift_id TEXT NOT NULL DEFAULT '',
+      sender_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      sender_name TEXT NOT NULL,
+      recipient_name TEXT NOT NULL,
+      budget_vnd INTEGER NOT NULL DEFAULT 500000,
+      note TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending_choice' CHECK(status IN ('pending_choice', 'selected', 'shipped', 'cancelled')),
+      selected_items_json TEXT DEFAULT '[]',
+      recipient_phone TEXT DEFAULT '',
+      recipient_address TEXT DEFAULT '',
+      grind_preference TEXT DEFAULT 'phin',
+      tracking_code TEXT DEFAULT '',
+      selected_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Phase 5: Coffee Subscription Gift (3 / 6 / 12 Months)
+    CREATE TABLE IF NOT EXISTS gift_subscription_gifts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sub_code TEXT UNIQUE NOT NULL,
+      gift_id TEXT NOT NULL DEFAULT '',
+      sender_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      sender_name TEXT NOT NULL,
+      recipient_name TEXT NOT NULL,
+      duration_months INTEGER NOT NULL DEFAULT 3,
+      bag_size_g INTEGER NOT NULL DEFAULT 250,
+      roast_style TEXT NOT NULL DEFAULT 'balanced_blend',
+      grind_preference TEXT NOT NULL DEFAULT 'phin',
+      delivery_day INTEGER NOT NULL DEFAULT 10,
+      total_price_vnd INTEGER NOT NULL DEFAULT 750000,
+      note TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending_activation' CHECK(status IN ('pending_activation', 'active', 'completed', 'cancelled')),
+      cycles_delivered INTEGER NOT NULL DEFAULT 0,
+      recipient_phone TEXT DEFAULT '',
+      recipient_address TEXT DEFAULT '',
+      activated_at TEXT,
+      next_delivery_date TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Phase 5: Corporate B2B Co-Branded Gift Orders & VAT Quotes
+    CREATE TABLE IF NOT EXISTS gift_corporate_orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_code TEXT UNIQUE NOT NULL,
+      company_name TEXT NOT NULL,
+      tax_code TEXT DEFAULT '',
+      contact_name TEXT NOT NULL,
+      contact_email TEXT DEFAULT '',
+      contact_phone TEXT DEFAULT '',
+      box_tier TEXT NOT NULL DEFAULT 'signature_box',
+      quantity INTEGER NOT NULL DEFAULT 20,
+      unit_price_vnd INTEGER NOT NULL DEFAULT 590000,
+      discount_pct INTEGER NOT NULL DEFAULT 5,
+      subtotal_vnd INTEGER NOT NULL DEFAULT 0,
+      vat_vnd INTEGER NOT NULL DEFAULT 0,
+      total_vnd INTEGER NOT NULL DEFAULT 0,
+      delivery_mode TEXT NOT NULL DEFAULT 'single_office',
+      seal_monogram TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending_review' CHECK(status IN ('pending_review', 'approved', 'in_production', 'dispatched')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Phase 5 Auto-Pilot: Automatic Customer Birthday & National Holiday/Event Schedules
+    CREATE TABLE IF NOT EXISTS gift_auto_schedules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      schedule_key TEXT UNIQUE NOT NULL,
+      event_type TEXT NOT NULL DEFAULT 'holiday' CHECK(event_type IN ('birthday', 'holiday', 'custom_event')),
+      title_vi TEXT NOT NULL,
+      title_en TEXT NOT NULL,
+      month INTEGER NOT NULL DEFAULT 0,
+      day INTEGER NOT NULL DEFAULT 0,
+      occasion_code TEXT NOT NULL DEFAULT 'just_because',
+      template_code TEXT NOT NULL DEFAULT 'black_gold',
+      seal_code TEXT NOT NULL DEFAULT 'roar_logo',
+      voucher_code TEXT DEFAULT '',
+      message_vi TEXT NOT NULL,
+      message_en TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      last_run_year INTEGER,
+      total_sent INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS gift_auto_dispatches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      schedule_key TEXT NOT NULL,
+      event_type TEXT NOT NULL DEFAULT 'holiday',
+      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      recipient_name TEXT NOT NULL,
+      recipient_email TEXT DEFAULT '',
+      gift_id TEXT NOT NULL,
+      trigger_year INTEGER NOT NULL,
+      title_vi TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(schedule_key, user_id, trigger_year)
+    );
+
     CREATE INDEX IF NOT EXISTS idx_gift_cards_v2_gift_id ON gift_cards_v2(gift_id);
     CREATE INDEX IF NOT EXISTS idx_gift_cards_v2_sender ON gift_cards_v2(sender_user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_gift_cards_v2_parent ON gift_cards_v2(parent_gift_id);
@@ -510,6 +619,36 @@ export function ensureRoarGiftSchema(db: Database.Database): void {
   `);
   for (const [k, val] of Object.entries(DEFAULT_GIFT_FEATURE_FLAGS) as Array<[keyof GiftFeatureFlags, boolean]>) {
     insFlag.run(k, val ? 1 : 0, flagDescriptions[k][0], flagDescriptions[k][1]);
+  }
+
+  // Ensure users.birthday column exists & seed default Birthday + Vietnam Holiday Auto-Schedules
+  try {
+    db.exec("ALTER TABLE users ADD COLUMN birthday TEXT DEFAULT ''");
+  } catch {
+    // Already present
+  }
+  const insSchedule = db.prepare(`
+    INSERT OR IGNORE INTO gift_auto_schedules (
+      schedule_key, event_type, title_vi, title_en, month, day,
+      occasion_code, template_code, seal_code, voucher_code, message_vi, message_en, enabled
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const s of DEFAULT_GIFT_AUTO_SCHEDULES) {
+    insSchedule.run(
+      s.schedule_key,
+      s.event_type,
+      s.title_vi,
+      s.title_en,
+      s.month,
+      s.day,
+      s.occasion_code,
+      s.template_code,
+      s.seal_code,
+      s.voucher_code,
+      s.message_vi,
+      s.message_en,
+      s.enabled ? 1 : 0
+    );
   }
 
   // Seed starter Campaigns if empty
@@ -1812,6 +1951,22 @@ export function registerRoarGiftRoutes(
     `).all() as any[]);
     const totalPrepaidVnd = (db.prepare('SELECT COALESCE(SUM(initial_balance_vnd), 0) as s FROM gift_digital_cards').get() as { s: number }).s;
     const totalRemainingVnd = (db.prepare("SELECT COALESCE(SUM(remaining_balance_vnd), 0) as s FROM gift_digital_cards WHERE status = 'active'").get() as { s: number }).s;
+    const budgetGifts = (db.prepare('SELECT * FROM gift_budget_gifts ORDER BY id DESC LIMIT 40').all() as any[]).map((r) => ({
+      ...r,
+      selected_items: (() => {
+        try { return JSON.parse(r.selected_items_json || '[]'); } catch { return []; }
+      })(),
+    }));
+    const subscriptionGifts = db.prepare('SELECT * FROM gift_subscription_gifts ORDER BY id DESC LIMIT 40').all() as any[];
+    const corporateOrders = db.prepare('SELECT * FROM gift_corporate_orders ORDER BY id DESC LIMIT 40').all() as any[];
+    const autoSchedules = (db.prepare('SELECT * FROM gift_auto_schedules ORDER BY event_type ASC, month ASC, day ASC').all() as any[]).map((s) => ({
+      ...s,
+      enabled: Boolean(s.enabled),
+    }));
+    const autoDispatches = db.prepare('SELECT * FROM gift_auto_dispatches ORDER BY id DESC LIMIT 60').all() as any[];
+    const membersWithBirthdays = db
+      .prepare("SELECT id, full_name, email, phone, tier, birthday FROM users WHERE birthday IS NOT NULL AND birthday != '' ORDER BY substr(birthday, 6) ASC LIMIT 80")
+      .all() as any[];
 
     res.json({
       range,
@@ -1869,10 +2024,22 @@ export function registerRoarGiftRoutes(
           coffeeAddressSubmitted: coffeeClaims.filter((c) => c.status === 'address_submitted' || c.status === 'shipped').length,
           groupBoardsTotal: groupBoards.length,
           groupSignaturesTotal: groupBoards.reduce((s, b) => s + Number(b.signatures_count || 0), 0),
+          budgetGiftsTotal: budgetGifts.length,
+          subscriptionGiftsTotal: subscriptionGifts.length,
+          corporateOrdersTotal: corporateOrders.length,
+          corporateRevenueVnd: corporateOrders.reduce((s, o) => s + Number(o.total_vnd || 0), 0),
+          autoDispatchesTotal: autoDispatches.length,
+          membersWithBirthdayCount: membersWithBirthdays.length,
         },
         digitalCards,
         coffeeClaims,
         groupBoards,
+        budgetGifts,
+        subscriptionGifts,
+        corporateOrders,
+        autoSchedules,
+        autoDispatches,
+        membersWithBirthdays,
       },
       quizDistribution,
       vouchers,
@@ -2630,5 +2797,549 @@ export function registerRoarGiftRoutes(
     `).run(status, trackingCode, trackingCode, claimCode);
     writeAudit(db, req, 'P3', 'update_coffee_claim', claimCode, { status, trackingCode });
     res.json({ ok: true, status });
+  });
+
+  // ============================================================================
+  // PHASE 5A: BUDGET-CHOICE GIFT (RECIPIENT CHOOSES COFFEE WITHIN BUDGET)
+  // ============================================================================
+  app.post('/api/gift/budget-gifts/create', (req: any, res) => {
+    const b = req.body || {};
+    const senderName = sanitizeText(b.senderName, 80) || req.user?.fullName || 'ROAR Friend';
+    const recipientName = sanitizeText(b.recipientName, 80);
+    const budgetVnd = Math.max(100_000, Math.min(20_000_000, Math.round(Number(b.budgetVnd || 500_000))));
+    const note = sanitizeText(b.note, 500) || `Tặng bạn ngân sách ${budgetVnd.toLocaleString('vi-VN')}₫ để tự chọn những mẻ cà phê ROAR đúng gu nhất!`;
+    if (!recipientName) {
+      res.status(400).json({ error: 'Vui lòng nhập tên người nhận.' });
+      return;
+    }
+
+    const budgetCode = `ROAR-BDG-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const giftId = generateUnguessableGiftId();
+
+    db.prepare(`
+      INSERT INTO gift_cards_v2 (
+        gift_id, sender_user_id, sender_name, recipient_name, occasion_code, template_code,
+        seal_code, seal_finish, card_title, message, signature, gift_mode, budget_vnd, status
+      ) VALUES (?, ?, ?, ?, 'just_because', 'black_gold', 'roar_logo', 'gold', ?, ?, ?, 'budget_choice', ?, 'active')
+    `).run(
+      giftId,
+      req.user?.id || null,
+      senderName,
+      recipientName,
+      `Ngân Sách Quà Tặng ${budgetVnd.toLocaleString('vi-VN')}₫`,
+      `${note}\n\nMã tự chọn cà phê: ${budgetCode}`,
+      senderName,
+      budgetVnd
+    );
+
+    db.prepare(`
+      INSERT INTO gift_budget_gifts (budget_code, gift_id, sender_user_id, sender_name, recipient_name, budget_vnd, note)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(budgetCode, giftId, req.user?.id || null, senderName, recipientName, budgetVnd, note);
+
+    const row = db.prepare('SELECT * FROM gift_budget_gifts WHERE budget_code = ?').get(budgetCode) as any;
+    res.status(201).json({
+      ok: true,
+      budgetGift: { ...row, selected_items: [] },
+      sharePath: `/gift/${giftId}?budget=${encodeURIComponent(budgetCode)}`,
+    });
+  });
+
+  app.get('/api/gift/budget-gifts/:code', (req, res) => {
+    const code = sanitizeText(req.params.code, 40).toUpperCase();
+    const row = db.prepare('SELECT * FROM gift_budget_gifts WHERE UPPER(budget_code) = ?').get(code) as any;
+    if (!row) {
+      res.status(404).json({ error: 'Không tìm thấy mã quà tặng theo ngân sách.' });
+      return;
+    }
+    res.json({
+      ok: true,
+      budgetGift: {
+        ...row,
+        selected_items: (() => {
+          try { return JSON.parse(row.selected_items_json || '[]'); } catch { return []; }
+        })(),
+      },
+    });
+  });
+
+  app.post('/api/gift/budget-gifts/:code/redeem', (req, res) => {
+    const code = sanitizeText(req.params.code, 40).toUpperCase();
+    const row = db.prepare('SELECT * FROM gift_budget_gifts WHERE UPPER(budget_code) = ?').get(code) as any;
+    if (!row) {
+      res.status(404).json({ error: 'Không tìm thấy mã quà tặng theo ngân sách.' });
+      return;
+    }
+    if (row.status === 'shipped' || row.status === 'cancelled') {
+      res.status(400).json({ error: 'Quà tặng này đã được xử lý hoặc đã hủy.' });
+      return;
+    }
+    const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 12) : [];
+    const recipientPhone = sanitizeText(req.body?.recipientPhone, 30);
+    const recipientAddress = sanitizeText(req.body?.recipientAddress, 300);
+    const grindPref = ['whole_bean', 'phin', 'pour_over', 'espresso'].includes(String(req.body?.grindPreference))
+      ? String(req.body.grindPreference)
+      : 'phin';
+    if (items.length === 0) {
+      res.status(400).json({ error: 'Vui lòng chọn ít nhất 1 sản phẩm cà phê trong ngân sách.' });
+      return;
+    }
+    if (!recipientPhone || !recipientAddress) {
+      res.status(400).json({ error: 'Vui lòng nhập số điện thoại và địa chỉ giao hàng.' });
+      return;
+    }
+    const sanitizedItems = items.map((it: any) => ({
+      slug: sanitizeText(it.slug, 80),
+      name: sanitizeText(it.name, 140),
+      variantLabel: sanitizeText(it.variantLabel, 60) || '250g',
+      priceVnd: Math.max(0, Math.round(Number(it.priceVnd || 0))),
+      qty: Math.max(1, Math.min(10, Math.round(Number(it.qty || 1)))),
+    }));
+    const totalSelected = sanitizedItems.reduce((s: number, it: any) => s + it.priceVnd * it.qty, 0);
+    if (totalSelected > Number(row.budget_vnd)) {
+      res.status(400).json({ error: `Tổng giỏ chọn (${totalSelected.toLocaleString('vi-VN')}₫) vượt quá ngân sách ${Number(row.budget_vnd).toLocaleString('vi-VN')}₫.` });
+      return;
+    }
+
+    db.prepare(`
+      UPDATE gift_budget_gifts
+      SET status = 'selected', selected_items_json = ?, recipient_phone = ?, recipient_address = ?,
+          grind_preference = ?, selected_at = datetime('now'), updated_at = datetime('now')
+      WHERE id = ?
+    `).run(JSON.stringify(sanitizedItems), recipientPhone, recipientAddress, grindPref, row.id);
+
+    const updated = db.prepare('SELECT * FROM gift_budget_gifts WHERE id = ?').get(row.id) as any;
+    res.json({ ok: true, budgetGift: { ...updated, selected_items: sanitizedItems } });
+  });
+
+  app.patch('/api/admin/gift/budget-gifts/:code', requireGiftAdmin, (req: any, res) => {
+    const code = sanitizeText(req.params.code, 40).toUpperCase();
+    const status = ['pending_choice', 'selected', 'shipped', 'cancelled'].includes(String(req.body?.status))
+      ? String(req.body.status)
+      : 'shipped';
+    const trackingCode = sanitizeText(req.body?.tracking_code, 60);
+    db.prepare(`
+      UPDATE gift_budget_gifts
+      SET status = ?, tracking_code = CASE WHEN ? != '' THEN ? ELSE tracking_code END, updated_at = datetime('now')
+      WHERE UPPER(budget_code) = ?
+    `).run(status, trackingCode, trackingCode, code);
+    writeAudit(db, req, 'P5', 'update_budget_gift', code, { status, trackingCode });
+    res.json({ ok: true, status });
+  });
+
+  // ============================================================================
+  // PHASE 5B: COFFEE SUBSCRIPTION GIFT (3 / 6 / 12 MONTHS)
+  // ============================================================================
+  app.post('/api/gift/subscription-gifts/create', (req: any, res) => {
+    const b = req.body || {};
+    const senderName = sanitizeText(b.senderName, 80) || req.user?.fullName || 'ROAR Member';
+    const recipientName = sanitizeText(b.recipientName, 80);
+    const durationMonths = [3, 6, 12].includes(Number(b.durationMonths)) ? Number(b.durationMonths) : 3;
+    const bagSizeG = Number(b.bagSizeG) === 500 ? 500 : 250;
+    const roastStyle = ['robusta_bold', 'arabica_floral', 'balanced_blend', 'spirits_discovery'].includes(String(b.roastStyle))
+      ? String(b.roastStyle)
+      : 'spirits_discovery';
+    const unitPerMonth = bagSizeG === 500 ? 390_000 : 220_000;
+    const subDiscount = durationMonths === 12 ? 0.85 : durationMonths === 6 ? 0.9 : 0.95;
+    const totalPriceVnd = Math.round(unitPerMonth * durationMonths * subDiscount);
+    const note = sanitizeText(b.note, 500) || `Gửi tặng bạn gói Cà Phê Rang Mới Định Kỳ ${durationMonths} tháng từ ROAR COFFEE®!`;
+
+    if (!recipientName) {
+      res.status(400).json({ error: 'Vui lòng nhập tên người nhận gói định kỳ.' });
+      return;
+    }
+
+    const subCode = `ROAR-SUB-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const giftId = generateUnguessableGiftId();
+
+    db.prepare(`
+      INSERT INTO gift_cards_v2 (
+        gift_id, sender_user_id, sender_name, recipient_name, occasion_code, template_code,
+        seal_code, seal_finish, card_title, message, signature, gift_mode, budget_vnd, status
+      ) VALUES (?, ?, ?, ?, 'just_because', 'forest_green', 'coffee_bean', 'gold', ?, ?, ?, 'subscription', ?, 'active')
+    `).run(
+      giftId,
+      req.user?.id || null,
+      senderName,
+      recipientName,
+      `Quà Tặng Cà Phê Định Kỳ ${durationMonths} Tháng (${bagSizeG}g/tháng)`,
+      `${note}\n\nMã kích hoạt định kỳ: ${subCode}`,
+      senderName,
+      totalPriceVnd
+    );
+
+    db.prepare(`
+      INSERT INTO gift_subscription_gifts (
+        sub_code, gift_id, sender_user_id, sender_name, recipient_name,
+        duration_months, bag_size_g, roast_style, total_price_vnd, note
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(subCode, giftId, req.user?.id || null, senderName, recipientName, durationMonths, bagSizeG, roastStyle, totalPriceVnd, note);
+
+    const row = db.prepare('SELECT * FROM gift_subscription_gifts WHERE sub_code = ?').get(subCode);
+    res.status(201).json({
+      ok: true,
+      subscriptionGift: row,
+      sharePath: `/gift/${giftId}?subgift=${encodeURIComponent(subCode)}`,
+    });
+  });
+
+  app.get('/api/gift/subscription-gifts/:code', (req, res) => {
+    const code = sanitizeText(req.params.code, 40).toUpperCase();
+    const row = db.prepare('SELECT * FROM gift_subscription_gifts WHERE UPPER(sub_code) = ?').get(code);
+    if (!row) {
+      res.status(404).json({ error: 'Không tìm thấy mã quà tặng gói cà phê định kỳ.' });
+      return;
+    }
+    res.json({ ok: true, subscriptionGift: row });
+  });
+
+  app.post('/api/gift/subscription-gifts/:code/activate', (req, res) => {
+    const code = sanitizeText(req.params.code, 40).toUpperCase();
+    const row = db.prepare('SELECT * FROM gift_subscription_gifts WHERE UPPER(sub_code) = ?').get(code) as any;
+    if (!row) {
+      res.status(404).json({ error: 'Không tìm thấy mã gói định kỳ.' });
+      return;
+    }
+    const roastStyle = ['robusta_bold', 'arabica_floral', 'balanced_blend', 'spirits_discovery'].includes(String(req.body?.roastStyle))
+      ? String(req.body.roastStyle)
+      : row.roast_style;
+    const grindPref = ['whole_bean', 'phin', 'pour_over', 'espresso'].includes(String(req.body?.grindPreference))
+      ? String(req.body.grindPreference)
+      : 'phin';
+    const deliveryDay = Math.max(1, Math.min(28, Math.round(Number(req.body?.deliveryDay || 10))));
+    const recipientPhone = sanitizeText(req.body?.recipientPhone, 30);
+    const recipientAddress = sanitizeText(req.body?.recipientAddress, 300);
+    if (!recipientPhone || !recipientAddress) {
+      res.status(400).json({ error: 'Vui lòng nhập số điện thoại và địa chỉ giao cà phê định kỳ.' });
+      return;
+    }
+
+    const nextDate = new Date();
+    nextDate.setDate(nextDate.getDate() + 3);
+    const nextDeliveryIso = nextDate.toISOString().slice(0, 10);
+
+    db.prepare(`
+      UPDATE gift_subscription_gifts
+      SET status = 'active', roast_style = ?, grind_preference = ?, delivery_day = ?,
+          recipient_phone = ?, recipient_address = ?, activated_at = COALESCE(activated_at, datetime('now')),
+          next_delivery_date = ?, updated_at = datetime('now')
+      WHERE id = ?
+    `).run(roastStyle, grindPref, deliveryDay, recipientPhone, recipientAddress, nextDeliveryIso, row.id);
+
+    const updated = db.prepare('SELECT * FROM gift_subscription_gifts WHERE id = ?').get(row.id);
+    res.json({ ok: true, subscriptionGift: updated });
+  });
+
+  app.patch('/api/admin/gift/subscription-gifts/:code', requireGiftAdmin, (req: any, res) => {
+    const code = sanitizeText(req.params.code, 40).toUpperCase();
+    const row = db.prepare('SELECT * FROM gift_subscription_gifts WHERE UPPER(sub_code) = ?').get(code) as any;
+    if (!row) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+    const incrementCycle = Boolean(req.body?.incrementCycle);
+    const nextCycles = incrementCycle ? Math.min(Number(row.duration_months), Number(row.cycles_delivered || 0) + 1) : Number(row.cycles_delivered || 0);
+    const nextStatus = nextCycles >= Number(row.duration_months)
+      ? 'completed'
+      : (['pending_activation', 'active', 'completed', 'cancelled'].includes(String(req.body?.status)) ? String(req.body.status) : row.status);
+    const nextDate = new Date();
+    nextDate.setMonth(nextDate.getMonth() + 1);
+    db.prepare(`
+      UPDATE gift_subscription_gifts
+      SET cycles_delivered = ?, status = ?, next_delivery_date = ?, updated_at = datetime('now')
+      WHERE id = ?
+    `).run(nextCycles, nextStatus, nextDate.toISOString().slice(0, 10), row.id);
+    writeAudit(db, req, 'P5', 'update_subscription_gift', code, { nextCycles, nextStatus });
+    res.json({ ok: true, cycles_delivered: nextCycles, status: nextStatus });
+  });
+
+  // ============================================================================
+  // PHASE 5C: CORPORATE B2B CO-BRANDED GIFT ORDERS & VAT QUOTE ENGINE
+  // ============================================================================
+  app.post('/api/gift/corporate/orders', (req: any, res) => {
+    const b = req.body || {};
+    const companyName = sanitizeText(b.companyName, 140);
+    const contactName = sanitizeText(b.contactName, 90);
+    const contactEmail = sanitizeText(b.contactEmail, 120);
+    const contactPhone = sanitizeText(b.contactPhone, 32);
+    const taxCode = sanitizeText(b.taxCode, 40);
+    const boxTierKey = ['signature_box', 'imperial_dragon_box', 'digital_ecard_suite'].includes(String(b.boxTier))
+      ? String(b.boxTier)
+      : 'signature_box';
+    const tierSpec = CORPORATE_BOX_TIERS.find((x) => x.id === boxTierKey) || CORPORATE_BOX_TIERS[0];
+    const quantity = Math.max(10, Math.min(5000, Math.round(Number(b.quantity || 20))));
+    const discountPct = getCorporateVolumeDiscountPct(quantity);
+    const subtotalVnd = Math.round(tierSpec.unitPriceVnd * quantity * (1 - discountPct / 100));
+    const vatVnd = Math.round(subtotalVnd * 0.08);
+    const totalVnd = subtotalVnd + vatVnd;
+    const deliveryMode = String(b.deliveryMode) === 'multi_address' ? 'multi_address' : 'single_office';
+    const sealMonogram = sanitizeText(b.sealMonogram, 12).toUpperCase();
+    const notes = sanitizeText(b.notes, 500);
+
+    if (!companyName || !contactName || !contactPhone) {
+      res.status(400).json({ error: 'Vui lòng nhập tên doanh nghiệp, người liên hệ và số điện thoại.' });
+      return;
+    }
+
+    const orderCode = `ROAR-B2B-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    db.prepare(`
+      INSERT INTO gift_corporate_orders (
+        order_code, company_name, tax_code, contact_name, contact_email, contact_phone,
+        box_tier, quantity, unit_price_vnd, discount_pct, subtotal_vnd, vat_vnd, total_vnd,
+        delivery_mode, seal_monogram, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      orderCode, companyName, taxCode, contactName, contactEmail, contactPhone,
+      tierSpec.id, quantity, tierSpec.unitPriceVnd, discountPct, subtotalVnd, vatVnd, totalVnd,
+      deliveryMode, sealMonogram, notes
+    );
+
+    const order = db.prepare('SELECT * FROM gift_corporate_orders WHERE order_code = ?').get(orderCode);
+    res.status(201).json({ ok: true, order });
+  });
+
+  app.patch('/api/admin/gift/corporate/orders/:code', requireGiftAdmin, (req: any, res) => {
+    const code = sanitizeText(req.params.code, 40).toUpperCase();
+    const status = ['pending_review', 'approved', 'in_production', 'dispatched'].includes(String(req.body?.status))
+      ? String(req.body.status)
+      : 'approved';
+    db.prepare("UPDATE gift_corporate_orders SET status = ?, updated_at = datetime('now') WHERE UPPER(order_code) = ?").run(status, code);
+    writeAudit(db, req, 'P5', 'update_corporate_order', code, { status });
+    res.json({ ok: true, status });
+  });
+
+  // ============================================================================
+  // AUTOMATIC BIRTHDAY & NATIONAL HOLIDAY / EVENT GIFT CARD SCHEDULER
+  // ============================================================================
+  function getVietnamToday(): { year: number; month: number; day: number; mmdd: string } {
+    const vnMs = Date.now() + 7 * 3600_000;
+    const d = new Date(vnMs);
+    const year = d.getUTCFullYear();
+    const month = d.getUTCMonth() + 1;
+    const day = d.getUTCDate();
+    return {
+      year,
+      month,
+      day,
+      mmdd: `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+    };
+  }
+
+  function runAutoGiftSweep(options?: { targetUserId?: number; forceScheduleKey?: string }): {
+    createdCount: number;
+    dispatches: Array<{ scheduleKey: string; recipientName: string; giftId: string; titleVi: string }>;
+  } {
+    const today = getVietnamToday();
+    const schedules = db
+      .prepare('SELECT * FROM gift_auto_schedules WHERE enabled = 1 OR schedule_key = ?')
+      .all(options?.forceScheduleKey || '') as any[];
+
+    const usersQuery = options?.targetUserId
+      ? db.prepare('SELECT id, full_name, email, birthday FROM users WHERE id = ?').all(options.targetUserId)
+      : db.prepare('SELECT id, full_name, email, birthday FROM users ORDER BY id ASC LIMIT 500').all();
+    const users = usersQuery as Array<{ id: number; full_name: string; email: string; birthday?: string }>;
+
+    const insCard = db.prepare(`
+      INSERT INTO gift_cards_v2 (
+        gift_id, sender_user_id, sender_name, recipient_name, occasion_code, template_code,
+        seal_code, seal_finish, card_title, message, signature, gift_mode, voucher_code, campaign_id, status
+      ) VALUES (?, NULL, 'ROAR COFFEE®', ?, ?, ?, ?, 'gold', ?, ?, 'Đội ngũ ROAR COFFEE®', ?, ?, ?, 'active')
+    `);
+    const insDispatch = db.prepare(`
+      INSERT OR IGNORE INTO gift_auto_dispatches (
+        schedule_key, event_type, user_id, recipient_name, recipient_email, gift_id, trigger_year, title_vi
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const insNotif = db.prepare(`
+      INSERT INTO user_notifications (user_id, title_vi, title_en, message_vi, message_en, notif_type, link_url)
+      VALUES (?, ?, ?, ?, ?, 'gift', ?)
+    `);
+
+    const createdDispatches: Array<{ scheduleKey: string; recipientName: string; giftId: string; titleVi: string }> = [];
+
+    for (const sched of schedules) {
+      const isForced = Boolean(options?.forceScheduleKey && options.forceScheduleKey === sched.schedule_key);
+      if (!sched.enabled && !isForced) continue;
+
+      if (sched.event_type === 'birthday') {
+        for (const u of users) {
+          const bday = String(u.birthday || '').trim();
+          const bdayMmDd = bday.length >= 10 ? bday.slice(5, 10) : '';
+          if (!bdayMmDd || (!isForced && bdayMmDd !== today.mmdd)) continue;
+          const exists = db
+            .prepare('SELECT id FROM gift_auto_dispatches WHERE schedule_key = ? AND user_id = ? AND trigger_year = ?')
+            .get(sched.schedule_key, u.id, today.year);
+          if (exists) continue;
+
+          const giftId = generateUnguessableGiftId();
+          const voucherCode = String(sched.voucher_code || '').trim().toUpperCase();
+          insCard.run(
+            giftId,
+            u.full_name || 'Quý khách ROAR',
+            sched.occasion_code || 'birthday',
+            sched.template_code || 'black_gold',
+            sched.seal_code || 'roar_logo',
+            `Chúc Mừng Sinh Nhật ${u.full_name || ''}!`.trim(),
+            sched.message_vi,
+            voucherCode ? 'promo_voucher' : 'card_only',
+            voucherCode,
+            `AUTO-${sched.schedule_key}-${today.year}`
+          );
+          insDispatch.run(sched.schedule_key, 'birthday', u.id, u.full_name || 'ROAR Member', u.email || '', giftId, today.year, sched.title_vi);
+          try {
+            insNotif.run(
+              u.id,
+              `🎂 Chúc Mừng Sinh Nhật ${u.full_name}! ROAR tặng bạn Thiệp Sáp Vàng`,
+              `🎂 Happy Birthday ${u.full_name}! Your ROAR Wax-Seal Card has arrived`,
+              `Nhấn để bóc dấu sáp vàng nhận lời chúc sinh nhật${voucherCode ? ` cùng mã ưu đãi ${voucherCode}` : ''} từ ROAR COFFEE®!`,
+              `Tap to break the golden wax seal and claim your birthday surprise${voucherCode ? ` with code ${voucherCode}` : ''}!`,
+              `/gift/${giftId}`
+            );
+          } catch {
+            // Optional notification table check
+          }
+          db.prepare('UPDATE gift_auto_schedules SET total_sent = total_sent + 1, last_run_year = ?, updated_at = datetime(\'now\') WHERE id = ?').run(
+            today.year,
+            sched.id
+          );
+          createdDispatches.push({ scheduleKey: sched.schedule_key, recipientName: u.full_name || 'ROAR Member', giftId, titleVi: sched.title_vi });
+        }
+      } else {
+        const isTodayHoliday = Number(sched.month) === today.month && Number(sched.day) === today.day;
+        if (!isTodayHoliday && !isForced) continue;
+
+        for (const u of users) {
+          const exists = db
+            .prepare('SELECT id FROM gift_auto_dispatches WHERE schedule_key = ? AND user_id = ? AND trigger_year = ?')
+            .get(sched.schedule_key, u.id, today.year);
+          if (exists) continue;
+
+          const giftId = generateUnguessableGiftId();
+          const voucherCode = String(sched.voucher_code || '').trim().toUpperCase();
+          insCard.run(
+            giftId,
+            u.full_name || 'Quý khách ROAR',
+            sched.occasion_code || 'just_because',
+            sched.template_code || 'black_gold',
+            sched.seal_code || 'roar_logo',
+            sched.title_vi,
+            sched.message_vi,
+            voucherCode ? 'promo_voucher' : 'card_only',
+            voucherCode,
+            `AUTO-${sched.schedule_key}-${today.year}`
+          );
+          insDispatch.run(sched.schedule_key, sched.event_type, u.id, u.full_name || 'ROAR Member', u.email || '', giftId, today.year, sched.title_vi);
+          try {
+            insNotif.run(
+              u.id,
+              `✨ ${sched.title_vi} — Thiệp Sáp Vàng ROAR gửi riêng bạn`,
+              `✨ ${sched.title_en} — A Wax-Seal Card from ROAR`,
+              `ROAR COFFEE® gửi bạn thiệp chúc mừng nhân dịp ${sched.title_vi}. Chạm để bóc dấu sáp ngay!`,
+              `ROAR COFFEE® sent you a personalized greeting card for ${sched.title_en}. Tap to unseal!`,
+              `/gift/${giftId}`
+            );
+          } catch {
+            // Optional notification table check
+          }
+          db.prepare('UPDATE gift_auto_schedules SET total_sent = total_sent + 1, last_run_year = ?, updated_at = datetime(\'now\') WHERE id = ?').run(
+            today.year,
+            sched.id
+          );
+          createdDispatches.push({ scheduleKey: sched.schedule_key, recipientName: u.full_name || 'ROAR Member', giftId, titleVi: sched.title_vi });
+        }
+      }
+    }
+
+    return { createdCount: createdDispatches.length, dispatches: createdDispatches };
+  }
+
+  // Trigger periodic background auto-gift check (startup + every 30 min)
+  try {
+    runAutoGiftSweep();
+  } catch {
+    // Non-fatal startup check
+  }
+  const autoSweepTimer = setInterval(() => {
+    try {
+      runAutoGiftSweep();
+    } catch {
+      // Non-fatal periodic sweep
+    }
+  }, 30 * 60_000);
+  if (typeof (autoSweepTimer as any).unref === 'function') (autoSweepTimer as any).unref();
+
+  app.post('/api/gift/auto/check-me', deps.requireAuth, (req: any, res) => {
+    const userId = req.authUser!.userId;
+    const sweep = runAutoGiftSweep({ targetUserId: userId });
+    const received = db
+      .prepare('SELECT * FROM gift_auto_dispatches WHERE user_id = ? ORDER BY id DESC LIMIT 30')
+      .all(userId);
+    res.json({ ok: true, newlySent: sweep.createdCount, received });
+  });
+
+  app.get('/api/gift/auto/my-received', deps.requireAuth, (req: any, res) => {
+    const userId = req.authUser!.userId;
+    const received = db
+      .prepare('SELECT * FROM gift_auto_dispatches WHERE user_id = ? ORDER BY id DESC LIMIT 30')
+      .all(userId);
+    res.json({ ok: true, received });
+  });
+
+  app.post('/api/admin/gift/auto-schedules', requireGiftAdmin, (req: any, res) => {
+    const b = req.body || {};
+    const titleVi = sanitizeText(b.title_vi, 120);
+    const titleEn = sanitizeText(b.title_en, 120) || titleVi;
+    const month = Math.max(1, Math.min(12, Math.round(Number(b.month || 1))));
+    const day = Math.max(1, Math.min(31, Math.round(Number(b.day || 1))));
+    const messageVi = sanitizeText(b.message_vi, 600);
+    const messageEn = sanitizeText(b.message_en, 600) || messageVi;
+    const occasionCode = sanitizeText(b.occasion_code, 40) || 'just_because';
+    const templateCode = sanitizeText(b.template_code, 48) || 'black_gold';
+    const sealCode = sanitizeText(b.seal_code, 48) || 'roar_logo';
+    const voucherCode = sanitizeText(b.voucher_code, 32).toUpperCase();
+    if (!titleVi || !messageVi) {
+      res.status(400).json({ error: 'Vui lòng nhập tên sự kiện và nội dung lời chúc.' });
+      return;
+    }
+    const scheduleKey = `custom_${Date.now().toString(36)}`;
+    db.prepare(`
+      INSERT INTO gift_auto_schedules (
+        schedule_key, event_type, title_vi, title_en, month, day,
+        occasion_code, template_code, seal_code, voucher_code, message_vi, message_en, enabled
+      ) VALUES (?, 'custom_event', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    `).run(scheduleKey, titleVi, titleEn, month, day, occasionCode, templateCode, sealCode, voucherCode, messageVi, messageEn);
+    writeAudit(db, req, 'P5', 'create_auto_schedule', scheduleKey, { titleVi, month, day });
+    res.status(201).json({ ok: true, schedule_key: scheduleKey });
+  });
+
+  app.patch('/api/admin/gift/auto-schedules/:key', requireGiftAdmin, (req: any, res) => {
+    const key = sanitizeText(req.params.key, 64);
+    const existing = db.prepare('SELECT * FROM gift_auto_schedules WHERE schedule_key = ?').get(key) as any;
+    if (!existing) {
+      res.status(404).json({ error: 'Schedule not found' });
+      return;
+    }
+    const enabled = req.body?.enabled !== undefined ? (req.body.enabled ? 1 : 0) : existing.enabled;
+    const voucherCode = req.body?.voucher_code !== undefined ? sanitizeText(req.body.voucher_code, 32).toUpperCase() : existing.voucher_code;
+    const messageVi = req.body?.message_vi !== undefined ? sanitizeText(req.body.message_vi, 600) : existing.message_vi;
+    db.prepare(`
+      UPDATE gift_auto_schedules SET enabled = ?, voucher_code = ?, message_vi = ?, updated_at = datetime('now') WHERE schedule_key = ?
+    `).run(enabled, voucherCode, messageVi, key);
+    writeAudit(db, req, 'P5', 'update_auto_schedule', key, { enabled, voucherCode });
+    res.json({ ok: true, enabled: Boolean(enabled) });
+  });
+
+  app.delete('/api/admin/gift/auto-schedules/:key', requireGiftAdmin, (req: any, res) => {
+    const key = sanitizeText(req.params.key, 64);
+    db.prepare("DELETE FROM gift_auto_schedules WHERE schedule_key = ? AND event_type = 'custom_event'").run(key);
+    writeAudit(db, req, 'P5', 'delete_auto_schedule', key);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/gift/auto-schedules/run', requireGiftAdmin, (req: any, res) => {
+    const forceScheduleKey = sanitizeText(req.body?.scheduleKey, 64) || undefined;
+    const result = runAutoGiftSweep({ forceScheduleKey });
+    writeAudit(db, req, 'P5', 'run_auto_gift_scheduler', forceScheduleKey || 'daily_sweep', { createdCount: result.createdCount });
+    res.json({ ok: true, ...result });
   });
 }

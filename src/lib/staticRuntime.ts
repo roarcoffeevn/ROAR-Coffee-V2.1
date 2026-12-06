@@ -471,6 +471,7 @@ interface StaticUserRecord {
   avatarUrl?: string;
   bio?: string;
   city?: string;
+  birthday?: string;
   _lastCloudWalletVnd?: number;
   _lastCloudPoints?: number;
   createdAt: string;
@@ -1019,6 +1020,7 @@ function toPublicUser(u: StaticUserRecord, state?: StaticRuntimeState) {
     avatarUrl: u.avatarUrl || '',
     bio: u.bio || '',
     city: u.city || '',
+    birthday: u.birthday || '',
     points: { available: u.points ?? 50, pending: 0, redeemed: 0, expired: 0, expiringSoon: 0 },
     unreadNotifications,
   };
@@ -1719,6 +1721,10 @@ export async function handleStaticApiFallback(
         member_code: u.memberCode,
         tier: normalizeMembershipTierName(u.tier),
         email_verified: 1,
+        avatar_url: u.avatarUrl || '',
+        bio: u.bio || '',
+        city: u.city || '',
+        birthday: u.birthday || '',
         addresses: Array.isArray(u.addresses) ? u.addresses : [],
       },
       points: { available: u.points ?? 120, pending: 0, redeemed: redeemedTotal, expired: 0, expiringSoon: 0 },
@@ -1760,6 +1766,12 @@ export async function handleStaticApiFallback(
     }
     if (typeof body.city === 'string') {
       u.city = body.city.trim().slice(0, 80);
+    }
+    if (typeof body.birthday === 'string') {
+      const bday = body.birthday.trim().slice(0, 10);
+      if (bday === '' || /^\d{4}-\d{2}-\d{2}$/.test(bday)) {
+        u.birthday = bday;
+      }
     }
     if (Array.isArray(body.addresses)) {
       u.addresses = body.addresses.slice(0, 20).map((a: any, idx: number) => ({
@@ -7301,6 +7313,7 @@ export async function handleStaticApiFallback(
     state,
     snap,
     resolveTokenUser: () => resolveTokenUser(headers, state),
+    writeState: (nextState: any) => writeState(nextState),
     jsonResponse,
   });
   if (giftRes) return giftRes;

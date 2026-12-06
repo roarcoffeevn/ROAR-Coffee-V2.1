@@ -49,6 +49,7 @@ import { BeanDepletionTracker } from '../components/BeanDepletionTracker';
 import { RmaTicketCenter } from '../components/RmaTicketCenter';
 import { SubscriptionSelfServicePanel } from '../components/SubscriptionSelfServicePanel';
 import { MemberAvatarUploader } from '../components/MemberAvatar';
+import { MemberBirthdayAutoGiftCard } from '../components/gift/RoarGiftPhase5Panels';
 
 export const AccountPage: React.FC = () => {
   const { lang, t, localePath } = useI18n();
@@ -133,6 +134,7 @@ export const AccountPage: React.FC = () => {
   const [editPhone, setEditPhone] = useState('');
   const [editCity, setEditCity] = useState('');
   const [editBio, setEditBio] = useState('');
+  const [editBirthday, setEditBirthday] = useState('');
   const [newAddressLabel, setNewAddressLabel] = useState('');
   const [newAddressLine, setNewAddressLine] = useState('');
   const [currPass, setCurrPass] = useState('');
@@ -497,6 +499,7 @@ export const AccountPage: React.FC = () => {
       setEditPhone(d.user.phone || '');
       setEditCity(d.user.city || '');
       setEditBio(d.user.bio || '');
+      setEditBirthday(d.user.birthday || '');
     }
     apiFetch('/api/account/referral')
       .then((r) => (r.ok ? r.json() : null))
@@ -819,12 +822,13 @@ export const AccountPage: React.FC = () => {
     const res = await apiFetch('/api/account/profile', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fullName: editName, phone: editPhone, city: editCity, bio: editBio }),
+      body: JSON.stringify({ fullName: editName, phone: editPhone, city: editCity, bio: editBio, birthday: editBirthday }),
     });
     if (res.ok) {
+      await apiFetch('/api/gift/auto/check-me', { method: 'POST', body: JSON.stringify({}) }).catch(() => {});
       await refreshUser();
       await loadDashboard();
-      showToast(t('Đã cập nhật hồ sơ cá nhân', 'Profile updated'));
+      showToast(t('Đã cập nhật hồ sơ cá nhân & ngày sinh nhật', 'Profile & birthday updated'));
     }
   };
 
@@ -3279,6 +3283,7 @@ export const AccountPage: React.FC = () => {
 
       {tab === 'profile' && dash && (
         <div className="space-y-6">
+          <MemberBirthdayAutoGiftCard />
           <MemberAvatarUploader onUpdated={() => loadDashboard()} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <form onSubmit={saveProfile} className="bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-4 text-sm">
@@ -3296,6 +3301,17 @@ export const AccountPage: React.FC = () => {
                 <label className="block text-xs font-medium mb-1">{t('Tỉnh / Thành phố', 'City')}</label>
                 <input type="text" value={editCity} onChange={(e) => setEditCity(e.target.value)} placeholder="TP. Hồ Chí Minh" className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
               </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">
+                {t('Ngày sinh nhật (ROAR tự động gửi Thiệp Sáp Vàng & Ưu đãi mỗi năm)', 'Birthday (for Automatic Yearly ROAR Wax-Seal Card)')}
+              </label>
+              <input
+                type="date"
+                value={editBirthday}
+                onChange={(e) => setEditBirthday(e.target.value)}
+                className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2"
+              />
             </div>
             <div>
               <label className="block text-xs font-medium mb-1">{t('Giới thiệu ngắn (hiển thị trên hồ sơ cộng đồng)', 'Short Bio (shown on public community profile)')}</label>

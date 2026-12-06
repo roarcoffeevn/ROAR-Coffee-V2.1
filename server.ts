@@ -718,6 +718,13 @@ app.get('/sitemap.xml', (_req, res) => {
   );
 });
 
+// Ensure users table has birthday column for Automatic Birthday Wax-Seal Gifting
+try {
+  db.exec("ALTER TABLE users ADD COLUMN birthday TEXT DEFAULT ''");
+} catch {
+  // Column already exists
+}
+
 // ---------- AUTH ROUTES ----------
 app.post('/api/auth/register', (req, res) => {
   const { email, password, fullName, phone, roleIntent, companyName, referralCode } = req.body || {};
@@ -953,6 +960,7 @@ app.post('/api/auth/login', async (req, res) => {
       avatarUrl: user.avatar_url || '',
       bio: user.bio || '',
       city: user.city || '',
+      birthday: user.birthday || '',
     },
   });
 });
@@ -1060,6 +1068,7 @@ app.post('/api/auth/social', (req, res) => {
       avatarUrl: user.avatar_url || '',
       bio: user.bio || '',
       city: user.city || '',
+      birthday: user.birthday || '',
       points: getPointsSummary(user.id),
       walletBalanceVnd: Number(user.wallet_balance_vnd || 0),
     },
@@ -1470,6 +1479,7 @@ app.get('/api/auth/me', (req: AuthedRequest, res) => {
       avatarUrl: user.avatar_url || '',
       bio: user.bio || '',
       city: user.city || '',
+      birthday: user.birthday || '',
       points,
       walletBalanceVnd: Number(user.wallet_balance_vnd || 0),
       unreadNotifications,
@@ -2368,7 +2378,7 @@ app.post('/api/admin/wallets/adjust', requirePermission('customers', 'promotions
 
 // ---------- MEMBER PROFILE & ACCOUNT ----------
 app.patch('/api/account/profile', requireAuth, (req: AuthedRequest, res) => {
-  const { fullName, phone, addresses, notificationPrefs, privacyPrefs, bio, city } = req.body || {};
+  const { fullName, phone, addresses, notificationPrefs, privacyPrefs, bio, city, birthday } = req.body || {};
   const userId = req.authUser!.userId;
   const current = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
   if (!current) {
@@ -2378,8 +2388,10 @@ app.patch('/api/account/profile', requireAuth, (req: AuthedRequest, res) => {
   const nextName = fullName ? String(fullName).trim().slice(0, 80) : current.full_name;
   const nextBio = bio !== undefined ? String(bio).trim().slice(0, 260) : (current.bio || '');
   const nextCity = city !== undefined ? String(city).trim().slice(0, 60) : (current.city || '');
+  const rawBday = birthday !== undefined ? String(birthday).trim().slice(0, 10) : (current.birthday || '');
+  const nextBirthday = /^\d{4}-\d{2}-\d{2}$/.test(rawBday) ? rawBday : rawBday === '' ? '' : (current.birthday || '');
   db.prepare(`
-    UPDATE users SET full_name = ?, phone = ?, addresses_json = ?, notification_prefs_json = ?, privacy_prefs_json = ?, bio = ?, city = ?
+    UPDATE users SET full_name = ?, phone = ?, addresses_json = ?, notification_prefs_json = ?, privacy_prefs_json = ?, bio = ?, city = ?, birthday = ?
     WHERE id = ?
   `).run(
     nextName,
@@ -2389,6 +2401,7 @@ app.patch('/api/account/profile', requireAuth, (req: AuthedRequest, res) => {
     privacyPrefs ? JSON.stringify(privacyPrefs) : current.privacy_prefs_json,
     nextBio,
     nextCity,
+    nextBirthday,
     userId
   );
   if (fullName && nextName !== current.full_name) {
@@ -2424,7 +2437,7 @@ app.post('/api/account/request-deletion', requireAuth, (req: AuthedRequest, res)
 app.get('/api/account/dashboard', requireAuth, (req: AuthedRequest, res) => {
   const userId = req.authUser!.userId;
   const syncedTier = syncUserTierInDb(userId);
-  const user = db.prepare('SELECT id, email, full_name, phone, role, member_code, tier, email_verified, avatar_url, bio, city, addresses_json, notification_prefs_json, privacy_prefs_json, deletion_requested FROM users WHERE id = ?').get(userId) as any;
+  const user = db.prepare('SELECT id, email, full_name, phone, role, member_code, tier, email_verified, avatar_url, bio, city, birthday, addresses_json, notification_prefs_json, privacy_prefs_json, deletion_requested FROM users WHERE id = ?').get(userId) as any;
   const points = getPointsSummary(userId);
   const ledger = db
     .prepare('SELECT * FROM points_ledger WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 50')

@@ -3,12 +3,15 @@
  * so static deployments on roarcoffee.vn work identically to the Express+SQLite backend.
  */
 import {
+  CORPORATE_BOX_TIERS,
+  DEFAULT_GIFT_AUTO_SCHEDULES,
   DEFAULT_GIFT_FEATURE_FLAGS,
   DEFAULT_GIFT_OCCASIONS,
   DEFAULT_GIFT_TEMPLATES,
   DEFAULT_GREETING_LIBRARY,
   DEFAULT_WAX_SEALS,
   ROAR_8_PERSONALITIES,
+  getCorporateVolumeDiscountPct,
   type GiftFeatureFlags,
 } from './roarGiftCatalog';
 
@@ -34,6 +37,11 @@ interface StaticGiftStore {
   coffeeClaims: any[];
   groupBoards: any[];
   groupSignatures: any[];
+  budgetGifts: any[];
+  subscriptionGifts: any[];
+  corporateOrders: any[];
+  autoSchedules: any[];
+  autoDispatches: any[];
 }
 
 function defaultGiftStore(): StaticGiftStore {
@@ -103,6 +111,11 @@ function defaultGiftStore(): StaticGiftStore {
     coffeeClaims: [],
     groupBoards: [],
     groupSignatures: [],
+    budgetGifts: [],
+    subscriptionGifts: [],
+    corporateOrders: [],
+    autoSchedules: DEFAULT_GIFT_AUTO_SCHEDULES.map((s, idx) => ({ ...s, id: idx + 1, total_sent: 0, last_run_year: null })),
+    autoDispatches: [],
   };
 }
 
@@ -132,6 +145,14 @@ function readGiftStore(): StaticGiftStore {
         coffeeClaims: Array.isArray(parsed.coffeeClaims) ? parsed.coffeeClaims : [],
         groupBoards: Array.isArray(parsed.groupBoards) ? parsed.groupBoards : [],
         groupSignatures: Array.isArray(parsed.groupSignatures) ? parsed.groupSignatures : [],
+        budgetGifts: Array.isArray(parsed.budgetGifts) ? parsed.budgetGifts : [],
+        subscriptionGifts: Array.isArray(parsed.subscriptionGifts) ? parsed.subscriptionGifts : [],
+        corporateOrders: Array.isArray(parsed.corporateOrders) ? parsed.corporateOrders : [],
+        autoSchedules:
+          Array.isArray(parsed.autoSchedules) && parsed.autoSchedules.length
+            ? parsed.autoSchedules
+            : def.autoSchedules,
+        autoDispatches: Array.isArray(parsed.autoDispatches) ? parsed.autoDispatches : [],
       };
     }
   } catch {
@@ -235,9 +256,13 @@ export function handleStaticGiftFallback(ctx: {
   state: any;
   snap: any;
   resolveTokenUser: () => any | null;
+  writeState?: (nextState: any) => void;
   jsonResponse: (data: any, status?: number) => Response;
 }): Response | null {
-  const { pathname, method, searchParams, body, state, snap, resolveTokenUser, jsonResponse } = ctx;
+  const { pathname, method, searchParams, body, state, snap, resolveTokenUser, writeState, jsonResponse } = ctx;
+  const persistState = (nextState: any) => {
+    if (writeState) writeState(nextState);
+  };
   if (!pathname.startsWith('/api/gift') && !pathname.startsWith('/api/admin/gift')) return null;
 
   const store = readGiftStore();
@@ -1138,6 +1163,12 @@ export function handleStaticGiftFallback(ctx: {
             coffeeAddressSubmitted: store.coffeeClaims.filter((c) => c.status === 'address_submitted' || c.status === 'shipped').length,
             groupBoardsTotal: store.groupBoards.length,
             groupSignaturesTotal: store.groupSignatures.length,
+            budgetGiftsTotal: store.budgetGifts.length,
+            subscriptionGiftsTotal: store.subscriptionGifts.length,
+            corporateOrdersTotal: store.corporateOrders.length,
+            corporateRevenueVnd: store.corporateOrders.reduce((s, o) => s + Number(o.total_vnd || 0), 0),
+            autoDispatchesTotal: store.autoDispatches.length,
+            membersWithBirthdayCount: (state?.users || []).filter((usr: any) => Boolean(usr?.birthday)).length,
           },
           digitalCards: store.digitalCards.slice(0, 40),
           coffeeClaims: store.coffeeClaims.slice(0, 40),
@@ -1145,6 +1176,21 @@ export function handleStaticGiftFallback(ctx: {
             ...b,
             signatures_count: store.groupSignatures.filter((s) => s.board_code === b.board_code).length,
           })),
+          budgetGifts: store.budgetGifts.slice(0, 40),
+          subscriptionGifts: store.subscriptionGifts.slice(0, 40),
+          corporateOrders: store.corporateOrders.slice(0, 40),
+          autoSchedules: store.autoSchedules,
+          autoDispatches: store.autoDispatches.slice(0, 60),
+          membersWithBirthdays: (state?.users || [])
+            .filter((usr: any) => Boolean(usr?.birthday))
+            .map((usr: any) => ({
+              id: usr.id,
+              full_name: usr.fullName,
+              email: usr.email,
+              phone: usr.phone,
+              tier: usr.tier,
+              birthday: usr.birthday,
+            })),
         },
         quizDistribution: countBy(quizInRange, (q) => String(q.primary_personality_id || 'P01')).map(([personality_id, count]) => ({
           personality_id,
@@ -1356,7 +1402,436 @@ export function handleStaticGiftFallback(ctx: {
       writeGiftStore(store);
       return jsonResponse({ ok: true, status: claim?.status });
     }
+
+    const adminBudgetMatch = pathname.match(/^\/api\/admin\/gift\/budget-gifts\/([^/]+)$/);
+    if (adminBudgetMatch && method === 'PATCH') {
+      const code = decodeURIComponent(adminBudgetMatch[1]).toUpperCase();
+      const bg = store.budgetGifts.find((x) => String(x.budget_code).toUpperCase() === code);
+      if (bg) {
+        if (body?.status) bg.status = body.status;
+        if (body?.tracking_code) bg.tracking_code = String(body.tracking_code);
+      }
+      writeGiftStore(store);
+      return jsonResponse({ ok: true, status: bg?.status });
+    }
+
+    const adminSubMatch = pathname.match(/^\/api\/admin\/gift\/subscription-gifts\/([^/]+)$/);
+    if (adminSubMatch && method === 'PATCH') {
+      const code = decodeURIComponent(adminSubMatch[1]).toUpperCase();
+      const sg = store.subscriptionGifts.find((x) => String(x.sub_code).toUpperCase() === code);
+      if (sg) {
+        if (body?.incrementCycle) {
+          sg.cycles_delivered = Math.min(Number(sg.duration_months), Number(sg.cycles_delivered || 0) + 1);
+          if (sg.cycles_delivered >= Number(sg.duration_months)) sg.status = 'completed';
+          const nextD = new Date();
+          nextD.setMonth(nextD.getMonth() + 1);
+          sg.next_delivery_date = nextD.toISOString().slice(0, 10);
+        } else if (body?.status) {
+          sg.status = body.status;
+        }
+      }
+      writeGiftStore(store);
+      return jsonResponse({ ok: true, cycles_delivered: sg?.cycles_delivered, status: sg?.status });
+    }
+
+    const adminCorpOrderMatch = pathname.match(/^\/api\/admin\/gift\/corporate\/orders\/([^/]+)$/);
+    if (adminCorpOrderMatch && method === 'PATCH') {
+      const code = decodeURIComponent(adminCorpOrderMatch[1]).toUpperCase();
+      const ord = store.corporateOrders.find((x) => String(x.order_code).toUpperCase() === code);
+      if (ord && body?.status) ord.status = body.status;
+      writeGiftStore(store);
+      return jsonResponse({ ok: true, status: ord?.status });
+    }
+
+    if (pathname === '/api/admin/gift/auto-schedules' && method === 'POST') {
+      const titleVi = String(body?.title_vi || '').trim();
+      const messageVi = String(body?.message_vi || '').trim();
+      if (!titleVi || !messageVi) return jsonResponse({ error: 'Vui lòng nhập tên sự kiện và lời chúc.' }, 400);
+      const schedule_key = `custom_${Date.now().toString(36)}`;
+      store.autoSchedules.push({
+        id: Date.now(),
+        schedule_key,
+        event_type: 'custom_event',
+        title_vi: titleVi,
+        title_en: String(body?.title_en || titleVi).trim(),
+        month: Math.max(1, Math.min(12, Number(body?.month || 1))),
+        day: Math.max(1, Math.min(31, Number(body?.day || 1))),
+        occasion_code: String(body?.occasion_code || 'just_because'),
+        template_code: String(body?.template_code || 'black_gold'),
+        seal_code: String(body?.seal_code || 'roar_logo'),
+        voucher_code: String(body?.voucher_code || '').trim().toUpperCase(),
+        message_vi: messageVi,
+        message_en: String(body?.message_en || messageVi).trim(),
+        enabled: true,
+        total_sent: 0,
+        last_run_year: null,
+      });
+      writeGiftStore(store);
+      return jsonResponse({ ok: true, schedule_key }, 201);
+    }
+
+    if (pathname === '/api/admin/gift/auto-schedules/run' && method === 'POST') {
+      const resSweep = runStaticAutoSweep(store, state, persistState, {
+        forceScheduleKey: body?.scheduleKey ? String(body.scheduleKey) : undefined,
+      });
+      writeGiftStore(store);
+      return jsonResponse({ ok: true, ...resSweep });
+    }
+
+    const adminAutoSchedMatch = pathname.match(/^\/api\/admin\/gift\/auto-schedules\/([^/]+)$/);
+    if (adminAutoSchedMatch) {
+      const key = decodeURIComponent(adminAutoSchedMatch[1]);
+      if (method === 'PATCH') {
+        const sc = store.autoSchedules.find((x) => x.schedule_key === key);
+        if (sc) {
+          if (body?.enabled !== undefined) sc.enabled = Boolean(body.enabled);
+          if (body?.voucher_code !== undefined) sc.voucher_code = String(body.voucher_code).trim().toUpperCase();
+          if (body?.message_vi !== undefined) sc.message_vi = String(body.message_vi).trim();
+        }
+        writeGiftStore(store);
+        return jsonResponse({ ok: true, enabled: sc?.enabled });
+      }
+      if (method === 'DELETE') {
+        store.autoSchedules = store.autoSchedules.filter((x) => !(x.schedule_key === key && x.event_type === 'custom_event'));
+        writeGiftStore(store);
+        return jsonResponse({ ok: true });
+      }
+    }
+  }
+
+  // ============================================================================
+  // PUBLIC / MEMBER PHASE 5 ENDPOINTS (BUDGET, SUBSCRIPTION, CORPORATE, AUTO-SWEEP)
+  // ============================================================================
+  if (pathname === '/api/gift/budget-gifts/create' && method === 'POST') {
+    const u = resolveTokenUser();
+    const senderName = String(body?.senderName || u?.fullName || 'ROAR Friend').trim();
+    const recipientName = String(body?.recipientName || '').trim();
+    if (!recipientName) return jsonResponse({ error: 'Vui lòng nhập tên người nhận.' }, 400);
+    const budgetVnd = Math.max(100_000, Math.min(20_000_000, Math.round(Number(body?.budgetVnd || 500_000))));
+    const note = String(body?.note || `Tặng bạn ngân sách ${budgetVnd.toLocaleString('vi-VN')}₫ để tự chọn cà phê ROAR!`).trim();
+    const budgetCode = `ROAR-BDG-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const giftId = randomGiftId();
+    store.cards.unshift({
+      giftId,
+      senderUserId: u?.id || null,
+      senderName,
+      senderIdentityMode: 'visible',
+      recipientName,
+      occasionCode: 'just_because',
+      templateCode: 'black_gold',
+      sealCode: 'roar_logo',
+      sealFinish: 'gold',
+      cardTitle: `Ngân Sách Quà Tặng ${budgetVnd.toLocaleString('vi-VN')}₫`,
+      message: `${note}\n\nMã tự chọn cà phê: ${budgetCode}`,
+      signature: senderName,
+      giftMode: 'budget_choice',
+      budgetVnd,
+      status: 'active',
+      openedCount: 0,
+      sealBrokenCount: 0,
+      scratchCompletedCount: 0,
+      createdAt: nowIso(),
+    });
+    const budgetGift = {
+      id: Date.now(),
+      budget_code: budgetCode,
+      gift_id: giftId,
+      sender_user_id: u?.id || null,
+      sender_name: senderName,
+      recipient_name: recipientName,
+      budget_vnd: budgetVnd,
+      note,
+      status: 'pending_choice',
+      selected_items: [],
+      recipient_phone: '',
+      recipient_address: '',
+      grind_preference: 'phin',
+      tracking_code: '',
+      created_at: nowIso(),
+    };
+    store.budgetGifts.unshift(budgetGift);
+    writeGiftStore(store);
+    return jsonResponse({ ok: true, budgetGift, sharePath: `/gift/${giftId}?budget=${encodeURIComponent(budgetCode)}` }, 201);
+  }
+
+  const budgetGetMatch = pathname.match(/^\/api\/gift\/budget-gifts\/([^/]+)$/);
+  if (budgetGetMatch && method === 'GET') {
+    const code = decodeURIComponent(budgetGetMatch[1]).toUpperCase();
+    const bg = store.budgetGifts.find((x) => String(x.budget_code).toUpperCase() === code);
+    if (!bg) return jsonResponse({ error: 'Không tìm thấy mã quà tặng theo ngân sách.' }, 404);
+    return jsonResponse({ ok: true, budgetGift: bg });
+  }
+
+  const budgetRedeemMatch = pathname.match(/^\/api\/gift\/budget-gifts\/([^/]+)\/redeem$/);
+  if (budgetRedeemMatch && method === 'POST') {
+    const code = decodeURIComponent(budgetRedeemMatch[1]).toUpperCase();
+    const bg = store.budgetGifts.find((x) => String(x.budget_code).toUpperCase() === code);
+    if (!bg) return jsonResponse({ error: 'Không tìm thấy mã quà tặng theo ngân sách.' }, 404);
+    const items = Array.isArray(body?.items) ? body.items.slice(0, 12) : [];
+    const recipientPhone = String(body?.recipientPhone || '').trim();
+    const recipientAddress = String(body?.recipientAddress || '').trim();
+    if (!items.length) return jsonResponse({ error: 'Vui lòng chọn ít nhất 1 sản phẩm cà phê.' }, 400);
+    if (!recipientPhone || !recipientAddress) return jsonResponse({ error: 'Vui lòng nhập số điện thoại và địa chỉ.' }, 400);
+    const totalSel = items.reduce((s: number, it: any) => s + Number(it.priceVnd || 0) * Number(it.qty || 1), 0);
+    if (totalSel > Number(bg.budget_vnd)) {
+      return jsonResponse({ error: `Tổng giỏ chọn vượt quá ngân sách ${Number(bg.budget_vnd).toLocaleString('vi-VN')}₫.` }, 400);
+    }
+    bg.status = 'selected';
+    bg.selected_items = items;
+    bg.recipient_phone = recipientPhone;
+    bg.recipient_address = recipientAddress;
+    bg.grind_preference = String(body?.grindPreference || 'phin');
+    bg.selected_at = nowIso();
+    writeGiftStore(store);
+    return jsonResponse({ ok: true, budgetGift: bg });
+  }
+
+  if (pathname === '/api/gift/subscription-gifts/create' && method === 'POST') {
+    const u = resolveTokenUser();
+    const senderName = String(body?.senderName || u?.fullName || 'ROAR Member').trim();
+    const recipientName = String(body?.recipientName || '').trim();
+    if (!recipientName) return jsonResponse({ error: 'Vui lòng nhập tên người nhận.' }, 400);
+    const durationMonths = [3, 6, 12].includes(Number(body?.durationMonths)) ? Number(body?.durationMonths) : 3;
+    const bagSizeG = Number(body?.bagSizeG) === 500 ? 500 : 250;
+    const roastStyle = String(body?.roastStyle || 'spirits_discovery');
+    const unitPerMonth = bagSizeG === 500 ? 390_000 : 220_000;
+    const subDiscount = durationMonths === 12 ? 0.85 : durationMonths === 6 ? 0.9 : 0.95;
+    const totalPriceVnd = Math.round(unitPerMonth * durationMonths * subDiscount);
+    const note = String(body?.note || `Tặng bạn gói Cà Phê Rang Mới Định Kỳ ${durationMonths} tháng!`).trim();
+    const subCode = `ROAR-SUB-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const giftId = randomGiftId();
+    store.cards.unshift({
+      giftId,
+      senderUserId: u?.id || null,
+      senderName,
+      senderIdentityMode: 'visible',
+      recipientName,
+      occasionCode: 'just_because',
+      templateCode: 'forest_green',
+      sealCode: 'coffee_bean',
+      sealFinish: 'gold',
+      cardTitle: `Quà Tặng Cà Phê Định Kỳ ${durationMonths} Tháng (${bagSizeG}g/tháng)`,
+      message: `${note}\n\nMã kích hoạt định kỳ: ${subCode}`,
+      signature: senderName,
+      giftMode: 'subscription',
+      budgetVnd: totalPriceVnd,
+      status: 'active',
+      openedCount: 0,
+      sealBrokenCount: 0,
+      scratchCompletedCount: 0,
+      createdAt: nowIso(),
+    });
+    const subscriptionGift = {
+      id: Date.now(),
+      sub_code: subCode,
+      gift_id: giftId,
+      sender_user_id: u?.id || null,
+      sender_name: senderName,
+      recipient_name: recipientName,
+      duration_months: durationMonths,
+      bag_size_g: bagSizeG,
+      roast_style: roastStyle,
+      grind_preference: 'phin',
+      delivery_day: 10,
+      total_price_vnd: totalPriceVnd,
+      note,
+      status: 'pending_activation',
+      cycles_delivered: 0,
+      recipient_phone: '',
+      recipient_address: '',
+      created_at: nowIso(),
+    };
+    store.subscriptionGifts.unshift(subscriptionGift);
+    writeGiftStore(store);
+    return jsonResponse({ ok: true, subscriptionGift, sharePath: `/gift/${giftId}?subgift=${encodeURIComponent(subCode)}` }, 201);
+  }
+
+  const subGetMatch = pathname.match(/^\/api\/gift\/subscription-gifts\/([^/]+)$/);
+  if (subGetMatch && method === 'GET') {
+    const code = decodeURIComponent(subGetMatch[1]).toUpperCase();
+    const sg = store.subscriptionGifts.find((x) => String(x.sub_code).toUpperCase() === code);
+    if (!sg) return jsonResponse({ error: 'Không tìm thấy mã gói định kỳ.' }, 404);
+    return jsonResponse({ ok: true, subscriptionGift: sg });
+  }
+
+  const subActMatch = pathname.match(/^\/api\/gift\/subscription-gifts\/([^/]+)\/activate$/);
+  if (subActMatch && method === 'POST') {
+    const code = decodeURIComponent(subActMatch[1]).toUpperCase();
+    const sg = store.subscriptionGifts.find((x) => String(x.sub_code).toUpperCase() === code);
+    if (!sg) return jsonResponse({ error: 'Không tìm thấy mã gói định kỳ.' }, 404);
+    const recipientPhone = String(body?.recipientPhone || '').trim();
+    const recipientAddress = String(body?.recipientAddress || '').trim();
+    if (!recipientPhone || !recipientAddress) return jsonResponse({ error: 'Vui lòng nhập số điện thoại và địa chỉ.' }, 400);
+    sg.status = 'active';
+    sg.roast_style = String(body?.roastStyle || sg.roast_style);
+    sg.grind_preference = String(body?.grindPreference || 'phin');
+    sg.delivery_day = Math.max(1, Math.min(28, Number(body?.deliveryDay || 10)));
+    sg.recipient_phone = recipientPhone;
+    sg.recipient_address = recipientAddress;
+    sg.activated_at = sg.activated_at || nowIso();
+    const nextD = new Date();
+    nextD.setDate(nextD.getDate() + 3);
+    sg.next_delivery_date = nextD.toISOString().slice(0, 10);
+    writeGiftStore(store);
+    return jsonResponse({ ok: true, subscriptionGift: sg });
+  }
+
+  if (pathname === '/api/gift/corporate/orders' && method === 'POST') {
+    const companyName = String(body?.companyName || '').trim();
+    const contactName = String(body?.contactName || '').trim();
+    const contactPhone = String(body?.contactPhone || '').trim();
+    if (!companyName || !contactName || !contactPhone) {
+      return jsonResponse({ error: 'Vui lòng nhập tên doanh nghiệp, người liên hệ và số điện thoại.' }, 400);
+    }
+    const tierSpec = CORPORATE_BOX_TIERS.find((x) => x.id === body?.boxTier) || CORPORATE_BOX_TIERS[0];
+    const quantity = Math.max(10, Math.min(5000, Math.round(Number(body?.quantity || 20))));
+    const discountPct = getCorporateVolumeDiscountPct(quantity);
+    const subtotalVnd = Math.round(tierSpec.unitPriceVnd * quantity * (1 - discountPct / 100));
+    const vatVnd = Math.round(subtotalVnd * 0.08);
+    const totalVnd = subtotalVnd + vatVnd;
+    const order = {
+      id: Date.now(),
+      order_code: `ROAR-B2B-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+      company_name: companyName,
+      tax_code: String(body?.taxCode || '').trim(),
+      contact_name: contactName,
+      contact_email: String(body?.contactEmail || '').trim(),
+      contact_phone: contactPhone,
+      box_tier: tierSpec.id,
+      quantity,
+      unit_price_vnd: tierSpec.unitPriceVnd,
+      discount_pct: discountPct,
+      subtotal_vnd: subtotalVnd,
+      vat_vnd: vatVnd,
+      total_vnd: totalVnd,
+      delivery_mode: body?.deliveryMode === 'multi_address' ? 'multi_address' : 'single_office',
+      seal_monogram: String(body?.sealMonogram || '').trim().toUpperCase().slice(0, 12),
+      notes: String(body?.notes || '').trim(),
+      status: 'pending_review',
+      created_at: nowIso(),
+    };
+    store.corporateOrders.unshift(order);
+    writeGiftStore(store);
+    return jsonResponse({ ok: true, order }, 201);
+  }
+
+  if (pathname === '/api/gift/auto/check-me' && method === 'POST') {
+    const u = resolveTokenUser();
+    if (!u) return jsonResponse({ error: 'Unauthorized' }, 401);
+    const sweep = runStaticAutoSweep(store, state, persistState, { targetUserId: u.id });
+    writeGiftStore(store);
+    const received = store.autoDispatches.filter((d) => Number(d.user_id) === Number(u.id)).slice(0, 30);
+    return jsonResponse({ ok: true, newlySent: sweep.createdCount, received });
+  }
+
+  if (pathname === '/api/gift/auto/my-received' && method === 'GET') {
+    const u = resolveTokenUser();
+    if (!u) return jsonResponse({ error: 'Unauthorized' }, 401);
+    const received = store.autoDispatches.filter((d) => Number(d.user_id) === Number(u.id)).slice(0, 30);
+    return jsonResponse({ ok: true, received });
   }
 
   return null;
+}
+
+function runStaticAutoSweep(
+  store: StaticGiftStore,
+  state: any,
+  writeState: (s: any) => void,
+  options?: { targetUserId?: number; forceScheduleKey?: string }
+): { createdCount: number; dispatches: Array<{ scheduleKey: string; recipientName: string; giftId: string; titleVi: string }> } {
+  const vnMs = Date.now() + 7 * 3600_000;
+  const d = new Date(vnMs);
+  const year = d.getUTCFullYear();
+  const month = d.getUTCMonth() + 1;
+  const day = d.getUTCDate();
+  const mmdd = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
+  const allUsers: any[] = Array.isArray(state?.users) ? state.users : [];
+  const users = options?.targetUserId
+    ? allUsers.filter((u) => Number(u.id) === Number(options.targetUserId))
+    : allUsers;
+
+  const created: Array<{ scheduleKey: string; recipientName: string; giftId: string; titleVi: string }> = [];
+  let notifAdded = false;
+
+  for (const sched of store.autoSchedules) {
+    const isForced = Boolean(options?.forceScheduleKey && options.forceScheduleKey === sched.schedule_key);
+    if (!sched.enabled && !isForced) continue;
+
+    for (const u of users) {
+      if (sched.event_type === 'birthday') {
+        const bday = String(u.birthday || '').trim();
+        const bdayMmDd = bday.length >= 10 ? bday.slice(5, 10) : '';
+        if (!bdayMmDd || (!isForced && bdayMmDd !== mmdd)) continue;
+      } else {
+        const isToday = Number(sched.month) === month && Number(sched.day) === day;
+        if (!isToday && !isForced) continue;
+      }
+
+      const already = store.autoDispatches.some(
+        (x) => x.schedule_key === sched.schedule_key && Number(x.user_id) === Number(u.id) && Number(x.trigger_year) === year
+      );
+      if (already) continue;
+
+      const giftId = randomGiftId();
+      const voucherCode = String(sched.voucher_code || '').trim().toUpperCase();
+      store.cards.unshift({
+        giftId,
+        senderUserId: null,
+        senderName: 'ROAR COFFEE®',
+        senderIdentityMode: 'visible',
+        recipientName: u.fullName || 'Quý khách ROAR',
+        occasionCode: sched.occasion_code || 'birthday',
+        templateCode: sched.template_code || 'black_gold',
+        sealCode: sched.seal_code || 'roar_logo',
+        sealFinish: 'gold',
+        cardTitle: sched.event_type === 'birthday' ? `Chúc Mừng Sinh Nhật ${u.fullName || ''}!`.trim() : sched.title_vi,
+        message: sched.message_vi,
+        signature: 'Đội ngũ ROAR COFFEE®',
+        giftMode: voucherCode ? 'promo_voucher' : 'card_only',
+        voucherCode,
+        campaignId: `AUTO-${sched.schedule_key}-${year}`,
+        status: 'active',
+        openedCount: 0,
+        sealBrokenCount: 0,
+        scratchCompletedCount: 0,
+        createdAt: nowIso(),
+      });
+      store.autoDispatches.unshift({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        schedule_key: sched.schedule_key,
+        event_type: sched.event_type,
+        user_id: u.id,
+        recipient_name: u.fullName || 'ROAR Member',
+        recipient_email: u.email || '',
+        gift_id: giftId,
+        trigger_year: year,
+        title_vi: sched.title_vi,
+        created_at: nowIso(),
+      });
+      sched.total_sent = Number(sched.total_sent || 0) + 1;
+      sched.last_run_year = year;
+      if (state) {
+        state.userNotifications = state.userNotifications || [];
+        state.userNotifications.unshift({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          user_id: u.id,
+          title_vi: sched.event_type === 'birthday' ? `🎂 Chúc Mừng Sinh Nhật ${u.fullName}! ROAR tặng Thiệp Sáp Vàng` : `✨ ${sched.title_vi} — Thiệp Sáp Vàng ROAR`,
+          title_en: sched.event_type === 'birthday' ? `🎂 Happy Birthday ${u.fullName}!` : `✨ ${sched.title_en}`,
+          message_vi: `Chạm để bóc dấu sáp vàng và nhận lời chúc${voucherCode ? ` cùng mã ${voucherCode}` : ''} từ ROAR COFFEE®!`,
+          message_en: `Tap to unseal your personalized ROAR card${voucherCode ? ` with code ${voucherCode}` : ''}!`,
+          notif_type: 'gift',
+          link_url: `/gift/${giftId}`,
+          is_read: 0,
+          created_at: nowIso(),
+        });
+        notifAdded = true;
+      }
+      created.push({ scheduleKey: sched.schedule_key, recipientName: u.fullName || 'ROAR Member', giftId, titleVi: sched.title_vi });
+    }
+  }
+
+  if (notifAdded && state) writeState(state);
+  return { createdCount: created.length, dispatches: created };
 }

@@ -329,6 +329,308 @@ export const VIETNAM_HOLIDAY_PRESETS: VietnamHolidayPreset[] = [
   { id: 'christmas', occasion_code: 'christmas', title_vi: 'Giáng Sinh Ấm Hương 24/12', title_en: 'Christmas Eve (Dec 24)', month: 12, day: 24, note_vi: 'Thiệp Giáng Sinh Bông Tuyết & Espresso Reserve', note_en: 'Snowflake Wax-Seal & Espresso Reserve' },
 ];
 
+export interface BudgetGiftSelectedItem {
+  slug: string;
+  name: string;
+  variantLabel: string;
+  priceVnd: number;
+  qty: number;
+}
+
+export interface BudgetGiftRecord {
+  id: number;
+  budget_code: string;
+  gift_id: string;
+  sender_user_id?: number | null;
+  sender_name: string;
+  recipient_name: string;
+  budget_vnd: number;
+  note: string;
+  status: 'pending_choice' | 'selected' | 'shipped' | 'cancelled';
+  selected_items: BudgetGiftSelectedItem[];
+  recipient_phone?: string;
+  recipient_address?: string;
+  grind_preference?: 'whole_bean' | 'phin' | 'pour_over' | 'espresso';
+  tracking_code?: string;
+  selected_at?: string | null;
+  created_at: string;
+}
+
+export interface SubscriptionGiftRecord {
+  id: number;
+  sub_code: string;
+  gift_id: string;
+  sender_user_id?: number | null;
+  sender_name: string;
+  recipient_name: string;
+  duration_months: 3 | 6 | 12;
+  bag_size_g: 250 | 500;
+  roast_style: 'robusta_bold' | 'arabica_floral' | 'balanced_blend' | 'spirits_discovery';
+  grind_preference: 'whole_bean' | 'phin' | 'pour_over' | 'espresso';
+  delivery_day: number;
+  total_price_vnd: number;
+  note: string;
+  status: 'pending_activation' | 'active' | 'completed' | 'cancelled';
+  cycles_delivered: number;
+  recipient_phone?: string;
+  recipient_address?: string;
+  activated_at?: string | null;
+  next_delivery_date?: string | null;
+  created_at: string;
+}
+
+export interface CorporateGiftOrderRecord {
+  id: number;
+  order_code: string;
+  company_name: string;
+  tax_code: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  box_tier: 'signature_box' | 'imperial_dragon_box' | 'digital_ecard_suite';
+  quantity: number;
+  unit_price_vnd: number;
+  discount_pct: number;
+  subtotal_vnd: number;
+  vat_vnd: number;
+  total_vnd: number;
+  delivery_mode: 'single_office' | 'multi_address';
+  seal_monogram: string;
+  notes: string;
+  status: 'pending_review' | 'approved' | 'in_production' | 'dispatched';
+  created_at: string;
+}
+
+export interface GiftAutoScheduleRecord {
+  id: number;
+  schedule_key: string;
+  event_type: 'birthday' | 'holiday' | 'custom_event';
+  title_vi: string;
+  title_en: string;
+  month: number; // 0 for dynamic birthday rule
+  day: number; // 0 for dynamic birthday rule
+  occasion_code: string;
+  template_code: string;
+  seal_code: string;
+  voucher_code: string;
+  message_vi: string;
+  message_en: string;
+  enabled: boolean;
+  last_run_year?: number | null;
+  total_sent: number;
+  created_at?: string;
+}
+
+export interface GiftAutoDispatchRecord {
+  id: number;
+  schedule_key: string;
+  event_type: 'birthday' | 'holiday' | 'custom_event';
+  user_id?: number | null;
+  recipient_name: string;
+  recipient_email: string;
+  gift_id: string;
+  trigger_year: number;
+  title_vi: string;
+  created_at: string;
+}
+
+export const CORPORATE_BOX_TIERS = [
+  {
+    id: 'signature_box' as const,
+    name_vi: 'Hộp Quà ROAR Signature (2 Hộp Cà Phê + Phin Đồng)',
+    name_en: 'ROAR Signature Box (2 Specialty Coffees + Brass Phin)',
+    unitPriceVnd: 590000,
+  },
+  {
+    id: 'imperial_dragon_box' as const,
+    name_vi: 'Hộp Sơn Mài Rồng Việt P08 (Reserve + Hạt + Thiệp Sáp Vàng)',
+    name_en: 'Imperial Dragon P08 Lacquer Box (Reserve + Nuts + Wax-Seal)',
+    unitPriceVnd: 1150000,
+  },
+  {
+    id: 'digital_ecard_suite' as const,
+    name_vi: 'Bộ Thiệp Sáp Vàng + Thẻ Quà Điện Tử Đồng Thương Hiệu',
+    name_en: 'Co-Branded Wax-Seal Card + Prepaid E-Gift Card Suite',
+    unitPriceVnd: 250000,
+  },
+];
+
+export function getCorporateVolumeDiscountPct(qty: number): number {
+  if (qty >= 300) return 20;
+  if (qty >= 100) return 15;
+  if (qty >= 50) return 10;
+  if (qty >= 20) return 5;
+  return 0;
+}
+
+export const DEFAULT_GIFT_AUTO_SCHEDULES: Array<Omit<GiftAutoScheduleRecord, 'id' | 'total_sent' | 'last_run_year'>> = [
+  {
+    schedule_key: 'auto_customer_birthday',
+    event_type: 'birthday',
+    title_vi: 'Tự Động Chúc Mừng Sinh Nhật Khách Hàng',
+    title_en: 'Automatic Customer Birthday Card',
+    month: 0,
+    day: 0,
+    occasion_code: 'birthday',
+    template_code: 'black_gold',
+    seal_code: 'roar_logo',
+    voucher_code: 'ROAR10',
+    message_vi: 'Chúc mừng sinh nhật rực rỡ! ROAR COFFEE® trân trọng gửi tặng bạn tấm Thiệp Sáp Vàng cùng lời chúc tuổi mới tràn đầy bản lĩnh, sức khỏe và những tách cà phê Cao Nguyên trọn vẹn.',
+    message_en: 'Happy Birthday! ROAR COFFEE® wishes you a bold, joyful new year filled with courage, warmth, and freshly roasted Vietnamese highland coffee.',
+    enabled: true,
+  },
+  {
+    schedule_key: 'holiday_new_year',
+    event_type: 'holiday',
+    title_vi: 'Chúc Mừng Năm Mới 01/01',
+    title_en: 'Happy New Year (Jan 1)',
+    month: 1,
+    day: 1,
+    occasion_code: 'new_year',
+    template_code: 'black_gold',
+    seal_code: 'roar_logo',
+    voucher_code: 'ROAR10',
+    message_vi: 'Chúc mừng Năm Mới An Khang & Thịnh Vượng! Mong rằng mỗi buổi sáng của năm mới đều khởi đầu hứng khởi cùng hương vị ROAR COFFEE®.',
+    message_en: 'Happy New Year! May every morning of the new year begin with courage, clarity, and freshly roasted ROAR COFFEE®.',
+    enabled: true,
+  },
+  {
+    schedule_key: 'holiday_tet',
+    event_type: 'holiday',
+    title_vi: 'Tết Nguyên Đán · Khai Xuân Bản Lĩnh',
+    title_en: 'Lunar New Year · Prosperous Spring',
+    month: 1,
+    day: 29,
+    occasion_code: 'tet',
+    template_code: 'lunar_new_year',
+    seal_code: 'hoa_mai',
+    voucher_code: 'ROAR10',
+    message_vi: 'Kính chúc Quý khách và gia đình năm mới Vạn Sự Như Ý, Tấn Tài Tấn Lộc, khai xuân đậm đà bản sắc Việt cùng ROAR COFFEE®.',
+    message_en: 'Wishing you and your loved ones a prosperous, joyful Lunar New Year filled with highland warmth from ROAR COFFEE®.',
+    enabled: true,
+  },
+  {
+    schedule_key: 'holiday_valentine',
+    event_type: 'holiday',
+    title_vi: 'Lễ Tình Nhân 14/02 · Ấm Hương Yêu Thương',
+    title_en: 'Valentine’s Day (Feb 14)',
+    month: 2,
+    day: 14,
+    occasion_code: 'valentine',
+    template_code: 'warm_ivory',
+    seal_code: 'heart_wax',
+    voucher_code: '',
+    message_vi: 'Chúc bạn một ngày Valentine ngọt ngào, ấm áp và tràn đầy những khoảnh khắc sẻ chia bên tách cà phê thơm lừng.',
+    message_en: 'Wishing you a warm, joyful Valentine’s Day filled with heartfelt moments over freshly brewed coffee.',
+    enabled: true,
+  },
+  {
+    schedule_key: 'holiday_womens_day',
+    event_type: 'holiday',
+    title_vi: 'Quốc Tế Phụ Nữ 08/03',
+    title_en: 'International Women’s Day (Mar 8)',
+    month: 3,
+    day: 8,
+    occasion_code: 'womens_day',
+    template_code: 'warm_ivory',
+    seal_code: 'lotus',
+    voucher_code: 'ROAR10',
+    message_vi: 'Chúc mừng ngày Quốc tế Phụ nữ 8/3! Chúc bạn luôn rạng rỡ, tự tin, hạnh phúc và tỏa sáng theo chất riêng của mình.',
+    message_en: 'Happy International Women’s Day! Wishing you radiant joy, strength, and inspiring moments every single day.',
+    enabled: true,
+  },
+  {
+    schedule_key: 'holiday_reunification',
+    event_type: 'holiday',
+    title_vi: 'Đại Lễ 30/04 – 01/05',
+    title_en: 'Vietnam Holiday Apr 30 – May 1',
+    month: 4,
+    day: 30,
+    occasion_code: 'just_because',
+    template_code: 'forest_green',
+    seal_code: 'mascot_dragon',
+    voucher_code: '',
+    message_vi: 'Chúc bạn kỳ nghỉ lễ 30/4 – 1/5 thật thư thái, sum vầy bên gia đình và tái tạo năng lượng mới cùng ROAR COFFEE®!',
+    message_en: 'Wishing you a relaxing and joyful holiday filled with great company and specialty Vietnamese coffee!',
+    enabled: true,
+  },
+  {
+    schedule_key: 'holiday_national_day',
+    event_type: 'holiday',
+    title_vi: 'Quốc Khánh Việt Nam 02/09',
+    title_en: 'Vietnam National Day (Sep 2)',
+    month: 9,
+    day: 2,
+    occasion_code: 'just_because',
+    template_code: 'personality_dragon',
+    seal_code: 'mascot_dragon',
+    voucher_code: 'ROAR10',
+    message_vi: 'Chúc mừng Quốc Khánh 2/9! Tự hào hương vị cà phê Cao Nguyên Việt Nam, ROAR COFFEE® chúc bạn một kỳ nghỉ ý nghĩa và đầy tự hào.',
+    message_en: 'Happy Vietnam National Day! Celebrating Vietnamese highland heritage with warm wishes from ROAR COFFEE®.',
+    enabled: true,
+  },
+  {
+    schedule_key: 'holiday_vn_womens_day',
+    event_type: 'holiday',
+    title_vi: 'Ngày Phụ Nữ Việt Nam 20/10',
+    title_en: 'Vietnamese Women’s Day (Oct 20)',
+    month: 10,
+    day: 20,
+    occasion_code: 'vn_womens_day',
+    template_code: 'warm_ivory',
+    seal_code: 'lotus',
+    voucher_code: 'ROAR10',
+    message_vi: 'Nhân ngày Phụ nữ Việt Nam 20/10, ROAR COFFEE® gửi tặng bạn lời chúc yêu thương, an nhiên và luôn giữ trọn ngọn lửa đam mê.',
+    message_en: 'Happy Vietnamese Women’s Day! Sending warm gratitude and specialty coffee wishes your way.',
+    enabled: true,
+  },
+  {
+    schedule_key: 'holiday_teachers_day',
+    event_type: 'holiday',
+    title_vi: 'Ngày Nhà Giáo Việt Nam 20/11',
+    title_en: 'Vietnamese Teachers’ Day (Nov 20)',
+    month: 11,
+    day: 20,
+    occasion_code: 'teachers_day',
+    template_code: 'forest_green',
+    seal_code: 'coffee_bean',
+    voucher_code: '',
+    message_vi: 'Kính chúc ngày Nhà giáo Việt Nam 20/11 ngập tràn tri ân, sức khỏe và niềm vui truyền lửa tri thức.',
+    message_en: 'Happy Vietnamese Teachers’ Day! Honoring mentorship, wisdom, and lifelong inspiration.',
+    enabled: true,
+  },
+  {
+    schedule_key: 'holiday_vn_coffee_day',
+    event_type: 'holiday',
+    title_vi: 'Ngày Cà Phê Việt Nam 10/12',
+    title_en: 'Vietnam Coffee Day (Dec 10)',
+    month: 12,
+    day: 10,
+    occasion_code: 'just_because',
+    template_code: 'black_gold',
+    seal_code: 'coffee_bean',
+    voucher_code: 'ROAR10',
+    message_vi: 'Chúc mừng Ngày Cà Phê Việt Nam 10/12! Cảm ơn bạn đã đồng hành cùng hành trình tôn vinh hạt cà phê đặc sản Tây Nguyên với ROAR COFFEE®.',
+    message_en: 'Happy Vietnam Coffee Day! Thank you for celebrating Vietnam’s finest highland harvests with ROAR COFFEE®.',
+    enabled: true,
+  },
+  {
+    schedule_key: 'holiday_christmas',
+    event_type: 'holiday',
+    title_vi: 'Giáng Sinh Ấm Hương 24/12',
+    title_en: 'Merry Christmas (Dec 24)',
+    month: 12,
+    day: 24,
+    occasion_code: 'christmas',
+    template_code: 'christmas_edition',
+    seal_code: 'snowflake',
+    voucher_code: 'ROAR10',
+    message_vi: 'Giáng Sinh an lành và ấm áp! ROAR COFFEE® chúc bạn một mùa lễ hội tràn ngập tiếng cười, bình an và hương cà phê nồng đượm.',
+    message_en: 'Merry Christmas! Wishing you peace, warmth, and joyful gatherings over freshly roasted ROAR COFFEE®.',
+    enabled: true,
+  },
+];
+
 export const DEFAULT_GIFT_FEATURE_FLAGS: GiftFeatureFlags = {
   phase1_studio_v2: true,
   phase1_ai_greeting: true,

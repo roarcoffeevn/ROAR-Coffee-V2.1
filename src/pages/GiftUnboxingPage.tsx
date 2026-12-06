@@ -22,6 +22,10 @@ import { MediaImage } from '../components/MediaImage';
 import { WaxSealBadge } from '../components/gift/WaxSealBadge';
 import { CoffeeRecipientAddressClaimCard } from '../components/gift/RoarGiftPhase34Panels';
 import {
+  BudgetGiftRecipientClaimCard,
+  SubscriptionGiftActivateCard,
+} from '../components/gift/RoarGiftPhase5Panels';
+import {
   playGiftUnsealChime,
   renderGiftCardImage,
   triggerFileDownload,
@@ -292,6 +296,8 @@ export const GiftUnboxingPage: React.FC = () => {
   const effectiveToken = token || 'roar-reserve-gift-demo';
   const encodedQuery = searchParams.get('g');
   const coffeeClaimCode = searchParams.get('claim') || '';
+  const budgetGiftCode = searchParams.get('budget') || '';
+  const subGiftCode = searchParams.get('subgift') || '';
 
   const [gift, setGift] = useState<HydratedGiftV2 | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1179,9 +1185,15 @@ export const GiftUnboxingPage: React.FC = () => {
               </div>
             )}
 
-            {/* PHASE 3: BUY SOMEONE A COFFEE — RECIPIENT SHIPPING ADDRESS CLAIM */}
+            {/* PHASE 3 & 5: BUY-A-COFFEE, BUDGET-CHOICE & SUBSCRIPTION GIFT RECIPIENT CLAIMS */}
             {coffeeClaimCode && (
               <CoffeeRecipientAddressClaimCard initialClaimCode={coffeeClaimCode} compact />
+            )}
+            {budgetGiftCode && (
+              <BudgetGiftRecipientClaimCard initialCode={budgetGiftCode} />
+            )}
+            {subGiftCode && (
+              <SubscriptionGiftActivateCard initialCode={subGiftCode} />
             )}
 
             {/* SCENE 06 – PASS THE WARMTH FORWARD (Organic Viral Loop — Never Forced!) */}

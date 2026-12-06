@@ -118,6 +118,7 @@ export interface AuthUser {
   avatarUrl?: string;
   bio?: string;
   city?: string;
+  birthday?: string;
   points?: {
     available: number;
     pending: number;

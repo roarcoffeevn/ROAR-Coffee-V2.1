@@ -813,6 +813,33 @@ export const CartPage: React.FC = () => {
         return;
       }
 
+      if (pendingVoucherCode.trim().toUpperCase().startsWith('ROAR-GC-')) {
+        const gcRes = await apiFetch('/api/gift/digital-cards/lookup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cardCode: pendingVoucherCode.trim().toUpperCase() }),
+        });
+        const gcData = await gcRes.json().catch(() => ({}));
+        if (cancelled) return;
+        const card = gcData?.card;
+        if (gcRes.ok && card && card.status === 'active' && Number(card.remaining_balance_vnd || 0) > 0) {
+          const usable = Math.min(Number(card.remaining_balance_vnd), cartSubtotalVnd);
+          setPreviewVoucherType('fixed');
+          setPreviewDiscountVnd(usable);
+          setPreviewVoucherMsg(
+            t(
+              `Thẻ Quà Tặng ${card.card_code} · Giảm ${formatPrice(usable)} (Số dư: ${formatPrice(Number(card.remaining_balance_vnd))})`,
+              `Digital Gift Card ${card.card_code} · Save ${formatPrice(usable)}`
+            )
+          );
+        } else {
+          setPreviewVoucherType('');
+          setPreviewDiscountVnd(0);
+          setPreviewVoucherMsg(gcData?.error || t('Thẻ quà tặng đã hết số dư hoặc không hợp lệ', 'Gift card invalid or depleted'));
+        }
+        return;
+      }
+
       const r = await apiFetch('/api/promotions/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1724,6 +1751,42 @@ export const CheckoutPage: React.FC = () => {
         setAppliedVoucherType('');
         setAppliedPromoMeta(null);
         setVoucherMsg(cubeRes.error || t('Mã ROAR Cube 3D không hợp lệ', 'Invalid ROAR Cube 3D voucher'));
+      }
+      return;
+    }
+
+    // 1b. Validate ROAR Digital Gift Card (ROAR-GC-XXXX-XXXX)
+    if (codeToUse.startsWith('ROAR-GC-')) {
+      const gcRes = await apiFetch('/api/gift/digital-cards/lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardCode: codeToUse }),
+      });
+      const gcData = await gcRes.json().catch(() => ({}));
+      const card = gcData?.card;
+      if (gcRes.ok && card && card.status === 'active' && Number(card.remaining_balance_vnd || 0) > 0) {
+        const usable = Math.min(Number(card.remaining_balance_vnd), cartSubtotalVnd);
+        setVoucherDiscount(usable);
+        setAppliedVoucherType('fixed');
+        setAppliedPromoMeta({
+          code: card.card_code,
+          discount_type: 'fixed',
+          discount_value: usable,
+          title_vi: `Thẻ Quà Tặng Điện Tử ${card.card_code}`,
+          title_en: `Digital Gift Card ${card.card_code}`,
+          isDigitalGiftCard: true,
+        });
+        setVoucherMsg(
+          t(
+            `Đã áp dụng Thẻ Quà Tặng ${card.card_code} (-${formatPrice(usable)} · Số dư còn ${formatPrice(Math.max(0, Number(card.remaining_balance_vnd) - usable))})`,
+            `Applied Gift Card ${card.card_code} (-${formatPrice(usable)})`
+          )
+        );
+      } else {
+        setVoucherDiscount(0);
+        setAppliedVoucherType('');
+        setAppliedPromoMeta(null);
+        setVoucherMsg(gcData?.error || t('Thẻ quà tặng không hợp lệ hoặc đã hết số dư', 'Gift card invalid or depleted'));
       }
       return;
     }
