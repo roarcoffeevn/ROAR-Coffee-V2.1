@@ -20,6 +20,9 @@ interface StaticGiftStore {
   waxSeals: any[];
   greetingLibrary: any[];
   campaigns: any[];
+  vouchers: any[];
+  quizResults: any[];
+  referrals: any[];
   featureFlags: GiftFeatureFlags;
   cards: any[];
   events: any[];
@@ -82,6 +85,9 @@ function defaultGiftStore(): StaticGiftStore {
       },
     ],
     featureFlags: { ...DEFAULT_GIFT_FEATURE_FLAGS },
+    vouchers: [],
+    quizResults: [],
+    referrals: [],
     cards: [],
     events: [],
     calendar: [],
@@ -102,6 +108,9 @@ function readGiftStore(): StaticGiftStore {
         waxSeals: Array.isArray(parsed.waxSeals) && parsed.waxSeals.length ? parsed.waxSeals : def.waxSeals,
         greetingLibrary: Array.isArray(parsed.greetingLibrary) && parsed.greetingLibrary.length ? parsed.greetingLibrary : def.greetingLibrary,
         campaigns: Array.isArray(parsed.campaigns) && parsed.campaigns.length ? parsed.campaigns : def.campaigns,
+        vouchers: Array.isArray(parsed.vouchers) ? parsed.vouchers : [],
+        quizResults: Array.isArray(parsed.quizResults) ? parsed.quizResults : [],
+        referrals: Array.isArray(parsed.referrals) ? parsed.referrals : [],
         featureFlags: { ...def.featureFlags, ...(parsed.featureFlags || {}) },
         cards: Array.isArray(parsed.cards) ? parsed.cards : [],
         events: Array.isArray(parsed.events) ? parsed.events : [],
@@ -206,13 +215,14 @@ function resolveStaticVouchers(snap: any) {
 export function handleStaticGiftFallback(ctx: {
   pathname: string;
   method: string;
+  searchParams?: URLSearchParams;
   body: any;
   state: any;
   snap: any;
   resolveTokenUser: () => any | null;
   jsonResponse: (data: any, status?: number) => Response;
 }): Response | null {
-  const { pathname, method, body, state, snap, resolveTokenUser, jsonResponse } = ctx;
+  const { pathname, method, searchParams, body, state, snap, resolveTokenUser, jsonResponse } = ctx;
   if (!pathname.startsWith('/api/gift') && !pathname.startsWith('/api/admin/gift')) return null;
 
   const store = readGiftStore();
@@ -511,43 +521,225 @@ export function handleStaticGiftFallback(ctx: {
     }
   }
 
-  // 7. ADMIN GIFT CENTER FALLBACK
+  // 6b. Phase 2 Public Gift Endpoints (Quiz, Voucher Validation, Referral Summary)
+  if (pathname === '/api/gift/quiz-complete' && method === 'POST') {
+    const primary = String(body?.primaryPersonalityId || 'P01');
+    const secondary = String(body?.secondaryPersonalityId || 'P02');
+    store.quizResults.unshift({
+      id: Date.now(),
+      primary_personality_id: primary,
+      secondary_personality_id: secondary,
+      created_at: nowIso(),
+    });
+    writeGiftStore(store);
+    return jsonResponse({ ok: true });
+  }
+
+  if (pathname === '/api/gift/vouchers/validate' && method === 'POST') {
+    const code = String(body?.code || '').trim().toUpperCase();
+    const allPromos = [...store.vouchers, ...(Array.isArray(snap?.tables?.promotions) ? snap.tables.promotions : [])];
+    const found = allPromos.find((p: any) => String(p.code || '').toUpperCase() === code);
+    if (!found || Number(found.active ?? found.is_active ?? 1) !== 1) {
+      return jsonResponse({ valid: false, reason: 'Mã ưu đãi không tồn tại hoặc đã tạm dừng.' });
+    }
+    return jsonResponse({
+      valid: true,
+      voucher: {
+        code: String(found.code).toUpperCase(),
+        titleVi: String(found.title_vi || found.code),
+        titleEn: String(found.title_en || found.title_vi || found.code),
+        discountType: String(found.discount_type || 'percent'),
+        discountValue: Number(found.discount_value || 0),
+        minOrderValue: Number(found.min_order_value || 0),
+      },
+    });
+  }
+
+  if (pathname === '/api/gift/referral/me' && method === 'GET') {
+    const u = resolveTokenUser();
+    if (!u) return jsonResponse({ error: 'Unauthorized' }, 401);
+    const referralCode = String(u.memberCode || `ROAR${u.id}`).toUpperCase();
+    const rows = store.referrals.filter((r) => Number(r.referrer_user_id) === Number(u.id));
+    return jsonResponse({
+      referralCode,
+      sharePath: `/gift/studio?ref=${referralCode}`,
+      rewardPerReferral: 20,
+      totalReferred: rows.length,
+      totalPointsEarned: rows.reduce((s, r) => s + Number(r.reward_points || 0), 0),
+      totalOpensFromReferrals: 0,
+      recentReferrals: rows.slice(0, 30),
+    });
+  }
+
+  // 7. ADMIN GIFT CENTER FALLBACK (Full Phase 2 Parity)
   if (pathname.startsWith('/api/admin/gift')) {
     const u = resolveTokenUser();
     if (!u || u.role !== 'admin') return jsonResponse({ error: 'Forbidden' }, 403);
 
+    const mergeAdminVouchers = () => {
+      const snapPromos = Array.isArray(snap?.tables?.promotions) ? snap.tables.promotions : [];
+      const mergedMap = new Map<string, any>();
+      for (const p of snapPromos) {
+        const key = String(p.code || '').toUpperCase();
+        if (key) mergedMap.set(key, p);
+      }
+      for (const p of store.vouchers) {
+        const key = String(p.code || '').toUpperCase();
+        if (key) mergedMap.set(key, p);
+      }
+      const nowMs = Date.now();
+      return Array.from(mergedMap.values()).map((p: any, idx: number) => {
+        const code = String(p.code || '').toUpperCase();
+        const active = Number(p.active ?? p.is_active ?? 1);
+        const endDate = p.end_date || p.valid_until || null;
+        const expired = endDate ? new Date(endDate).getTime() < nowMs : false;
+        const attached = store.cards.filter((c) => String(c.voucherCode || '').toUpperCase() === code);
+        return {
+          id: Number(p.id || idx + 1),
+          code,
+          title_vi: String(p.title_vi || code),
+          title_en: String(p.title_en || p.title_vi || code),
+          promo_type: String(p.promo_type || 'gift_voucher'),
+          discount_type: String(p.discount_type || 'percent'),
+          discount_value: Number(p.discount_value || 0),
+          min_order_value: Number(p.min_order_value || 0),
+          start_date: p.start_date || null,
+          end_date: endDate,
+          usage_limit: Number(p.usage_limit || 200),
+          used_count: Number(p.used_count || 0),
+          active,
+          isValid: active === 1 && !expired,
+          invalidReason: active !== 1 ? 'Tạm dừng' : expired ? 'Hết hạn' : '',
+          giftAttachedCount: attached.length,
+          giftClaimedCount: attached.filter((c) => Boolean(c.claimedAt)).length,
+        };
+      });
+    };
+
     if (pathname === '/api/admin/gift/dashboard' && method === 'GET') {
-      const totalV2 = store.cards.length;
-      const openedCards = store.cards.filter((c) => Number(c.openedCount || 0) > 0).length;
-      const totalOpens = store.cards.reduce((a, c) => a + Number(c.openedCount || 0), 0);
-      const uniqueSenders = new Set(store.cards.map((c) => c.senderUserId || c.senderName)).size;
-      const thankYouCards = store.cards.filter((c) => Boolean(c.parentGiftId)).length;
+      const rawRange = String(searchParams?.get('range') || '30d');
+      const range: '7d' | '30d' | 'all' = rawRange === '7d' || rawRange === '30d' || rawRange === 'all' ? rawRange : '30d';
+      const cutoffMs =
+        range === '7d' ? Date.now() - 7 * 86400_000 : range === '30d' ? Date.now() - 30 * 86400_000 : 0;
+      const inRange = (ts?: string) => {
+        if (!cutoffMs || !ts) return true;
+        const parsed = new Date(ts.includes('T') ? ts : ts.replace(' ', 'T')).getTime();
+        return Number.isNaN(parsed) ? true : parsed >= cutoffMs;
+      };
+
+      const cardsInRange = store.cards.filter((c) => inRange(c.createdAt));
+      const eventsInRange = store.events.filter((e) => inRange(e.created_at));
+      const quizInRange = store.quizResults.filter((q) => inRange(q.created_at));
+      const refInRange = store.referrals.filter((r) => inRange(r.created_at));
+
+      const totalV2 = cardsInRange.length;
+      const totalLegacy = Array.isArray(state?.giftUnboxings) ? state.giftUnboxings.length : 0;
+      const openedCards = cardsInRange.filter((c) => Number(c.openedCount || 0) > 0).length;
+      const totalOpens = cardsInRange.reduce((a, c) => a + Number(c.openedCount || 0), 0);
+      const uniqueSenders = new Set(cardsInRange.map((c) => c.senderUserId || c.senderName)).size;
+      const sealBrokenCards = cardsInRange.filter((c) => Number(c.sealBrokenCount || 0) > 0).length;
+      const scratchCards = cardsInRange.filter((c) => Number(c.scratchCompletedCount || 0) > 0).length;
+      const claimedCards = cardsInRange.filter((c) => Boolean(c.claimedAt)).length;
+      const thankYouCards = cardsInRange.filter((c) => Boolean(c.parentGiftId)).length;
+      const secretRevealedCards = cardsInRange.filter((c) => Number(c.secretRevealedCount || 0) > 0).length;
+      const openRatePct = totalV2 > 0 ? Math.round((openedCards / totalV2) * 1000) / 10 : 0;
+      const sealRatePct = openedCards > 0 ? Math.round((sealBrokenCards / openedCards) * 1000) / 10 : 0;
+      const referralPointsAwarded = refInRange.reduce((s, r) => s + Number(r.reward_points || 0), 0);
+      const viralKFactor =
+        uniqueSenders > 0 ? Math.round(((thankYouCards + refInRange.length) / uniqueSenders) * 100) / 100 : 0;
+
+      const countBy = (arr: any[], keyFn: (x: any) => string) => {
+        const m = new Map<string, number>();
+        for (const item of arr) {
+          const k = keyFn(item);
+          m.set(k, (m.get(k) || 0) + 1);
+        }
+        return Array.from(m.entries()).sort((a, b) => b[1] - a[1]);
+      };
+
+      const dailyTrend: Array<{ date: string; created: number; opened: number; claimed: number }> = [];
+      for (let i = 13; i >= 0; i--) {
+        const iso = new Date(Date.now() - i * 86400_000).toISOString().slice(0, 10);
+        dailyTrend.push({
+          date: iso,
+          created: store.cards.filter((c) => String(c.createdAt || '').startsWith(iso)).length,
+          opened: store.events.filter((e) => e.event_name === 'gift_opened' && String(e.created_at || '').startsWith(iso)).length,
+          claimed: store.events.filter((e) => e.event_name === 'gift_voucher_claimed' && String(e.created_at || '').startsWith(iso)).length,
+        });
+      }
+
+      const studioViewed = eventsInRange.filter((e) => e.event_name === 'gift_studio_viewed').length;
+      const productClicks = eventsInRange.filter((e) => e.event_name === 'gift_product_clicked').length;
+      const addToCartCount = eventsInRange.filter((e) => e.event_name === 'gift_add_to_cart').length;
+
       return jsonResponse({
+        range,
         kpis: {
-          totalCreated: totalV2,
+          totalCreated: totalV2 + totalLegacy,
           totalV2,
-          totalLegacy: 0,
+          totalLegacy,
           uniqueSenders,
           openedCards,
           totalOpens,
-          openRatePct: totalV2 > 0 ? Math.round((openedCards / totalV2) * 1000) / 10 : 0,
-          sealBrokenCards: store.cards.filter((c) => Number(c.sealBrokenCount || 0) > 0).length,
-          scratchCards: store.cards.filter((c) => Number(c.scratchCompletedCount || 0) > 0).length,
-          claimedCards: store.cards.filter((c) => Boolean(c.claimedAt)).length,
+          openRatePct,
+          sealRatePct,
+          sealBrokenCards,
+          scratchCards,
+          claimedCards,
           thankYouCards,
-          viralKFactor: uniqueSenders > 0 ? Math.round((thankYouCards / uniqueSenders) * 100) / 100 : 0,
-          shareClicks: store.events.filter((e) => e.event_name === 'gift_share_clicked').length,
-          qrDownloads: store.events.filter((e) => e.event_name === 'gift_qr_downloaded').length,
-          aiGenerations: store.events.filter((e) => e.event_name === 'gift_ai_greeting_generated').length,
-          productClicks: store.events.filter((e) => e.event_name === 'gift_product_clicked').length,
-          addToCartCount: store.events.filter((e) => e.event_name === 'gift_add_to_cart').length,
+          viralKFactor,
+          shareClicks: eventsInRange.filter((e) => e.event_name === 'gift_share_clicked').length,
+          qrDownloads: eventsInRange.filter((e) => e.event_name === 'gift_qr_downloaded').length,
+          aiGenerations: eventsInRange.filter((e) => e.event_name === 'gift_ai_greeting_generated').length,
+          productClicks,
+          addToCartCount,
+          quizCompletions: quizInRange.length,
+          referralConversions: refInRange.length,
+          referralPointsAwarded,
         },
-        byOccasion: [],
-        byTemplate: [],
-        byPersonality: [],
+        funnel: [
+          { key: 'studio_viewed', labelVi: 'Mở Studio', labelEn: 'Studio Viewed', count: Math.max(studioViewed, totalV2) },
+          { key: 'created', labelVi: 'Tạo thiệp V2', labelEn: 'Cards Created', count: totalV2 },
+          { key: 'opened', labelVi: 'Mở phong thư', labelEn: 'Cards Opened', count: openedCards },
+          { key: 'seal_broken', labelVi: 'Phá dấu sáp', labelEn: 'Wax Seal Broken', count: sealBrokenCards },
+          { key: 'interactive_reveal', labelVi: 'Mở bí mật / Cào nhũ', labelEn: 'Secret / Scratch', count: Math.max(scratchCards, secretRevealedCards) },
+          { key: 'voucher_claimed', labelVi: 'Nhận Voucher', labelEn: 'Voucher Claimed', count: claimedCards },
+          { key: 'product_clicked', labelVi: 'Xem SP gợi ý', labelEn: 'Product Clicks', count: productClicks },
+          { key: 'add_to_cart', labelVi: 'Thêm giỏ hàng', labelEn: 'Add to Cart', count: addToCartCount },
+        ],
+        dailyTrend,
+        phase2Adoption: {
+          multimediaCount: cardsInRange.filter((c) => Boolean(c.attachmentImageUrl || c.attachmentAudioUrl || c.attachmentVideoUrl)).length,
+          scheduledCount: cardsInRange.filter((c) => Boolean(c.openAt)).length,
+          secretMessageCount: cardsInRange.filter((c) => Boolean(c.secretMessage)).length,
+          secretSenderCount: cardsInRange.filter((c) => c.senderIdentityMode === 'anonymous' || c.senderIdentityMode === 'reveal_after_open').length,
+          privatePinCount: cardsInRange.filter((c) => Boolean(c.pin || Number(c.maxViews || 0) > 0 || c.expiresAt)).length,
+          secretRevealedCards,
+          quizCompletions: quizInRange.length,
+          referralConversions: refInRange.length,
+          referralPointsAwarded,
+        },
+        quizDistribution: countBy(quizInRange, (q) => String(q.primary_personality_id || 'P01')).map(([personality_id, count]) => ({
+          personality_id,
+          count,
+        })),
+        vouchers: mergeAdminVouchers(),
+        byOccasion: countBy(cardsInRange, (c) => String(c.occasionCode || 'just_because')).slice(0, 10).map(([occasion_code, count]) => ({
+          occasion_code,
+          count,
+        })),
+        byTemplate: countBy(cardsInRange, (c) => String(c.templateCode || 'black_gold')).slice(0, 10).map(([template_code, count]) => ({
+          template_code,
+          count,
+        })),
+        byPersonality: countBy(cardsInRange, (c) => String(c.personalityId || 'none')).map(([personality_id, count]) => ({
+          personality_id,
+          count,
+        })),
         recentCards: store.cards.slice(0, 60).map((c) => ({
           gift_id: c.giftId,
           sender_name: c.senderName,
+          sender_identity_mode: c.senderIdentityMode || 'named',
           recipient_name: c.recipientName,
           occasion_code: c.occasionCode,
           template_code: c.templateCode,
@@ -555,6 +747,14 @@ export function handleStaticGiftFallback(ctx: {
           seal_code: c.sealCode,
           gift_mode: c.giftMode,
           voucher_code: c.voucherCode,
+          open_at: c.openAt || null,
+          expires_at: c.expiresAt || null,
+          max_views: Number(c.maxViews || 0),
+          campaign_id: c.campaignId || null,
+          referral_code: c.referralCode || null,
+          hasPin: Boolean(c.pin),
+          hasSecret: Boolean(c.secretMessage),
+          hasMedia: Boolean(c.attachmentImageUrl || c.attachmentAudioUrl || c.attachmentVideoUrl),
           status: c.status,
           opened_count: c.openedCount,
           seal_broken_count: c.sealBrokenCount,
@@ -575,6 +775,52 @@ export function handleStaticGiftFallback(ctx: {
         auditLogs: store.auditLogs,
         reports: store.reports,
       });
+    }
+
+    if (pathname === '/api/admin/gift/vouchers' && method === 'POST') {
+      const code = String(body?.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      if (!code) return jsonResponse({ error: 'Mã voucher không hợp lệ.' }, 400);
+      const nextItem = {
+        id: Date.now(),
+        code,
+        title_vi: String(body?.title_vi || code),
+        title_en: String(body?.title_en || body?.title_vi || code),
+        promo_type: 'gift_voucher',
+        discount_type: String(body?.discount_type || 'percent'),
+        discount_value: Number(body?.discount_value || 0),
+        min_order_value: Number(body?.min_order_value || 0),
+        usage_limit: Number(body?.usage_limit || 200),
+        used_count: 0,
+        start_date: body?.start_date || null,
+        end_date: body?.end_date || null,
+        active: 1,
+      };
+      const idx = store.vouchers.findIndex((v) => String(v.code).toUpperCase() === code);
+      if (idx >= 0) store.vouchers[idx] = { ...store.vouchers[idx], ...nextItem };
+      else store.vouchers.unshift(nextItem);
+      store.auditLogs.unshift({ id: Date.now(), actor_email: u.email, module_code: 'G16', action: 'upsert_voucher', target_id: code, created_at: nowIso() });
+      writeGiftStore(store);
+      return jsonResponse({ ok: true, code }, 201);
+    }
+
+    const voucherPatchMatch = pathname.match(/^\/api\/admin\/gift\/vouchers\/([^/]+)$/);
+    if (voucherPatchMatch && method === 'PATCH') {
+      const code = decodeURIComponent(voucherPatchMatch[1]).toUpperCase();
+      const active = body?.active ? 1 : 0;
+      const existing = store.vouchers.find((v) => String(v.code).toUpperCase() === code);
+      if (existing) {
+        existing.active = active;
+      } else {
+        const snapMatch = (Array.isArray(snap?.tables?.promotions) ? snap.tables.promotions : []).find(
+          (p: any) => String(p.code || '').toUpperCase() === code
+        );
+        if (snapMatch) {
+          store.vouchers.unshift({ ...snapMatch, code, active });
+        }
+      }
+      store.auditLogs.unshift({ id: Date.now(), actor_email: u.email, module_code: 'G16', action: 'toggle_voucher', target_id: code, created_at: nowIso() });
+      writeGiftStore(store);
+      return jsonResponse({ ok: true, code, active });
     }
 
     const flagMatch = pathname.match(/^\/api\/admin\/gift\/feature-flags\/([^/]+)$/);
@@ -644,6 +890,12 @@ export function handleStaticGiftFallback(ctx: {
       if (method === 'PATCH' && campMatch[1]) {
         const c = store.campaigns.find((x) => x.campaign_code === campMatch[1]);
         if (c && body?.is_active !== undefined) c.is_active = body.is_active ? 1 : 0;
+        writeGiftStore(store);
+        return jsonResponse({ ok: true });
+      }
+      if (method === 'DELETE' && campMatch[1]) {
+        const targetCode = decodeURIComponent(campMatch[1]);
+        store.campaigns = store.campaigns.filter((x) => x.campaign_code !== targetCode);
         writeGiftStore(store);
         return jsonResponse({ ok: true });
       }

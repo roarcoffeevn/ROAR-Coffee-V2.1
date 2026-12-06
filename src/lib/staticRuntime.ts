@@ -7296,6 +7296,7 @@ export async function handleStaticApiFallback(
   const giftRes = handleStaticGiftFallback({
     pathname,
     method,
+    searchParams,
     body,
     state,
     snap,

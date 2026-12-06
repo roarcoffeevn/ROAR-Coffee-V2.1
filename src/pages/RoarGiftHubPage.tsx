@@ -151,7 +151,7 @@ const GIFT_FAQ_ITEMS = [
 
 export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => {
   const { lang, t, localePath } = useI18n();
-  const { user, addToCart, formatPrice, showToast } = useStore();
+  const { user, addToCart, formatPrice, showToast, apiFetch } = useStore();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [occasions, setOccasions] = useState<GiftOccasionItem[]>(DEFAULT_GIFT_OCCASIONS);
@@ -216,7 +216,7 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
     let active = true;
     setLoadingConfig(true);
     Promise.all([
-      fetch('/api/gift/config').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      apiFetch('/api/gift/config').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetchProductsWithFallback().catch(() => [] as Product[]),
     ])
       .then(([cfg, prods]) => {
@@ -235,13 +235,13 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
     return () => {
       active = false;
     };
-  }, []);
+  }, [apiFetch]);
 
   useEffect(() => {
     if (section !== 'calendar' || !user) return;
     let active = true;
     setLoadingCalendar(true);
-    fetch('/api/gift/calendar')
+    apiFetch('/api/gift/calendar')
       .then((r) => (r.ok ? r.json() : { events: [] }))
       .then((data) => {
         if (active) setCalendarEvents(Array.isArray(data?.events) ? data.events : []);
@@ -253,15 +253,15 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
     return () => {
       active = false;
     };
-  }, [section, user]);
+  }, [section, user, apiFetch]);
 
   useEffect(() => {
     if (section !== 'my_gifts' || !user) return;
     let active = true;
     setLoadingMyGifts(true);
     Promise.all([
-      fetch('/api/gift/mine').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      fetch('/api/gift/referral/me').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      apiFetch('/api/gift/mine').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      apiFetch('/api/gift/referral/me').then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ])
       .then(([data, refData]) => {
         if (!active) return;
@@ -274,8 +274,12 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
           setReferralSummary({
             referralCode: String(refData.referralCode),
             totalReferred: Number(refData.totalReferred || 0),
-            totalPoints: Number(refData.totalPoints || 0),
-            recentReferrals: Array.isArray(refData.referrals) ? refData.referrals : [],
+            totalPoints: Number(refData.totalPointsEarned ?? refData.totalPoints ?? 0),
+            recentReferrals: Array.isArray(refData.recentReferrals)
+              ? refData.recentReferrals
+              : Array.isArray(refData.referrals)
+                ? refData.referrals
+                : [],
           });
         }
       })
@@ -285,7 +289,7 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
     return () => {
       active = false;
     };
-  }, [section, user]);
+  }, [section, user, apiFetch]);
 
   const giftVoucherProducts = useMemo(
     () => products.filter((p) => p.category === 'gift_voucher'),
@@ -342,7 +346,7 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
     } else {
       const scored = scorePersonalityQuiz(nextAnswers);
       setQuizResult(scored);
-      fetch('/api/gift/quiz-complete', {
+      apiFetch('/api/gift/quiz-complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -381,7 +385,7 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
     }
     setSavingCal(true);
     try {
-      const res = await fetch('/api/gift/calendar', {
+      const res = await apiFetch('/api/gift/calendar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -412,7 +416,7 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
   const handleToggleCalendarReminder = async (ev: GiftCalendarRow) => {
     const next = ev.reminders_enabled ? 0 : 1;
     try {
-      const res = await fetch(`/api/gift/calendar/${ev.id}`, {
+      const res = await apiFetch(`/api/gift/calendar/${ev.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ remindersEnabled: next === 1 }),
@@ -427,7 +431,7 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
 
   const handleDeleteCalendarEvent = async (id: number) => {
     try {
-      const res = await fetch(`/api/gift/calendar/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/gift/calendar/${id}`, { method: 'DELETE' });
       if (res.ok) {
         setCalendarEvents((prev) => prev.filter((r) => r.id !== id));
         showToast(t('Đã xóa sự kiện khỏi Lịch Tặng Quà.', 'Removed event from Gift Calendar.'));
@@ -440,7 +444,7 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
   const handleToggleGiftStatus = async (card: MyGiftRow) => {
     const nextStatus = card.status === 'active' ? 'revoked' : 'active';
     try {
-      const res = await fetch(`/api/gift/cards/${encodeURIComponent(card.giftId)}`, {
+      const res = await apiFetch(`/api/gift/cards/${encodeURIComponent(card.giftId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: nextStatus }),
@@ -460,7 +464,7 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
 
   const handleSaveGiftPin = async (giftId: string, clearPin = false) => {
     try {
-      const res = await fetch(`/api/gift/cards/${encodeURIComponent(giftId)}`, {
+      const res = await apiFetch(`/api/gift/cards/${encodeURIComponent(giftId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(clearPin ? { clearPin: true } : { pin: pinDraft.trim() }),
@@ -481,7 +485,7 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
 
   const handleDeleteMyGift = async (giftId: string) => {
     try {
-      const res = await fetch(`/api/gift/cards/${encodeURIComponent(giftId)}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/gift/cards/${encodeURIComponent(giftId)}`, { method: 'DELETE' });
       if (res.ok) {
         setMyGifts((prev) => prev.map((c) => (c.giftId === giftId ? { ...c, status: 'archived' } : c)));
         showToast(t('Đã lưu trữ & vô hiệu hóa thiệp.', 'Gift card archived and deactivated.'));

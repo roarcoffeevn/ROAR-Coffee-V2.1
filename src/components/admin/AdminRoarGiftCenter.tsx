@@ -222,7 +222,7 @@ const plusDaysIso = (days: number) => new Date(Date.now() + days * 86400_000).to
 
 export const AdminRoarGiftCenter: React.FC = () => {
   const { lang, t } = useI18n();
-  const { showToast } = useStore();
+  const { showToast, apiFetch } = useStore();
 
   const [activeTab, setActiveTab] = useState<GiftAdminTab>('dashboard');
   const [range, setRange] = useState<AnalyticsRange>('30d');
@@ -270,7 +270,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
     async (targetRange: AnalyticsRange = range) => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/admin/gift/dashboard?range=${encodeURIComponent(targetRange)}`);
+        const res = await apiFetch(`/api/admin/gift/dashboard?range=${encodeURIComponent(targetRange)}`);
         if (!res.ok) throw new Error('Failed to load gift admin dashboard');
         const json = (await res.json()) as GiftDashboardResponse;
         setData(json);
@@ -280,7 +280,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
         setLoading(false);
       }
     },
-    [range, showToast, t]
+    [apiFetch, range, showToast, t]
   );
 
   useEffect(() => {
@@ -366,7 +366,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   };
 
   const handleModerateCard = async (giftId: string, status: 'active' | 'revoked' | 'archived') => {
-    const res = await fetch(`/api/admin/gift/cards/${encodeURIComponent(giftId)}`, {
+    const res = await apiFetch(`/api/admin/gift/cards/${encodeURIComponent(giftId)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
@@ -378,7 +378,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   };
 
   const handleToggleFlag = async (flagKey: string, currentEnabled: number) => {
-    const res = await fetch(`/api/admin/gift/feature-flags/${encodeURIComponent(flagKey)}`, {
+    const res = await apiFetch(`/api/admin/gift/feature-flags/${encodeURIComponent(flagKey)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: currentEnabled !== 1 }),
@@ -390,7 +390,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   };
 
   const handleToggleOccasion = async (code: string, isActive: number) => {
-    const res = await fetch(`/api/admin/gift/occasions/${encodeURIComponent(code)}`, {
+    const res = await apiFetch(`/api/admin/gift/occasions/${encodeURIComponent(code)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ is_active: isActive !== 1 }),
@@ -404,7 +404,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   const handleAddOccasion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newOccCode.trim() || !newOccVi.trim()) return;
-    const res = await fetch('/api/admin/gift/occasions', {
+    const res = await apiFetch('/api/admin/gift/occasions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -423,7 +423,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   };
 
   const handleToggleTemplate = async (code: string, field: 'is_active' | 'is_special', currentVal: boolean) => {
-    const res = await fetch(`/api/admin/gift/templates/${encodeURIComponent(code)}`, {
+    const res = await apiFetch(`/api/admin/gift/templates/${encodeURIComponent(code)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ [field]: !currentVal }),
@@ -435,7 +435,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   };
 
   const handleToggleWaxSeal = async (code: string, isActive: number) => {
-    const res = await fetch(`/api/admin/gift/wax-seals/${encodeURIComponent(code)}`, {
+    const res = await apiFetch(`/api/admin/gift/wax-seals/${encodeURIComponent(code)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ is_active: isActive !== 1 }),
@@ -449,7 +449,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   const handleAddGreeting = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newGreetTitleVi.trim() || !newGreetMsgVi.trim()) return;
-    const res = await fetch('/api/admin/gift/greetings', {
+    const res = await apiFetch('/api/admin/gift/greetings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -471,7 +471,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   };
 
   const handleDeleteGreeting = async (id: number) => {
-    const res = await fetch(`/api/admin/gift/greetings/${id}`, { method: 'DELETE' });
+    const res = await apiFetch(`/api/admin/gift/greetings/${id}`, { method: 'DELETE' });
     if (res.ok) {
       showToast(t('Đã xóa lời chúc mẫu.', 'Deleted greeting preset.'));
       loadDashboard(range);
@@ -481,7 +481,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   const handleAddCampaign = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCampCode.trim() || !newCampVi.trim()) return;
-    const res = await fetch('/api/admin/gift/campaigns', {
+    const res = await apiFetch('/api/admin/gift/campaigns', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -512,7 +512,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   };
 
   const handleToggleCampaign = async (code: string, isActive: number) => {
-    const res = await fetch(`/api/admin/gift/campaigns/${encodeURIComponent(code)}`, {
+    const res = await apiFetch(`/api/admin/gift/campaigns/${encodeURIComponent(code)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ is_active: isActive !== 1 }),
@@ -524,7 +524,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   };
 
   const handleDeleteCampaign = async (code: string) => {
-    const res = await fetch(`/api/admin/gift/campaigns/${encodeURIComponent(code)}`, {
+    const res = await apiFetch(`/api/admin/gift/campaigns/${encodeURIComponent(code)}`, {
       method: 'DELETE',
     });
     if (res.ok) {
@@ -546,7 +546,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   const handleAddVoucher = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newVoucherCode.trim() || !newVoucherTitleVi.trim()) return;
-    const res = await fetch('/api/admin/gift/vouchers', {
+    const res = await apiFetch('/api/admin/gift/vouchers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -574,7 +574,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
   };
 
   const handleToggleVoucher = async (code: string, currentActive: number) => {
-    const res = await fetch(`/api/admin/gift/vouchers/${encodeURIComponent(code)}`, {
+    const res = await apiFetch(`/api/admin/gift/vouchers/${encodeURIComponent(code)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ active: currentActive !== 1 }),
