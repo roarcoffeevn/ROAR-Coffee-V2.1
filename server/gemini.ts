@@ -395,6 +395,10 @@ interface StudioTtsVoiceSpec {
   prebuiltVoice: 'Kore' | 'Zephyr' | 'Charon' | 'Puck' | 'Fenrir';
   styleVi: string;
   styleEn: string;
+  azureVi: string;
+  azureEn: string;
+  azurePitch?: string;
+  azureRate?: string;
 }
 
 export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
@@ -404,6 +408,8 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
       'Warm, smooth, articulate Vietnamese female editorial news anchor speaking natural standard Northern Vietnamese with gentle breathing, fluid phrasing, and calm radio studio clarity',
     styleEn:
       'Warm, smooth, articulate female editorial news anchor with natural conversational phrasing, gentle breathing, and refined studio broadcast clarity',
+    azureVi: 'vi-VN-HoaiMyNeural',
+    azureEn: 'en-US-JennyNeural',
   },
   zephyr_south: {
     prebuiltVoice: 'Zephyr',
@@ -411,6 +417,10 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
       'Gentle, expressive, melodic Vietnamese female coffee podcast narrator with warm Southern Saigon tone, natural pauses, and intimate studio microphone presence',
     styleEn:
       'Gentle, melodic, expressive female lifestyle and coffee podcast narrator with effortless natural cadence and warm studio presence',
+    azureVi: 'vi-VN-HoaiMyNeural',
+    azureEn: 'en-US-AriaNeural',
+    azurePitch: '-2%',
+    azureRate: '-3%',
   },
   charon_warm: {
     prebuiltVoice: 'Charon',
@@ -418,6 +428,8 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
       'Deep, calm, dignified Vietnamese male news broadcaster speaking natural standard Northern Vietnamese with rich studio warmth, steady unhurried cadence, and crystal-clear pronunciation',
     styleEn:
       'Deep, calm, authoritative male editorial narrator with rich documentary warmth, balanced pacing, and effortless studio diction',
+    azureVi: 'vi-VN-NamMinhNeural',
+    azureEn: 'en-US-GuyNeural',
   },
   charon_south: {
     prebuiltVoice: 'Charon',
@@ -425,6 +437,10 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
       'Warm, friendly, mellow Vietnamese male coffee podcast host speaking natural Southern Saigon Vietnamese with relaxed breathing, gentle warmth, and clear studio resonance',
     styleEn:
       'Warm, friendly, relaxed male coffee podcast host with inviting acoustic warmth and natural studio phrasing',
+    azureVi: 'vi-VN-NamMinhNeural',
+    azureEn: 'en-US-AndrewNeural',
+    azurePitch: '-3%',
+    azureRate: '-2%',
   },
   puck_bright: {
     prebuiltVoice: 'Puck',
@@ -432,6 +448,10 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
       'Clear, engaging, natural Vietnamese male storyteller and cultural host speaking fluently with lively warmth and smooth transitions',
     styleEn:
       'Clear, engaging, conversational male documentary host with crisp articulation, lively warmth, and natural storytelling flow',
+    azureVi: 'vi-VN-NamMinhNeural',
+    azureEn: 'en-US-ChristopherNeural',
+    azurePitch: '+2%',
+    azureRate: '+3%',
   },
   fenrir_deep: {
     prebuiltVoice: 'Fenrir',
@@ -439,8 +459,71 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
       'Rich, resonant, relaxing late-night Vietnamese male storytelling voice, unhurried, soothing, and deeply natural like an audio book studio recording',
     styleEn:
       'Rich, resonant, relaxing male audiobook narrator, unhurried and velvety with natural studio intimacy',
+    azureVi: 'vi-VN-NamMinhNeural',
+    azureEn: 'en-US-DavisNeural',
+    azurePitch: '-6%',
+    azureRate: '-5%',
   },
 };
+
+function escapeSsmlXml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+async function synthesizeViaAzureSpeech(
+  text: string,
+  voiceSpec: StudioTtsVoiceSpec,
+  lang: 'vi' | 'en'
+): Promise<Buffer | null> {
+  const key = process.env.AZURE_SPEECH_KEY?.trim() || '';
+  const region = process.env.AZURE_SPEECH_REGION?.trim() || '';
+  if (!key || !region) return null;
+
+  const voiceName = lang === 'en' ? voiceSpec.azureEn : voiceSpec.azureVi;
+  const xmlLang = lang === 'en' ? 'en-US' : 'vi-VN';
+  const prosodyAttrs = [
+    voiceSpec.azureRate ? `rate="${voiceSpec.azureRate}"` : '',
+    voiceSpec.azurePitch ? `pitch="${voiceSpec.azurePitch}"` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const inner = prosodyAttrs
+    ? `<prosody ${prosodyAttrs}>${escapeSsmlXml(text)}</prosody>`
+    : escapeSsmlXml(text);
+  const ssml = `<speak version="1.0" xml:lang="${xmlLang}"><voice name="${voiceName}">${inner}</voice></speak>`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch(
+      `https://${encodeURIComponent(region)}.tts.speech.microsoft.com/cognitiveservices/v1`,
+      {
+        method: 'POST',
+        headers: {
+          'Ocp-Apim-Subscription-Key': key,
+          'Content-Type': 'application/ssml+xml',
+          'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+          'User-Agent': 'roar-coffee-studio-tts',
+        },
+        body: ssml,
+        signal: controller.signal,
+      }
+    );
+    if (!res.ok) return null;
+    const arr = await res.arrayBuffer();
+    if (arr.byteLength < 256) return null;
+    return Buffer.from(arr);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 let cachedTtsClient: GoogleGenAI | null = null;
 let cachedTtsKey = '';
@@ -470,18 +553,24 @@ function getTtsGeminiClient(): GoogleGenAI {
   return cachedTtsClient;
 }
 
+interface CachedTtsAudio {
+  buffer: Buffer;
+  contentType: 'audio/wav' | 'audio/mpeg';
+  provider: 'azure' | 'gemini';
+}
+
 const TTS_CACHE_MAX_ITEMS = 120;
 const TTS_DISK_CACHE_MAX_FILES = 250;
 const TTS_DISK_CACHE_DIR = path.resolve(process.cwd(), 'data', 'tts-cache');
 const HEX_SHA256_RE = /^[a-f0-9]{64}$/;
 
-const ttsWavCache = new Map<string, Buffer>();
-const ttsInFlight = new Map<string, Promise<Buffer>>();
+const ttsAudioCache = new Map<string, CachedTtsAudio>();
+const ttsInFlight = new Map<string, Promise<CachedTtsAudio>>();
 
 // Serialized upstream pacing queue so parallel prefetch/skip bursts never trip Gemini TTS RPM limits
 let ttsQueueTail: Promise<void> = Promise.resolve();
 let lastUpstreamTtsCallAt = 0;
-const TTS_MIN_GAP_MS = 380;
+const TTS_MIN_GAP_MS = 180;
 
 function enqueueUpstreamTts<T>(task: () => Promise<T>): Promise<T> {
   const run = async (): Promise<T> => {
@@ -504,39 +593,51 @@ function enqueueUpstreamTts<T>(task: () => Promise<T>): Promise<T> {
   return next;
 }
 
-function getSafeDiskCachePath(cacheKey: string): string | null {
+function getSafeDiskCachePath(cacheKey: string, ext: 'wav' | 'mp3'): string | null {
   if (!HEX_SHA256_RE.test(cacheKey)) return null;
-  const targetPath = path.resolve(TTS_DISK_CACHE_DIR, `${cacheKey}.wav`);
+  const targetPath = path.resolve(TTS_DISK_CACHE_DIR, `${cacheKey}.${ext}`);
   if (!targetPath.startsWith(TTS_DISK_CACHE_DIR + path.sep)) return null;
   return targetPath;
 }
 
-function readDiskCachedWav(cacheKey: string): Buffer | null {
+function readDiskCachedAudio(cacheKey: string): CachedTtsAudio | null {
   try {
-    const filePath = getSafeDiskCachePath(cacheKey);
-    if (!filePath || !fs.existsSync(filePath)) return null;
-    const buf = fs.readFileSync(filePath);
-    if (buf.length < 44) return null;
-    // Touch mtime for LRU tracking
-    const now = new Date();
-    fs.utimesSync(filePath, now, now);
-    return buf;
+    const mp3Path = getSafeDiskCachePath(cacheKey, 'mp3');
+    if (mp3Path && fs.existsSync(mp3Path)) {
+      const buf = fs.readFileSync(mp3Path);
+      if (buf.length >= 256) {
+        const now = new Date();
+        fs.utimesSync(mp3Path, now, now);
+        return { buffer: buf, contentType: 'audio/mpeg', provider: 'azure' };
+      }
+    }
+    const wavPath = getSafeDiskCachePath(cacheKey, 'wav');
+    if (wavPath && fs.existsSync(wavPath)) {
+      const buf = fs.readFileSync(wavPath);
+      if (buf.length >= 44) {
+        const now = new Date();
+        fs.utimesSync(wavPath, now, now);
+        return { buffer: buf, contentType: 'audio/wav', provider: 'gemini' };
+      }
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-function writeDiskCachedWav(cacheKey: string, wav: Buffer): void {
+function writeDiskCachedAudio(cacheKey: string, item: CachedTtsAudio): void {
   try {
-    const filePath = getSafeDiskCachePath(cacheKey);
-    if (!filePath || wav.length < 44) return;
+    const ext = item.contentType === 'audio/mpeg' ? 'mp3' : 'wav';
+    const filePath = getSafeDiskCachePath(cacheKey, ext);
+    if (!filePath || item.buffer.length < 44) return;
     fs.mkdirSync(TTS_DISK_CACHE_DIR, { recursive: true });
-    fs.writeFileSync(filePath, wav);
+    fs.writeFileSync(filePath, item.buffer);
 
-    // Bounded disk cache eviction (keep newest TTS_DISK_CACHE_MAX_FILES WAV files)
+    // Bounded disk cache eviction (keep newest TTS_DISK_CACHE_MAX_FILES audio files)
     const entries = fs
       .readdirSync(TTS_DISK_CACHE_DIR)
-      .filter((name) => name.endsWith('.wav'));
+      .filter((name) => name.endsWith('.wav') || name.endsWith('.mp3'));
     if (entries.length > TTS_DISK_CACHE_MAX_FILES) {
       const stats = entries
         .map((name) => {
@@ -564,17 +665,17 @@ function writeDiskCachedWav(cacheKey: string, wav: Buffer): void {
   }
 }
 
-function setCachedWav(key: string, wav: Buffer): void {
-  if (ttsWavCache.has(key)) {
-    ttsWavCache.delete(key);
+function setCachedAudio(key: string, item: CachedTtsAudio): void {
+  if (ttsAudioCache.has(key)) {
+    ttsAudioCache.delete(key);
   }
-  ttsWavCache.set(key, wav);
-  while (ttsWavCache.size > TTS_CACHE_MAX_ITEMS) {
-    const oldestKey = ttsWavCache.keys().next().value;
+  ttsAudioCache.set(key, item);
+  while (ttsAudioCache.size > TTS_CACHE_MAX_ITEMS) {
+    const oldestKey = ttsAudioCache.keys().next().value;
     if (!oldestKey) break;
-    ttsWavCache.delete(oldestKey);
+    ttsAudioCache.delete(oldestKey);
   }
-  writeDiskCachedWav(key, wav);
+  writeDiskCachedAudio(key, item);
 }
 
 function extractGeminiStatus(err: any): number {
@@ -594,43 +695,79 @@ export async function synthesizeArticleSpeech(params: {
   voiceId: StudioTtsVoiceId;
   lang: 'vi' | 'en';
   cacheKey: string;
-}): Promise<{ wavBuffer: Buffer; cacheHit: boolean }> {
-  const cached = ttsWavCache.get(params.cacheKey);
+}): Promise<{
+  audioBuffer: Buffer;
+  wavBuffer: Buffer;
+  contentType: 'audio/wav' | 'audio/mpeg';
+  provider: 'azure' | 'gemini';
+  cacheHit: boolean;
+}> {
+  const cached = ttsAudioCache.get(params.cacheKey);
   if (cached) {
-    ttsWavCache.delete(params.cacheKey);
-    ttsWavCache.set(params.cacheKey, cached);
-    return { wavBuffer: cached, cacheHit: true };
+    ttsAudioCache.delete(params.cacheKey);
+    ttsAudioCache.set(params.cacheKey, cached);
+    return {
+      audioBuffer: cached.buffer,
+      wavBuffer: cached.buffer,
+      contentType: cached.contentType,
+      provider: cached.provider,
+      cacheHit: true,
+    };
   }
 
-  const diskCached = readDiskCachedWav(params.cacheKey);
+  const diskCached = readDiskCachedAudio(params.cacheKey);
   if (diskCached) {
-    ttsWavCache.set(params.cacheKey, diskCached);
-    return { wavBuffer: diskCached, cacheHit: true };
+    ttsAudioCache.set(params.cacheKey, diskCached);
+    return {
+      audioBuffer: diskCached.buffer,
+      wavBuffer: diskCached.buffer,
+      contentType: diskCached.contentType,
+      provider: diskCached.provider,
+      cacheHit: true,
+    };
   }
 
   const existingPromise = ttsInFlight.get(params.cacheKey);
   if (existingPromise) {
-    const wavBuffer = await existingPromise;
-    return { wavBuffer, cacheHit: true };
+    const item = await existingPromise;
+    return {
+      audioBuffer: item.buffer,
+      wavBuffer: item.buffer,
+      contentType: item.contentType,
+      provider: item.provider,
+      cacheHit: true,
+    };
   }
 
   const voiceSpec = STUDIO_TTS_VOICES[params.voiceId] || STUDIO_TTS_VOICES.kore_north;
-  const ttsAi = getTtsGeminiClient();
 
-  // Primary lite TTS model, automatically falling back to standard Flash TTS quota pool on 429/503
-  const modelPlan = [
-    { model: 'gemini-3.8-flash-lite-tts', backoffMs: 0 },
-    { model: 'gemini-3.8-flash-tts', backoffMs: 950 },
-    { model: 'gemini-3.8-flash-lite-tts', backoffMs: 2200 },
-  ] as const;
+  const runPromise = (async (): Promise<CachedTtsAudio> => {
+    // 1. Optional ultra-fast Azure Neural TTS fast-lane (~0.5s MP3) when configured
+    const azureMp3 = await synthesizeViaAzureSpeech(params.text, voiceSpec, params.lang);
+    if (azureMp3) {
+      const item: CachedTtsAudio = {
+        buffer: azureMp3,
+        contentType: 'audio/mpeg',
+        provider: 'azure',
+      };
+      setCachedAudio(params.cacheKey, item);
+      return item;
+    }
 
-  const runPromise = (async (): Promise<Buffer> => {
+    // 2. Built-in Gemini 3.8 Studio TTS (Flash Lite primary -> Flash fallback)
+    const ttsAi = getTtsGeminiClient();
+    const modelPlan = [
+      { model: 'gemini-3.8-flash-lite-tts', backoffMs: 0 },
+      { model: 'gemini-3.8-flash-tts', backoffMs: 800 },
+      { model: 'gemini-3.8-flash-lite-tts', backoffMs: 1800 },
+    ] as const;
+
     let lastErr: any = null;
 
     for (let i = 0; i < modelPlan.length; i += 1) {
       const step = modelPlan[i];
       if (step.backoffMs > 0) {
-        const jitter = Math.floor(Math.random() * 350);
+        const jitter = Math.floor(Math.random() * 250);
         await new Promise((r) => setTimeout(r, step.backoffMs + jitter));
       }
 
@@ -682,8 +819,13 @@ export async function synthesizeArticleSpeech(params: {
           return Buffer.from(base64Audio, 'base64');
         });
 
-        setCachedWav(params.cacheKey, wavBuffer);
-        return wavBuffer;
+        const item: CachedTtsAudio = {
+          buffer: wavBuffer,
+          contentType: 'audio/wav',
+          provider: 'gemini',
+        };
+        setCachedAudio(params.cacheKey, item);
+        return item;
       } catch (err: any) {
         lastErr = err;
         const status = extractGeminiStatus(err);
@@ -709,8 +851,14 @@ export async function synthesizeArticleSpeech(params: {
 
   ttsInFlight.set(params.cacheKey, runPromise);
   try {
-    const wavBuffer = await runPromise;
-    return { wavBuffer, cacheHit: false };
+    const item = await runPromise;
+    return {
+      audioBuffer: item.buffer,
+      wavBuffer: item.buffer,
+      contentType: item.contentType,
+      provider: item.provider,
+      cacheHit: false,
+    };
   } finally {
     ttsInFlight.delete(params.cacheKey);
   }

@@ -1118,17 +1118,18 @@ app.post('/api/tts', async (req, res) => {
     .digest('hex');
 
   try {
-    const { wavBuffer, cacheHit } = await synthesizeArticleSpeech({
+    const { audioBuffer, contentType, provider, cacheHit } = await synthesizeArticleSpeech({
       text: cleanText,
       voiceId,
       lang: rawLang,
       cacheKey,
     });
-    res.setHeader('Content-Type', 'audio/wav');
-    res.setHeader('Content-Length', String(wavBuffer.length));
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Length', String(audioBuffer.length));
     res.setHeader('Cache-Control', 'private, max-age=3600');
     res.setHeader('X-TTS-Cache', cacheHit ? 'HIT' : 'MISS');
-    res.status(200).send(wavBuffer);
+    res.setHeader('X-TTS-Provider', provider);
+    res.status(200).send(audioBuffer);
   } catch (err: any) {
     const status = err instanceof GeminiTranslationError ? err.status : 502;
     const code = err instanceof GeminiTranslationError ? err.code : 'TTS_ERROR';

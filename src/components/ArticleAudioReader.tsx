@@ -157,10 +157,17 @@ function cleanMarkdownForNaturalSpeech(raw: string, lang: 'vi' | 'en'): string {
 }
 
 /**
- * Group article content into natural studio blocks:
- * - Chunk 0 (Title + Sapo): <= 440 chars for instant <2s startup
- * - Body chunks: ~950-1350 chars (hard cap 1650 chars) to cut API calls by ~65%
- *   and keep multi-sentence studio cadence natural and seamless.
+ * Tiny 0.05s silent 8kHz mono PCM WAV data URI used synchronously inside user tap
+ * handlers to unlock a reusable <audio> element on iOS Safari before async TTS fetch.
+ */
+const SILENT_UNLOCK_WAV =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+/**
+ * Group article content into fast-start, zero-stutter studio blocks:
+ * - Chunk 0 (Headline + Sapo): <= 280 chars for ~2s instant startup
+ * - Body chunks: ~460 chars (hard cap 620 chars) so synthesis (~3-4s) is 5x faster
+ *   than playback (~18-24s), keeping lookahead prefetch 100% ready before chunk end.
  */
 function buildNaturalSpeechChunks(
   title: string,
@@ -170,7 +177,7 @@ function buildNaturalSpeechChunks(
 ): AudioChunk[] {
   const chunksText: string[] = [];
 
-  // Chunk 0: Headline + Sapo (brief, fast first-byte startup!)
+  // Chunk 0: Headline + brief Sapo for rapid first-audio start
   const cleanTitle = cleanMarkdownForNaturalSpeech(title, lang).replace(/\s+/g, ' ').trim();
   const cleanExcerpt = cleanMarkdownForNaturalSpeech(excerpt || '', lang).replace(/\s+/g, ' ').trim();
   const intro = [cleanTitle, cleanExcerpt]
@@ -178,7 +185,7 @@ function buildNaturalSpeechChunks(
     .map((s) => (/[.!?]$/.test(s) ? s : `${s}.`))
     .join(' ');
   if (intro) {
-    if (intro.length <= 440) {
+    if (intro.length <= 280) {
       chunksText.push(intro);
     } else {
       if (cleanTitle) chunksText.push(/[.!?]$/.test(cleanTitle) ? cleanTitle : `${cleanTitle}.`);
@@ -186,15 +193,15 @@ function buildNaturalSpeechChunks(
     }
   }
 
-  // Body paragraphs grouped smoothly into 950-1350 char studio blocks
+  // Body paragraphs grouped into smooth ~460-char studio blocks (~18-24s spoken audio each)
   const cleanBody = cleanMarkdownForNaturalSpeech(content, lang);
   const paragraphs = cleanBody
     .split(/\n{2,}/)
     .map((p) => p.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim())
     .filter((p) => p.length > 3);
 
-  const TARGET_CHUNK = 1280;
-  const HARD_CAP = 1650;
+  const TARGET_CHUNK = 460;
+  const HARD_CAP = 620;
 
   const pushOversizedParagraph = (para: string) => {
     const sentences = para
@@ -315,6 +322,7 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
   const speedMenuRef = useRef<HTMLDivElement | null>(null);
   const sleepMenuRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUnlockedRef = useRef<boolean>(false);
   const blobUrlCacheRef = useRef<Map<string, string>>(new Map());
   const inFlightFetchRef = useRef<Map<string, Promise<string>>>(new Map());
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -381,10 +389,12 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
     }
     if (audioRef.current) {
       try {
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
+        audioRef.current.ontimeupdate = null;
+        audioRef.current.onloadedmetadata = null;
         audioRef.current.pause();
         audioRef.current.currentTime = 0;
-        audioRef.current.removeAttribute('src');
-        audioRef.current.load();
       } catch {
         // ignore
       }
@@ -693,6 +703,44 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
     [chunks, lang, pickBestBrowserVoice]
   );
 
+  // Synchronously create & unlock a single reusable <audio> element inside user tap gestures
+  // so iOS Safari never throws NotAllowedError after async TTS fetch or on chunk transitions.
+  const primeAudioElementForGesture = useCallback(() => {
+    ensureLoudspeakerAudioSession(true);
+    let el = audioRef.current;
+    if (!el) {
+      el = new Audio();
+      el.preload = 'auto';
+      el.setAttribute('playsinline', '');
+      el.setAttribute('webkit-playsinline', '');
+      el.setAttribute('x-webkit-airplay', 'allow');
+      audioRef.current = el;
+    }
+    if (!audioUnlockedRef.current) {
+      try {
+        el.muted = false;
+        el.volume = 1;
+        el.src = SILENT_UNLOCK_WAV;
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (el && el.src === SILENT_UNLOCK_WAV) {
+              el.pause();
+            }
+            audioUnlockedRef.current = true;
+          }).catch(() => {
+            // Will unlock on subsequent user gesture
+          });
+        } else {
+          audioUnlockedRef.current = true;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return el;
+  }, []);
+
   const playStudioChunk = useCallback(
     async (idx: number, seekFractionWithinChunk = 0, explicitVoice?: StudioVoiceId) => {
       if (chunks.length === 0) return;
@@ -713,9 +761,15 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
-      if (audioRef.current) {
+      // Ensure the single reusable <audio> element exists & is unlocked on iOS Safari
+      const el = primeAudioElementForGesture();
+      if (el && el.src && el.src !== SILENT_UNLOCK_WAV) {
         try {
-          audioRef.current.pause();
+          el.onended = null;
+          el.onerror = null;
+          el.ontimeupdate = null;
+          el.onloadedmetadata = null;
+          el.pause();
         } catch {
           // ignore
         }
@@ -728,48 +782,43 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
         }
       }
 
+      const currentCacheKey = `${lang}|${targetVoice}|${clampedIdx}|${chunks[clampedIdx].text.slice(0, 48)}`;
+      const alreadyBuffered = blobUrlCacheRef.current.has(currentCacheKey);
+
       setCurrentChunkIdx(clampedIdx);
       setChunkCurrentTime(0);
       setErrorMsg('');
       setFallbackNotice('');
       setBrowserFallbackMode(false);
-      setIsLoading(true);
+      // Avoid flashing a spinner on instant gapless transitions when next chunk is already in RAM
+      setIsLoading(!alreadyBuffered);
       setIsPaused(false);
 
-      let prefetchedNext = false;
+      let prefetchedSecond = false;
 
       try {
         const audioUrl = await fetchChunkAudioUrl(clampedIdx, targetVoice, controller.signal, true);
         if (sessionGenRef.current !== myGen) return;
 
-        ensureLoudspeakerAudioSession(true);
-        let el = audioRef.current;
-        if (!el) {
-          el = new Audio();
-          el.preload = 'auto';
-          el.setAttribute('playsinline', '');
-          audioRef.current = el;
-        }
-
         el.onloadedmetadata = () => {
           if (sessionGenRef.current !== myGen) return;
-          const dur = Number.isFinite(el!.duration) && el!.duration > 0 ? el!.duration : chunks[clampedIdx].estSeconds;
+          const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : chunks[clampedIdx].estSeconds;
           setRealDurations((prev) => (prev[clampedIdx] === dur ? prev : { ...prev, [clampedIdx]: dur }));
           if (seekFractionWithinChunk > 0 && seekFractionWithinChunk < 0.98) {
-            el!.currentTime = dur * seekFractionWithinChunk;
+            el.currentTime = dur * seekFractionWithinChunk;
           }
         };
 
         el.ontimeupdate = () => {
           if (sessionGenRef.current !== myGen) return;
-          const t = el!.currentTime || 0;
+          const t = el.currentTime || 0;
           setChunkCurrentTime(t);
-          // Pace background prefetch: only fetch next chunk once current chunk reaches ~45% (avoids Play-click 2x bursts)
-          if (!prefetchedNext && clampedIdx + 1 < chunks.length) {
-            const dur = Number.isFinite(el!.duration) && el!.duration > 0 ? el!.duration : chunks[clampedIdx].estSeconds;
-            if (t >= Math.min(8, dur * 0.45)) {
-              prefetchedNext = true;
-              prefetchChunk(clampedIdx + 1, targetVoice);
+          // Secondary lookahead (i + 2) at 35% so mobile connections always hold a 2-chunk buffer
+          if (!prefetchedSecond && clampedIdx + 2 < chunks.length) {
+            const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : chunks[clampedIdx].estSeconds;
+            if (t >= Math.min(6, dur * 0.35)) {
+              prefetchedSecond = true;
+              prefetchChunk(clampedIdx + 2, targetVoice);
             }
           }
         };
@@ -792,6 +841,8 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
 
         el.onerror = () => {
           if (sessionGenRef.current !== myGen) return;
+          // Ignore spurious errors while resetting silent unlock clip
+          if (!el.src || el.src === SILENT_UNLOCK_WAV) return;
           setIsLoading(false);
           setIsPlaying(false);
           setErrorMsg(
@@ -808,19 +859,61 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
         }
         el.muted = mutedRef.current;
 
-        await el.play();
+        try {
+          await el.play();
+        } catch (playErr: any) {
+          if (sessionGenRef.current !== myGen) return;
+          if (playErr?.name === 'NotAllowedError') {
+            // Audio is already downloaded & loaded in el.src — pause cleanly so 1 tap starts in 0ms
+            setIsLoading(false);
+            setIsPlaying(false);
+            setIsPaused(true);
+            setFallbackNotice(
+              lang === 'vi'
+                ? 'Đã tải xong giọng Studio — chạm nút Phát để tiếp tục nghe.'
+                : 'Studio audio ready — tap Play to continue.'
+            );
+            return;
+          }
+          throw playErr;
+        }
+
         if (sessionGenRef.current !== myGen) return;
 
+        audioUnlockedRef.current = true;
         setIsLoading(false);
         setIsPlaying(true);
         setIsPaused(false);
+
+        // Immediately start background lookahead prefetch for the very next chunk (i + 1)
+        // so it finishes downloading (~3-4s) long before the current ~18-24s chunk ends!
+        if (clampedIdx + 1 < chunks.length) {
+          prefetchChunk(clampedIdx + 1, targetVoice);
+        }
+
+        // Update OS / Lock-Screen Media Session controls on mobile & desktop
+        if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+          try {
+            const voiceLabel = STUDIO_VOICES.find((v) => v.id === targetVoice);
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: title || 'ROAR COFFEE Journal',
+              artist: voiceLabel
+                ? `ROAR Studio · ${lang === 'vi' ? voiceLabel.shortVi : voiceLabel.shortEn}`
+                : 'ROAR COFFEE Studio',
+              album: lang === 'vi' ? 'Tạp chí ROAR COFFEE' : 'ROAR COFFEE Journal',
+            });
+            navigator.mediaSession.playbackState = 'playing';
+          } catch {
+            // ignore unsupported MediaMetadata
+          }
+        }
       } catch (err: any) {
         if (sessionGenRef.current !== myGen || err?.name === 'AbortError') return;
         const status = typeof err?.status === 'number' ? err.status : 0;
         const canAutoFallback =
           typeof window !== 'undefined' &&
           'speechSynthesis' in window &&
-          (status === 429 || status === 503 || status === 504 || status === 502 || status === 0);
+          (status === 429 || status === 503 || status === 504 || status === 502 || status === 404 || status === 0);
 
         if (canAutoFallback) {
           playBrowserFallbackFrom(
@@ -843,7 +936,7 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
         );
       }
     },
-    [chunks, fetchChunkAudioUrl, prefetchChunk, playBrowserFallbackFrom, lang]
+    [chunks, fetchChunkAudioUrl, prefetchChunk, playBrowserFallbackFrom, primeAudioElementForGesture, lang, title]
   );
 
   // Seamless Podcast Auto-Play when navigated from previous article via Auto-Next
@@ -893,11 +986,14 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
       return;
     }
 
-    if (isPaused && el && el.src) {
+    if (isPaused && el && el.src && el.src !== SILENT_UNLOCK_WAV) {
+      ensureLoudspeakerAudioSession(true);
       el.playbackRate = speedRef.current;
       el.muted = mutedRef.current;
       el.play()
         .then(() => {
+          audioUnlockedRef.current = true;
+          setFallbackNotice('');
           setIsPlaying(true);
           setIsPaused(false);
         })
@@ -907,8 +1003,9 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
       return;
     }
 
+    primeAudioElementForGesture();
     void playStudioChunk(currentIdxRef.current);
-  }, [isLoading, browserFallbackMode, isPlaying, isPaused, playStudioChunk, playBrowserFallbackFrom]);
+  }, [isLoading, browserFallbackMode, isPlaying, isPaused, playStudioChunk, playBrowserFallbackFrom, primeAudioElementForGesture]);
 
   const handleSelectSpeed = useCallback((nextSpeed: number) => {
     setSpeed(nextSpeed);

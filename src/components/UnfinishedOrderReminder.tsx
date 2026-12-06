@@ -131,17 +131,27 @@ export const UnfinishedOrderReminder: React.FC = () => {
     cleanRoute.startsWith('/games') ||
     cleanRoute.startsWith('/admin');
 
-  if (hiddenRoute) return null;
-
   const hasPendingOrder = Boolean(pendingOrder);
   const hasAbandonedCart = !hasPendingOrder && cart.length > 0 && cartCount > 0;
-  if (!hasPendingOrder && !hasAbandonedCart) return null;
 
   const currentKey = hasPendingOrder
     ? `order:${pendingOrder!.orderNumber}`
     : `cart:${cartCount}:${cartSubtotalVnd}`;
 
-  if (dismissedKey === currentKey) return null;
+  const isVisible = !hiddenRoute && (hasPendingOrder || hasAbandonedCart) && dismissedKey !== currentKey;
+
+  // Expose banner height as CSS custom property so FloatingAssistDock shifts cleanly above it on mobile
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.style.setProperty('--roar-unfinished-bar-h', isVisible ? '52px' : '0px');
+    return () => {
+      document.documentElement.style.setProperty('--roar-unfinished-bar-h', '0px');
+    };
+  }, [isVisible]);
+
+  if (!isVisible) return null;
+
+  const isProductDetail = cleanRoute.startsWith('/product/');
 
   const dismiss = () => {
     setDismissedKey(currentKey);
@@ -156,9 +166,13 @@ export const UnfinishedOrderReminder: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed z-30 left-1/2 -translate-x-1/2 bottom-[70px] lg:bottom-4 w-[calc(100%-24px)] max-w-[440px] pointer-events-auto"
+      className={`fixed z-[35] left-1/2 -translate-x-1/2 ${
+        isProductDetail
+          ? 'bottom-[calc(128px+env(safe-area-inset-bottom,0px))]'
+          : 'bottom-[calc(68px+env(safe-area-inset-bottom,0px))]'
+      } lg:bottom-4 w-[calc(100%-20px)] max-w-[420px] pointer-events-auto`}
     >
-      <div className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-[#0D1B14]/95 dark:bg-[#16221C]/95 text-[#F8F5EF] border border-[#C6A667]/40 shadow-lg backdrop-blur-md text-xs">
+      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0D1B14]/95 dark:bg-[#16221C]/95 text-[#F8F5EF] border border-[#C6A667]/40 shadow-lg backdrop-blur-md text-xs">
         <div className="flex items-center gap-2 min-w-0">
           {hasPendingOrder ? (
             <Clock className="w-3.5 h-3.5 text-[#C6A667] shrink-0" />

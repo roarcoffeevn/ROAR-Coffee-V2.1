@@ -298,7 +298,7 @@ export const FloatingAssistDock: React.FC = () => {
     <>
       {/* AI Chat Panel */}
       {chatOpen && (
-        <div className="fixed bottom-24 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[370px] max-h-[72vh] bg-white dark:bg-[#131F19] border border-[#00552B]/25 dark:border-[#C6A667]/30 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="fixed bottom-[calc(124px+var(--roar-unfinished-bar-h,0px)+env(safe-area-inset-bottom,0px))] lg:bottom-24 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-[370px] max-h-[72vh] bg-white dark:bg-[#131F19] border border-[#00552B]/25 dark:border-[#C6A667]/30 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
           {/* Header */}
           <div className="px-4 py-3 bg-[#003D25] text-white flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -462,8 +462,8 @@ export const FloatingAssistDock: React.FC = () => {
           <div
             className={`fixed ${
               pathname.includes('/product/')
-                ? 'bottom-[calc(134px+env(safe-area-inset-bottom,0px))]'
-                : 'bottom-[calc(74px+env(safe-area-inset-bottom,0px))]'
+                ? 'bottom-[calc(134px+var(--roar-unfinished-bar-h,0px)+env(safe-area-inset-bottom,0px))]'
+                : 'bottom-[calc(74px+var(--roar-unfinished-bar-h,0px)+env(safe-area-inset-bottom,0px))]'
             } lg:bottom-6 right-3.5 lg:right-5 z-40 flex flex-col items-end gap-2 transition-all duration-200 ${
               scrollingDown && !hubOpen && !chatOpen ? 'opacity-70 lg:opacity-90' : 'opacity-100'
             }`}

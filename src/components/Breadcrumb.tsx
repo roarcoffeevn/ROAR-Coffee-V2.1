@@ -256,7 +256,7 @@ export const Breadcrumb: React.FC = () => {
           : 'bg-white/80 dark:bg-[#131E18]/90 text-[#202020] dark:text-[#F1EFEA] border-b border-[#202020]/10 dark:border-white/10 transition-colors'
       }
     >
-      <div className="max-w-[1280px] mx-auto px-3 sm:px-6 py-1.5 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-3">
+      <div className="max-w-[1280px] mx-auto px-3 sm:px-6 py-1 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
           {backNode.to && (
             <Link
