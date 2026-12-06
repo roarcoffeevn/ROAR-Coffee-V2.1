@@ -169,7 +169,12 @@ export const MediaLibrarySection: React.FC<MediaLibrarySectionProps> = ({ mediaA
         const signInRes = await signInWithGoogleSmart();
         if (signInRes.redirected) return;
         if (!signInRes.user || !isFirebaseAdminUser(signInRes.user)) {
-          showToast(t('Vui lòng đăng nhập tài khoản Google Admin (roarcoffee.vn@gmail.com) để đồng bộ Cloud.', 'Please sign in with Google Admin (roarcoffee.vn@gmail.com) to sync Cloud.'));
+          showToast(
+            t(
+              'Vui lòng đăng nhập tài khoản Google Admin (roarcoffee.vn@gmail.com hoặc taminhnghia.com@gmail.com) để đồng bộ Cloud.',
+              'Please sign in with Google Admin (roarcoffee.vn@gmail.com or taminhnghia.com@gmail.com) to sync Cloud.'
+            )
+          );
           return;
         }
       }

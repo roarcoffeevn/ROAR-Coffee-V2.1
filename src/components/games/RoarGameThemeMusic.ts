@@ -1,4 +1,8 @@
 import type { GameKey } from '../../lib/gamesCatalog';
+import {
+  ensureLoudspeakerAudioSession,
+  registerLoudspeakerContext,
+} from '../../lib/mobileLoudspeakerAudio';
 
 export type ThemeScaleKey = 'pentatonic' | 'minor' | 'major' | 'dorian' | 'phrygian' | 'lydian' | 'mixolydian' | 'harmonic';
 export type ThemeLeadWave = 'triangle' | 'sawtooth' | 'square' | 'sine';
@@ -143,6 +147,11 @@ const RAW_GAME_THEMES: RawThemeDef[] = [
   ['roarnutsort', 'Phân Loại Hạt Cao Nguyên', 'Gourmet Nut Rhythm', 'Acoustic Groove', 121, 64, 'pentatonic', 'triangle', 'chill', '#D97706'],
   ['roardarts', 'Phi Tiêu Hồng Tâm', 'Bullseye Dart Focus', 'Pub Rock Synth', 130, 59, 'mixolydian', 'square', 'four_floor', '#F43F5E'],
   ['roarrhythmchef', 'Bếp Trưởng Nhịp Điệu', 'Rhythm Chef Kitchen', 'Electro Swing', 144, 65, 'major', 'triangle', 'latin', '#F59E0B'],
+  ['roaroanquan', 'Âm Vang Đá Bazan', 'Highland Mancala Chimes', 'Folk Pentatonic', 118, 62, 'pentatonic', 'triangle', 'chill', '#C6A667'],
+  ['roarludo', 'Kỵ Sĩ Tứ Linh Hoàng Gia', 'Royal Mascots Ludo Fanfare', 'Festive Brass Pop', 134, 64, 'major', 'sawtooth', 'march', '#F59E0B'],
+  ['roardripdraw', 'Giọt Phin Sáng Tạo', 'Golden Drip Physics Groove', 'Lo-Fi Bossa', 114, 60, 'lydian', 'sine', 'chill', '#10B981'],
+  ['roarespressopipe', 'Áp Suất 9 Bar Đồng Thau', '9-Bar Copper Steam Groove', 'Steampunk Funk', 128, 58, 'dorian', 'square', 'four_floor', '#EA580C'],
+  ['roarothello', 'Bàn Cờ Bazan Chiến Lược', 'Basalt Reversi Duel', 'Tactical Chillhop', 122, 57, 'harmonic', 'triangle', 'halftime', '#EAB308'],
 ];
 
 export const GAME_THEME_CATALOG: Record<GameKey, GameThemeSpec> = RAW_GAME_THEMES.reduce(
@@ -199,15 +208,29 @@ class RoarGameThemeMusicEngine {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    ensureLoudspeakerAudioSession();
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return null;
       this.ctx = new AC();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : this.volume * 0.28;
-      this.masterGain.connect(this.ctx.destination);
+      this.masterGain.gain.value = this.muted ? 0 : this.volume * 0.48;
+      try {
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -12;
+        comp.knee.value = 14;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.14;
+        this.masterGain.connect(comp);
+        comp.connect(this.ctx.destination);
+      } catch {
+        this.masterGain.connect(this.ctx.destination);
+      }
+      registerLoudspeakerContext(this.ctx);
     }
-    if (this.ctx.state === 'suspended') {
+    const state = this.ctx.state as AudioContextState | 'interrupted';
+    if (state === 'suspended' || state === 'interrupted') {
       void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -228,14 +251,14 @@ class RoarGameThemeMusicEngine {
   public setMuted(muted: boolean): void {
     this.muted = muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : this.volume * 0.28, this.ctx.currentTime, 0.04);
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : this.volume * 0.48, this.ctx.currentTime, 0.04);
     }
   }
 
   public setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol));
     if (this.masterGain && this.ctx && !this.muted) {
-      this.masterGain.gain.setTargetAtTime(this.volume * 0.28, this.ctx.currentTime, 0.04);
+      this.masterGain.gain.setTargetAtTime(this.volume * 0.48, this.ctx.currentTime, 0.04);
     }
   }
 
@@ -274,6 +297,7 @@ class RoarGameThemeMusicEngine {
     this.paused = false;
     if (switching) this.step = 0;
 
+    ensureLoudspeakerAudioSession(true);
     this.ensureContext();
     this.rescheduleLoop();
   }

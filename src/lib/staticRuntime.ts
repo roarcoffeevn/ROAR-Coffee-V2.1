@@ -57,16 +57,23 @@ import {
 } from './crmCloudService';
 import {
   adminApproveCloudWalletTopup,
+  adminDeleteCloudInquiry,
+  adminDeleteCloudNewsletter,
   adminSyncCloudWalletBalance,
+  adminUpdateCloudInquiry,
   adminUpdateCloudOrderStatus,
   fetchCloudMemberSync,
   hydrateAdminDataFromFirestore,
   lookupCloudOrderTracking,
+  lookupCloudOrderTrackingBatch,
   pushCloudInquiry,
   pushCloudMemberSignup,
   pushCloudNewsletter,
   pushCloudOrder,
+  pushCloudPaymentConfirmation,
+  pushCloudSubscription,
   pushCloudWalletTopup,
+  pushCloudWalletWithdrawal,
   recoverCloudMemberByCredentials,
   syncMemberGameProgressToCloud,
   upsertCloudMemberVault,
@@ -94,6 +101,59 @@ function formatCloudTs(raw: unknown): string {
     return (raw as { toDate: () => Date }).toDate().toISOString().slice(0, 19).replace('T', ' ');
   }
   return new Date().toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function applyCloudAuthorityToUser(
+  state: StaticRuntimeState,
+  user: StaticUserRecord,
+  cloudSync: { approvedWalletVnd?: unknown; approvedPoints?: unknown; tier?: unknown }
+): boolean {
+  let changed = false;
+  const cloudWallet = Math.max(0, Math.round(Number(cloudSync.approvedWalletVnd ?? 0)));
+  const cloudPoints = Math.max(0, Math.round(Number(cloudSync.approvedPoints ?? 0)));
+  const localSpentVnd = (state.walletTransactions || [])
+    .filter((tx) => tx.user_id === user.id && tx.tx_type === 'spend' && Number(tx.amount_vnd || 0) < 0)
+    .reduce((sum, tx) => sum + Math.abs(Number(tx.amount_vnd || 0)), 0);
+  const effectiveCloudBal = Math.max(0, cloudWallet - localSpentVnd);
+
+  const prevCloudWallet = typeof user._lastCloudWalletVnd === 'number' ? user._lastCloudWalletVnd : null;
+  const prevCloudPoints = typeof user._lastCloudPoints === 'number' ? user._lastCloudPoints : null;
+
+  if (prevCloudWallet === null) {
+    if (effectiveCloudBal !== (user.walletBalance ?? 0) && (effectiveCloudBal > (user.walletBalance ?? 0) || (user.walletBalance ?? 0) === 0)) {
+      user.walletBalance = effectiveCloudBal;
+      changed = true;
+    }
+    user._lastCloudWalletVnd = cloudWallet;
+    changed = true;
+  } else if (prevCloudWallet !== cloudWallet) {
+    // Cloud wallet authority changed (up OR down via admin adjustment/topup/withdrawal)
+    user.walletBalance = effectiveCloudBal;
+    user._lastCloudWalletVnd = cloudWallet;
+    changed = true;
+  }
+
+  if (prevCloudPoints === null) {
+    if (cloudPoints > (user.points ?? 0)) {
+      user.points = cloudPoints;
+      changed = true;
+    }
+    user._lastCloudPoints = cloudPoints;
+    changed = true;
+  } else if (prevCloudPoints !== cloudPoints) {
+    user.points = cloudPoints;
+    user._lastCloudPoints = cloudPoints;
+    changed = true;
+  }
+
+  if (cloudSync.tier) {
+    const normalized = normalizeMembershipTierName(String(cloudSync.tier));
+    if (normalized !== user.tier && getTierIndexByName(normalized) >= getTierIndexByName(user.tier)) {
+      user.tier = normalized;
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 async function hydrateStaticStateFromCloud(state: StaticRuntimeState, force = false): Promise<boolean> {
@@ -132,27 +192,13 @@ async function hydrateStaticStateFromCloud(state: StaticRuntimeState, force = fa
     }
   }
 
-  // 2. Apply authoritative Cloud member wallet balances & points
+  // 2. Apply authoritative Cloud member wallet balances & points (bidirectional up/down)
   for (const syncDoc of cloud.memberSyncs) {
     const code = String(syncDoc.memberCode || '').trim();
     if (!code) continue;
     const matched = state.users.find((u) => u.memberCode === code);
     if (matched) {
-      const localSpentVnd = (state.walletTransactions || [])
-        .filter((tx) => tx.user_id === matched.id && tx.tx_type === 'spend' && Number(tx.amount_vnd || 0) < 0)
-        .reduce((sum, tx) => sum + Math.abs(Number(tx.amount_vnd || 0)), 0);
-      const effectiveCloudBal = Math.max(0, Number(syncDoc.approvedWalletVnd || 0) - localSpentVnd);
-      const cloudPts = Number(syncDoc.approvedPoints || 0);
-      if (effectiveCloudBal > (matched.walletBalance ?? 0)) {
-        matched.walletBalance = effectiveCloudBal;
-        dirty = true;
-      }
-      if (cloudPts > (matched.points ?? 0)) {
-        matched.points = cloudPts;
-        dirty = true;
-      }
-      if (syncDoc.tier && syncDoc.tier !== matched.tier) {
-        matched.tier = String(syncDoc.tier);
+      if (applyCloudAuthorityToUser(state, matched, syncDoc)) {
         dirty = true;
       }
     }
@@ -251,20 +297,101 @@ async function hydrateStaticStateFromCloud(state: StaticRuntimeState, force = fa
     dirty = true;
   }
 
-  // 5. Merge Cloud inquiries (Contact & B2B)
+  // 5. Merge Cloud inquiries, Customer Payment Confirmations, and Wallet Withdrawal Requests
+  const existingWithdrawals = (state.settingsOverlay._wallet_withdrawals
+    ? JSON.parse(state.settingsOverlay._wallet_withdrawals)
+    : []) as any[];
+  let withdrawalsDirty = false;
+
   for (const inq of cloud.inquiries) {
-    const inqId = String(inq.inquiryId || '');
+    const inqId = String(inq.inquiryId || inq._docId || '');
     const email = String(inq.email || '').trim().toLowerCase();
     const msg = String(inq.message || '');
-    const exists = state.b2bInquiries.some(
+    const company = String(inq.companyName || '');
+
+    // 5a. Hydrate customer bank transfer confirmations directly onto matching orders
+    if (company === 'PAYMENT_CONFIRM' || msg.startsWith('[PAYMENT_CONFIRM]')) {
+      try {
+        const jsonPart = msg.replace(/^\[PAYMENT_CONFIRM\]\s*/, '');
+        const parsed = JSON.parse(jsonPart);
+        const orderNo = String(parsed.orderNumber || inq.productSku || '').trim().toUpperCase();
+        const transferRef = String(parsed.transferReference || '').trim();
+        const matchedOrder = state.orders.find((o) => String(o.order_number || '').trim().toUpperCase() === orderNo);
+        if (matchedOrder) {
+          if (matchedOrder.payment_status === 'unpaid' || matchedOrder.payment_status === 'awaiting_payment') {
+            matchedOrder.payment_status = 'pending_verification';
+            dirty = true;
+          }
+          if (transferRef && !String(matchedOrder.notes || '').includes(transferRef)) {
+            matchedOrder.notes = [matchedOrder.notes, `[Mã GD khách báo: ${transferRef}]`].filter(Boolean).join(' ');
+            dirty = true;
+          }
+        }
+      } catch {
+        // ignore malformed payload
+      }
+      continue;
+    }
+
+    // 5b. Hydrate customer wallet withdrawal requests into Admin's withdrawal queue
+    if (company === 'WALLET_WITHDRAW' || msg.startsWith('[WALLET_WITHDRAW]')) {
+      try {
+        const jsonPart = msg.replace(/^\[WALLET_WITHDRAW\]\s*/, '');
+        const parsed = JSON.parse(jsonPart);
+        const refCode = String(parsed.referenceCode || inq.productSku || '').trim();
+        if (refCode) {
+          const mappedStatus =
+            inq.status === 'won' ? 'approved' : inq.status === 'closed' ? 'rejected' : 'pending';
+          const existingW = existingWithdrawals.find(
+            (w) => String(w.reference_code || '') === refCode || (w._cloudId && w._cloudId === inqId)
+          );
+          const owner = state.users.find(
+            (u) => u.email.toLowerCase() === email || u.memberCode === String(parsed.memberCode || '')
+          );
+          if (!existingW) {
+            existingWithdrawals.unshift({
+              id: Date.now() + Math.floor(Math.random() * 10000),
+              _cloudId: inqId,
+              user_id: owner?.id || 0,
+              full_name: String(parsed.fullName || inq.contactName || owner?.fullName || 'ROAR Member'),
+              email,
+              member_code: String(parsed.memberCode || owner?.memberCode || ''),
+              amount_vnd: Number(parsed.amountVnd || inq.estimatedVolume || 0),
+              bank_name: String(parsed.bankName || ''),
+              bank_account_number: String(parsed.bankAccountNumber || ''),
+              bank_account_name: String(parsed.bankAccountName || ''),
+              note: String(parsed.note || ''),
+              reference_code: refCode,
+              status: mappedStatus,
+              created_at: formatCloudTs(inq.createdAt),
+            });
+            withdrawalsDirty = true;
+          } else {
+            if (!existingW._cloudId && inqId) {
+              existingW._cloudId = inqId;
+              withdrawalsDirty = true;
+            }
+            if (existingW.status !== mappedStatus && mappedStatus !== 'pending') {
+              existingW.status = mappedStatus;
+              withdrawalsDirty = true;
+            }
+          }
+        }
+      } catch {
+        // ignore malformed payload
+      }
+      continue;
+    }
+
+    const existingInq = state.b2bInquiries.find(
       (b) => (b._cloudId && b._cloudId === inqId) || (String(b.email || '').toLowerCase() === email && String(b.message || '') === msg)
     );
-    if (!exists) {
+    if (!existingInq) {
       state.b2bInquiries.unshift({
         id: Date.now() + Math.floor(Math.random() * 10000),
         _cloudId: inqId,
         inquiry_type: String(inq.inquiryType || 'contact'),
-        company_name: String(inq.companyName || ''),
+        company_name: company,
         contact_name: String(inq.contactName || ''),
         email,
         phone: String(inq.phone || ''),
@@ -278,20 +405,42 @@ async function hydrateStaticStateFromCloud(state: StaticRuntimeState, force = fa
         created_at: formatCloudTs(inq.createdAt),
       });
       dirty = true;
+    } else {
+      if (!existingInq._cloudId && inqId) {
+        existingInq._cloudId = inqId;
+        dirty = true;
+      }
+      const cloudStatus = String(inq.status || existingInq.status);
+      const cloudNotes = String(inq.adminNotes || '');
+      if (existingInq.status !== cloudStatus || (cloudNotes && existingInq.admin_notes !== cloudNotes)) {
+        existingInq.status = cloudStatus;
+        if (cloudNotes) existingInq.admin_notes = cloudNotes;
+        dirty = true;
+      }
     }
+  }
+  if (withdrawalsDirty) {
+    state.settingsOverlay._wallet_withdrawals = JSON.stringify(existingWithdrawals);
+    dirty = true;
   }
 
   // 6. Merge Cloud newsletter subscribers
   for (const sub of cloud.newsletter) {
+    const subId = String(sub.subId || sub._docId || '');
     const email = String(sub.email || '').trim().toLowerCase();
     if (!email) continue;
-    if (!state.newsletterSubscribers.some((n) => n.email.toLowerCase() === email)) {
+    const foundSub = state.newsletterSubscribers.find((n) => n.email.toLowerCase() === email);
+    if (!foundSub) {
       state.newsletterSubscribers.unshift({
         id: Date.now() + Math.floor(Math.random() * 10000),
+        _cloudId: subId,
         email,
         lang: sub.lang === 'en' ? 'en' : 'vi',
         created_at: formatCloudTs(sub.createdAt),
       });
+      dirty = true;
+    } else if (!foundSub._cloudId && subId) {
+      foundSub._cloudId = subId;
       dirty = true;
     }
   }
@@ -322,6 +471,8 @@ interface StaticUserRecord {
   avatarUrl?: string;
   bio?: string;
   city?: string;
+  _lastCloudWalletVnd?: number;
+  _lastCloudPoints?: number;
   createdAt: string;
 }
 
@@ -329,7 +480,7 @@ interface StaticRuntimeState {
   users: StaticUserRecord[];
   orders: any[];
   b2bInquiries: any[];
-  newsletterSubscribers: Array<{ id: number; email: string; lang: string; created_at: string }>;
+  newsletterSubscribers: Array<{ id: number; _cloudId?: string; email: string; lang: string; created_at: string }>;
   settingsOverlay: Record<string, string>;
   productsOverlay: Record<number, any>;
   createdProducts: any[];
@@ -566,7 +717,7 @@ function ensureNormalizedUsers(rawUsers: StaticUserRecord[]): StaticUserRecord[]
     {
       email: 'roarcoffee.vn@gmail.com',
       fullName: 'ROAR COFFEE Official (Super Admin)',
-      memberCode: 'RC-ADM-0002',
+      memberCode: 'RC-ADM-0004',
     },
   ];
   for (const ba of bootstrapAdmins) {
@@ -1043,7 +1194,12 @@ export async function handleStaticApiFallback(
     const phoneKey = normalizePhoneKey(phone);
     let referrer: StaticUserRecord | null = null;
     if (rawRefCode && policy.enabled) {
-      const candidate = state.users.find((u) => u.memberCode.toUpperCase() === rawRefCode) || null;
+      const candidate =
+        state.users.find(
+          (u) =>
+            u.memberCode.toUpperCase() === rawRefCode ||
+            String((u as any).referralCode || '').toUpperCase() === rawRefCode
+        ) || null;
       const isSelfRef =
         Boolean(candidate) &&
         (candidate!.email.toLowerCase() === email ||
@@ -1157,7 +1313,7 @@ export async function handleStaticApiFallback(
     }
 
     writeState(state);
-    void pushCloudMemberSignup({
+    const cloudSynced = await pushCloudMemberSignup({
       memberCode: newUser.memberCode,
       fullName: newUser.fullName,
       email: newUser.email,
@@ -1165,7 +1321,7 @@ export async function handleStaticApiFallback(
       role: newUser.role,
       companyName: newUser.companyName,
     });
-    void upsertCloudMemberVault({
+    await upsertCloudMemberVault({
       identifier: newUser.email,
       password,
       memberCode: newUser.memberCode,
@@ -1173,7 +1329,7 @@ export async function handleStaticApiFallback(
       role: newUser.role,
     });
     if (newUser.phone && newUser.phone.replace(/\D/g, '').length >= 8) {
-      void upsertCloudMemberVault({
+      await upsertCloudMemberVault({
         identifier: newUser.phone.replace(/\D/g, ''),
         password,
         memberCode: newUser.memberCode,
@@ -1181,7 +1337,7 @@ export async function handleStaticApiFallback(
         role: newUser.role,
       });
     }
-    return jsonResponse({ ok: true, user: toPublicUser(newUser), token: `static-token-${newUser.id}` }, 201);
+    return jsonResponse({ ok: true, cloudSynced, user: toPublicUser(newUser), token: `static-token-${newUser.id}` }, 201);
   }
 
   // 2. Auth: Login
@@ -1322,24 +1478,20 @@ export async function handleStaticApiFallback(
     if (!found && body?.googleVerified && email) {
       const fbUser = getFirebaseAuth().currentUser;
       if (isFirebaseAdminUser(fbUser) && fbUser?.email?.toLowerCase() === email) {
-        found = state.users.find((x) => x.role === 'admin') || state.users[0];
+        found =
+          state.users.find((x) => x.email.toLowerCase() === email && x.role === 'admin') ||
+          state.users.find((x) => x.role === 'admin') ||
+          state.users[0];
         await hydrateStaticStateFromCloud(state, true);
       }
     }
     if (!found) {
       return jsonResponse({ error: 'Sai email hoặc mật khẩu.' }, 401);
     }
-    // Sync latest authoritative wallet/points + keep cross-device vault up to date
+    // Sync latest authoritative wallet/points (both up and down) + keep cross-device vault up to date
     if (found.role !== 'admin' && found.memberCode) {
       const liveSync = await fetchCloudMemberSync(found.memberCode);
-      if (liveSync) {
-        const localSpentVnd = (state.walletTransactions || [])
-          .filter((tx) => tx.user_id === found!.id && tx.tx_type === 'spend' && Number(tx.amount_vnd || 0) < 0)
-          .reduce((sum, tx) => sum + Math.abs(Number(tx.amount_vnd || 0)), 0);
-        const effectiveCloudBal = Math.max(0, Number(liveSync.approvedWalletVnd || 0) - localSpentVnd);
-        found.walletBalance = Math.max(Number(found.walletBalance || 0), effectiveCloudBal);
-        found.points = Math.max(Number(found.points || 0), liveSync.approvedPoints);
-        if (liveSync.tier) found.tier = liveSync.tier;
+      if (liveSync && applyCloudAuthorityToUser(state, found, liveSync)) {
         writeState(state);
       }
       if (password) {
@@ -1382,7 +1534,20 @@ export async function handleStaticApiFallback(
       };
       state.users.push(found);
       writeState(state);
+      await pushCloudMemberSignup({
+        memberCode: found.memberCode,
+        fullName: found.fullName,
+        email: found.email,
+        phone: found.phone,
+        role: found.role,
+      });
+    } else if (found.role !== 'admin' && found.memberCode) {
+      const liveSync = await fetchCloudMemberSync(found.memberCode);
+      if (liveSync && applyCloudAuthorityToUser(state, found, liveSync)) {
+        writeState(state);
+      }
     }
+    if (syncStaticUserTier(state, found)) writeState(state);
     return jsonResponse({ ok: true, user: toPublicUser(found), token: `static-token-${found.id}` });
   }
 
@@ -1499,30 +1664,31 @@ export async function handleStaticApiFallback(
     const u = resolveTokenUser(headers, state);
     if (!u) return jsonResponse({ error: 'Unauthorized' }, 401);
     const cloudSync = await fetchCloudMemberSync(u.memberCode);
-    if (cloudSync) {
-      let changed = false;
-      const localSpentVnd = (state.walletTransactions || [])
-        .filter((tx) => tx.user_id === u.id && tx.tx_type === 'spend' && Number(tx.amount_vnd || 0) < 0)
-        .reduce((sum, tx) => sum + Math.abs(Number(tx.amount_vnd || 0)), 0);
-      const effectiveCloudBal = Math.max(0, Number(cloudSync.approvedWalletVnd || 0) - localSpentVnd);
-      if (effectiveCloudBal > (u.walletBalance ?? 0)) {
-        u.walletBalance = effectiveCloudBal;
-        changed = true;
-      }
-      if (cloudSync.approvedPoints > (u.points ?? 0)) {
-        u.points = cloudSync.approvedPoints;
-        changed = true;
-      }
-      if (cloudSync.tier && getTierIndexByName(cloudSync.tier) > getTierIndexByName(u.tier)) {
-        u.tier = normalizeMembershipTierName(cloudSync.tier);
-        changed = true;
-      }
-      if (changed) writeState(state);
+    let stateChanged = false;
+    if (cloudSync && applyCloudAuthorityToUser(state, u, cloudSync)) {
+      stateChanged = true;
     }
-    if (syncStaticUserTier(state, u)) writeState(state);
+    if (syncStaticUserTier(state, u)) stateChanged = true;
     const userOrders = state.orders.filter(
       (o) => o.user_id === u.id || String(o.customer_email || '').toLowerCase() === u.email.toLowerCase()
     );
+    // Live-sync member orders with authoritative Cloud Firestore tracking status
+    const cloudTracked = await lookupCloudOrderTrackingBatch(
+      userOrders.slice(0, 10).map((o) => String(o.order_number || ''))
+    );
+    for (const o of userOrders) {
+      const live = cloudTracked.get(String(o.order_number || '').trim().toUpperCase());
+      if (live) {
+        if (o.order_status !== live.order_status || o.payment_status !== live.payment_status || (live.tracking_code && o.tracking_code !== live.tracking_code)) {
+          o.order_status = live.order_status;
+          o.payment_status = live.payment_status;
+          if (live.tracking_code) o.tracking_code = live.tracking_code;
+          o.updated_at = live.updated_at;
+          stateChanged = true;
+        }
+      }
+    }
+    if (stateChanged) writeState(state);
     const snapTiers = Array.isArray(snap?.tables?.membership_tiers) && snap.tables.membership_tiers.length > 0
       ? snap.tables.membership_tiers
       : ROAR_MEMBERSHIP_TIERS.map((t, idx) => ({
@@ -1847,9 +2013,23 @@ export async function handleStaticApiFallback(
       }
       const lineTotalVnd = unitPriceVnd * qty;
       subtotal += lineTotalVnd;
+      const isDigitalVoucher = (() => {
+        const sub = String(p.sub_category || '').toLowerCase();
+        const slug = String(p.slug || '').toLowerCase();
+        const sku = String(resolvedSku || p.sku || '').toUpperCase();
+        if (sub === 'quà tặng merchandise' || slug.startsWith('merch-') || sku.startsWith('RC-MERCH-')) return false;
+        return (
+          sub === 'gift voucher' ||
+          sub.includes('voucher') ||
+          slug.startsWith('gift-voucher-') ||
+          slug.includes('voucher') ||
+          sku.startsWith('RC-GIFT-')
+        );
+      })();
       resolvedItems.push({
         id: Date.now() + Math.floor(Math.random() * 1000),
         product_id: p.id,
+        product_slug: String(p.slug || ''),
         sku: resolvedSku,
         product_name_vi: p.name_vi,
         product_name_en: p.name_en,
@@ -1859,13 +2039,16 @@ export async function handleStaticApiFallback(
         unit,
         unit_price_vnd: unitPriceVnd,
         line_total_vnd: lineTotalVnd,
+        is_digital_voucher: isDigitalVoucher,
       });
     }
+    const isVoucherOnlyOrder = resolvedItems.length > 0 && resolvedItems.every((ri: any) => ri.is_digital_voucher);
+    const hasDigitalVouchers = resolvedItems.some((ri: any) => ri.is_digital_voucher);
     const mergedSettings: Record<string, string> = {};
     for (const row of snap?.tables?.site_settings || []) mergedSettings[row.key] = row.value;
     Object.assign(mergedSettings, state.settingsOverlay);
     const shippingCalc = calculateShippingFee(subtotal, mergedSettings);
-    let shippingFee = shippingCalc.feeVnd;
+    let shippingFee = isVoucherOnlyOrder ? 0 : shippingCalc.feeVnd;
     let discountAmount = 0;
     let appliedVoucher = '';
     let redeemedGameClaim: any = null;
@@ -2053,6 +2236,46 @@ export async function handleStaticApiFallback(
         matchedClaim.redeemed_at = new Date().toISOString();
       }
     }
+    const issuedDispatches: any[] = [];
+    if (hasDigitalVouchers) {
+      const dispatchStatus = initialPaymentStatus === 'paid' ? 'active' : 'pending_payment';
+      const expiresAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+      let seq = 0;
+      for (const ri of resolvedItems as any[]) {
+        if (!ri.is_digital_voucher) continue;
+        const issueQty = Math.min(20, Math.max(1, Math.floor(ri.quantity || 1)));
+        for (let q = 0; q < issueQty; q++) {
+          seq += 1;
+          const seg = () => Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X');
+          issuedDispatches.push({
+            id: orderId + seq,
+            order_id: orderId,
+            order_number: orderNumber,
+            product_id: ri.product_id,
+            product_slug: ri.product_slug || '',
+            product_name_vi: ri.product_name_vi,
+            product_name_en: ri.product_name_en,
+            voucher_code: `ROAR-GIFT-${seg()}-${seg()}`,
+            purchase_mode: 'self',
+            delivery_channel: 'email',
+            sender_name: cleanCustomerName,
+            recipient_name: cleanCustomerName,
+            recipient_contact: cleanCustomerEmail || buyer.email || cleanCustomerPhone,
+            gift_message: String(body.notes || '').trim().slice(0, 240),
+            face_value_vnd: ri.unit_price_vnd,
+            status: dispatchStatus,
+            expires_at: expiresAt,
+          });
+        }
+      }
+    }
+
+    const maskedOrderDispatches = issuedDispatches.map((d) =>
+      d.status === 'pending_payment'
+        ? { ...d, voucher_code: 'ROAR-GIFT-••••-••••', is_code_masked: true }
+        : { ...d, is_code_masked: false }
+    );
+
     const newOrder = {
       id: orderId,
       order_number: orderNumber,
@@ -2071,7 +2294,7 @@ export async function handleStaticApiFallback(
       voucher_code: appliedVoucher,
       payment_method: paymentMethod,
       payment_status: initialPaymentStatus,
-      order_status: 'Pending',
+      order_status: isVoucherOnlyOrder && initialPaymentStatus === 'paid' ? 'Completed' : 'Pending',
       notes: [
         String(body.notes || '').trim(),
         redeemedGameClaim
@@ -2082,6 +2305,7 @@ export async function handleStaticApiFallback(
         .join(' '),
       created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
       items: resolvedItems,
+      gift_dispatches: issuedDispatches,
     };
     state.orders.unshift(newOrder);
 
@@ -2103,14 +2327,25 @@ export async function handleStaticApiFallback(
       });
     }
 
-    pushMemberNotification(state, buyer.id, {
-      title_vi: `Đã tiếp nhận đơn hàng ${orderNumber}${cashbackPts > 0 ? ` (+${cashbackPts.toLocaleString('vi-VN')} điểm)` : ''}`,
-      title_en: `Order ${orderNumber} received${cashbackPts > 0 ? ` (+${cashbackPts.toLocaleString('en-US')} pts)` : ''}`,
-      message_vi: `Đơn hàng trị giá ${total.toLocaleString('vi-VN')}₫ đã được ghi nhận.${cashbackPts > 0 ? ` Bạn nhận hoàn điểm ${cashbackPct}% (+${cashbackPts.toLocaleString('vi-VN')} điểm ROAR).` : ''}${pointsRedeemed > 0 ? ` Đã quy đổi ${pointsRedeemed.toLocaleString('vi-VN')} điểm (-${pointsDiscount.toLocaleString('vi-VN')}₫).` : ''}`,
-      message_en: `Your order of ${total.toLocaleString('en-US')} VND is confirmed.${cashbackPts > 0 ? ` Earned +${cashbackPts.toLocaleString('en-US')} pts (${cashbackPct}% cashback).` : ''}`,
-      category: 'order',
-      link_url: '/account?tab=orders',
-    });
+    if (issuedDispatches.length > 0 && initialPaymentStatus === 'paid') {
+      pushMemberNotification(state, buyer.id, {
+        title_vi: `Đã kích hoạt ${issuedDispatches.length} mã E-Voucher (${orderNumber})`,
+        title_en: `Activated ${issuedDispatches.length} E-Voucher code(s) (${orderNumber})`,
+        message_vi: `Thanh toán hoàn tất! Mã E-Voucher điện tử của bạn: ${issuedDispatches.map((d) => d.voucher_code).join(', ')}.`,
+        message_en: `Payment complete! Active E-Voucher code(s): ${issuedDispatches.map((d) => d.voucher_code).join(', ')}.`,
+        category: 'promo',
+        link_url: '/account?tab=vouchers',
+      });
+    } else {
+      pushMemberNotification(state, buyer.id, {
+        title_vi: `Đã tiếp nhận đơn hàng ${orderNumber}${cashbackPts > 0 ? ` (+${cashbackPts.toLocaleString('vi-VN')} điểm)` : ''}`,
+        title_en: `Order ${orderNumber} received${cashbackPts > 0 ? ` (+${cashbackPts.toLocaleString('en-US')} pts)` : ''}`,
+        message_vi: `Đơn hàng trị giá ${total.toLocaleString('vi-VN')}₫ đã được ghi nhận.${cashbackPts > 0 ? ` Bạn nhận hoàn điểm ${cashbackPct}% (+${cashbackPts.toLocaleString('vi-VN')} điểm ROAR).` : ''}${pointsRedeemed > 0 ? ` Đã quy đổi ${pointsRedeemed.toLocaleString('vi-VN')} điểm (-${pointsDiscount.toLocaleString('vi-VN')}₫).` : ''}`,
+        message_en: `Your order of ${total.toLocaleString('en-US')} VND is confirmed.${cashbackPts > 0 ? ` Earned +${cashbackPts.toLocaleString('en-US')} pts (${cashbackPct}% cashback).` : ''}`,
+        category: 'order',
+        link_url: issuedDispatches.length > 0 ? '/account?tab=vouchers' : '/account?tab=orders',
+      });
+    }
 
     // 2-Tier Referral Commissions (F1 Direct 5%-12% & F2 Indirect 2%-5%)
     if (refPolicy.enabled && total > 0 && buyer.referredByUserId) {
@@ -2216,7 +2451,7 @@ export async function handleStaticApiFallback(
     }
     syncStaticUserTier(state, buyer);
     writeState(state);
-    void pushCloudOrder({
+    const cloudSynced = await pushCloudOrder({
       order_number: newOrder.order_number,
       member_code: resolvedCustomer.user.memberCode,
       customer_name: newOrder.customer_name,
@@ -2246,6 +2481,7 @@ export async function handleStaticApiFallback(
     }
     return jsonResponse({
       ok: true,
+      cloudSynced,
       order: {
         orderId: newOrder.id,
         orderNumber,
@@ -2255,7 +2491,19 @@ export async function handleStaticApiFallback(
         pointsDiscount,
         shippingFee,
         paymentMethod: newOrder.payment_method,
+        paymentStatus: newOrder.payment_status,
+        orderStatus: newOrder.order_status,
+        walletBalanceVnd: buyer.walletBalance ?? 0,
         customerEmail: newOrder.customer_email,
+      },
+      giftDispatches: maskedOrderDispatches,
+      updatedWalletBalanceVnd: buyer.walletBalance ?? 0,
+      updatedPoints: {
+        available: buyer.points ?? 0,
+        pending: 0,
+        redeemed: 0,
+        expired: 0,
+        expiringSoon: 0,
       },
       membership: {
         isNewMember: resolvedCustomer.isNewMember,
@@ -2570,10 +2818,38 @@ export async function handleStaticApiFallback(
       link_url: '/account?tab=vouchers',
     });
     writeState(state);
+    const cloudSynced = await pushCloudOrder({
+      order_number: newOrder.order_number,
+      member_code: member.memberCode,
+      customer_name: newOrder.customer_name,
+      customer_email: newOrder.customer_email,
+      customer_phone: newOrder.customer_phone,
+      shipping_address: newOrder.shipping_address,
+      currency: newOrder.currency,
+      subtotal: newOrder.subtotal,
+      discount_amount: newOrder.discount_amount,
+      shipping_fee: 0,
+      total: newOrder.total,
+      payment_method: newOrder.payment_method,
+      payment_status: isPaid ? 'paid_wallet' : 'unpaid',
+      notes: `[E-Voucher x${qty}] ${newOrder.notes || ''}`.trim(),
+      items: newOrder.items,
+    });
+    if (member.role !== 'admin' && member.password) {
+      void upsertCloudMemberVault({
+        identifier: member.email,
+        password: member.password,
+        memberCode: member.memberCode,
+        displayName: member.fullName,
+        role: member.role,
+        addOrderNumber: newOrder.order_number,
+      });
+    }
 
     return jsonResponse(
       {
         ok: true,
+        cloudSynced,
         order: {
           orderId: newOrder.id,
           orderNumber,
@@ -2590,6 +2866,14 @@ export async function handleStaticApiFallback(
           customerPhone: finalSenderPhone,
         },
         dispatches: maskDispatches(dispatches),
+        updatedWalletBalanceVnd: authU?.walletBalance ?? member.walletBalance ?? 0,
+        updatedPoints: {
+          available: authU?.points ?? member.points ?? 0,
+          pending: 0,
+          redeemed: 0,
+          expired: 0,
+          expiringSoon: 0,
+        },
         membership: {
           isNewMember,
           matchedExisting,
@@ -2635,16 +2919,15 @@ export async function handleStaticApiFallback(
       target.notes = [target.notes, `[Mã GD khách báo: ${refText}]`].filter(Boolean).join(' ');
     }
     writeState(state);
-    fireAdminNotify({
-      eventType: 'payment_confirmed',
-      reference: target.order_number,
-      title: `Khách báo đã CK đơn ${target.order_number}`,
+    const ticketId = await pushCloudPaymentConfirmation({
+      orderNumber: target.order_number,
       customerName: target.customer_name || 'Khách ROAR',
-      contact: target.customer_phone || target.customer_email || '',
+      email: target.customer_email || 'guest@roarcoffee.vn',
+      phone: target.customer_phone || '00000000',
       amountVnd: Number(target.total || 0),
-      summary: `Đơn ${target.order_number} · ${Number(target.total || 0).toLocaleString('vi-VN')}₫ · Mã GD: ${refText || 'Đã chuyển khoản'}`,
+      transferReference: refText || 'Đã chuyển khoản',
     });
-    return jsonResponse({ ok: true, paymentStatus: 'pending_verification' });
+    return jsonResponse({ ok: true, cloudSynced: Boolean(ticketId), paymentStatus: 'pending_verification' });
   }
 
   if (pathname === '/api/orders/track' && method === 'GET') {
@@ -2690,6 +2973,24 @@ export async function handleStaticApiFallback(
       }
     }
     if (matches.length === 0) return jsonResponse({ error: 'Không tìm thấy đơn hàng phù hợp.' }, 404);
+    // Live refresh matched orders from Cloud Firestore tracking authority so Admin updates appear immediately
+    const liveCloudMap = await lookupCloudOrderTrackingBatch(
+      matches.slice(0, 10).map((o) => String(o.order_number || ''))
+    );
+    let trackDirty = false;
+    for (const o of matches) {
+      const live = liveCloudMap.get(String(o.order_number || '').trim().toUpperCase());
+      if (live) {
+        if (o.order_status !== live.order_status || o.payment_status !== live.payment_status || (live.tracking_code && o.tracking_code !== live.tracking_code)) {
+          o.order_status = live.order_status;
+          o.payment_status = live.payment_status;
+          if (live.tracking_code) o.tracking_code = live.tracking_code;
+          o.updated_at = live.updated_at;
+          trackDirty = true;
+        }
+      }
+    }
+    if (trackDirty) writeState(state);
     const enriched = matches.map((o) => ({
       ...o,
       shipping_tracking: buildLiveShippingTracking(o),
@@ -2725,7 +3026,7 @@ export async function handleStaticApiFallback(
     };
     state.b2bInquiries.unshift(rec);
     writeState(state);
-    await pushCloudInquiry({
+    const cloudId = await pushCloudInquiry({
       inquiryType: rec.inquiry_type,
       companyName: rec.company_name,
       contactName: rec.contact_name,
@@ -2737,23 +3038,28 @@ export async function handleStaticApiFallback(
       estimatedVolume: rec.estimated_volume,
       message: rec.message,
     });
-    return jsonResponse({ ok: true, id: rec.id, inquiryId: rec.id }, 201);
+    if (cloudId) {
+      (rec as any)._cloudId = cloudId;
+      writeState(state);
+    }
+    return jsonResponse({ ok: true, cloudSynced: Boolean(cloudId), id: rec.id, inquiryId: rec.id }, 201);
   }
 
   if (pathname === '/api/newsletter' && method === 'POST') {
     const email = String(body.email || '').trim().toLowerCase();
     if (!email || !email.includes('@')) return jsonResponse({ error: 'Email không hợp lệ.' }, 400);
+    const subId = await pushCloudNewsletter(email, body.lang === 'en' ? 'en' : 'vi');
     if (!state.newsletterSubscribers.some((n) => n.email === email)) {
       state.newsletterSubscribers.unshift({
         id: Date.now(),
+        _cloudId: subId || undefined,
         email,
         lang: body.lang === 'en' ? 'en' : 'vi',
         created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
       });
       writeState(state);
     }
-    await pushCloudNewsletter(email, body.lang === 'en' ? 'en' : 'vi');
-    return jsonResponse({ ok: true });
+    return jsonResponse({ ok: true, cloudSynced: Boolean(subId) });
   }
 
   // 8. Admin CMS Static Fallback Endpoints (Live Cloud Firestore Hydrated on Vercel)
@@ -2761,14 +3067,16 @@ export async function handleStaticApiFallback(
     const u = resolveTokenUser(headers, state);
     if (!u || u.role !== 'admin') return jsonResponse({ error: 'Admin access required' }, 403);
 
-    // Hydrate live Cloud Firestore customer orders, signups, wallet topups, inquiries & newsletter
+    // Hydrate live Cloud Firestore customer orders, signups, wallet topups, withdrawals, inquiries & newsletter
     if (
       pathname === '/api/admin/overview' ||
       pathname === '/api/admin/orders' ||
       pathname === '/api/admin/customers' ||
       pathname === '/api/admin/b2b' ||
       pathname === '/api/admin/newsletter' ||
+      pathname === '/api/admin/wallets' ||
       pathname === '/api/admin/wallet/requests' ||
+      pathname === '/api/admin/wallet/withdrawals' ||
       pathname.startsWith('/api/admin/production-vault/')
     ) {
       await hydrateStaticStateFromCloud(state, pathname.startsWith('/api/admin/production-vault/'));
@@ -3722,14 +4030,25 @@ export async function handleStaticApiFallback(
       }
 
       writeState(state);
-      void adminUpdateCloudOrderStatus({
+      const cloudSynced = await adminUpdateCloudOrderStatus({
         orderNumber: String(order.order_number || ''),
         orderStatus: order.order_status,
         paymentStatus: order.payment_status,
         trackingCode: order.tracking_code,
         notes: order.notes,
       });
-      return jsonResponse({ ok: true, order });
+      if (order.user_id && (nextStatus === 'Completed' || nextStatus === 'Cancelled' || nextStatus === 'Returned')) {
+        const syncedBuyer = state.users.find((usr) => usr.id === Number(order.user_id));
+        if (syncedBuyer?.memberCode) {
+          await adminSyncCloudWalletBalance({
+            memberCode: syncedBuyer.memberCode,
+            walletBalanceVnd: syncedBuyer.walletBalance ?? 0,
+            points: syncedBuyer.points ?? 0,
+            tier: syncedBuyer.tier,
+          });
+        }
+      }
+      return jsonResponse({ ok: true, cloudSynced, order });
     }
     if (pathname === '/api/admin/customers' && method === 'GET') {
       syncStaticOrderCustomers(state);
@@ -3852,33 +4171,49 @@ export async function handleStaticApiFallback(
     }
     if (pathname.startsWith('/api/admin/b2b/') && method === 'PATCH') {
       const id = Number(pathname.split('/').pop());
-      state.b2bInquiries = state.b2bInquiries.map((inq) =>
-        inq.id === id
-          ? {
-              ...inq,
-              status: body.status ?? inq.status,
-              quoted_price: body.quotedPrice ?? inq.quoted_price,
-              admin_notes: body.adminNotes ?? inq.admin_notes,
-            }
-          : inq
-      );
+      let updatedCloudId = '';
+      let nextStatus = '';
+      let nextNotes = '';
+      state.b2bInquiries = state.b2bInquiries.map((inq) => {
+        if (inq.id !== id) return inq;
+        updatedCloudId = String(inq._cloudId || '');
+        nextStatus = String(body.status ?? inq.status ?? 'contacted');
+        nextNotes = String(body.adminNotes ?? inq.admin_notes ?? '');
+        return {
+          ...inq,
+          status: nextStatus,
+          quoted_price: body.quotedPrice ?? inq.quoted_price,
+          admin_notes: nextNotes,
+        };
+      });
       writeState(state);
-      return jsonResponse({ ok: true });
+      const cloudSynced = updatedCloudId
+        ? await adminUpdateCloudInquiry({
+            inquiryId: updatedCloudId,
+            status: nextStatus,
+            adminNotes: nextNotes,
+          })
+        : false;
+      return jsonResponse({ ok: true, cloudSynced });
     }
     if (pathname.startsWith('/api/admin/b2b/') && method === 'DELETE') {
       const id = Number(pathname.split('/').pop());
+      const targetInq = state.b2bInquiries.find((inq) => inq.id === id);
       state.b2bInquiries = state.b2bInquiries.filter((inq) => inq.id !== id);
       writeState(state);
-      return jsonResponse({ ok: true });
+      const cloudSynced = targetInq?._cloudId ? await adminDeleteCloudInquiry(String(targetInq._cloudId)) : false;
+      return jsonResponse({ ok: true, cloudSynced });
     }
     if (pathname === '/api/admin/newsletter' && method === 'GET') {
       return jsonResponse({ subscribers: state.newsletterSubscribers });
     }
     if (pathname.startsWith('/api/admin/newsletter/') && method === 'DELETE') {
       const id = Number(pathname.split('/').pop());
+      const targetSub = state.newsletterSubscribers.find((n) => n.id === id);
       state.newsletterSubscribers = state.newsletterSubscribers.filter((n) => n.id !== id);
       writeState(state);
-      return jsonResponse({ ok: true });
+      const cloudSynced = targetSub?._cloudId ? await adminDeleteCloudNewsletter(String(targetSub._cloudId)) : false;
+      return jsonResponse({ ok: true, cloudSynced });
     }
     if (pathname === '/api/admin/promotions' && method === 'GET') {
       const base = snap?.tables?.promotions || [];
@@ -4293,7 +4628,7 @@ export async function handleStaticApiFallback(
         });
       }
       writeState(state);
-      void adminSyncCloudWalletBalance({
+      const cloudSynced = await adminSyncCloudWalletBalance({
         memberCode: target.memberCode,
         walletBalanceVnd: target.walletBalance ?? 0,
         points: target.points ?? 0,
@@ -4301,6 +4636,7 @@ export async function handleStaticApiFallback(
       });
       return jsonResponse({
         ok: true,
+        cloudSynced,
         walletBalance: target.walletBalance,
         walletBalanceVnd: target.walletBalance,
         points: target.points,
@@ -4377,7 +4713,7 @@ export async function handleStaticApiFallback(
       state.settingsOverlay._wallet_requests = JSON.stringify(requests);
       writeState(state);
       const targetUser = state.users.find((usr) => usr.id === reqItem.user_id || usr.memberCode === reqItem.member_code);
-      void adminApproveCloudWalletTopup({
+      const cloudSynced = await adminApproveCloudWalletTopup({
         refCode: String(reqItem.reference_code || ''),
         memberCode: String(reqItem.member_code || targetUser?.memberCode || ''),
         status: action === 'approve' ? 'approved' : 'rejected',
@@ -4385,7 +4721,7 @@ export async function handleStaticApiFallback(
         newPoints: targetUser?.points ?? 0,
         tier: targetUser?.tier || 'ROAR Member',
       });
-      return jsonResponse({ ok: true });
+      return jsonResponse({ ok: true, cloudSynced });
     }
 
     // =========================================================================
@@ -4747,29 +5083,187 @@ export async function handleStaticApiFallback(
     const me = resolveTokenUser(headers, state);
     if (!me) return jsonResponse({ error: 'Vui lòng đăng nhập.' }, 401);
     const cloudSync = await fetchCloudMemberSync(me.memberCode);
-    if (cloudSync) {
-      let changed = false;
-      const localSpentVnd = (state.walletTransactions || [])
-        .filter((tx) => tx.user_id === me.id && tx.tx_type === 'spend' && Number(tx.amount_vnd || 0) < 0)
-        .reduce((sum, tx) => sum + Math.abs(Number(tx.amount_vnd || 0)), 0);
-      const effectiveCloudBal = Math.max(0, Number(cloudSync.approvedWalletVnd || 0) - localSpentVnd);
-      if (effectiveCloudBal > (me.walletBalance ?? 0)) {
-        me.walletBalance = effectiveCloudBal;
-        changed = true;
-      }
-      if (cloudSync.approvedPoints > (me.points ?? 0)) {
-        me.points = cloudSync.approvedPoints;
-        changed = true;
-      }
-      if (changed) writeState(state);
+    if (cloudSync && applyCloudAuthorityToUser(state, me, cloudSync)) {
+      writeState(state);
     }
     const transactions = state.walletTransactions.filter((t) => t.user_id === me.id).slice(0, 50);
+    const allTopupReqs = (state.settingsOverlay._wallet_requests ? JSON.parse(state.settingsOverlay._wallet_requests) : []) as any[];
+    const allWithdrawReqs = (state.settingsOverlay._wallet_withdrawals ? JSON.parse(state.settingsOverlay._wallet_withdrawals) : []) as any[];
     return jsonResponse({
       walletBalance: me.walletBalance ?? 0,
       walletBalanceVnd: me.walletBalance ?? 0,
       points: { available: me.points ?? 120, pending: 0, redeemed: 0 },
+      approvalMode: state.settingsOverlay.wallet_approval_mode === 'auto' ? 'auto' : 'manual',
       transactions,
+      topupRequests: allTopupReqs.filter((r) => r.user_id === me.id).slice(0, 20),
+      withdrawRequests: allWithdrawReqs.filter((r) => r.user_id === me.id).slice(0, 20),
     });
+  }
+
+  if (pathname === '/api/wallet/withdraw' && method === 'POST') {
+    const me = resolveTokenUser(headers, state);
+    if (!me) return jsonResponse({ error: 'Vui lòng đăng nhập.' }, 401);
+    const amountVnd = Math.floor(Number(body?.amountVnd || 0));
+    const bankName = String(body?.bankName || '').trim().slice(0, 80);
+    const bankAccountNumber = String(body?.bankAccountNumber || '').trim().replace(/\s+/g, '').slice(0, 40);
+    const bankAccountName = String(body?.bankAccountName || '').trim().toUpperCase().slice(0, 100);
+    const note = String(body?.note || '').trim().slice(0, 200);
+    if (!Number.isFinite(amountVnd) || amountVnd < 100000) {
+      return jsonResponse({ error: 'Số tiền rút tối thiểu là 100.000₫.' }, 400);
+    }
+    if (!bankName || bankAccountNumber.length < 6 || !bankAccountName) {
+      return jsonResponse({ error: 'Vui lòng điền đầy đủ Ngân hàng, Số tài khoản và Tên chủ tài khoản.' }, 400);
+    }
+    if ((me.walletBalance ?? 0) < amountVnd) {
+      return jsonResponse({ error: 'Số dư Ví ROAR không đủ để thực hiện yêu cầu rút tiền này.' }, 400);
+    }
+    const refCode = `WDR-${Date.now().toString(36).toUpperCase()}`;
+    me.walletBalance = Math.max(0, (me.walletBalance ?? 0) - amountVnd);
+    const withdrawals = (state.settingsOverlay._wallet_withdrawals ? JSON.parse(state.settingsOverlay._wallet_withdrawals) : []) as any[];
+    const wReq = {
+      id: Date.now(),
+      user_id: me.id,
+      full_name: me.fullName,
+      email: me.email,
+      member_code: me.memberCode,
+      amount_vnd: amountVnd,
+      bank_name: bankName,
+      bank_account_number: bankAccountNumber,
+      bank_account_name: bankAccountName,
+      note,
+      reference_code: refCode,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    };
+    withdrawals.unshift(wReq);
+    state.settingsOverlay._wallet_withdrawals = JSON.stringify(withdrawals);
+    state.walletTransactions.unshift({
+      id: Date.now() + 1,
+      user_id: me.id,
+      tx_type: 'spend',
+      amount_vnd: amountVnd,
+      bonus_vnd: 0,
+      bonus_pct: 0,
+      points_delta: 0,
+      note: `Yêu cầu rút Ví về ${bankName} (${bankAccountNumber} · ${bankAccountName})`,
+      reference_code: refCode,
+      created_at: new Date().toISOString(),
+    });
+    pushMemberNotification(state, me.id, {
+      title_vi: `Đã gửi yêu cầu rút ${amountVnd.toLocaleString('vi-VN')}₫ (${refCode})`,
+      title_en: `Withdrawal request submitted (${refCode})`,
+      message_vi: `Yêu cầu rút về ${bankName} (${bankAccountNumber}) đang chờ kế toán ROAR xử lý.`,
+      message_en: `Withdrawal to ${bankName} (${bankAccountNumber}) is pending accounting approval.`,
+      category: 'loyalty',
+      link_url: '/account?tab=wallet',
+    });
+    writeState(state);
+    const cloudTicketId = await pushCloudWalletWithdrawal({
+      referenceCode: refCode,
+      memberCode: me.memberCode,
+      fullName: me.fullName,
+      email: me.email,
+      phone: me.phone,
+      amountVnd,
+      bankName,
+      bankAccountNumber,
+      bankAccountName,
+      note,
+    });
+    if (cloudTicketId) {
+      (wReq as any)._cloudId = cloudTicketId;
+      state.settingsOverlay._wallet_withdrawals = JSON.stringify(withdrawals);
+      writeState(state);
+    }
+    return jsonResponse({
+      ok: true,
+      cloudSynced: Boolean(cloudTicketId),
+      status: 'pending',
+      requestId: wReq.id,
+      referenceCode: refCode,
+      amountVnd,
+      walletBalanceVnd: me.walletBalance,
+    });
+  }
+
+  if (pathname === '/api/admin/wallet/withdrawals' && method === 'GET') {
+    const adminCheck = requireStaticAdmin(state, headers);
+    if (!adminCheck.ok) return adminCheck.response;
+    await hydrateStaticStateFromCloud(state, false);
+    const withdrawals = (state.settingsOverlay._wallet_withdrawals ? JSON.parse(state.settingsOverlay._wallet_withdrawals) : []) as any[];
+    return jsonResponse({ withdrawals });
+  }
+
+  const wdrActionMatch = pathname.match(/^\/api\/admin\/wallet\/withdrawals\/(\d+)\/(approve|reject)$/);
+  if (wdrActionMatch && method === 'POST') {
+    const adminCheck = requireStaticAdmin(state, headers);
+    if (!adminCheck.ok) return adminCheck.response;
+    const reqId = Number(wdrActionMatch[1]);
+    const action = wdrActionMatch[2];
+    const withdrawals = (state.settingsOverlay._wallet_withdrawals ? JSON.parse(state.settingsOverlay._wallet_withdrawals) : []) as any[];
+    const item = withdrawals.find((w) => Number(w.id) === reqId);
+    if (!item) return jsonResponse({ error: 'Không tìm thấy yêu cầu rút tiền.' }, 404);
+    if (item.status !== 'pending') return jsonResponse({ error: 'Yêu cầu này đã được xử lý trước đó.' }, 400);
+    item.status = action === 'approve' ? 'approved' : 'rejected';
+    item.reviewed_at = new Date().toISOString();
+    const targetUser = state.users.find((u) => u.id === item.user_id || (item.member_code && u.memberCode === item.member_code));
+    if (targetUser) {
+      const alreadyLocallyDebited = (state.walletTransactions || []).some(
+        (tx) =>
+          tx.user_id === targetUser.id &&
+          String(tx.reference_code || '') === String(item.reference_code || '') &&
+          tx.tx_type === 'spend'
+      );
+      if (action === 'reject' && alreadyLocallyDebited) {
+        targetUser.walletBalance = (targetUser.walletBalance ?? 0) + Number(item.amount_vnd || 0);
+        state.walletTransactions.unshift({
+          id: Date.now(),
+          user_id: targetUser.id,
+          tx_type: 'refund',
+          amount_vnd: Number(item.amount_vnd || 0),
+          bonus_vnd: 0,
+          bonus_pct: 0,
+          points_delta: 0,
+          note: `Hoàn tiền vào Ví do từ chối yêu cầu rút (${item.reference_code})`,
+          reference_code: `REFUND-${item.reference_code}`,
+          created_at: new Date().toISOString(),
+        });
+      } else if (action === 'approve' && !alreadyLocallyDebited) {
+        targetUser.walletBalance = Math.max(0, (targetUser.walletBalance ?? 0) - Number(item.amount_vnd || 0));
+        state.walletTransactions.unshift({
+          id: Date.now(),
+          user_id: targetUser.id,
+          tx_type: 'spend',
+          amount_vnd: -Math.abs(Number(item.amount_vnd || 0)),
+          bonus_vnd: 0,
+          bonus_pct: 0,
+          points_delta: 0,
+          note: `Đã duyệt rút Ví về ${item.bank_name} (${item.bank_account_number})`,
+          reference_code: String(item.reference_code || ''),
+          created_at: new Date().toISOString(),
+        });
+      }
+    }
+    state.settingsOverlay._wallet_withdrawals = JSON.stringify(withdrawals);
+    writeState(state);
+    let cloudSynced = false;
+    if (item._cloudId) {
+      cloudSynced = await adminUpdateCloudInquiry({
+        inquiryId: String(item._cloudId),
+        status: action === 'approve' ? 'won' : 'closed',
+        adminNotes: `Withdrawal ${action} at ${item.reviewed_at}`,
+      });
+    }
+    if (targetUser?.memberCode) {
+      const balSynced = await adminSyncCloudWalletBalance({
+        memberCode: targetUser.memberCode,
+        walletBalanceVnd: targetUser.walletBalance ?? 0,
+        points: targetUser.points ?? 0,
+        tier: targetUser.tier,
+      });
+      cloudSynced = cloudSynced || balSynced;
+    }
+    return jsonResponse({ ok: true, cloudSynced });
   }
 
   if (pathname === '/api/wallet/convert-points' && method === 'POST') {
@@ -4840,7 +5334,11 @@ export async function handleStaticApiFallback(
     const bonusAmount = Math.round((amount * bonusPct) / 100);
     const totalCredit = amount + bonusAmount;
     const bonusPoints = Math.floor(totalCredit / 10000);
-    const refCode = `TOPUP-${Date.now().toString(36).toUpperCase()}`;
+    const refCode =
+      String(body?.referenceCode || `TOPUP-${Date.now().toString(36).toUpperCase()}`)
+        .trim()
+        .replace(/[^A-Za-z0-9_-]/g, '')
+        .slice(0, 64) || `TOPUP-${Date.now().toString(36).toUpperCase()}`;
     const approvalMode = state.settingsOverlay.wallet_approval_mode === 'auto' ? 'auto' : 'manual';
     const requests = (state.settingsOverlay._wallet_requests ? JSON.parse(state.settingsOverlay._wallet_requests) : []) as any[];
 
@@ -5875,7 +6373,21 @@ export async function handleStaticApiFallback(
     });
     syncStaticUserTier(state, u);
     writeState(state);
-    return jsonResponse({ ok: true, subscription: created, bonusPoints: 25 }, 201);
+    const subCloudId = await pushCloudSubscription({
+      memberCode: u.memberCode,
+      fullName: u.fullName,
+      email: u.email,
+      phone: u.phone,
+      productSlug: created.product_slug,
+      productName: created.product_name_vi,
+      variantLabel: created.variant_label,
+      quantity: created.quantity,
+      frequencyDays: created.frequency_days,
+      unitPriceVnd: created.unit_price_vnd,
+      shippingAddress: created.shipping_address,
+      nextDeliveryDate: created.next_delivery_date,
+    });
+    return jsonResponse({ ok: true, cloudSynced: Boolean(subCloudId), subscription: created, bonusPoints: 25 }, 201);
   }
   const subPatchMatch = pathname.match(/^\/api\/subscriptions\/(\d+)$/);
   if (subPatchMatch && method === 'PATCH') {
@@ -5937,10 +6449,15 @@ export async function handleStaticApiFallback(
   const refValMatch = pathname.match(/^\/api\/referrals\/validate\/([^/]+)$/);
   if (refValMatch && method === 'GET') {
     const code = decodeURIComponent(refValMatch[1]).trim().toUpperCase();
-    const matched = state.users.find((u) => u.memberCode.toUpperCase() === code) || { fullName: 'Thành viên ROAR', memberCode: code };
+    const matched = state.users.find(
+      (u) =>
+        u.memberCode.toUpperCase() === code ||
+        String((u as any).referralCode || '').toUpperCase() === code
+    );
+    if (!matched) return jsonResponse({ valid: false }, 404);
     return jsonResponse({
       valid: true,
-      referralCode: code,
+      referralCode: (matched as any).referralCode || matched.memberCode,
       referrerName: matched.fullName,
       discountVnd: 50000,
       voucherCode: 'ROARREF50K',

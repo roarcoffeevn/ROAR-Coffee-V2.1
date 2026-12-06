@@ -1,4 +1,9 @@
 import { roarGameThemeMusic } from './RoarGameThemeMusic';
+import {
+  ensureLoudspeakerAudioSession,
+  registerLoudspeakerContext,
+  setLoudspeakerMuted,
+} from '../../lib/mobileLoudspeakerAudio';
 
 export type StageVfxEventType = 'impact' | 'lightning' | 'explosion' | 'victory' | 'combo' | 'boss';
 
@@ -273,13 +278,16 @@ class RoarGameSoundEngine {
 
   private ensureContext(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
+    ensureLoudspeakerAudioSession();
     if (!this.ctx) {
       const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctx) return null;
       this.ctx = new Ctx();
       this.buildMasterBus(this.ctx);
+      registerLoudspeakerContext(this.ctx);
     }
-    if (this.ctx.state === 'suspended') {
+    const state = this.ctx.state as AudioContextState | 'interrupted';
+    if (state === 'suspended' || state === 'interrupted') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -2715,6 +2723,7 @@ class RoarGameSoundEngine {
     this.muted = muted;
     this.savePrefs();
     roarGameThemeMusic.setMuted(muted);
+    setLoudspeakerMuted(muted);
     if (muted) {
       this.stopGameBgm();
       this.stopDojoBgm();

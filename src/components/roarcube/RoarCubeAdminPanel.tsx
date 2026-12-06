@@ -114,7 +114,12 @@ export const RoarCubeAdminPanel: React.FC<{ onClose?: () => void }> = ({ onClose
                 showToast(t('Đã xác thực quyền Admin Firebase!', 'Verified Firebase Admin session!'));
                 setModalOpen(true);
               } else if (res.user) {
-                showToast(t('Tài khoản Google này không có quyền Admin.', 'This Google account does not have Admin permissions.'));
+                showToast(
+                  t(
+                    'Tài khoản Google này không có quyền Admin (chỉ hỗ trợ roarcoffee.vn@gmail.com và taminhnghia.com@gmail.com).',
+                    'This Google account does not have Admin permissions (roarcoffee.vn@gmail.com or taminhnghia.com@gmail.com required).'
+                  )
+                );
               }
             }}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C6A667] hover:bg-[#D5B87B] text-[#0E1512] text-xs font-extrabold cursor-pointer"

@@ -13,6 +13,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { ensureLoudspeakerAudioSession } from '../lib/mobileLoudspeakerAudio';
 
 export interface ArticleAudioReaderProps {
   articleId: string;
@@ -741,10 +742,12 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
         const audioUrl = await fetchChunkAudioUrl(clampedIdx, targetVoice, controller.signal, true);
         if (sessionGenRef.current !== myGen) return;
 
+        ensureLoudspeakerAudioSession(true);
         let el = audioRef.current;
         if (!el) {
           el = new Audio();
           el.preload = 'auto';
+          el.setAttribute('playsinline', '');
           audioRef.current = el;
         }
 

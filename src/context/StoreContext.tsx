@@ -1,6 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { fetchBootstrapWithFallback } from '../lib/staticFallback';
 import { handleStaticApiFallback } from '../lib/staticRuntime';
+import { flushCloudSyncOutbox } from '../lib/vercelCloudStore';
+import {
+  mirrorLiveApiTransactionToCloud,
+  scheduleAutoProductionVaultSync,
+  shouldTriggerAutoVaultSync,
+} from '../lib/autoCloudSync';
 import type { RawGalleryItem } from '../lib/media';
 import { applyRetailPackDiscount, resolveVolumeTier, type VolumePriceTier } from '../lib/pricing';
 import { formatVndNumber } from '../lib/currencyFormat';
@@ -99,6 +105,7 @@ export interface AuthUser {
   adminRole?: string;
   adminPermissions?: string[];
   memberCode: string;
+  referralCode?: string;
   tier: string;
   emailVerified: boolean;
   totpEnabled?: boolean;
@@ -229,6 +236,7 @@ interface StoreContextValue {
   user: AuthUser | null;
   authToken: string | null;
   setAuthSession: (user: AuthUser | null, token?: string | null) => void;
+  patchUser: (partial: Partial<AuthUser>) => void;
   clearAuthSession: () => void;
   apiFetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
   refreshUser: () => Promise<void>;
@@ -297,6 +305,11 @@ function safeSetStorage(key: string, value: string): void {
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const userRef = useRef<AuthUser | null>(null);
+  const apiFetchRef = useRef<((input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) | null>(null);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
   const [authToken, setAuthToken] = useState<string | null>(() => safeGetStorage('roar_auth_token'));
   const [currency, setCurrency] = useState<'VND' | 'USD'>(() => {
     const saved = safeGetStorage('roar_currency');
@@ -395,7 +408,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (shouldNotifyChange && response.ok && typeof window !== 'undefined') {
           window.setTimeout(() => {
             window.dispatchEvent(new CustomEvent('roar:notifications-updated', { detail: { url: urlStr } }));
-          }, 80);
+            if (
+              urlStr.includes('/api/wallet') ||
+              urlStr.includes('/api/orders') ||
+              urlStr.includes('/api/gift-vouchers')
+            ) {
+              window.dispatchEvent(new CustomEvent('roar:wallet-updated', { detail: { url: urlStr } }));
+              window.dispatchEvent(new CustomEvent('roar:vouchers-updated', { detail: { url: urlStr } }));
+            }
+          }, 20);
         }
         return response;
       };
@@ -411,17 +432,48 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         // On static deployments (e.g. Vercel/Cloudflare/Netlify), /api/* returns HTML or 405
         if (!isJson || res.status === 405) {
           const fallback = await handleStaticApiFallback(input, { ...init, headers });
-          if (fallback) return emitIfOk(fallback);
+          if (fallback) {
+            if (fallback.ok && shouldTriggerAutoVaultSync(urlStr, method) && apiFetchRef.current) {
+              scheduleAutoProductionVaultSync(apiFetchRef.current);
+            }
+            return emitIfOk(fallback);
+          }
+        }
+        // On live backend runtimes, automatically mirror completed production transactions to Cloud Firestore immediately
+        if (res.ok && isJson && method !== 'GET' && method !== 'HEAD' && urlStr.includes('/api/')) {
+          const cloned = res.clone();
+          void cloned
+            .json()
+            .then((jsonData) =>
+              mirrorLiveApiTransactionToCloud({
+                url: urlStr,
+                method,
+                rawRequestBody: init.body,
+                responseJson: jsonData && typeof jsonData === 'object' ? (jsonData as Record<string, unknown>) : null,
+                currentUser: userRef.current,
+                apiFetch: apiFetchRef.current || fetch,
+              })
+            )
+            .catch(() => {});
         }
         return emitIfOk(res);
       } catch (err) {
         const fallback = await handleStaticApiFallback(input, { ...init, headers });
-        if (fallback) return emitIfOk(fallback);
+        if (fallback) {
+          if (fallback.ok && shouldTriggerAutoVaultSync(urlStr, method) && apiFetchRef.current) {
+            scheduleAutoProductionVaultSync(apiFetchRef.current);
+          }
+          return emitIfOk(fallback);
+        }
         throw err;
       }
     },
     [authToken]
   );
+
+  useEffect(() => {
+    apiFetchRef.current = apiFetch;
+  }, [apiFetch]);
 
   const setAuthSession = useCallback((nextUser: AuthUser | null, token?: string | null) => {
     setUser(nextUser);
@@ -429,6 +481,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setAuthToken(token);
       safeSetStorage('roar_auth_token', token);
     }
+  }, []);
+
+  const patchUser = useCallback((partial: Partial<AuthUser>) => {
+    setUser((prev) => (prev ? { ...prev, ...partial } : prev));
   }, []);
 
   const clearAuthSession = useCallback(() => {
@@ -556,6 +612,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     refreshUser();
     refreshBootstrap();
     refreshVcbRate(false);
+    void flushCloudSyncOutbox();
+    if (typeof window !== 'undefined') {
+      const refParam = new URLSearchParams(window.location.search).get('ref');
+      if (refParam && refParam.trim().length >= 4) {
+        safeSetStorage('roar_pending_ref', refParam.trim().toUpperCase());
+      }
+      const onOnline = () => {
+        void flushCloudSyncOutbox();
+      };
+      window.addEventListener('online', onOnline);
+      return () => window.removeEventListener('online', onOnline);
+    }
   }, [refreshUser, refreshBootstrap, refreshVcbRate]);
 
   useEffect(() => {
@@ -755,6 +823,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         user,
         authToken,
         setAuthSession,
+        patchUser,
         clearAuthSession,
         apiFetch,
         refreshUser,

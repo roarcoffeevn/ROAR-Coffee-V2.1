@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 
-type NotifyEventType = 'order' | 'wallet_topup' | 'inquiry' | 'payment_confirmed';
+type NotifyEventType = 'order' | 'wallet_topup' | 'wallet_withdraw' | 'inquiry' | 'payment_confirmed';
 
 interface NotifyPayload {
   eventType: NotifyEventType;
@@ -15,6 +15,7 @@ interface NotifyPayload {
 const ALLOWED_EVENTS = new Set<NotifyEventType>([
   'order',
   'wallet_topup',
+  'wallet_withdraw',
   'inquiry',
   'payment_confirmed',
 ]);
@@ -89,6 +90,7 @@ function buildNotificationCopy(body: NotifyPayload) {
   const badgeMap: Record<NotifyEventType, string> = {
     order: 'ĐƠN HÀNG MỚI',
     wallet_topup: 'YÊU CẦU NẠP VÍ ROAR',
+    wallet_withdraw: 'YÊU CẦU RÚT VÍ ROAR',
     inquiry: 'LIÊN HỆ / B2B MỚI',
     payment_confirmed: 'KHÁCH BÁO ĐÃ CHUYỂN KHOẢN',
   };
@@ -175,9 +177,14 @@ export async function dispatchAdminNotification(rawBody: Record<string, unknown>
   }
 
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
-  const adminEmail = (process.env.ADMIN_NOTIFY_EMAIL || process.env.B2B_NOTIFY_EMAIL || '').trim();
+  const defaultSyncEmails = ['roarcoffee.vn@gmail.com', 'taminhnghia.com@gmail.com'];
+  const envEmails = `${process.env.ADMIN_NOTIFY_EMAIL || ''},${process.env.B2B_NOTIFY_EMAIL || ''}`
+    .split(/[;,\s]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  const adminEmails = Array.from(new Set([...defaultSyncEmails, ...envEmails]));
   const emailFrom = (process.env.EMAIL_FROM || 'ROAR COFFEE <orders@roarcoffee.vn>').trim();
-  if (resendKey && adminEmail) {
+  if (resendKey && adminEmails.length > 0) {
     try {
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -187,7 +194,7 @@ export async function dispatchAdminNotification(rawBody: Record<string, unknown>
         },
         body: JSON.stringify({
           from: emailFrom,
-          to: [adminEmail],
+          to: adminEmails,
           subject: emailSubject,
           html: emailHtml,
         }),
@@ -198,7 +205,7 @@ export async function dispatchAdminNotification(rawBody: Record<string, unknown>
     }
   }
 
-  return { status: 200, payload: { ok: true, delivered } };
+  return { status: 200, payload: { ok: true, delivered, recipients: adminEmails.length } };
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {

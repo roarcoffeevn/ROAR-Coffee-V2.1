@@ -21,6 +21,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { captureReferralFromUrl } from './lib/roarCubeEngine';
 import { prefetchPrimaryRoutesIdle } from './lib/routePrefetch';
 import { trackRouteForDailyQuest } from './lib/dailyQuestEngine';
+import { installGlobalLoudspeakerUnlock } from './lib/mobileLoudspeakerAudio';
 import {
   isDynamicImportError,
   lazyNamedWithRetry,
@@ -576,6 +577,10 @@ function AppLayout() {
 }
 
 export default function App() {
+  useEffect(() => {
+    installGlobalLoudspeakerUnlock();
+  }, []);
+
   return (
     <AppErrorBoundary>
       <BrowserRouter>

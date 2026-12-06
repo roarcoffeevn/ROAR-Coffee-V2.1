@@ -36,7 +36,7 @@ const SIZE_CLASSES: Record<'horizontal' | 'vertical', Record<'2xs' | 'mobile' | 
   },
   vertical: {
     '2xs': 'h-8 sm:h-10 w-auto max-w-[64px]',
-    mobile: 'h-9 sm:h-11 w-auto max-w-[78px]',
+    mobile: 'h-[42px] min-[390px]:h-[46px] sm:h-[48px] w-auto max-w-[84px]',
     xs: 'h-[54px] sm:h-[60px] w-auto max-w-[136px]',
     sm: 'h-24 w-auto max-w-[190px]',
     md: 'h-32 w-auto max-w-[240px]',

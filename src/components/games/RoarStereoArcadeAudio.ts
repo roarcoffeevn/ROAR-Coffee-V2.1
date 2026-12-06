@@ -7,6 +7,10 @@
 
 import { gameSound } from './RoarGamesSound';
 import { roarGameThemeMusic } from './RoarGameThemeMusic';
+import {
+  ensureLoudspeakerAudioSession,
+  registerLoudspeakerContext,
+} from '../../lib/mobileLoudspeakerAudio';
 
 export type BgmTrackId = 'synthwave' | 'funk' | 'tropical' | 'lofi' | 'dnb' | 'off';
 
@@ -170,6 +174,7 @@ class RoarStereoArcadeAudioEngine {
 
   private ensure(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
+    ensureLoudspeakerAudioSession();
     if (!this.ctx) {
       const Ctx =
         window.AudioContext ||
@@ -177,14 +182,17 @@ class RoarStereoArcadeAudioEngine {
       if (!Ctx) return null;
       this.ctx = new Ctx();
       this.buildMasterBus(this.ctx);
+      registerLoudspeakerContext(this.ctx);
     }
-    if (this.ctx.state === 'suspended') {
+    const state = this.ctx.state as AudioContextState | 'interrupted';
+    if (state === 'suspended' || state === 'interrupted') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
 
   public unlock(): void {
+    ensureLoudspeakerAudioSession(true);
     this.ensure();
   }
 

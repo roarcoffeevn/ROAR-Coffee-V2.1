@@ -12,6 +12,7 @@ import {
   Monitor,
   Moon,
   ScanBarcode,
+  ScanQrCode,
   Search,
   ShoppingBag,
   Sun,
@@ -579,7 +580,7 @@ export const Header: React.FC = () => {
               title={t('Quét mã bao bì đặt lại nhanh', 'Scan coffee bag barcode')}
               className="p-1.5 rounded-md border border-[#202020]/15 dark:border-white/15 text-[#202020] dark:text-[#F1EFEA] hover:border-[#00552B] dark:hover:border-[#C6A667] hover:text-[#00552B] dark:hover:text-[#C6A667] transition-colors cursor-pointer"
             >
-              <ScanBarcode className="w-4 h-4" />
+              <ScanQrCode className="w-4 h-4" />
             </button>
 
             <div ref={desktopThemeMenuRef} className="relative">
@@ -668,30 +669,15 @@ export const Header: React.FC = () => {
               )}
             </div>
 
-            <div className="flex items-center border border-[#202020]/15 dark:border-white/15 rounded-md overflow-hidden text-xs font-medium">
-              <button
-                type="button"
-                onClick={() => setLang('vi')}
-                className={`px-2 py-1 transition-colors cursor-pointer ${
-                  lang === 'vi'
-                    ? 'bg-[#00552B] text-white'
-                    : 'text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#202020] dark:hover:text-white'
-                }`}
-              >
-                VI
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                className={`px-2 py-1 transition-colors cursor-pointer ${
-                  lang === 'en'
-                    ? 'bg-[#00552B] text-white'
-                    : 'text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#202020] dark:hover:text-white'
-                }`}
-              >
-                EN
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
+              aria-label={lang === 'vi' ? 'Switch to English (EN)' : 'Chuyển sang Tiếng Việt (VI)'}
+              title={lang === 'vi' ? 'Chuyển sang Tiếng Anh (EN)' : 'Switch to Vietnamese (VI)'}
+              className="px-2.5 py-1.5 rounded-md border border-[#202020]/15 dark:border-white/15 bg-[#00552B] text-white dark:bg-[#C6A667] dark:text-[#111111] hover:opacity-90 transition-opacity cursor-pointer text-xs font-bold tracking-wide"
+            >
+              {lang === 'vi' ? 'EN' : 'VI'}
+            </button>
 
             {user && (
               <Link
@@ -737,32 +723,29 @@ export const Header: React.FC = () => {
           </div>
         </div>
 
-        {/* Mobile Compact Header (320px–430px & tablet) — Direct Theme (System/Light/Dark) + VI/EN + Prominent Cart on far right */}
-        <div className="lg:hidden relative flex items-center justify-between gap-1 h-[56px] px-2 sm:px-4">
-          <div className="flex items-center gap-1 min-w-0 flex-1 overflow-hidden">
+        {/* Mobile Compact Header (320px–430px & tablet) — Left: Menu + QR Scanner + Search | Center: Vertical ROAR Logo | Right: Theme + Opposite Lang (EN/VI) + Cart */}
+        <div className="lg:hidden relative flex items-center justify-between gap-1 h-[60px] px-2 sm:px-4">
+          {/* Left Controls: Menu + QR Code Scanner + Search */}
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 z-10">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label={t('Mở menu điều hướng', 'Open navigation menu')}
-              className="w-9 h-9 -ml-0.5 rounded-lg flex items-center justify-center text-[#202020] dark:text-[#F1EFEA] active:bg-black/5 dark:active:bg-white/10 cursor-pointer shrink-0 transition-colors"
+              className="w-8 h-8 sm:w-9 sm:h-9 -ml-0.5 rounded-lg flex items-center justify-center text-[#202020] dark:text-[#F1EFEA] active:bg-black/5 dark:active:bg-white/10 cursor-pointer shrink-0 transition-colors"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <Link
-              to={localePath('/')}
-              onClick={closeAll}
-              className="flex items-center py-1 min-w-0"
-            >
-              <AdaptiveLogo
-                variant="horizontal"
-                surface={theme === 'dark' ? 'dark' : 'light'}
-                darkTone="gold"
-                size="mobile"
-              />
-            </Link>
-          </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              aria-label={t('Quét mã QR / bao bì', 'Scan QR / bag barcode')}
+              title={t('Quét mã QR / bao bì', 'Scan QR / bag barcode')}
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/10 dark:hover:bg-[#C6A667]/15 active:bg-black/5 dark:active:bg-white/10 cursor-pointer shrink-0 transition-colors"
+            >
+              <ScanQrCode className="w-[18px] h-[18px]" />
+            </button>
+
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -771,7 +754,25 @@ export const Header: React.FC = () => {
             >
               <Search className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" />
             </button>
+          </div>
 
+          {/* Center: Attached Vertical ROAR COFFEE® Logo */}
+          <Link
+            to={localePath('/')}
+            onClick={closeAll}
+            aria-label="ROAR COFFEE®"
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center py-0.5"
+          >
+            <AdaptiveLogo
+              variant="vertical"
+              surface={theme === 'dark' ? 'dark' : 'light'}
+              darkTone="gold"
+              size="mobile"
+            />
+          </Link>
+
+          {/* Right Controls: Theme + Opposite-Language Toggle (EN/VI) + Cart */}
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 z-10">
             {/* Mobile Direct Theme Selector (System Auto / Light / Dark) */}
             <div ref={mobileThemeMenuRef} className="relative">
               <button
@@ -787,14 +788,14 @@ export const Header: React.FC = () => {
                       ? t('Chế độ Tối', 'Dark Mode')
                       : t('Chế độ Sáng', 'Light Mode')
                 }
-                className="h-8 sm:h-9 px-1.5 sm:px-2 rounded-lg border border-[#202020]/15 dark:border-white/15 inline-flex items-center gap-1 text-[#202020] dark:text-[#C6A667] active:bg-black/5 dark:active:bg-white/10 cursor-pointer shrink-0 transition-colors text-[11px] font-semibold"
+                className="w-8 h-8 sm:w-auto sm:h-9 sm:px-2 rounded-lg inline-flex items-center justify-center gap-1 text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] active:bg-black/5 dark:active:bg-white/10 cursor-pointer shrink-0 transition-colors text-[11px] font-semibold"
               >
                 {themeMode === 'system' ? (
-                  <Monitor className="w-3.5 h-3.5 shrink-0" />
+                  <Monitor className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px] shrink-0" />
                 ) : themeMode === 'dark' ? (
-                  <Moon className="w-3.5 h-3.5 shrink-0" />
+                  <Moon className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px] shrink-0" />
                 ) : (
-                  <Sun className="w-3.5 h-3.5 shrink-0" />
+                  <Sun className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px] shrink-0" />
                 )}
                 <span className="hidden sm:inline">
                   {themeMode === 'system'
@@ -858,46 +859,15 @@ export const Header: React.FC = () => {
               )}
             </div>
 
-            {/* Mobile Direct Language Toggle (VI / EN) */}
-            <div
-              role="group"
-              aria-label={t('Chọn ngôn ngữ', 'Select language')}
-              className="flex items-center border border-[#202020]/15 dark:border-white/15 rounded-lg overflow-hidden text-[10.5px] sm:text-[11px] font-bold h-8 sm:h-9 shrink-0"
-            >
-              <button
-                type="button"
-                onClick={() => setLang('vi')}
-                aria-pressed={lang === 'vi'}
-                className={`px-1.5 sm:px-2 h-full transition-colors cursor-pointer ${
-                  lang === 'vi'
-                    ? 'bg-[#00552B] text-white'
-                    : 'text-[#202020]/70 dark:text-[#F1EFEA]/70'
-                }`}
-              >
-                VI
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                aria-pressed={lang === 'en'}
-                className={`px-1.5 sm:px-2 h-full transition-colors cursor-pointer ${
-                  lang === 'en'
-                    ? 'bg-[#00552B] text-white'
-                    : 'text-[#202020]/70 dark:text-[#F1EFEA]/70'
-                }`}
-              >
-                EN
-              </button>
-            </div>
-
+            {/* Mobile Opposite-Language Toggle (Shows EN when in VI, VI when in EN) */}
             <button
               type="button"
-              onClick={() => setScannerOpen(true)}
-              aria-label={t('Quét mã QR / bao bì', 'Scan QR / bag barcode')}
-              title={t('Quét mã QR / bao bì', 'Scan QR / bag barcode')}
-              className="hidden sm:flex w-9 h-9 rounded-lg items-center justify-center text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] active:bg-black/5 dark:active:bg-white/10 cursor-pointer shrink-0 transition-colors"
+              onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
+              aria-label={lang === 'vi' ? 'Switch to English (EN)' : 'Chuyển sang Tiếng Việt (VI)'}
+              title={lang === 'vi' ? 'Chuyển sang Tiếng Anh (EN)' : 'Switch to Vietnamese (VI)'}
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] active:bg-black/5 dark:active:bg-white/10 text-xs font-bold tracking-wide flex items-center justify-center cursor-pointer shrink-0 transition-colors"
             >
-              <ScanBarcode className="w-[18px] h-[18px]" />
+              {lang === 'vi' ? 'EN' : 'VI'}
             </button>
 
             <button
@@ -905,11 +875,11 @@ export const Header: React.FC = () => {
               onClick={() => setCartOpen(true)}
               aria-label={t('Giỏ hàng', 'Cart')}
               title={t('Mở giỏ hàng', 'Open shopping cart')}
-              className="relative w-9 h-9 rounded-lg border border-[#00552B]/20 dark:border-[#C6A667]/30 bg-[#00552B]/[0.06] dark:bg-[#C6A667]/12 flex items-center justify-center text-[#00552B] dark:text-[#C6A667] active:bg-[#00552B]/15 dark:active:bg-[#C6A667]/20 cursor-pointer shrink-0 transition-colors"
+              className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] active:bg-black/5 dark:active:bg-white/10 cursor-pointer shrink-0 transition-colors"
             >
-              <ShoppingBag className="w-[18px] h-[18px]" />
+              <ShoppingBag className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" />
               {cartCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#00552B] text-white dark:bg-[#C6A667] dark:text-[#111111] text-[10px] font-bold flex items-center justify-center tabular-nums">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#00552B] text-white dark:bg-[#C6A667] dark:text-[#111111] text-[10px] font-bold flex items-center justify-center tabular-nums">
                   {cartCount}
                 </span>
               )}
@@ -1725,26 +1695,13 @@ export const Header: React.FC = () => {
 
               <div className="flex items-center justify-between">
                 <span className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70">{t('Ngôn ngữ', 'Language')}</span>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setLang('vi')}
-                    className={`px-3 py-1 text-xs rounded font-medium cursor-pointer ${
-                      lang === 'vi' ? 'bg-[#00552B] text-white' : 'bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020] dark:text-[#F1EFEA]'
-                    }`}
-                  >
-                    Tiếng Việt
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLang('en')}
-                    className={`px-3 py-1 text-xs rounded font-medium cursor-pointer ${
-                      lang === 'en' ? 'bg-[#00552B] text-white' : 'bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020] dark:text-[#F1EFEA]'
-                    }`}
-                  >
-                    English
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
+                  className="px-3 py-1 text-xs rounded font-semibold cursor-pointer bg-[#00552B] text-white dark:bg-[#C6A667] dark:text-[#111111]"
+                >
+                  {lang === 'vi' ? 'EN · English' : 'VI · Tiếng Việt'}
+                </button>
               </div>
 
               <Link

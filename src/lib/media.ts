@@ -79,6 +79,37 @@ import snacksDriedMango from '../assets/images/snacks_dried_mango_1796375317061.
 import snacksGoldenRaisins from '../assets/images/snacks_golden_raisins_1796375319093.jpg';
 import snacksGranolaBars from '../assets/images/snacks_granola_bars_1796375319143.jpg';
 import cacaoPurePowder from '../assets/images/cacao_pure_powder_1796375320567.jpg';
+// Preserved ROAR-Branded Real Multi-Angle Nut, Cacao & Journal Studio Photos
+import nutCashewSaltedSkinOn from '../assets/images/roar_cashew_salted_skin_on_1796310706522.jpg';
+import nutCashewPlainKernels from '../assets/images/roar_cashew_plain_kernels_1796310710172.jpg';
+import nutMacadamiaInshell from '../assets/images/roar_macadamia_inshell_1796310708752.jpg';
+import nutFiveMix from '../assets/images/roar_five_nut_mix_1796310710049.jpg';
+import snackNutGranola from '../assets/images/roar_nut_snack_granola_1796310710865.jpg';
+import cacaoPowderRoar from '../assets/images/roar_cacao_powder_1796310712505.jpg';
+import roarBrandCashewPouch from '../assets/images/roar_brand_cashew_pouch_1796343805557.jpg';
+import roarBrandMacadamiaPouch from '../assets/images/roar_brand_macadamia_pouch_1796343808104.jpg';
+import roarBrandMixedNutsPouch from '../assets/images/roar_brand_mixed_nuts_pouch_1796343808627.jpg';
+import roarBrandDriedFruitPouch from '../assets/images/roar_brand_dried_fruit_pouch_1796343810753.jpg';
+import roarBrandGranolaBitesBox from '../assets/images/roar_brand_granola_bites_box_1796343812365.jpg';
+import roarBrandCacaoPouch from '../assets/images/roar_brand_cacao_pouch_1796343813462.jpg';
+import roarCashewSaltedSkinOnBrand from '../assets/images/roar_cashew_salted_skin_on_brand_1796353956451.jpg';
+import roarCashewPlainShelledBrand from '../assets/images/roar_cashew_plain_shelled_brand_1796353958348.jpg';
+import roarMacadamiaKernelsBrand from '../assets/images/roar_macadamia_kernels_brand_1796353959009.jpg';
+import roarWalnutGoldenBrand from '../assets/images/roar_walnut_golden_brand_1796353961120.jpg';
+import roarWalnutRedBrand from '../assets/images/roar_walnut_red_brand_1796353964015.jpg';
+import roarWalnutMacadamiaOverhead from '../assets/images/roar_walnut_macadamia_overhead_1796353964112.jpg';
+import roarAlmondPlainBrand from '../assets/images/roar_almond_plain_brand_1796354596237.jpg';
+import roarAlmondButterInshellBrand from '../assets/images/roar_almond_butter_inshell_brand_1796354597811.jpg';
+import roarAlmondCloseupOverhead from '../assets/images/roar_almond_closeup_overhead_1796354598242.jpg';
+import roarPistachioInshellBrand from '../assets/images/roar_pistachio_inshell_brand_1796354601527.jpg';
+import roarPumpkinSeedsBrand from '../assets/images/roar_pumpkin_seeds_brand_1796354602704.jpg';
+import roarNutsTastingAngle from '../assets/images/roar_nuts_tasting_angle_1796354603215.jpg';
+import journalBurrGrinderLab from '../assets/images/journal_burr_grinder_lab_1796460076767.jpg';
+import journalMokaAeropressSyphon from '../assets/images/journal_moka_aeropress_syphon_1796460078800.jpg';
+import journalSaltedEggVietDrinks from '../assets/images/journal_salted_egg_viet_drinks_1796460080033.jpg';
+import journalWdtRefractometerLab from '../assets/images/journal_wdt_refractometer_lab_1796460081909.jpg';
+import journalCaffeineNutPairing from '../assets/images/journal_caffeine_nut_pairing_1796460081392.jpg';
+import journalPlantMilkCacaoMocha from '../assets/images/journal_plant_milk_cacao_mocha_1796460082672.jpg';
 // 6 Newly Generated Photorealistic Journal Editorial Photos
 import journalBurrGrinder from '../assets/images/journal_burr_grinder_1796467447927.jpg';
 import journalMokaAeropress from '../assets/images/journal_moka_aeropress_1796467448637.jpg';
@@ -229,6 +260,36 @@ export const MEDIA_ASSETS: Record<string, string> = {
   snacks_golden_raisins: snacksGoldenRaisins,
   snacks_granola_bars: snacksGranolaBars,
   cacao_pure_powder: cacaoPurePowder,
+  nut_cashew_salted_skin_on: nutCashewSaltedSkinOn,
+  nut_cashew_plain_kernels: nutCashewPlainKernels,
+  nut_macadamia_inshell: nutMacadamiaInshell,
+  nut_five_mix: nutFiveMix,
+  snack_nut_granola: snackNutGranola,
+  cacao_powder_roar: cacaoPowderRoar,
+  roar_brand_cashew_pouch: roarBrandCashewPouch,
+  roar_brand_macadamia_pouch: roarBrandMacadamiaPouch,
+  roar_brand_mixed_nuts_pouch: roarBrandMixedNutsPouch,
+  roar_brand_dried_fruit_pouch: roarBrandDriedFruitPouch,
+  roar_brand_granola_bites_box: roarBrandGranolaBitesBox,
+  roar_brand_cacao_pouch: roarBrandCacaoPouch,
+  roar_cashew_salted_skin_on_brand: roarCashewSaltedSkinOnBrand,
+  roar_cashew_plain_shelled_brand: roarCashewPlainShelledBrand,
+  roar_macadamia_kernels_brand: roarMacadamiaKernelsBrand,
+  roar_walnut_golden_brand: roarWalnutGoldenBrand,
+  roar_walnut_red_brand: roarWalnutRedBrand,
+  roar_walnut_macadamia_overhead: roarWalnutMacadamiaOverhead,
+  roar_almond_plain_brand: roarAlmondPlainBrand,
+  roar_almond_butter_inshell_brand: roarAlmondButterInshellBrand,
+  roar_almond_closeup_overhead: roarAlmondCloseupOverhead,
+  roar_pistachio_inshell_brand: roarPistachioInshellBrand,
+  roar_pumpkin_seeds_brand: roarPumpkinSeedsBrand,
+  roar_nuts_tasting_angle: roarNutsTastingAngle,
+  journal_burr_grinder_lab: journalBurrGrinderLab,
+  journal_moka_aeropress_syphon: journalMokaAeropressSyphon,
+  journal_salted_egg_viet_drinks: journalSaltedEggVietDrinks,
+  journal_wdt_refractometer_lab: journalWdtRefractometerLab,
+  journal_caffeine_nut_pairing: journalCaffeineNutPairing,
+  journal_plant_milk_cacao_mocha: journalPlantMilkCacaoMocha,
   journal_burr_grinder: journalBurrGrinder,
   journal_moka_aeropress: journalMokaAeropress,
   journal_syphon_pourover: journalSyphonPourover,
@@ -316,6 +377,23 @@ export const BUILTIN_MEDIA_ITEMS: BuiltinMediaItem[] = [
   { key: 'product_dragon_roast', labelVi: 'ROAR Rồng Thăng Long — Rang Xay 500g', labelEn: 'ROAR Imperial Dragon Roast 500g', category: 'Sản phẩm', url: productDragonRoast },
   { key: 'product_instant_silver_gold', labelVi: 'Sản phẩm Hòa tan Silver & Gold', labelEn: 'Instant Silver & Gold Product', category: 'Sản phẩm', url: productInstantSilverGold },
   { key: 'product_green_coffee_beans', labelVi: 'Khay Cà phê Nhân xanh B2B', labelEn: 'Green Coffee Beans Trays', category: 'Sản phẩm', url: productGreenCoffeeBeans },
+  { key: 'roar_cashew_salted_skin_on_brand', labelVi: 'Điều Rang Muối Vỏ Lụa ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® Salted Skin-on Cashews Pouch', category: 'Hạt & Cacao', url: roarCashewSaltedSkinOnBrand },
+  { key: 'roar_cashew_plain_shelled_brand', labelVi: 'Điều Nguyên Vị Tách Vỏ ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® Plain Shelled Cashews Pouch', category: 'Hạt & Cacao', url: roarCashewPlainShelledBrand },
+  { key: 'roar_brand_macadamia_pouch', labelVi: 'Mắc Ca Nứt Vỏ ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® Cracked In-shell Macadamia Pouch', category: 'Hạt & Cacao', url: roarBrandMacadamiaPouch },
+  { key: 'roar_macadamia_kernels_brand', labelVi: 'Nhân Mắc Ca Tách Vỏ 100% ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® 100% Shelled Macadamia Kernels Pouch', category: 'Hạt & Cacao', url: roarMacadamiaKernelsBrand },
+  { key: 'roar_almond_plain_brand', labelVi: 'Hạnh Nhân Sấy Mộc Tách Vỏ ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® Plain Shelled Almond Kernels Pouch', category: 'Hạt & Cacao', url: roarAlmondPlainBrand },
+  { key: 'roar_almond_butter_inshell_brand', labelVi: 'Hạnh Nhân Rang Bơ Còn Vỏ ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® Butter-Roasted In-shell Almonds Pouch', category: 'Hạt & Cacao', url: roarAlmondButterInshellBrand },
+  { key: 'roar_almond_closeup_overhead', labelVi: 'Flat-lay Cận Cảnh Hạnh Nhân Tách Vỏ & Rang Bơ', labelEn: 'Overhead Macro: Shelled & In-shell Butter-Roasted Almonds', category: 'Hạt & Cacao', url: roarAlmondCloseupOverhead },
+  { key: 'roar_walnut_golden_brand', labelVi: 'Hạt Óc Chó Vàng ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® Golden Walnuts Branded Pouch', category: 'Hạt & Cacao', url: roarWalnutGoldenBrand },
+  { key: 'roar_walnut_red_brand', labelVi: 'Hạt Óc Chó Đỏ Ruby ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® Red Walnuts Ruby Reserve Pouch', category: 'Hạt & Cacao', url: roarWalnutRedBrand },
+  { key: 'roar_walnut_macadamia_overhead', labelVi: 'Flat-lay Óc Chó Vàng, Óc Chó Đỏ & Nhân Mắc Ca', labelEn: 'Overhead Showcase: Golden/Red Walnuts & Macadamia Kernels', category: 'Hạt & Cacao', url: roarWalnutMacadamiaOverhead },
+  { key: 'roar_pistachio_inshell_brand', labelVi: 'Hạt Dẻ Cười Còn Vỏ ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® Natural-Split In-shell Pistachios Pouch', category: 'Hạt & Cacao', url: roarPistachioInshellBrand },
+  { key: 'roar_pumpkin_seeds_brand', labelVi: 'Nhân Bí Xanh Sấy Mộc ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® Emerald Pumpkin Seed Kernels Pouch', category: 'Hạt & Cacao', url: roarPumpkinSeedsBrand },
+  { key: 'roar_brand_mixed_nuts_pouch', labelVi: 'Hạt Hỗn Hợp 5 Loại ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® Five-Nut & Seed Mix Pouch', category: 'Hạt & Cacao', url: roarBrandMixedNutsPouch },
+  { key: 'roar_brand_dried_fruit_pouch', labelVi: 'Trái Cây Sấy ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® Dried Fruit Pouch', category: 'Hạt & Cacao', url: roarBrandDriedFruitPouch },
+  { key: 'roar_brand_granola_bites_box', labelVi: 'Hộp & Túi Granola / Bánh Hạt ROAR COFFEE®', labelEn: 'ROAR COFFEE® Granola & Nut Bites Box', category: 'Hạt & Cacao', url: roarBrandGranolaBitesBox },
+  { key: 'roar_brand_cacao_pouch', labelVi: 'Bột Cacao Nguyên Chất ROAR COFFEE® (Có logo)', labelEn: 'ROAR COFFEE® Pure Cacao Powder Pouch', category: 'Hạt & Cacao', url: roarBrandCacaoPouch },
+  { key: 'roar_nuts_tasting_angle', labelVi: 'Khay Thưởng Vị 5 Loại Hạt & Cà Phê Phin / Espresso', labelEn: 'ROAR Tasting Bar: 5-Nut Flight with Phin & Espresso', category: 'Hạt & Cacao', url: roarNutsTastingAngle },
   { key: 'product_roasting_drum_clean', labelVi: 'Trống rang & Hạt rang mới', labelEn: 'Roasting Drum & Roasted Beans', category: 'Sản xuất', url: productRoastingDrumClean },
   { key: 'product_brewing_ritual', labelVi: 'Nghệ thuật pha Phin Việt Nam', labelEn: 'Vietnamese Phin Brewing Ritual', category: 'Pha chế', url: productBrewingRitual },
   { key: 'origin_central_highlands', labelVi: 'Vùng nguyên liệu Tây Nguyên', labelEn: 'Central Highlands Origin', category: 'Vùng trồng', url: originCentralHighlands },

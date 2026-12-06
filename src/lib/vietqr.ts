@@ -64,7 +64,7 @@ export function getOfficialZaloUrl(settings?: Record<string, string>): string {
 }
 
 export function fireAdminNotify(payload: {
-  eventType: 'order' | 'wallet_topup' | 'inquiry' | 'payment_confirmed';
+  eventType: 'order' | 'wallet_topup' | 'wallet_withdraw' | 'inquiry' | 'payment_confirmed';
   reference: string;
   title: string;
   customerName: string;

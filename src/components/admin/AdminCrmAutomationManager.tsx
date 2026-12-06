@@ -144,8 +144,8 @@ export const AdminCrmAutomationManager: React.FC = () => {
       if (!canSyncCrmToFirestore()) {
         showToast(
           t(
-            'Vui lòng đăng nhập tài khoản Google Admin (roarcoffee.vn@gmail.com) để đồng bộ Cloud Production.',
-            'Please sign in with an authorized Google Admin account to sync to Cloud Production.'
+            'Vui lòng đăng nhập tài khoản Google Admin (roarcoffee.vn@gmail.com hoặc taminhnghia.com@gmail.com) để đồng bộ Cloud Production.',
+            'Please sign in with an authorized Google Admin account (roarcoffee.vn@gmail.com or taminhnghia.com@gmail.com) to sync to Cloud Production.'
           )
         );
         return;

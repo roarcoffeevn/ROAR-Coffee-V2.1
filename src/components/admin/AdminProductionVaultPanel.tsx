@@ -104,8 +104,8 @@ export const AdminProductionVaultPanel: React.FC<AdminProductionVaultPanelProps>
         setNotice({
           type: 'error',
           text: t(
-            'Tài khoản Google này không nằm trong danh sách Quản trị viên Cloud Vault.',
-            'This Google account is not authorized as a Cloud Vault administrator.'
+            'Tài khoản Google này không nằm trong danh sách Quản trị viên Cloud Vault (roarcoffee.vn@gmail.com hoặc taminhnghia.com@gmail.com).',
+            'This Google account is not authorized as a Cloud Vault administrator (roarcoffee.vn@gmail.com or taminhnghia.com@gmail.com).'
           ),
         });
       } else if (res.user) {
