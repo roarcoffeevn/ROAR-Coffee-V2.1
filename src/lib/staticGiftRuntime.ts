@@ -347,9 +347,13 @@ export function handleStaticGiftFallback(ctx: {
     if (rawPin && !/^[0-9]{4,8}$/.test(rawPin)) {
       return jsonResponse({ error: 'Mã PIN thiệp riêng tư cần từ 4 đến 8 chữ số.' }, 400);
     }
+    const isAdminCaller = u?.role === 'admin';
+    const requestedOwnerId = isAdminCaller && body?.targetOwnerUserId ? Number(body.targetOwnerUserId) : null;
+    const ownerUserId = requestedOwnerId && Number.isInteger(requestedOwnerId) && requestedOwnerId > 0 ? requestedOwnerId : u?.id || null;
+    const initialStatus = body?.status === 'draft' ? 'draft' : 'active';
     const rec = {
       giftId,
-      senderUserId: u?.id || null,
+      senderUserId: ownerUserId,
       senderName: String(body?.senderName || u?.fullName || 'Người bạn từ ROAR COFFEE').trim().slice(0, 80),
       senderIdentityMode: ['visible', 'anonymous', 'reveal_after_open'].includes(body?.senderIdentityMode)
         ? body.senderIdentityMode
@@ -382,7 +386,7 @@ export function handleStaticGiftFallback(ctx: {
       budgetVnd: body?.budgetVnd || null,
       parentGiftId: body?.parentGiftId || null,
       campaignId: body?.campaignId || null,
-      status: 'active',
+      status: initialStatus,
       openedCount: 0,
       sealBrokenCount: 0,
       scratchCompletedCount: 0,
@@ -395,7 +399,7 @@ export function handleStaticGiftFallback(ctx: {
       store.events.push({ gift_id: giftId, event_name: 'gift_thank_you_created', created_at: nowIso() });
     }
     writeGiftStore(store);
-    return jsonResponse({ ok: true, giftId, sharePath: `/gift/${giftId}` }, 201);
+    return jsonResponse({ ok: true, giftId, status: initialStatus, ownerUserId, sharePath: `/gift/${giftId}` }, 201);
   }
 
   // 4. GET /api/gift/mine
@@ -403,13 +407,25 @@ export function handleStaticGiftFallback(ctx: {
     const u = resolveTokenUser();
     if (!u) return jsonResponse({ error: 'Unauthorized' }, 401);
     const mine = store.cards.filter((c) => Number(c.senderUserId) === Number(u.id));
+    const cards = mine.map((c) => ({
+      ...c,
+      hasPin: Boolean(c.pin),
+      messagePreview: String(c.message || '').slice(0, 120),
+      pin: undefined,
+    }));
+    const summary = {
+      total: cards.length,
+      active: cards.filter((c) => c.status === 'active').length,
+      draft: cards.filter((c) => c.status === 'draft').length,
+      revoked: cards.filter((c) => c.status === 'revoked').length,
+      archived: cards.filter((c) => c.status === 'archived').length,
+      totalOpens: cards.reduce((s, c) => s + Number(c.openedCount || 0), 0),
+      totalUnseals: cards.reduce((s, c) => s + Number(c.sealBrokenCount || 0), 0),
+      totalClaimed: cards.filter((c) => Boolean(c.claimedAt)).length,
+    };
     return jsonResponse({
-      cards: mine.map((c) => ({
-        ...c,
-        hasPin: Boolean(c.pin),
-        messagePreview: String(c.message || '').slice(0, 120),
-        pin: undefined,
-      })),
+      cards,
+      summary,
       unlockedSeals: Array.from(new Set(mine.map((c) => c.sealCode).filter(Boolean))),
       unlockedPersonalities: Array.from(new Set(mine.map((c) => c.personalityId).filter(Boolean))),
     });
@@ -496,10 +512,25 @@ export function handleStaticGiftFallback(ctx: {
       const u = resolveTokenUser();
       if (!u) return jsonResponse({ error: 'Unauthorized' }, 401);
       if (!card) return jsonResponse({ error: 'Not found' }, 404);
-      if (Number(card.senderUserId) !== Number(u.id) && u.role !== 'admin') return jsonResponse({ error: 'Forbidden' }, 403);
-      if (body?.status) card.status = body.status;
+      const isAdmin = u.role === 'admin';
+      if (Number(card.senderUserId) !== Number(u.id) && !isAdmin) return jsonResponse({ error: 'Forbidden' }, 403);
+      if (body?.status && ['active', 'draft', 'revoked', 'archived'].includes(body.status)) card.status = body.status;
       if (body?.clearPin) card.pin = '';
       if (body?.pin) card.pin = String(body.pin).trim();
+      if (typeof body?.senderName === 'string' && body.senderName.trim()) card.senderName = body.senderName.trim().slice(0, 80);
+      if (typeof body?.recipientName === 'string' && body.recipientName.trim()) card.recipientName = body.recipientName.trim().slice(0, 80);
+      if (typeof body?.cardTitle === 'string') card.cardTitle = body.cardTitle.trim().slice(0, 120);
+      if (typeof body?.message === 'string' && body.message.trim().length >= 4) card.message = body.message.trim().slice(0, 1200);
+      if (typeof body?.signature === 'string') card.signature = body.signature.trim().slice(0, 80);
+      if (typeof body?.occasionCode === 'string' && body.occasionCode.trim()) card.occasionCode = body.occasionCode.trim();
+      if (typeof body?.templateCode === 'string' && body.templateCode.trim()) card.templateCode = body.templateCode.trim();
+      if (typeof body?.sealCode === 'string' && body.sealCode.trim()) card.sealCode = body.sealCode.trim();
+      if (typeof body?.sealFinish === 'string' && body.sealFinish.trim()) card.sealFinish = body.sealFinish.trim();
+      if (typeof body?.voucherCode === 'string') card.voucherCode = body.voucherCode.trim().toUpperCase().slice(0, 32);
+      if (body?.openAt !== undefined) card.openAt = body.openAt || null;
+      if (isAdmin && body?.targetOwnerUserId !== undefined) {
+        card.senderUserId = Number(body.targetOwnerUserId) > 0 ? Number(body.targetOwnerUserId) : null;
+      }
       writeGiftStore(store);
       return jsonResponse({ ok: true, status: card.status, hasPin: Boolean(card.pin) });
     }
@@ -1209,8 +1240,9 @@ export function handleStaticGiftFallback(ctx: {
           personality_id,
           count,
         })),
-        recentCards: store.cards.slice(0, 60).map((c) => ({
+        recentCards: store.cards.slice(0, 100).map((c) => ({
           gift_id: c.giftId,
+          sender_user_id: c.senderUserId || null,
           sender_name: c.senderName,
           sender_identity_mode: c.senderIdentityMode || 'named',
           recipient_name: c.recipientName,
@@ -1218,6 +1250,10 @@ export function handleStaticGiftFallback(ctx: {
           template_code: c.templateCode,
           personality_id: c.personalityId,
           seal_code: c.sealCode,
+          seal_finish: c.sealFinish || 'gold',
+          card_title: c.cardTitle || '',
+          message: c.message || '',
+          signature: c.signature || '',
           gift_mode: c.giftMode,
           voucher_code: c.voucherCode,
           open_at: c.openAt || null,
@@ -1233,6 +1269,13 @@ export function handleStaticGiftFallback(ctx: {
           seal_broken_count: c.sealBrokenCount,
           claimed_at: c.claimedAt,
           created_at: c.createdAt,
+        })),
+        membersDirectory: (Array.isArray(state?.users) ? state.users : []).slice(0, 150).map((mu: any) => ({
+          id: mu.id,
+          full_name: mu.fullName || '',
+          email: mu.email || '',
+          phone: mu.phone || '',
+          tier: mu.tier || 'Bronze',
         })),
         occasions: store.occasions,
         templates: store.templates,
@@ -1377,9 +1420,24 @@ export function handleStaticGiftFallback(ctx: {
     const modCardMatch = pathname.match(/^\/api\/admin\/gift\/cards\/([^/]+)$/);
     if (modCardMatch && method === 'PATCH') {
       const c = store.cards.find((x) => x.giftId === modCardMatch[1]);
-      if (c && body?.status) c.status = body.status;
+      if (c) {
+        if (body?.status && ['active', 'draft', 'revoked', 'archived'].includes(body.status)) c.status = body.status;
+        if (typeof body?.senderName === 'string' && body.senderName.trim()) c.senderName = body.senderName.trim().slice(0, 80);
+        if (typeof body?.recipientName === 'string' && body.recipientName.trim()) c.recipientName = body.recipientName.trim().slice(0, 80);
+        if (typeof body?.cardTitle === 'string') c.cardTitle = body.cardTitle.trim().slice(0, 120);
+        if (typeof body?.message === 'string' && body.message.trim().length >= 4) c.message = body.message.trim().slice(0, 1200);
+        if (typeof body?.signature === 'string') c.signature = body.signature.trim().slice(0, 80);
+        if (typeof body?.occasionCode === 'string' && body.occasionCode.trim()) c.occasionCode = body.occasionCode.trim();
+        if (typeof body?.templateCode === 'string' && body.templateCode.trim()) c.templateCode = body.templateCode.trim();
+        if (typeof body?.sealCode === 'string' && body.sealCode.trim()) c.sealCode = body.sealCode.trim();
+        if (typeof body?.sealFinish === 'string' && body.sealFinish.trim()) c.sealFinish = body.sealFinish.trim();
+        if (typeof body?.voucherCode === 'string') c.voucherCode = body.voucherCode.trim().toUpperCase().slice(0, 32);
+        if (body?.targetOwnerUserId !== undefined) {
+          c.senderUserId = Number(body.targetOwnerUserId) > 0 ? Number(body.targetOwnerUserId) : null;
+        }
+      }
       writeGiftStore(store);
-      return jsonResponse({ ok: true });
+      return jsonResponse({ ok: true, status: c?.status });
     }
 
     const adminDigitalCardMatch = pathname.match(/^\/api\/admin\/gift\/digital-cards\/([^/]+)$/);

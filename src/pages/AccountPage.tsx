@@ -50,6 +50,7 @@ import { RmaTicketCenter } from '../components/RmaTicketCenter';
 import { SubscriptionSelfServicePanel } from '../components/SubscriptionSelfServicePanel';
 import { MemberAvatarUploader } from '../components/MemberAvatar';
 import { MemberBirthdayAutoGiftCard } from '../components/gift/RoarGiftPhase5Panels';
+import { AccountGiftCardManager } from '../components/gift/AccountGiftCardManager';
 
 export const AccountPage: React.FC = () => {
   const { lang, t, localePath } = useI18n();
@@ -81,10 +82,11 @@ export const AccountPage: React.FC = () => {
   const [demoCodeHint, setDemoCodeHint] = useState('');
 
   const initialTab = (searchParams.get('tab') as any) || 'dashboard';
-  const [tab, setTab] = useState<'dashboard' | 'wallet' | 'subscriptions' | 'affiliate' | 'achievements' | 'rma' | 'wishlist' | 'notifications' | 'vouchers' | 'orders' | 'rewards' | 'profile'>(
-    ['dashboard', 'wallet', 'subscriptions', 'affiliate', 'achievements', 'rma', 'wishlist', 'notifications', 'vouchers', 'orders', 'rewards', 'profile'].includes(initialTab) ? initialTab : 'dashboard'
+  const [tab, setTab] = useState<'dashboard' | 'gift_cards' | 'wallet' | 'subscriptions' | 'affiliate' | 'achievements' | 'rma' | 'wishlist' | 'notifications' | 'vouchers' | 'orders' | 'rewards' | 'profile'>(
+    ['dashboard', 'gift_cards', 'wallet', 'subscriptions', 'affiliate', 'achievements', 'rma', 'wishlist', 'notifications', 'vouchers', 'orders', 'rewards', 'profile'].includes(initialTab) ? initialTab : 'dashboard'
   );
   const [activeSubCount, setActiveSubCount] = useState<number>(0);
+  const [savedGiftCardsCount, setSavedGiftCardsCount] = useState<number>(0);
   const [notifFilter, setNotifFilter] = useState<'all' | 'unread' | 'order' | 'promo' | 'event' | 'system'>('all');
   const [confirmClearAllNotifs, setConfirmClearAllNotifs] = useState(false);
   const [notifBusy, setNotifBusy] = useState(false);
@@ -516,6 +518,14 @@ export const AccountPage: React.FC = () => {
         }
       })
       .catch(() => {});
+    apiFetch('/api/gift/mine')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.cards)) {
+          setSavedGiftCardsCount(d.cards.filter((c: any) => c.status !== 'archived').length);
+        }
+      })
+      .catch(() => {});
   };
 
   useEffect(() => {
@@ -552,7 +562,7 @@ export const AccountPage: React.FC = () => {
 
   useEffect(() => {
     const qTab = searchParams.get('tab');
-    if (qTab && ['dashboard', 'wallet', 'subscriptions', 'affiliate', 'achievements', 'rma', 'wishlist', 'notifications', 'vouchers', 'orders', 'rewards', 'profile'].includes(qTab)) {
+    if (qTab && ['dashboard', 'gift_cards', 'wallet', 'subscriptions', 'affiliate', 'achievements', 'rma', 'wishlist', 'notifications', 'vouchers', 'orders', 'rewards', 'profile'].includes(qTab)) {
       setTab(qTab as any);
     }
   }, [searchParams]);
@@ -1315,6 +1325,7 @@ export const AccountPage: React.FC = () => {
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap border-b border-[#202020]/10 dark:border-white/10 pb-2.5">
         {[
           { id: 'dashboard', vi: 'Tổng quan', en: 'Dashboard' },
+          { id: 'gift_cards', vi: 'Thiệp & Quà Tặng', en: 'Gift Cards', badge: savedGiftCardsCount },
           { id: 'wallet', vi: 'Ví ROAR & Nạp tiền', en: 'ROAR Wallet' },
           { id: 'subscriptions', vi: 'Giao định kỳ', en: 'Subscriptions', badge: activeSubCount },
           { id: 'achievements', vi: 'Thành tựu & Khung', en: 'Achievements & Frames' },
@@ -1350,6 +1361,10 @@ export const AccountPage: React.FC = () => {
           </button>
         ))}
       </div>
+
+      {tab === 'gift_cards' && (
+        <AccountGiftCardManager onCountChange={setSavedGiftCardsCount} />
+      )}
 
       {tab === 'achievements' && (
         <AchievementsFramesHub
@@ -1409,6 +1424,30 @@ export const AccountPage: React.FC = () => {
             currentTierName={activeTierName}
             onViewBenefits={() => switchTab('rewards')}
           />
+
+          {/* Quick Entry to Personal Gift Card Vault */}
+          <div className="rounded-xl border border-[#C6A667]/35 bg-gradient-to-r from-[#0F241A] to-[#173526] text-[#F8F5EF] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#E6C987] flex items-center gap-1.5">
+                <Gift className="w-3.5 h-3.5" />
+                {t('KHO THIỆP SÁP & QUÀ TẶNG CỦA BẠN', 'YOUR WAX-SEAL GIFT CARD VAULT')}
+              </p>
+              <p className="text-sm font-bold">
+                {t(
+                  `Bạn đang lưu ${savedGiftCardsCount} thiệp trong tài khoản — Tạo mới, sửa bản nháp & theo dõi lượt mở ngay`,
+                  `You have ${savedGiftCardsCount} saved cards — Create, edit drafts & track opens right here`
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => switchTab('gift_cards')}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#C6A667] hover:bg-[#d6b778] text-[#141414] text-xs font-bold shrink-0 cursor-pointer"
+            >
+              <Gift className="w-3.5 h-3.5" />
+              {t('Tạo & Quản Lý Thiệp', 'Create & Manage Cards')}
+            </button>
+          </div>
 
           {dash.orders.length > 0 && (() => {
             const latestOrder = dash.orders[0];

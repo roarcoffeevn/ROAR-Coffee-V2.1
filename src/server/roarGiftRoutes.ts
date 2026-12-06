@@ -1214,6 +1214,13 @@ export function registerRoarGiftRoutes(
     const campaignId = sanitizeText(b.campaignId, 64) || null;
 
     const giftId = generateUnguessableGiftId();
+    const initialStatus = b.status === 'draft' ? 'draft' : 'active';
+    const isAdminCaller = req.authUser?.role === 'admin';
+    const requestedOwnerId = isAdminCaller && b.targetOwnerUserId ? Number(b.targetOwnerUserId) : null;
+    const ownerUserId =
+      requestedOwnerId && Number.isInteger(requestedOwnerId) && requestedOwnerId > 0
+        ? requestedOwnerId
+        : req.authUser?.userId || null;
 
     db.prepare(`
       INSERT INTO gift_cards_v2 (
@@ -1224,7 +1231,7 @@ export function registerRoarGiftRoutes(
         send_date, open_at, expires_at, max_views, timezone, pin_hash, pin_hint,
         attachment_image_url, attachment_audio_url, attachment_video_url,
         audio_mood, gift_mode, voucher_code, product_slugs_json, budget_vnd,
-        parent_gift_id, campaign_id, referral_code
+        parent_gift_id, campaign_id, referral_code, status
       ) VALUES (
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?,
@@ -1233,17 +1240,17 @@ export function registerRoarGiftRoutes(
         ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?
+        ?, ?, ?, ?
       )
     `).run(
-      giftId, req.authUser?.userId || null, senderName, senderIdentityMode, senderHint, recipientName,
+      giftId, ownerUserId, senderName, senderIdentityMode, senderHint, recipientName,
       occasionCode, customOccasion, templateCode, personalityId,
       sealCode, sealFinish, sealMonogram, sealEffect3d,
       cardTitle, message, signature, secretMessage, language,
       sendDate, openAt, expiresAt, maxViews, timezone, pinHash, pinHint,
       attachmentImageUrl, attachmentAudioUrl, attachmentVideoUrl,
       audioMood, giftMode, voucherCode, JSON.stringify(productSlugs), budgetVnd,
-      parentGiftId, campaignId, referralCode
+      parentGiftId, campaignId, referralCode, initialStatus
     );
 
     // Track real creation & viral loop events
@@ -1315,6 +1322,8 @@ export function registerRoarGiftRoutes(
     res.status(201).json({
       ok: true,
       giftId,
+      status: initialStatus,
+      ownerUserId,
       sharePath: `/gift/${giftId}`,
       referralCredited,
     });
@@ -1563,23 +1572,26 @@ export function registerRoarGiftRoutes(
     res.status(201).json({ ok: true });
   });
 
-  // 9. AUTHENTICATED MY GIFTS (/account/gifts) — Strictly owner-scoped!
+  // 9. AUTHENTICATED MY GIFTS (/account & /account/gifts) — Strictly owner-scoped!
   app.get('/api/gift/mine', deps.requireAuth, (req: any, res) => {
     const uid = req.authUser.userId;
     const rows = db
-      .prepare('SELECT * FROM gift_cards_v2 WHERE sender_user_id = ? ORDER BY id DESC LIMIT 100')
+      .prepare('SELECT * FROM gift_cards_v2 WHERE sender_user_id = ? ORDER BY id DESC LIMIT 120')
       .all(uid) as any[];
     const cards = rows.map((r) => ({
       giftId: r.gift_id,
       senderName: r.sender_name,
       recipientName: r.recipient_name,
       occasionCode: r.occasion_code,
+      customOccasion: r.custom_occasion || '',
       templateCode: r.template_code,
       personalityId: r.personality_id || null,
       sealCode: r.seal_code,
       sealFinish: r.seal_finish,
       cardTitle: r.card_title,
+      message: String(r.message || ''),
       messagePreview: String(r.message || '').slice(0, 120),
+      signature: String(r.signature || ''),
       giftMode: r.gift_mode,
       voucherCode: r.voucher_code || '',
       hasPin: Boolean(r.pin_hash),
@@ -1592,9 +1604,20 @@ export function registerRoarGiftRoutes(
       createdAt: r.created_at,
     }));
 
+    const summary = {
+      total: cards.length,
+      active: cards.filter((c) => c.status === 'active').length,
+      draft: cards.filter((c) => c.status === 'draft').length,
+      revoked: cards.filter((c) => c.status === 'revoked').length,
+      archived: cards.filter((c) => c.status === 'archived').length,
+      totalOpens: cards.reduce((s, c) => s + c.openedCount, 0),
+      totalUnseals: cards.reduce((s, c) => s + c.sealBrokenCount, 0),
+      totalClaimed: cards.filter((c) => Boolean(c.claimedAt)).length,
+    };
+
     const unlockedSeals = Array.from(new Set(cards.map((c) => c.sealCode).filter(Boolean)));
     const unlockedPersonalities = Array.from(new Set(cards.map((c) => c.personalityId).filter(Boolean)));
-    res.json({ cards, unlockedSeals, unlockedPersonalities });
+    res.json({ cards, summary, unlockedSeals, unlockedPersonalities });
   });
 
   app.patch('/api/gift/cards/:giftId', deps.requireAuth, (req: any, res) => {
@@ -1604,17 +1627,19 @@ export function registerRoarGiftRoutes(
       res.status(404).json({ error: 'Không tìm thấy thiệp.' });
       return;
     }
-    if (Number(existing.sender_user_id) !== Number(req.authUser.userId) && req.authUser.role !== 'admin') {
+    const isAdmin = req.authUser.role === 'admin';
+    if (Number(existing.sender_user_id) !== Number(req.authUser.userId) && !isAdmin) {
       res.status(403).json({ error: 'Bạn không có quyền chỉnh sửa thiệp này.' });
       return;
     }
 
-    const nextStatus = ['active', 'revoked', 'archived'].includes(req.body?.status) ? req.body.status : existing.status;
+    const b = req.body || {};
+    const nextStatus = ['active', 'draft', 'revoked', 'archived'].includes(b.status) ? b.status : existing.status;
     let nextPinHash = existing.pin_hash;
-    if (req.body?.clearPin === true) {
+    if (b.clearPin === true) {
       nextPinHash = null;
-    } else if (typeof req.body?.pin === 'string' && req.body.pin.trim()) {
-      const cleanPin = req.body.pin.trim();
+    } else if (typeof b.pin === 'string' && b.pin.trim()) {
+      const cleanPin = b.pin.trim();
       if (!/^[0-9]{4,8}$/.test(cleanPin)) {
         res.status(400).json({ error: 'Mã PIN cần từ 4 đến 8 chữ số.' });
         return;
@@ -1622,9 +1647,35 @@ export function registerRoarGiftRoutes(
       nextPinHash = hashPin(cleanPin);
     }
 
+    const nextSenderName = typeof b.senderName === 'string' && b.senderName.trim() ? sanitizeText(b.senderName, 80) : existing.sender_name;
+    const nextRecipientName = typeof b.recipientName === 'string' && b.recipientName.trim() ? sanitizeText(b.recipientName, 80) : existing.recipient_name;
+    const nextCardTitle = typeof b.cardTitle === 'string' ? sanitizeText(b.cardTitle, 120) : existing.card_title;
+    const nextMessage = typeof b.message === 'string' && b.message.trim().length >= 4 ? sanitizeText(b.message, 1200) : existing.message;
+    const nextSignature = typeof b.signature === 'string' ? sanitizeText(b.signature, 80) : existing.signature;
+    const nextOccasion = typeof b.occasionCode === 'string' && b.occasionCode.trim() ? sanitizeText(b.occasionCode, 48) : existing.occasion_code;
+    const nextTemplate = typeof b.templateCode === 'string' && b.templateCode.trim() ? sanitizeText(b.templateCode, 48) : existing.template_code;
+    const nextSeal = typeof b.sealCode === 'string' && b.sealCode.trim() ? sanitizeText(b.sealCode, 48) : existing.seal_code;
+    const nextSealFinish = typeof b.sealFinish === 'string' && b.sealFinish.trim() ? sanitizeText(b.sealFinish, 32) : existing.seal_finish;
+    const nextVoucher = typeof b.voucherCode === 'string' ? sanitizeText(b.voucherCode, 32).toUpperCase() : existing.voucher_code;
+    const nextOpenAt = b.openAt !== undefined ? (b.openAt ? sanitizeText(b.openAt, 40) : null) : existing.open_at;
+    const nextOwnerId =
+      isAdmin && b.targetOwnerUserId !== undefined
+        ? Number(b.targetOwnerUserId) > 0
+          ? Number(b.targetOwnerUserId)
+          : null
+        : existing.sender_user_id;
+
     db.prepare(`
-      UPDATE gift_cards_v2 SET status = ?, pin_hash = ?, updated_at = datetime('now') WHERE id = ?
-    `).run(nextStatus, nextPinHash, existing.id);
+      UPDATE gift_cards_v2
+      SET status = ?, pin_hash = ?, sender_user_id = ?, sender_name = ?, recipient_name = ?,
+          card_title = ?, message = ?, signature = ?, occasion_code = ?, template_code = ?,
+          seal_code = ?, seal_finish = ?, voucher_code = ?, open_at = ?, updated_at = datetime('now')
+      WHERE id = ?
+    `).run(
+      nextStatus, nextPinHash, nextOwnerId, nextSenderName, nextRecipientName,
+      nextCardTitle, nextMessage, nextSignature, nextOccasion, nextTemplate,
+      nextSeal, nextSealFinish, nextVoucher, nextOpenAt, existing.id
+    );
 
     res.json({ ok: true, status: nextStatus, hasPin: Boolean(nextPinHash) });
   });
@@ -1916,7 +1967,7 @@ export function registerRoarGiftRoutes(
     });
 
     const recentCards = db
-      .prepare('SELECT gift_id, sender_name, sender_identity_mode, recipient_name, occasion_code, template_code, personality_id, seal_code, gift_mode, voucher_code, open_at, expires_at, max_views, pin_hash, secret_message, attachment_image_url, attachment_audio_url, attachment_video_url, campaign_id, referral_code, status, opened_count, seal_broken_count, claimed_at, created_at FROM gift_cards_v2 ORDER BY id DESC LIMIT 60')
+      .prepare('SELECT gift_id, sender_user_id, sender_name, sender_identity_mode, recipient_name, occasion_code, template_code, personality_id, seal_code, seal_finish, card_title, message, signature, gift_mode, voucher_code, open_at, expires_at, max_views, pin_hash, secret_message, attachment_image_url, attachment_audio_url, attachment_video_url, campaign_id, referral_code, status, opened_count, seal_broken_count, claimed_at, created_at FROM gift_cards_v2 ORDER BY id DESC LIMIT 100')
       .all()
       .map((c: any) => ({
         ...c,
@@ -1928,6 +1979,9 @@ export function registerRoarGiftRoutes(
         attachment_image_url: undefined,
         attachment_audio_url: undefined,
       }));
+    const membersDirectory = db
+      .prepare('SELECT id, full_name, email, phone, tier FROM users ORDER BY id DESC LIMIT 150')
+      .all() as Array<{ id: number; full_name: string; email: string; phone: string; tier: string }>;
 
     const occasions = db.prepare('SELECT * FROM gift_occasions ORDER BY sort_order ASC, id ASC').all();
     const templates = (db.prepare('SELECT * FROM gift_templates ORDER BY sort_order ASC, id ASC').all() as any[]).map(mapTemplateRow);
@@ -2047,6 +2101,7 @@ export function registerRoarGiftRoutes(
       byTemplate,
       byPersonality,
       recentCards,
+      membersDirectory,
       occasions,
       templates,
       waxSeals,
@@ -2308,12 +2363,47 @@ export function registerRoarGiftRoutes(
     res.json({ ok: true });
   });
 
-  // Admin: Moderate/Revoke Card (G09)
+  // Admin: Moderate/Edit Card (G09)
   app.patch('/api/admin/gift/cards/:giftId', requireGiftAdmin, (req: any, res) => {
     const giftId = sanitizeText(req.params.giftId, 80);
-    const status = ['active', 'revoked', 'archived'].includes(req.body?.status) ? req.body.status : 'revoked';
-    db.prepare("UPDATE gift_cards_v2 SET status = ?, updated_at = datetime('now') WHERE gift_id = ?").run(status, giftId);
-    writeAudit(db, req, 'G09', 'moderate_gift_card', giftId, { status });
+    const existing = db.prepare('SELECT * FROM gift_cards_v2 WHERE gift_id = ?').get(giftId) as any;
+    if (!existing) {
+      res.status(404).json({ error: 'Không tìm thấy thiệp.' });
+      return;
+    }
+    const b = req.body || {};
+    const status = ['active', 'draft', 'revoked', 'archived'].includes(b.status) ? b.status : existing.status;
+    const senderName = typeof b.senderName === 'string' && b.senderName.trim() ? sanitizeText(b.senderName, 80) : existing.sender_name;
+    const recipientName = typeof b.recipientName === 'string' && b.recipientName.trim() ? sanitizeText(b.recipientName, 80) : existing.recipient_name;
+    const cardTitle = typeof b.cardTitle === 'string' ? sanitizeText(b.cardTitle, 120) : existing.card_title;
+    const message = typeof b.message === 'string' && b.message.trim().length >= 4 ? sanitizeText(b.message, 1200) : existing.message;
+    const signature = typeof b.signature === 'string' ? sanitizeText(b.signature, 80) : existing.signature;
+    const occasionCode = typeof b.occasionCode === 'string' && b.occasionCode.trim() ? sanitizeText(b.occasionCode, 48) : existing.occasion_code;
+    const templateCode = typeof b.templateCode === 'string' && b.templateCode.trim() ? sanitizeText(b.templateCode, 48) : existing.template_code;
+    const sealCode = typeof b.sealCode === 'string' && b.sealCode.trim() ? sanitizeText(b.sealCode, 48) : existing.seal_code;
+    const sealFinish = typeof b.sealFinish === 'string' && b.sealFinish.trim() ? sanitizeText(b.sealFinish, 32) : existing.seal_finish;
+    const voucherCode = typeof b.voucherCode === 'string' ? sanitizeText(b.voucherCode, 32).toUpperCase() : existing.voucher_code;
+    const ownerId =
+      b.targetOwnerUserId !== undefined
+        ? Number(b.targetOwnerUserId) > 0
+          ? Number(b.targetOwnerUserId)
+          : null
+        : existing.sender_user_id;
+
+    db.prepare(`
+      UPDATE gift_cards_v2
+      SET status = ?, sender_user_id = ?, sender_name = ?, recipient_name = ?,
+          card_title = ?, message = ?, signature = ?, occasion_code = ?,
+          template_code = ?, seal_code = ?, seal_finish = ?, voucher_code = ?,
+          updated_at = datetime('now')
+      WHERE gift_id = ?
+    `).run(
+      status, ownerId, senderName, recipientName,
+      cardTitle, message, signature, occasionCode,
+      templateCode, sealCode, sealFinish, voucherCode,
+      giftId
+    );
+    writeAudit(db, req, 'G09', 'moderate_gift_card', giftId, { status, ownerId });
     res.json({ ok: true, status });
   });
 

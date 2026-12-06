@@ -8,6 +8,7 @@ import {
   Clock,
   Copy,
   Download,
+  Edit3,
   ExternalLink,
   EyeOff,
   Flag,
@@ -19,6 +20,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Send,
   ShieldAlert,
   Sparkles,
   Tag,
@@ -27,10 +29,17 @@ import {
   Trash2,
   TrendingUp,
   UserPlus,
+  Wand2,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { useStore } from '../../context/StoreContext';
 import { ROAR_8_PERSONALITIES } from '../../lib/roarGiftCatalog';
+import {
+  QuickGiftCardComposer,
+  type MemberDirectoryOption,
+  type SavedGiftCardItem,
+} from '../gift/AccountGiftCardManager';
+import { RoarWaxSealStudio } from '../gift/RoarWaxSealStudio';
 
 type GiftAdminTab =
   | 'dashboard'
@@ -253,6 +262,7 @@ interface GiftDashboardResponse {
   byPersonality: Array<{ personality_id: string; count: number }>;
   recentCards: Array<{
     gift_id: string;
+    sender_user_id?: number | null;
     sender_name: string;
     sender_identity_mode?: string;
     recipient_name: string;
@@ -260,6 +270,10 @@ interface GiftDashboardResponse {
     template_code: string;
     personality_id: string | null;
     seal_code: string;
+    seal_finish?: string;
+    card_title?: string;
+    message?: string;
+    signature?: string;
     gift_mode: string;
     voucher_code: string;
     open_at?: string | null;
@@ -276,6 +290,7 @@ interface GiftDashboardResponse {
     claimed_at: string | null;
     created_at: string;
   }>;
+  membersDirectory?: MemberDirectoryOption[];
   occasions: Array<{
     code: string;
     name_vi: string;
@@ -365,7 +380,10 @@ export const AdminRoarGiftCenter: React.FC = () => {
   const [data, setData] = useState<GiftDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [cardSearch, setCardSearch] = useState('');
-  const [cardStatusFilter, setCardStatusFilter] = useState<'all' | 'active' | 'revoked' | 'archived'>('all');
+  const [cardStatusFilter, setCardStatusFilter] = useState<'all' | 'active' | 'draft' | 'revoked' | 'archived'>('all');
+  const [showAdminCardComposer, setShowAdminCardComposer] = useState(false);
+  const [editingAdminCard, setEditingAdminCard] = useState<SavedGiftCardItem | null>(null);
+  const [showAdminFullStudio, setShowAdminFullStudio] = useState(false);
 
   // New occasion form
   const [newOccCode, setNewOccCode] = useState('');
@@ -784,7 +802,7 @@ export const AdminRoarGiftCenter: React.FC = () => {
             { id: 'dashboard', icon: <BarChart3 className="w-3.5 h-3.5" />, vi: 'Analytics Nâng Cao', en: 'Advanced Analytics' },
             { id: 'vouchers_campaigns', icon: <Tag className="w-3.5 h-3.5" />, vi: 'Voucher & Chiến Dịch', en: 'Vouchers & Campaigns' },
             { id: 'phase34', icon: <Sparkles className="w-3.5 h-3.5" />, vi: 'Phase 3-5 · Tự Động SN/Lễ, Thẻ & B2B', en: 'Phase 3-5 · Auto Birthday, Cards & B2B' },
-            { id: 'cards', icon: <Gift className="w-3.5 h-3.5" />, vi: 'Thiệp & Kiểm Duyệt', en: 'Cards & Reports' },
+            { id: 'cards', icon: <Gift className="w-3.5 h-3.5" />, vi: 'Tạo, Lưu & Quản Lý Thiệp', en: 'Create, Save & Manage Cards' },
             { id: 'catalog', icon: <Layers className="w-3.5 h-3.5" />, vi: 'Mẫu · Dịp · Dấu Sáp', en: 'Templates · Seals' },
             { id: 'greetings', icon: <BookOpen className="w-3.5 h-3.5" />, vi: 'Thư Viện Lời Chúc', en: 'Greeting Library' },
             { id: 'flags_audit', icon: <Flag className="w-3.5 h-3.5" />, vi: 'Feature Flags & Audit', en: 'Flags & Audit' },
@@ -1513,9 +1531,95 @@ export const AdminRoarGiftCenter: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 3: CARDS & MODERATION (G09) */}
+          {/* TAB 3: CREATE, SAVE, EDIT & MODERATE CARDS (G09) */}
           {activeTab === 'cards' && (
             <div className="space-y-6">
+              {/* Admin Quick Create / Studio Bar */}
+              <div className="rounded-2xl border border-[#C6A667]/35 bg-gradient-to-r from-[#0F241A] to-[#193A2A] text-[#F8F5EF] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#E6C987]">
+                    {t('ADMIN STUDIO · TẠO & LƯU THIỆP CHO HỆ THỐNG / TÀI KHOẢN KHÁCH', 'ADMIN STUDIO · CREATE & SAVE CARDS')}
+                  </p>
+                  <p className="text-sm font-bold">
+                    {t(
+                      'Tạo thiệp trực tiếp, lưu bản nháp, chỉnh sửa nội dung và gán vào tài khoản khách để khách tự quản lý',
+                      'Create cards inline, save drafts, edit content, and assign ownership to customer accounts'
+                    )}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingAdminCard(null);
+                      setShowAdminFullStudio(false);
+                      setShowAdminCardComposer((v) => !v);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C6A667] hover:bg-[#d6b778] text-[#141414] text-xs font-bold cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    {showAdminCardComposer && !editingAdminCard
+                      ? t('Ẩn Form Tạo Thiệp', 'Hide Card Composer')
+                      : t('Tạo & Lưu Thiệp Mới', 'Create & Save Card')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAdminCardComposer(false);
+                      setEditingAdminCard(null);
+                      setShowAdminFullStudio((v) => !v);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Wand2 className="w-3.5 h-3.5 text-[#E6C987]" />
+                    {showAdminFullStudio ? t('Đóng Studio 6 Bước', 'Close 6-Step Studio') : t('Studio 6 Bước Inline', 'Inline 6-Step Studio')}
+                  </button>
+                </div>
+              </div>
+
+              {/* Admin Inline Quick Card Composer / Editor */}
+              {(showAdminCardComposer || editingAdminCard) && (
+                <QuickGiftCardComposer
+                  mode="admin"
+                  initialCard={editingAdminCard}
+                  membersDirectory={data.membersDirectory || []}
+                  activeVouchers={(data.vouchers || [])
+                    .filter((v) => v.active === 1)
+                    .map((v) => ({ code: v.code, titleVi: v.title_vi, titleEn: v.title_en }))}
+                  onCancel={() => {
+                    setShowAdminCardComposer(false);
+                    setEditingAdminCard(null);
+                  }}
+                  onSaved={() => {
+                    setShowAdminCardComposer(false);
+                    setEditingAdminCard(null);
+                    loadDashboard(range);
+                  }}
+                />
+              )}
+
+              {/* Admin Inline Full 6-Step Studio */}
+              {showAdminFullStudio && (
+                <div className="rounded-2xl border border-[#C6A667]/40 bg-[#F8F5EF] dark:bg-[#0E1512] p-3 sm:p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-[#00552B] dark:text-[#E6C987]">
+                      {t('Studio 6 Bước ROAR — Thiệp tạo xong tự đồng bộ vào danh sách quản trị bên dưới', 'Full 6-Step ROAR Studio — Newly created cards sync immediately below')}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAdminFullStudio(false);
+                        loadDashboard(range);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#00552B] text-white text-xs font-bold cursor-pointer"
+                    >
+                      {t('Đóng & Tải lại bảng', 'Done & Refresh Table')}
+                    </button>
+                  </div>
+                  <RoarWaxSealStudio />
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center gap-3">
                 <div className="relative flex-1 min-w-[220px]">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
@@ -1529,13 +1633,14 @@ export const AdminRoarGiftCenter: React.FC = () => {
                 </div>
                 <select
                   value={cardStatusFilter}
-                  onChange={(e) => setCardStatusFilter(e.target.value as 'all' | 'active' | 'revoked' | 'archived')}
+                  onChange={(e) => setCardStatusFilter(e.target.value as 'all' | 'active' | 'draft' | 'revoked' | 'archived')}
                   className="rounded-xl border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] px-3 py-2 text-xs font-semibold"
                 >
                   <option value="all">{t('Mọi trạng thái', 'All Status')}</option>
-                  <option value="active">Active</option>
-                  <option value="revoked">Revoked</option>
-                  <option value="archived">Archived</option>
+                  <option value="active">{t('Đang hoạt động (Active)', 'Active')}</option>
+                  <option value="draft">{t('Bản nháp (Draft)', 'Draft')}</option>
+                  <option value="revoked">{t('Đã thu hồi (Revoked)', 'Revoked')}</option>
+                  <option value="archived">{t('Đã lưu trữ (Archived)', 'Archived')}</option>
                 </select>
               </div>
 
@@ -1545,10 +1650,10 @@ export const AdminRoarGiftCenter: React.FC = () => {
                     <tr>
                       <th className="px-4 py-3">Gift ID</th>
                       <th className="px-4 py-3">{t('Người gửi → Người nhận', 'Sender → Recipient')}</th>
-                      <th className="px-4 py-3">{t('Dịp / Mẫu / Phase 2', 'Occasion / Phase 2')}</th>
+                      <th className="px-4 py-3">{t('Dịp / Mẫu / Tài khoản', 'Occasion / Owner')}</th>
                       <th className="px-4 py-3">{t('Tương tác', 'Engagement')}</th>
                       <th className="px-4 py-3">{t('Trạng thái', 'Status')}</th>
-                      <th className="px-4 py-3 text-right">{t('Kiểm duyệt', 'Moderation')}</th>
+                      <th className="px-4 py-3 text-right">{t('Quản lý & Kiểm duyệt', 'Manage & Moderate')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#202020]/5 dark:divide-white/5">
@@ -1569,6 +1674,9 @@ export const AdminRoarGiftCenter: React.FC = () => {
                         if (c.max_views && c.max_views > 0) features.push(`Max:${c.max_views}`);
                         if (c.voucher_code) features.push(`Voucher:${c.voucher_code}`);
                         if (c.referral_code) features.push(`Ref:${c.referral_code}`);
+                        const ownerAccount = c.sender_user_id
+                          ? (data.membersDirectory || []).find((m) => Number(m.id) === Number(c.sender_user_id))
+                          : null;
                         return (
                           <tr key={c.gift_id}>
                             <td className="px-4 py-3 font-mono text-[11px]">
@@ -1576,14 +1684,22 @@ export const AdminRoarGiftCenter: React.FC = () => {
                                 {c.gift_id.slice(0, 18)}…
                               </Link>
                             </td>
-                            <td className="px-4 py-3 font-semibold">
-                              {c.sender_name} → {c.recipient_name}
+                            <td className="px-4 py-3">
+                              <p className="font-semibold">
+                                {c.sender_name} → {c.recipient_name}
+                              </p>
+                              {c.card_title && <p className="text-[11px] opacity-65 line-clamp-1">{c.card_title}</p>}
                             </td>
                             <td className="px-4 py-3">
                               <div className="opacity-80">
                                 {c.occasion_code} · {c.template_code}
                                 {c.personality_id ? ` · ${c.personality_id}` : ''}
                               </div>
+                              {c.sender_user_id && (
+                                <div className="text-[10px] font-semibold text-[#00552B] dark:text-[#7CE0A6] mt-0.5">
+                                  Account: #{c.sender_user_id} {ownerAccount ? `(${ownerAccount.full_name || ownerAccount.email})` : ''}
+                                </div>
+                              )}
                               {features.length > 0 && (
                                 <div className="text-[10px] opacity-60 font-mono mt-0.5">{features.join(' · ')}</div>
                               )}
@@ -1596,16 +1712,71 @@ export const AdminRoarGiftCenter: React.FC = () => {
                                 className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
                                   c.status === 'active'
                                     ? 'bg-[#00552B]/15 text-[#00552B] dark:text-[#7CE0A6]'
-                                    : c.status === 'revoked'
-                                      ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                                      : 'bg-black/10 opacity-60'
+                                    : c.status === 'draft'
+                                      ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                                      : c.status === 'revoked'
+                                        ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                                        : 'bg-black/10 opacity-60'
                                 }`}
                               >
                                 {c.status}
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
-                              {c.status !== 'active' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowAdminCardComposer(false);
+                                  setShowAdminFullStudio(false);
+                                  setEditingAdminCard({
+                                    giftId: c.gift_id,
+                                    senderUserId: c.sender_user_id || null,
+                                    senderName: c.sender_name,
+                                    recipientName: c.recipient_name,
+                                    occasionCode: c.occasion_code,
+                                    templateCode: c.template_code,
+                                    personalityId: c.personality_id,
+                                    sealCode: c.seal_code || 'roar_logo',
+                                    sealFinish: c.seal_finish || 'gold',
+                                    cardTitle: c.card_title || '',
+                                    message: c.message || '',
+                                    signature: c.signature || '',
+                                    giftMode: c.gift_mode,
+                                    voucherCode: c.voucher_code || '',
+                                    hasPin: c.hasPin,
+                                    openAt: c.open_at || null,
+                                    status: c.status,
+                                    openedCount: c.opened_count,
+                                    sealBrokenCount: c.seal_broken_count,
+                                    claimedAt: c.claimed_at,
+                                    createdAt: c.created_at,
+                                  });
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#00552B]/30 text-[#00552B] dark:text-[#E6C987] text-[11px] font-bold cursor-pointer"
+                              >
+                                <Edit3 className="w-3 h-3" /> {t('Sửa', 'Edit')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(`${window.location.origin}/gift/${c.gift_id}`).catch(() => {});
+                                  showToast(t('Đã sao chép link thiệp!', 'Copied gift link!'));
+                                }}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#202020]/15 dark:border-white/15 text-[11px] font-semibold cursor-pointer"
+                                title={t('Sao chép link thiệp', 'Copy card link')}
+                              >
+                                <Copy className="w-3 h-3" />
+                              </button>
+                              {c.status === 'draft' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleModerateCard(c.gift_id, 'active')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#00552B] text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  <Send className="w-3 h-3" /> {t('Xuất bản', 'Publish')}
+                                </button>
+                              )}
+                              {c.status !== 'active' && c.status !== 'draft' && (
                                 <button
                                   type="button"
                                   onClick={() => handleModerateCard(c.gift_id, 'active')}
