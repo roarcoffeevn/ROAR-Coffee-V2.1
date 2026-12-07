@@ -15,7 +15,19 @@ import {
   type SocialFlowPost,
 } from './socialflowShared';
 
+import type { InboundWebhookPurpose, SocialFlowInboundWebhook, SocialFlowWebhookDelivery } from './socialflowWebhooks';
+
 const STATIC_SOCIALFLOW_STORAGE_KEY = 'roar_static_socialflow_v1';
+
+function generateBrowserHexToken(bytes = 20): string {
+  const arr = new Uint8Array(bytes);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(arr);
+  } else {
+    for (let i = 0; i < bytes; i++) arr[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 interface StaticSocialFlowStore {
   channels: SocialFlowChannel[];
@@ -24,6 +36,24 @@ interface StaticSocialFlowStore {
   automations: SocialFlowAutomation[];
   campaigns: SocialFlowCampaign[];
   logs: SocialFlowLog[];
+  webhooks: SocialFlowInboundWebhook[];
+  webhookDeliveries: SocialFlowWebhookDelivery[];
+}
+
+function createDefaultStaticWebhook(): SocialFlowInboundWebhook {
+  return {
+    id: 1,
+    name: 'ROAR Lead & Inbox Webhook (Mặc định)',
+    purpose: 'all_events',
+    platform: 'facebook_page',
+    token: generateBrowserHexToken(24),
+    signing_secret: generateBrowserHexToken(24),
+    require_signature: 0,
+    enabled: 1,
+    hits_count: 0,
+    last_hit_at: null,
+    created_at: new Date().toISOString(),
+  };
 }
 
 function loadStaticSocialFlowStore(snap?: any): StaticSocialFlowStore {
@@ -40,6 +70,11 @@ function loadStaticSocialFlowStore(snap?: any): StaticSocialFlowStore {
           automations: Array.isArray(parsed.automations) ? parsed.automations : fallback.automations,
           campaigns: Array.isArray(parsed.campaigns) ? parsed.campaigns : fallback.campaigns,
           logs: Array.isArray(parsed.logs) ? parsed.logs : fallback.logs,
+          webhooks:
+            Array.isArray(parsed.webhooks) && parsed.webhooks.length > 0
+              ? parsed.webhooks
+              : [createDefaultStaticWebhook()],
+          webhookDeliveries: Array.isArray(parsed.webhookDeliveries) ? parsed.webhookDeliveries : [],
         };
       }
     }
@@ -60,6 +95,8 @@ function loadStaticSocialFlowStore(snap?: any): StaticSocialFlowStore {
     campaigns:
       Array.isArray(t?.socialflow_campaigns) && t.socialflow_campaigns.length > 0 ? t.socialflow_campaigns : seed.campaigns,
     logs: Array.isArray(t?.socialflow_logs) && t.socialflow_logs.length > 0 ? t.socialflow_logs : seed.logs,
+    webhooks: [createDefaultStaticWebhook()],
+    webhookDeliveries: [],
   };
   saveStaticSocialFlowStore(initial);
   return initial;
@@ -728,6 +765,253 @@ export async function handleStaticSocialFlowApi(ctx: StaticSocialFlowContext): P
     );
     saveStaticSocialFlowStore(store);
     return jsonResponse({ ok: true, createdCount: createdIds.length, postIds: createdIds }, 201);
+  }
+
+  // 15. GET /api/admin/socialflow/webhooks
+  if (pathname === '/api/admin/socialflow/webhooks' && method === 'GET') {
+    const nowMs = Date.now();
+    const dueScheduledCount = store.posts.filter((p) => {
+      if (p.status !== 'scheduled' || !p.scheduled_at) return false;
+      const t = new Date(p.scheduled_at).getTime();
+      return !Number.isNaN(t) && t <= nowMs;
+    }).length;
+    return jsonResponse({
+      webhooks: store.webhooks,
+      deliveries: store.webhookDeliveries.slice(0, 30),
+      autoSchedulerActive: true,
+      dueScheduledCount,
+    });
+  }
+
+  // 16. POST /api/admin/socialflow/webhooks
+  if (pathname === '/api/admin/socialflow/webhooks' && method === 'POST') {
+    const name = String(body.name || '').trim().slice(0, 120);
+    if (!name) return jsonResponse({ error: 'Vui lòng nhập tên Webhook.' }, 400);
+    const purpose = (['inbox_lead', 'auto_post_draft', 'all_events'].includes(String(body.purpose))
+      ? String(body.purpose)
+      : 'inbox_lead') as InboundWebhookPurpose;
+    const platform = (VALID_SOCIALFLOW_PLATFORMS.has(String(body.platform || ''))
+      ? String(body.platform)
+      : 'facebook_page') as SocialFlowPlatform;
+    const webhook: SocialFlowInboundWebhook = {
+      id: nextId(store.webhooks),
+      name,
+      purpose,
+      platform,
+      token: generateBrowserHexToken(24),
+      signing_secret: generateBrowserHexToken(24),
+      require_signature: body.require_signature ? 1 : 0,
+      enabled: 1,
+      hits_count: 0,
+      last_hit_at: null,
+      created_at: nowIso,
+    };
+    store.webhooks.unshift(webhook);
+    appendLog(store, 'CREATE_WEBHOOK', 'webhook', webhook.id, actorEmail, `Tạo ROAR Webhook "${name}" (${purpose}).`);
+    saveStaticSocialFlowStore(store);
+    return jsonResponse({ ok: true, webhook }, 201);
+  }
+
+  // 17. PATCH / DELETE /api/admin/socialflow/webhooks/:id
+  const whMatch = pathname.match(/^\/api\/admin\/socialflow\/webhooks\/(\d+)$/);
+  if (whMatch) {
+    const id = Number(whMatch[1]);
+    const idx = store.webhooks.findIndex((w) => w.id === id);
+    if (idx < 0) return jsonResponse({ error: 'Không tìm thấy Webhook.' }, 404);
+    if (method === 'PATCH') {
+      const existing = store.webhooks[idx];
+      const updated: SocialFlowInboundWebhook = {
+        ...existing,
+        enabled: body.enabled !== undefined ? (body.enabled ? 1 : 0) : existing.enabled,
+        require_signature:
+          body.require_signature !== undefined ? (body.require_signature ? 1 : 0) : existing.require_signature,
+        signing_secret: body.rotateSecret ? generateBrowserHexToken(24) : existing.signing_secret,
+      };
+      store.webhooks[idx] = updated;
+      saveStaticSocialFlowStore(store);
+      return jsonResponse({ ok: true, webhook: updated });
+    }
+    if (method === 'DELETE') {
+      const [removed] = store.webhooks.splice(idx, 1);
+      appendLog(store, 'DELETE_WEBHOOK', 'webhook', id, actorEmail, `Đã thu hồi ROAR Webhook "${removed.name}".`);
+      saveStaticSocialFlowStore(store);
+      return jsonResponse({ ok: true, deletedId: id });
+    }
+  }
+
+  // 18. POST /api/admin/socialflow/webhooks/:id/simulate
+  const whSimMatch = pathname.match(/^\/api\/admin\/socialflow\/webhooks\/(\d+)\/simulate$/);
+  if (whSimMatch && method === 'POST') {
+    const id = Number(whSimMatch[1]);
+    const hook = store.webhooks.find((w) => w.id === id);
+    if (!hook) return jsonResponse({ error: 'Không tìm thấy Webhook.' }, 404);
+    hook.hits_count += 1;
+    hook.last_hit_at = nowIso;
+    const mode = String(body.event || (hook.purpose === 'auto_post_draft' ? 'post' : 'lead'));
+
+    if (mode === 'post') {
+      const post: SocialFlowPost = {
+        id: nextId(store.posts),
+        channel_id: store.channels.find((c) => c.platform === hook.platform)?.id || null,
+        platform: hook.platform,
+        title: '[Webhook Auto] Mẻ rang Robusta Honey Buôn Ma Thuột vừa xuất xưởng',
+        content:
+          'Hương cacao đắng nhẹ kết hợp hậu vị ngọt mật ong đặc trưng. Dành riêng cho quán pha máy cần crema dày và ổn định mỗi sáng.',
+        hashtags: '#ROARCoffee #RobustaHoney #CaPhePhaMay #SocialFlow',
+        cta_text: 'Đặt ngay tại ROAR COFFEE®',
+        status: 'pending_approval',
+        scheduled_at: `${new Date(Date.now() + 86400000).toISOString().slice(0, 10)}T09:00`,
+        published_at: null,
+        product_id: null,
+        product_name: 'ROAR Robusta Honey Buôn Ma Thuột',
+        promo_code: 'ROAR15',
+        article_slug: '',
+        safety_score: 96,
+        safety_notes: '',
+        webhook_delivery_status: 'inbound_received',
+        estimated_reach: 5200,
+        created_by: `webhook:${hook.name}`,
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+      store.posts.unshift(post);
+      const summary = `Webhook "${hook.name}" đã tạo bài chờ duyệt #${post.id}: "${post.title}".`;
+      store.webhookDeliveries.unshift({
+        id: nextId(store.webhookDeliveries),
+        direction: 'inbound',
+        webhook_id: hook.id,
+        channel_id: null,
+        event_type: 'post.draft_created',
+        target_label: hook.name,
+        status_code: 201,
+        ok: 1,
+        summary,
+        payload_preview: JSON.stringify({ event: 'post', title: post.title, promo_code: 'ROAR15' }),
+        created_at: nowIso,
+      });
+      appendLog(store, 'WEBHOOK_INBOUND_POST', 'post', post.id, actorEmail, summary);
+      saveStaticSocialFlowStore(store);
+      return jsonResponse({ ok: true, action: 'post_created', entityId: post.id, summary }, 201);
+    }
+
+    const inboxItem: SocialFlowInboxItem = {
+      id: nextId(store.inbox),
+      channel_id: null,
+      platform: hook.platform,
+      sender_name: 'Anh Minh Quân — Quán Cà Phê Đồi Thông',
+      sender_handle: 'admin_test_fire',
+      sender_phone: '0918456789',
+      sender_email: '',
+      company_name: 'Đồi Thông Espresso Bar',
+      message: 'Chào ROAR, quán mình ở Đà Lạt đang dùng ~50kg/tháng, cho xin bảng giá sỉ và mẫu thử 250g nhé!',
+      intent_tag: 'Hot Lead B2B (Webhook)',
+      is_hot_lead: 1,
+      lead_score: 92,
+      status: 'unread',
+      reply_text: '',
+      replied_at: null,
+      converted_inquiry_id: null,
+      created_at: nowIso,
+    };
+    store.inbox.unshift(inboxItem);
+    const summary = `Webhook "${hook.name}" nhận Hot Lead từ "${inboxItem.sender_name}" (${inboxItem.sender_phone}) → Hộp thư #${inboxItem.id}.`;
+    store.webhookDeliveries.unshift({
+      id: nextId(store.webhookDeliveries),
+      direction: 'inbound',
+      webhook_id: hook.id,
+      channel_id: null,
+      event_type: 'lead.hot_received',
+      target_label: hook.name,
+      status_code: 201,
+      ok: 1,
+      summary,
+      payload_preview: JSON.stringify({ event: 'lead', sender_name: inboxItem.sender_name, phone: inboxItem.sender_phone }),
+      created_at: nowIso,
+    });
+    appendLog(store, 'WEBHOOK_INBOUND_LEAD', 'inbox', inboxItem.id, actorEmail, summary);
+    saveStaticSocialFlowStore(store);
+    return jsonResponse({ ok: true, action: 'inbox_created', entityId: inboxItem.id, summary }, 201);
+  }
+
+  // 19. POST /api/admin/socialflow/scheduler/run-due
+  if (pathname === '/api/admin/socialflow/scheduler/run-due' && method === 'POST') {
+    const nowMs = Date.now();
+    const publishedIds: number[] = [];
+    for (const post of store.posts) {
+      if (post.status !== 'scheduled' || !post.scheduled_at) continue;
+      const t = new Date(post.scheduled_at).getTime();
+      if (Number.isNaN(t) || t > nowMs) continue;
+      post.status = 'published';
+      post.published_at = nowIso;
+      post.webhook_delivery_status = 'static_auto_published';
+      post.updated_at = nowIso;
+      publishedIds.push(post.id);
+      appendLog(store, 'AUTO_PUBLISH_CRON', 'post', post.id, actorEmail, `Tự động xuất bản bài đến giờ "${post.title}".`);
+    }
+    saveStaticSocialFlowStore(store);
+    return jsonResponse({ ok: true, publishedCount: publishedIds.length, postIds: publishedIds });
+  }
+
+  // 20. GET /api/admin/socialflow/direct-connectors
+  if (pathname === '/api/admin/socialflow/direct-connectors' && method === 'GET') {
+    return jsonResponse({
+      journalSyncReady: true,
+      oneClickCopyReady: true,
+      facebookPageDirect: false,
+      telegramDirect: false,
+    });
+  }
+
+  // 21. POST /api/admin/socialflow/posts/:id/sync-journal
+  const syncJournalMatch = pathname.match(/^\/api\/admin\/socialflow\/posts\/(\d+)\/sync-journal$/);
+  if (syncJournalMatch && method === 'POST') {
+    const id = Number(syncJournalMatch[1]);
+    const post = store.posts.find((p) => p.id === id);
+    if (!post) return jsonResponse({ error: 'Không tìm thấy bài viết SocialFlow.' }, 404);
+    const slug =
+      post.article_slug && post.article_slug.trim()
+        ? post.article_slug.trim()
+        : `sf-roar-post-${post.id}`;
+    post.article_slug = slug;
+    post.status = 'published';
+    post.published_at = post.published_at || nowIso;
+    post.webhook_delivery_status = 'synced_roar_journal';
+    post.updated_at = nowIso;
+
+    if (state && Array.isArray(state.articles)) {
+      const exists = state.articles.find((a: any) => a.slug === slug);
+      const excerpt = post.content.replace(/\s+/g, ' ').trim().slice(0, 180);
+      if (!exists) {
+        state.articles.unshift({
+          id: nextId(state.articles),
+          slug,
+          category: 'ROAR Story',
+          title_vi: post.title,
+          title_en: post.title,
+          excerpt_vi: excerpt,
+          excerpt_en: excerpt,
+          content_vi: `${post.content}\n\n${post.hashtags || ''}`,
+          content_en: `${post.content}\n\n${post.hashtags || ''}`,
+          author: 'ROAR Editorial · SocialFlow',
+          read_minutes: 3,
+          image_key: 'hero_roast',
+          published: 1,
+          published_at: nowIso,
+        });
+        writeState(state);
+      }
+    }
+
+    appendLog(
+      store,
+      'SYNC_ROAR_JOURNAL',
+      'post',
+      post.id,
+      actorEmail,
+      `Đã đăng trực tiếp bài "${post.title}" lên Blog ROAR Journal (/journal/${slug}).`
+    );
+    saveStaticSocialFlowStore(store);
+    return jsonResponse({ ok: true, slug, url: `/journal/${slug}` }, 201);
   }
 
   return jsonResponse({ error: 'SocialFlow endpoint không tồn tại.' }, 404);

@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  ExternalLink,
   Flame,
   Globe,
   Inbox,
@@ -63,6 +64,7 @@ import {
 import { autoFixPostWithUtm, runPrePublishViralAudit } from '../../lib/socialflowGrowthTools';
 import { SocialFlowBrandCardDesigner, SocialFlowTeleprompterWidget } from './SocialFlowBrandStudio';
 import { SocialFlowB2bPipelineTab, SocialFlowGrowthAutopilotTab } from './SocialFlowDeepTabs';
+import { SocialFlowWebhookStudio } from './SocialFlowWebhookStudio';
 
 export type SocialFlowTab = 'overview' | 'studio' | 'scheduler' | 'inbox' | 'channels' | 'growth' | 'b2b_kanban';
 type StudioToolTab = 'campaign' | 'hooks' | 'teleprompter' | 'brand_card';
@@ -114,6 +116,16 @@ const CHANNEL_STATUS_LABELS: Record<SocialFlowChannelStatus, string> = {
   active: 'Đang hoạt động',
   warmup: 'Đang làm ấm (Warmup)',
   paused: 'Tạm dừng',
+};
+
+const PLATFORM_COMPOSE_URLS: Record<SocialFlowPlatform, string> = {
+  facebook_page: 'https://www.facebook.com/',
+  tiktok: 'https://www.tiktok.com/upload',
+  instagram: 'https://www.instagram.com/',
+  zalo_oa: 'https://oa.zalo.me/',
+  facebook_group: 'https://www.facebook.com/groups/feed/',
+  threads: 'https://www.threads.net/',
+  youtube: 'https://studio.youtube.com/',
 };
 
 export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
@@ -456,6 +468,25 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
         showToast(`Đã chuyển bài "${post.title}" sang ${POST_STATUS_LABELS[nextStatus].label}`);
       }
       await loadOverview();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSyncPostToJournal = async (post: SocialFlowPost) => {
+    setBusyAction(`journal-${post.id}`);
+    try {
+      const res = await apiFetch(`/api/admin/socialflow/posts/${post.id}/sync-journal`, {
+        method: 'POST',
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(json.error || 'Không thể đồng bộ bài lên Blog ROAR Journal.');
+        return;
+      }
+      showToast(`Đã đăng thẳng bài "${post.title}" lên Blog ROAR (${json.url || '/journal'})!`);
+      await loadOverview();
+      onB2bConverted?.();
     } finally {
       setBusyAction(null);
     }
@@ -1704,9 +1735,41 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
                               className="inline-flex items-center gap-1 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white px-2.5 py-1.5 text-[11px] font-semibold"
                             >
                               <Send className="w-3.5 h-3.5" />
-                              Xuất bản & Đẩy Webhook
+                              Xuất bản ngay
                             </button>
                           )}
+                          <button
+                            type="button"
+                            disabled={busyAction === `journal-${post.id}`}
+                            onClick={() => handleSyncPostToJournal(post)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#C6A667] hover:bg-amber-400 text-[#111111] px-2.5 py-1.5 text-[11px] font-bold"
+                            title="Đăng thẳng lên mục Blog / Journal trên website ROAR COFFEE® không cần Make/n8n"
+                          >
+                            <Globe className="w-3.5 h-3.5" />
+                            Đăng lên Blog ROAR
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyToClipboard(
+                                `${post.title}\n\n${post.content}${post.hashtags ? `\n\n${post.hashtags}` : ''}`,
+                                `nội dung bài (${meta.shortLabel}) — chỉ cần dán Ctrl+V lên ${meta.label}`
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16221D] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#22342C] px-2.5 py-1.5 text-[11px] font-semibold"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            Copy đăng tay
+                          </button>
+                          <a
+                            href={PLATFORM_COMPOSE_URLS[post.platform] || 'https://www.facebook.com/'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16221D] text-[#00552B] dark:text-[#C6A667] hover:bg-slate-100 dark:hover:bg-[#22342C] px-2.5 py-1.5 text-[11px] font-semibold"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            Mở {meta.shortLabel}
+                          </a>
                         </div>
 
                         {confirmDeletePostId === post.id ? (
@@ -1969,6 +2032,13 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
       {/* ===================== TAB 5: CHANNELS, WEBHOOK & CAMPAIGNS ===================== */}
       {activeTab === 'channels' && data && (
         <div className="space-y-6">
+          {/* Built-In ROAR Webhook Studio, Auto-Publish Cron & Make/n8n Blueprints */}
+          <SocialFlowWebhookStudio
+            apiFetch={apiFetch}
+            showToast={showToast}
+            onRefreshOverview={loadOverview}
+          />
+
           {/* Add New Channel Form (7 Platforms) */}
           <form
             onSubmit={handleAddChannel}

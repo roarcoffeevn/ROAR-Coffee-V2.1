@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import type express from 'express';
 import type Database from 'better-sqlite3';
@@ -66,40 +67,253 @@ export async function validatePublicHttpsWebhookServer(
   return { ok: true, normalizedUrl: parsed.toString() };
 }
 
+const VALID_WEBHOOK_PURPOSES = new Set(['inbox_lead', 'auto_post_draft', 'all_events']);
+const inboundWebhookRateMap = new Map<string, { count: number; resetAt: number }>();
+let autoPublishTimerStarted = false;
+
+function generateSecureHexToken(bytes = 24): string {
+  return crypto.randomBytes(bytes).toString('hex');
+}
+
+function safeTimingEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function checkInboundRateLimit(token: string): boolean {
+  const now = Date.now();
+  const entry = inboundWebhookRateMap.get(token);
+  if (!entry || entry.resetAt <= now) {
+    inboundWebhookRateMap.set(token, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (entry.count >= 60) return false;
+  entry.count += 1;
+  return true;
+}
+
+function recordWebhookDelivery(
+  db: Database.Database,
+  params: {
+    direction: 'inbound' | 'outbound';
+    webhookId?: number | null;
+    channelId?: number | null;
+    eventType: string;
+    targetLabel: string;
+    statusCode: number;
+    ok: boolean;
+    summary: string;
+    payloadPreview: unknown;
+  }
+): void {
+  try {
+    const previewStr =
+      typeof params.payloadPreview === 'string'
+        ? params.payloadPreview.slice(0, 600)
+        : JSON.stringify(params.payloadPreview || {}).slice(0, 600);
+    db.prepare(`
+      INSERT INTO socialflow_webhook_deliveries (
+        direction, webhook_id, channel_id, event_type, target_label,
+        status_code, ok, summary, payload_preview
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      params.direction,
+      params.webhookId ?? null,
+      params.channelId ?? null,
+      String(params.eventType || 'event').slice(0, 80),
+      String(params.targetLabel || 'ROAR Webhook').slice(0, 140),
+      Number(params.statusCode || 200),
+      params.ok ? 1 : 0,
+      String(params.summary || '').slice(0, 300),
+      previewStr
+    );
+  } catch {
+    // non-fatal delivery log error
+  }
+}
+
 async function dispatchSafeHttpsWebhook(
   webhookUrl: string,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
+  dbForLog?: Database.Database,
+  meta?: { channelId?: number; targetLabel?: string }
 ): Promise<{ ok: boolean; statusCode?: number; message: string }> {
   const checked = await validatePublicHttpsWebhookServer(webhookUrl);
   if (!checked.ok) {
+    if (dbForLog) {
+      recordWebhookDelivery(dbForLog, {
+        direction: 'outbound',
+        channelId: meta?.channelId ?? null,
+        eventType: String(payload.event || 'outbound'),
+        targetLabel: meta?.targetLabel || 'Outbound Webhook',
+        statusCode: 400,
+        ok: false,
+        summary: checked.error,
+        payloadPreview: payload,
+      });
+    }
     return { ok: false, message: checked.error };
   }
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 7000);
   try {
+    const bodyText = JSON.stringify(payload);
     const response = await fetch(checked.normalizedUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'User-Agent': 'ROAR-SocialFlow-Webhook/1.1',
+        'X-ROAR-Event': String(payload.event || 'socialflow.event'),
+        'X-ROAR-Timestamp': new Date().toISOString(),
       },
-      body: JSON.stringify(payload),
+      body: bodyText,
       redirect: 'error',
       signal: controller.signal,
     });
     clearTimeout(timeoutId);
-    if (response.ok) {
-      return { ok: true, statusCode: response.status, message: `HTTP ${response.status} OK` };
+    const result = response.ok
+      ? { ok: true, statusCode: response.status, message: `HTTP ${response.status} OK` }
+      : { ok: false, statusCode: response.status, message: `Webhook trả về HTTP ${response.status}` };
+    if (dbForLog) {
+      recordWebhookDelivery(dbForLog, {
+        direction: 'outbound',
+        channelId: meta?.channelId ?? null,
+        eventType: String(payload.event || 'outbound'),
+        targetLabel: meta?.targetLabel || checked.normalizedUrl,
+        statusCode: response.status,
+        ok: result.ok,
+        summary: result.message,
+        payloadPreview: payload,
+      });
     }
-    return { ok: false, statusCode: response.status, message: `Webhook trả về HTTP ${response.status}` };
+    return result;
   } catch (err: any) {
     clearTimeout(timeoutId);
-    if (err?.name === 'AbortError') {
-      return { ok: false, message: 'Quá thời gian phản hồi Webhook (7s).' };
+    const message =
+      err?.name === 'AbortError'
+        ? 'Quá thời gian phản hồi Webhook (7s).'
+        : 'Không thể kết nối tới HTTPS Webhook đích.';
+    if (dbForLog) {
+      recordWebhookDelivery(dbForLog, {
+        direction: 'outbound',
+        channelId: meta?.channelId ?? null,
+        eventType: String(payload.event || 'outbound'),
+        targetLabel: meta?.targetLabel || 'Outbound Webhook',
+        statusCode: 504,
+        ok: false,
+        summary: message,
+        payloadPreview: payload,
+      });
     }
-    return { ok: false, message: 'Không thể kết nối tới HTTPS Webhook đích.' };
+    return { ok: false, message };
   }
+}
+
+async function publishDirectToFacebookPage(
+  message: string,
+  dbForLog?: Database.Database
+): Promise<{ ok: boolean; skipped?: boolean; message: string }> {
+  const pageId = String(process.env.ROAR_FB_PAGE_ID || '').trim();
+  const token = String(process.env.ROAR_FB_PAGE_ACCESS_TOKEN || '').trim();
+  if (!pageId || !token) {
+    return { ok: false, skipped: true, message: 'Chưa cấu hình ROAR_FB_PAGE_ID / ROAR_FB_PAGE_ACCESS_TOKEN.' };
+  }
+  if (!/^[A-Za-z0-9._-]{3,80}$/.test(pageId)) {
+    return { ok: false, message: 'ROAR_FB_PAGE_ID không hợp lệ.' };
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 7000);
+  try {
+    const form = new URLSearchParams();
+    form.set('message', message.slice(0, 5000));
+    form.set('access_token', token);
+    const res = await fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(pageId)}/feed`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.toString(),
+      redirect: 'error',
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+    const ok = res.ok;
+    const msg = ok ? `Đã đăng thẳng lên Facebook Page (HTTP ${res.status})` : `Facebook API trả về HTTP ${res.status}`;
+    if (dbForLog) {
+      recordWebhookDelivery(dbForLog, {
+        direction: 'outbound',
+        eventType: 'facebook.direct_publish',
+        targetLabel: `Facebook Page (${pageId})`,
+        statusCode: res.status,
+        ok,
+        summary: msg,
+        payloadPreview: { preview: message.slice(0, 180) },
+      });
+    }
+    return { ok, message: msg };
+  } catch {
+    clearTimeout(timeoutId);
+    return { ok: false, message: 'Không thể kết nối trực tiếp tới Facebook Graph API.' };
+  }
+}
+
+async function sendDirectTelegramAlert(
+  text: string,
+  dbForLog?: Database.Database
+): Promise<{ ok: boolean; skipped?: boolean; message: string }> {
+  const botToken = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  const chatId = String(process.env.TELEGRAM_CHAT_ID || '').trim();
+  if (!botToken || !chatId) {
+    return { ok: false, skipped: true, message: 'Chưa cấu hình TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID.' };
+  }
+  if (!/^[0-9]{5,20}:[A-Za-z0-9_-]{20,80}$/.test(botToken)) {
+    return { ok: false, message: 'TELEGRAM_BOT_TOKEN không đúng định dạng.' };
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 7000);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 3800) }),
+      redirect: 'error',
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+    const ok = res.ok;
+    const msg = ok ? 'Đã gửi bài sẵn sàng đăng về Telegram Admin' : `Telegram trả về HTTP ${res.status}`;
+    if (dbForLog) {
+      recordWebhookDelivery(dbForLog, {
+        direction: 'outbound',
+        eventType: 'telegram.direct_notify',
+        targetLabel: 'Telegram Bot ROAR',
+        statusCode: res.status,
+        ok,
+        summary: msg,
+        payloadPreview: { preview: text.slice(0, 180) },
+      });
+    }
+    return { ok, message: msg };
+  } catch {
+    clearTimeout(timeoutId);
+    return { ok: false, message: 'Không thể kết nối tới Telegram Bot API.' };
+  }
+}
+
+function slugifyRoarPostTitle(title: string, postId: number): string {
+  const base = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 56);
+  return `sf-${base || 'roar-post'}-${postId}`;
 }
 
 function initSocialFlowTables(db: Database.Database): void {
@@ -205,7 +419,49 @@ function initSocialFlowTables(db: Database.Database): void {
       status TEXT NOT NULL DEFAULT 'ok',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS socialflow_webhooks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      purpose TEXT NOT NULL DEFAULT 'inbox_lead',
+      platform TEXT NOT NULL DEFAULT 'facebook_page',
+      token TEXT NOT NULL UNIQUE,
+      signing_secret TEXT NOT NULL,
+      require_signature INTEGER NOT NULL DEFAULT 0,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      hits_count INTEGER NOT NULL DEFAULT 0,
+      last_hit_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS socialflow_webhook_deliveries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      direction TEXT NOT NULL DEFAULT 'inbound',
+      webhook_id INTEGER DEFAULT NULL,
+      channel_id INTEGER DEFAULT NULL,
+      event_type TEXT NOT NULL DEFAULT 'event',
+      target_label TEXT DEFAULT '',
+      status_code INTEGER NOT NULL DEFAULT 200,
+      ok INTEGER NOT NULL DEFAULT 1,
+      summary TEXT DEFAULT '',
+      payload_preview TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
+
+  const whCount = (db.prepare('SELECT COUNT(*) as c FROM socialflow_webhooks').get() as { c: number }).c;
+  if (whCount === 0) {
+    db.prepare(`
+      INSERT INTO socialflow_webhooks (name, purpose, platform, token, signing_secret, require_signature, enabled)
+      VALUES (?, ?, ?, ?, ?, 0, 1)
+    `).run(
+      'ROAR Lead & Inbox Webhook (Mặc định)',
+      'all_events',
+      'facebook_page',
+      generateSecureHexToken(24),
+      generateSecureHexToken(24)
+    );
+  }
 
   const seed = createInitialSocialFlowSeed();
 
@@ -775,7 +1031,24 @@ export function registerSocialFlowRoutes(
           targetChannel.id
         );
       } else {
-        webhookDeliveryStatus = 'local_only';
+        // Zero-Make/Zero-n8n direct server fallback: Facebook Page Graph API & Telegram Bot Alert
+        const fullCopy = `${title}\n\n${content}${hashtags ? `\n\n${hashtags}` : ''}`;
+        if (nextPlatform === 'facebook_page') {
+          const fbRes = await publishDirectToFacebookPage(fullCopy, db);
+          if (fbRes.ok) {
+            webhookDeliveryStatus = 'direct_facebook_ok';
+            webhookResult = { ok: true, message: fbRes.message };
+          } else if (!fbRes.skipped) {
+            webhookDeliveryStatus = `direct_fb_failed:${fbRes.message}`;
+            webhookResult = { ok: false, message: fbRes.message };
+          } else {
+            const tgRes = await sendDirectTelegramAlert(`📣 [ROAR SocialFlow · ${nextPlatform}]\n\n${fullCopy}`, db);
+            webhookDeliveryStatus = tgRes.ok ? 'direct_telegram_sent' : 'local_only';
+          }
+        } else {
+          const tgRes = await sendDirectTelegramAlert(`📣 [ROAR SocialFlow · ${nextPlatform}]\n\n${fullCopy}`, db);
+          webhookDeliveryStatus = tgRes.ok ? 'direct_telegram_sent' : 'local_only';
+        }
       }
     }
 
@@ -1449,6 +1722,535 @@ export function registerSocialFlowRoutes(
     scheduleSnapshotSync(db);
 
     res.status(201).json({ ok: true, createdCount: createdIds.length, postIds: createdIds });
+  });
+
+  // ============================================================================
+  // 10. BUILT-IN ROAR WEBHOOK STUDIO (INBOUND RECEIVER + MANAGEMENT + AUTO-CRON)
+  // ============================================================================
+  const processInboundPayload = (
+    hook: any,
+    payload: Record<string, any>,
+    sourceLabel: string
+  ): { ok: boolean; action: string; entityId: number | null; summary: string } => {
+    const rawEvent = String(payload.event || '').trim().toLowerCase();
+    const effectiveMode =
+      hook.purpose === 'all_events'
+        ? rawEvent === 'post' || rawEvent === 'draft'
+          ? 'auto_post_draft'
+          : rawEvent === 'ping'
+          ? 'ping'
+          : 'inbox_lead'
+        : hook.purpose;
+
+    const rawPlatform = String(payload.platform || hook.platform || 'facebook_page');
+    const platform: SocialFlowPlatform = VALID_SOCIALFLOW_PLATFORMS.has(rawPlatform)
+      ? (rawPlatform as SocialFlowPlatform)
+      : 'facebook_page';
+
+    const nowIso = new Date().toISOString();
+    db.prepare('UPDATE socialflow_webhooks SET hits_count = hits_count + 1, last_hit_at = ? WHERE id = ?').run(
+      nowIso,
+      hook.id
+    );
+
+    if (effectiveMode === 'ping') {
+      const summary = String(payload.summary || `Ping thành công tới "${hook.name}" (${sourceLabel}).`).slice(0, 220);
+      recordWebhookDelivery(db, {
+        direction: 'inbound',
+        webhookId: hook.id,
+        eventType: 'ping',
+        targetLabel: hook.name,
+        statusCode: 200,
+        ok: true,
+        summary,
+        payloadPreview: payload,
+      });
+      return { ok: true, action: 'ping', entityId: null, summary };
+    }
+
+    if (effectiveMode === 'auto_post_draft') {
+      const title = String(payload.title || payload.subject || 'Bài đăng tự động từ Webhook ROAR').trim().slice(0, 220);
+      const content = String(
+        payload.content || payload.message || payload.body || 'Nội dung nhận qua ROAR Inbound Webhook chờ admin duyệt.'
+      )
+        .trim()
+        .slice(0, 4000);
+      const hashtags = String(payload.hashtags || '#ROARCoffee #CaPheRangMoc #SocialFlow').trim().slice(0, 400);
+      const promoCode = String(payload.promo_code || payload.promoCode || '').trim().toUpperCase().slice(0, 40);
+      const productName = String(payload.product_name || payload.productName || '').trim().slice(0, 180);
+      const safety = evaluateSocialFlowSafetyScore(content, title);
+
+      const ch = db
+        .prepare('SELECT * FROM socialflow_channels WHERE platform = ? ORDER BY id ASC LIMIT 1')
+        .get(platform) as SocialFlowChannel | undefined;
+
+      const r = db
+        .prepare(`
+          INSERT INTO socialflow_posts (
+            channel_id, platform, title, content, hashtags, cta_text, status, scheduled_at,
+            product_name, promo_code, safety_score, safety_notes, webhook_delivery_status, estimated_reach, created_by
+          ) VALUES (?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?, ?, ?, ?, 'inbound_received', ?, ?)
+        `)
+        .run(
+          ch ? ch.id : null,
+          platform,
+          title,
+          content,
+          hashtags,
+          String(payload.cta_text || 'Đặt ngay tại ROAR COFFEE®').slice(0, 180),
+          payload.scheduled_at ? String(payload.scheduled_at).trim() : `${new Date(Date.now() + 86400000).toISOString().slice(0, 10)}T09:00`,
+          productName,
+          promoCode,
+          safety.score,
+          safety.flags.join(' '),
+          ch ? Math.max(2500, Math.round(Number(ch.daily_reach || 5000) * 0.72)) : 5000,
+          `webhook:${hook.name}`
+        );
+
+      const postId = Number(r.lastInsertRowid);
+      const summary = `Webhook "${hook.name}" đã tạo bài chờ duyệt #${postId}: "${title}" (An toàn ${safety.score}/100).`;
+      appendSocialFlowLog(db, 'WEBHOOK_INBOUND_POST', 'post', postId, 'webhook@roarcoffee.vn', summary);
+      recordWebhookDelivery(db, {
+        direction: 'inbound',
+        webhookId: hook.id,
+        eventType: 'post.draft_created',
+        targetLabel: hook.name,
+        statusCode: 201,
+        ok: true,
+        summary,
+        payloadPreview: payload,
+      });
+      scheduleSnapshotSync(db);
+      return { ok: true, action: 'post_created', entityId: postId, summary };
+    }
+
+    // Default: inbox_lead
+    const senderName = String(payload.sender_name || payload.name || payload.fullName || 'Khách từ Webhook')
+      .trim()
+      .slice(0, 120);
+    const message = String(payload.message || payload.comment || payload.text || 'Khách vừa để lại thông tin qua Webhook.')
+      .trim()
+      .slice(0, 2000);
+    const phoneMatch = message.match(/(?:\+84|0)[35789]\d{8}/);
+    const senderPhone = String(payload.sender_phone || payload.phone || (phoneMatch ? phoneMatch[0] : ''))
+      .trim()
+      .slice(0, 40);
+    const senderEmail = String(payload.sender_email || payload.email || '').trim().slice(0, 140);
+    const companyName = String(payload.company_name || payload.company || '').trim().slice(0, 140);
+    const isHotLead =
+      Boolean(senderPhone) ||
+      /sỉ|b2b|mở quán|báo giá|mẫu thử|kg|cà phê máy|đại lý|chiết khấu|quán/i.test(`${message} ${companyName}`);
+    const leadScore = isHotLead ? (senderPhone ? 92 : 84) : 60;
+    const intentTag = isHotLead ? 'Hot Lead B2B (Webhook)' : 'Khách hỏi thông tin';
+
+    const r = db
+      .prepare(`
+        INSERT INTO socialflow_inbox (
+          platform, sender_name, sender_handle, sender_phone, sender_email, company_name,
+          message, intent_tag, is_hot_lead, lead_score, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unread')
+      `)
+      .run(
+        platform,
+        senderName,
+        String(payload.sender_handle || sourceLabel).slice(0, 80),
+        senderPhone,
+        senderEmail,
+        companyName,
+        message,
+        intentTag,
+        isHotLead ? 1 : 0,
+        leadScore
+      );
+
+    const inboxId = Number(r.lastInsertRowid);
+    const summary = `Webhook "${hook.name}" nhận ${isHotLead ? 'Hot Lead' : 'tin nhắn'} từ "${senderName}" (${senderPhone || 'chưa có SĐT'}) → Hộp thư #${inboxId}.`;
+    appendSocialFlowLog(db, 'WEBHOOK_INBOUND_LEAD', 'inbox', inboxId, 'webhook@roarcoffee.vn', summary);
+    recordWebhookDelivery(db, {
+      direction: 'inbound',
+      webhookId: hook.id,
+      eventType: isHotLead ? 'lead.hot_received' : 'inbox.message_received',
+      targetLabel: hook.name,
+      statusCode: 201,
+      ok: true,
+      summary,
+      payloadPreview: payload,
+    });
+    scheduleSnapshotSync(db);
+    return { ok: true, action: 'inbox_created', entityId: inboxId, summary };
+  };
+
+  const publishDueScheduledPosts = async (actorEmail: string): Promise<{ publishedCount: number; postIds: number[] }> => {
+    const now = new Date();
+    const candidates = db
+      .prepare(`SELECT * FROM socialflow_posts WHERE status = 'scheduled' AND scheduled_at IS NOT NULL AND scheduled_at != ''`)
+      .all() as SocialFlowPost[];
+
+    const publishedIds: number[] = [];
+    for (const post of candidates) {
+      const scheduledDate = new Date(post.scheduled_at || '');
+      if (Number.isNaN(scheduledDate.getTime()) || scheduledDate.getTime() > now.getTime()) {
+        continue;
+      }
+
+      const publishedAt = new Date().toISOString();
+      const targetChannel = post.channel_id
+        ? (db.prepare('SELECT * FROM socialflow_channels WHERE id = ?').get(post.channel_id) as SocialFlowChannel | undefined)
+        : (db
+            .prepare('SELECT * FROM socialflow_channels WHERE platform = ? ORDER BY id ASC LIMIT 1')
+            .get(post.platform) as SocialFlowChannel | undefined);
+
+      let webhookDeliveryStatus = 'local_only';
+      if (targetChannel?.webhook_url) {
+        const dispatch = await dispatchSafeHttpsWebhook(
+          targetChannel.webhook_url,
+          {
+            event: 'socialflow.post.auto_published',
+            brand: 'ROAR COFFEE',
+            postId: post.id,
+            channel: {
+              id: targetChannel.id,
+              name: targetChannel.name,
+              platform: targetChannel.platform,
+              handle: targetChannel.handle,
+            },
+            post: {
+              title: post.title,
+              content: post.content,
+              hashtags: post.hashtags,
+              ctaText: post.cta_text,
+              productName: post.product_name,
+              promoCode: post.promo_code,
+              safetyScore: post.safety_score,
+            },
+            publishedAt,
+          },
+          db,
+          { channelId: targetChannel.id, targetLabel: targetChannel.name }
+        );
+        webhookDeliveryStatus = dispatch.ok ? `delivered:${dispatch.statusCode || 200}` : `failed:${dispatch.message}`;
+        db.prepare(`UPDATE socialflow_channels SET last_webhook_status = ?, last_webhook_at = ?, updated_at = datetime('now') WHERE id = ?`).run(
+          dispatch.ok ? `Auto OK (${dispatch.statusCode || 200})` : dispatch.message,
+          publishedAt,
+          targetChannel.id
+        );
+      }
+
+      db.prepare(`
+        UPDATE socialflow_posts
+        SET status = 'published', published_at = ?, webhook_delivery_status = ?, updated_at = datetime('now')
+        WHERE id = ?
+      `).run(publishedAt, webhookDeliveryStatus, post.id);
+
+      appendSocialFlowLog(
+        db,
+        'AUTO_PUBLISH_CRON',
+        'post',
+        post.id,
+        actorEmail,
+        `Tự động xuất bản bài đến giờ "${post.title}" (${webhookDeliveryStatus}).`
+      );
+      publishedIds.push(post.id);
+    }
+
+    if (publishedIds.length > 0) {
+      scheduleSnapshotSync(db);
+    }
+    return { publishedCount: publishedIds.length, postIds: publishedIds };
+  };
+
+  // Start lightweight 60-second Auto-Publish Scheduler on server
+  if (!autoPublishTimerStarted) {
+    autoPublishTimerStarted = true;
+    const timer = setInterval(() => {
+      publishDueScheduledPosts('cron@roarcoffee.vn').catch(() => {});
+    }, 60_000);
+    if (typeof timer.unref === 'function') timer.unref();
+  }
+
+  // Public Inbound Webhook Receiver (Token + Optional HMAC-SHA256 / Secret Verification)
+  app.post('/api/webhooks/socialflow/in/:token', (req, res) => {
+    const token = String(req.params.token || '').trim();
+    if (!/^[a-f0-9]{24,96}$/i.test(token)) {
+      res.status(401).json({ error: 'Token Webhook không hợp lệ.' });
+      return;
+    }
+    if (!checkInboundRateLimit(token)) {
+      res.status(429).json({ error: 'Vượt giới hạn tốc độ 60 yêu cầu/phút cho Webhook này.' });
+      return;
+    }
+
+    const hook = db.prepare('SELECT * FROM socialflow_webhooks WHERE token = ?').get(token) as any;
+    if (!hook || Number(hook.enabled) !== 1) {
+      res.status(404).json({ error: 'Webhook không tồn tại hoặc đang tạm tắt.' });
+      return;
+    }
+
+    const headerSecret = String(req.headers['x-roar-secret'] || '').trim();
+    const headerSig = String(req.headers['x-roar-signature'] || '').trim();
+    if (Number(hook.require_signature) === 1) {
+      let verified = false;
+      if (headerSecret && safeTimingEqual(headerSecret, String(hook.signing_secret))) {
+        verified = true;
+      } else if (headerSig) {
+        const expected = `sha256=${crypto
+          .createHmac('sha256', String(hook.signing_secret))
+          .update(JSON.stringify(req.body || {}))
+          .digest('hex')}`;
+        verified = safeTimingEqual(headerSig, expected);
+      }
+      if (!verified) {
+        recordWebhookDelivery(db, {
+          direction: 'inbound',
+          webhookId: hook.id,
+          eventType: 'auth_failed',
+          targetLabel: hook.name,
+          statusCode: 401,
+          ok: false,
+          summary: 'Từ chối yêu cầu: sai khóa X-ROAR-Secret hoặc chữ ký X-ROAR-Signature.',
+          payloadPreview: { note: 'Unauthorized webhook attempt' },
+        });
+        res.status(401).json({ error: 'Xác thực chữ ký / khóa bí mật Webhook thất bại.' });
+        return;
+      }
+    }
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const outcome = processInboundPayload(hook, body, 'external_webhook');
+    res.status(201).json(outcome);
+  });
+
+  // Admin: List Built-In Webhooks + Delivery Logs
+  app.get('/api/admin/socialflow/webhooks', requirePermission('promotions'), (_req: AuthedRequest, res) => {
+    const webhooks = db.prepare('SELECT * FROM socialflow_webhooks ORDER BY id DESC').all();
+    const deliveries = db.prepare('SELECT * FROM socialflow_webhook_deliveries ORDER BY id DESC LIMIT 30').all();
+    const scheduled = db
+      .prepare(`SELECT scheduled_at FROM socialflow_posts WHERE status = 'scheduled' AND scheduled_at IS NOT NULL`)
+      .all() as Array<{ scheduled_at: string }>;
+    const nowMs = Date.now();
+    const dueScheduledCount = scheduled.filter((p) => {
+      const t = new Date(p.scheduled_at).getTime();
+      return !Number.isNaN(t) && t <= nowMs;
+    }).length;
+    res.json({
+      webhooks,
+      deliveries,
+      autoSchedulerActive: autoPublishTimerStarted,
+      dueScheduledCount,
+    });
+  });
+
+  // Admin: Create new Built-In ROAR Webhook Endpoint
+  app.post('/api/admin/socialflow/webhooks', requirePermission('promotions'), (req: AuthedRequest, res) => {
+    const body = req.body || {};
+    const name = String(body.name || '').trim().slice(0, 120);
+    if (!name) {
+      res.status(400).json({ error: 'Vui lòng nhập tên Webhook.' });
+      return;
+    }
+    const rawPurpose = String(body.purpose || 'inbox_lead');
+    const purpose = VALID_WEBHOOK_PURPOSES.has(rawPurpose) ? rawPurpose : 'inbox_lead';
+    const rawPlatform = String(body.platform || 'facebook_page');
+    const platform = VALID_SOCIALFLOW_PLATFORMS.has(rawPlatform) ? rawPlatform : 'facebook_page';
+    const requireSignature = body.require_signature ? 1 : 0;
+
+    const token = generateSecureHexToken(24);
+    const signingSecret = generateSecureHexToken(24);
+    const r = db
+      .prepare(`
+        INSERT INTO socialflow_webhooks (name, purpose, platform, token, signing_secret, require_signature, enabled)
+        VALUES (?, ?, ?, ?, ?, ?, 1)
+      `)
+      .run(name, purpose, platform, token, signingSecret, requireSignature);
+
+    const id = Number(r.lastInsertRowid);
+    const created = db.prepare('SELECT * FROM socialflow_webhooks WHERE id = ?').get(id);
+    const actorEmail = req.authUser?.email || 'admin@roarcoffee.vn';
+    appendSocialFlowLog(db, 'CREATE_WEBHOOK', 'webhook', id, actorEmail, `Tạo ROAR Webhook "${name}" (${purpose}).`);
+    logAudit(req.authUser!.userId, actorEmail, 'SOCIALFLOW_CREATE_WEBHOOK', 'socialflow_webhooks', id, { name, purpose });
+    res.status(201).json({ ok: true, webhook: created });
+  });
+
+  // Admin: Update / Toggle / Rotate Secret on Built-In ROAR Webhook
+  app.patch('/api/admin/socialflow/webhooks/:id', requirePermission('promotions'), (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id)) {
+      res.status(400).json({ error: 'ID Webhook không hợp lệ.' });
+      return;
+    }
+    const existing = db.prepare('SELECT * FROM socialflow_webhooks WHERE id = ?').get(id) as any;
+    if (!existing) {
+      res.status(404).json({ error: 'Không tìm thấy Webhook.' });
+      return;
+    }
+    const body = req.body || {};
+    const enabled = body.enabled !== undefined ? (body.enabled ? 1 : 0) : existing.enabled;
+    const requireSignature =
+      body.require_signature !== undefined ? (body.require_signature ? 1 : 0) : existing.require_signature;
+    const signingSecret = body.rotateSecret ? generateSecureHexToken(24) : existing.signing_secret;
+
+    db.prepare('UPDATE socialflow_webhooks SET enabled = ?, require_signature = ?, signing_secret = ? WHERE id = ?').run(
+      enabled,
+      requireSignature,
+      signingSecret,
+      id
+    );
+    const updated = db.prepare('SELECT * FROM socialflow_webhooks WHERE id = ?').get(id);
+    const actorEmail = req.authUser?.email || 'admin@roarcoffee.vn';
+    logAudit(req.authUser!.userId, actorEmail, 'SOCIALFLOW_UPDATE_WEBHOOK', 'socialflow_webhooks', id, {
+      enabled,
+      requireSignature,
+      rotated: Boolean(body.rotateSecret),
+    });
+    res.json({ ok: true, webhook: updated });
+  });
+
+  // Admin: Delete Built-In ROAR Webhook
+  app.delete('/api/admin/socialflow/webhooks/:id', requirePermission('promotions'), (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id)) {
+      res.status(400).json({ error: 'ID Webhook không hợp lệ.' });
+      return;
+    }
+    const existing = db.prepare('SELECT * FROM socialflow_webhooks WHERE id = ?').get(id) as any;
+    if (!existing) {
+      res.status(404).json({ error: 'Không tìm thấy Webhook.' });
+      return;
+    }
+    db.prepare('DELETE FROM socialflow_webhooks WHERE id = ?').run(id);
+    const actorEmail = req.authUser?.email || 'admin@roarcoffee.vn';
+    appendSocialFlowLog(db, 'DELETE_WEBHOOK', 'webhook', id, actorEmail, `Đã thu hồi ROAR Webhook "${existing.name}".`);
+    logAudit(req.authUser!.userId, actorEmail, 'SOCIALFLOW_DELETE_WEBHOOK', 'socialflow_webhooks', id, { name: existing.name });
+    res.json({ ok: true, deletedId: id });
+  });
+
+  // Admin: 1-Click Live Test Fire Inbound Webhook (safe internal simulation, zero SSRF)
+  app.post('/api/admin/socialflow/webhooks/:id/simulate', requirePermission('promotions'), (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id)) {
+      res.status(400).json({ error: 'ID Webhook không hợp lệ.' });
+      return;
+    }
+    const hook = db.prepare('SELECT * FROM socialflow_webhooks WHERE id = ?').get(id) as any;
+    if (!hook) {
+      res.status(404).json({ error: 'Không tìm thấy Webhook.' });
+      return;
+    }
+    const mode = String(req.body?.event || (hook.purpose === 'auto_post_draft' ? 'post' : 'lead'));
+    const samplePayload =
+      mode === 'post'
+        ? {
+            event: 'post',
+            platform: hook.platform || 'facebook_page',
+            title: '[Webhook Auto] Mẻ rang Robusta Honey Buôn Ma Thuột vừa xuất xưởng',
+            content:
+              'Hương cacao đắng nhẹ kết hợp hậu vị ngọt mật ong đặc trưng. Dành riêng cho quán pha máy cần crema dày và ổn định mỗi sáng.',
+            hashtags: '#ROARCoffee #RobustaHoney #CaPhePhaMay #SocialFlow',
+            promo_code: 'ROAR15',
+            product_name: 'ROAR Robusta Honey Buôn Ma Thuột',
+          }
+        : {
+            event: 'lead',
+            platform: hook.platform || 'facebook_page',
+            sender_name: 'Anh Minh Quân — Quán Cà Phê Đồi Thông',
+            sender_phone: '0918456789',
+            company_name: 'Đồi Thông Espresso Bar',
+            message: 'Chào ROAR, quán mình ở Đà Lạt đang dùng ~50kg/tháng, cho xin bảng giá sỉ và mẫu thử 250g nhé!',
+          };
+
+    const outcome = processInboundPayload(hook, samplePayload, 'admin_test_fire');
+    res.status(201).json(outcome);
+  });
+
+  // Admin: 1-Click Run Due Scheduled Posts Publisher Now
+  app.post('/api/admin/socialflow/scheduler/run-due', requirePermission('promotions'), async (req: AuthedRequest, res) => {
+    const actorEmail = req.authUser?.email || 'admin@roarcoffee.vn';
+    const result = await publishDueScheduledPosts(actorEmail);
+    res.json({ ok: true, ...result });
+  });
+
+  // Admin: Safe boolean status of Zero-Make / Zero-n8n Direct Connectors (never exposes secrets)
+  app.get('/api/admin/socialflow/direct-connectors', requirePermission('promotions'), (_req: AuthedRequest, res) => {
+    res.json({
+      journalSyncReady: true,
+      oneClickCopyReady: true,
+      facebookPageDirect: Boolean(
+        String(process.env.ROAR_FB_PAGE_ID || '').trim() && String(process.env.ROAR_FB_PAGE_ACCESS_TOKEN || '').trim()
+      ),
+      telegramDirect: Boolean(
+        String(process.env.TELEGRAM_BOT_TOKEN || '').trim() && String(process.env.TELEGRAM_CHAT_ID || '').trim()
+      ),
+    });
+  });
+
+  // Admin: 1-Click Sync SocialFlow Post straight to ROAR Website Journal (Blog) — zero external tools
+  app.post('/api/admin/socialflow/posts/:id/sync-journal', requirePermission('promotions'), (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id)) {
+      res.status(400).json({ error: 'ID bài viết không hợp lệ.' });
+      return;
+    }
+    const post = db.prepare('SELECT * FROM socialflow_posts WHERE id = ?').get(id) as SocialFlowPost | undefined;
+    if (!post) {
+      res.status(404).json({ error: 'Không tìm thấy bài viết SocialFlow.' });
+      return;
+    }
+
+    const slug = post.article_slug && post.article_slug.trim() ? post.article_slug.trim() : slugifyRoarPostTitle(post.title, post.id);
+    const excerpt = post.content.replace(/\s+/g, ' ').trim().slice(0, 180);
+    const fullArticleVi = `${post.content}\n\n${post.cta_text ? `**${post.cta_text}**\n` : ''}${
+      post.promo_code ? `Mã ưu đãi áp dụng trực tiếp tại cửa hàng ROAR COFFEE®: **${post.promo_code}**\n` : ''
+    }${post.hashtags ? `\n${post.hashtags}` : ''}`;
+
+    const existingArt = db.prepare('SELECT id FROM journal_articles WHERE slug = ?').get(slug) as { id: number } | undefined;
+    if (existingArt) {
+      db.prepare(`
+        UPDATE journal_articles
+        SET title_vi = ?, title_en = ?, excerpt_vi = ?, excerpt_en = ?, content_vi = ?, content_en = ?,
+            published = 1, cms_edited = 1
+        WHERE id = ?
+      `).run(post.title, post.title, excerpt, excerpt, fullArticleVi, fullArticleVi, existingArt.id);
+    } else {
+      db.prepare(`
+        INSERT INTO journal_articles (
+          slug, category, tags_json, title_vi, title_en, excerpt_vi, excerpt_en,
+          content_vi, content_en, author, read_minutes, image_key, gallery_json, chart_type, cms_edited, published
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 3, ?, '[]', '', 1, 1)
+      `).run(
+        slug,
+        'ROAR Story',
+        JSON.stringify(['SocialFlow', post.platform, post.promo_code || 'ROAR'].filter(Boolean)),
+        post.title,
+        post.title,
+        excerpt,
+        excerpt,
+        fullArticleVi,
+        fullArticleVi,
+        'ROAR Editorial · SocialFlow',
+        'hero_roast'
+      );
+    }
+
+    const publishedAt = post.published_at || new Date().toISOString();
+    db.prepare(`
+      UPDATE socialflow_posts
+      SET article_slug = ?, status = 'published', published_at = ?, webhook_delivery_status = 'synced_roar_journal', updated_at = datetime('now')
+      WHERE id = ?
+    `).run(slug, publishedAt, post.id);
+
+    const actorEmail = req.authUser?.email || 'admin@roarcoffee.vn';
+    appendSocialFlowLog(
+      db,
+      'SYNC_ROAR_JOURNAL',
+      'post',
+      post.id,
+      actorEmail,
+      `Đã đăng trực tiếp bài "${post.title}" lên Blog ROAR Journal (/journal/${slug}) không cần Make/n8n.`
+    );
+    logAudit(req.authUser!.userId, actorEmail, 'SOCIALFLOW_SYNC_JOURNAL', 'journal_articles', slug, { postId: post.id });
+    scheduleSnapshotSync(db);
+
+    res.status(201).json({ ok: true, slug, url: `/journal/${slug}` });
   });
 }
 
