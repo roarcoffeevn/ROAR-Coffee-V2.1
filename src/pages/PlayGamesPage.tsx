@@ -307,6 +307,11 @@ const RoarBauCuaGame = lazyNamedWithRetry(() => import('../components/games/Roar
 const RoarCuppingLabGame = lazyNamedWithRetry(() => import('../components/games/RoarCuppingLabGame'), 'RoarCuppingLabGame');
 const RoarRoastCurveGame = lazyNamedWithRetry(() => import('../components/games/RoarRoastCurveGame'), 'RoarRoastCurveGame');
 const RoarWordSearchGame = lazyNamedWithRetry(() => import('../components/games/RoarWordSearchGame'), 'RoarWordSearchGame');
+const RoarRoasteryTycoonGame = lazyNamedWithRetry(() => import('../components/games/RoarRoasteryTycoonGame'), 'RoarRoasteryTycoonGame');
+const RoarRogueDeckGame = lazyNamedWithRetry(() => import('../components/games/RoarRogueDeckGame'), 'RoarRogueDeckGame');
+const RoarDungeonRpgGame = lazyNamedWithRetry(() => import('../components/games/RoarDungeonRpgGame'), 'RoarDungeonRpgGame');
+const RoarTacticsGridGame = lazyNamedWithRetry(() => import('../components/games/RoarTacticsGridGame'), 'RoarTacticsGridGame');
+const RoarMetroidRunGame = lazyNamedWithRetry(() => import('../components/games/RoarMetroidRunGame'), 'RoarMetroidRunGame');
 
 interface RecentWinner {
   id: number;
@@ -321,6 +326,11 @@ interface RecentWinner {
 }
 
 const VALID_GAME_KEYS: GameKey[] = [
+  'roarroasterytycoon',
+  'roarroguedeck',
+  'roardungeonrpg',
+  'roartacticsgrid',
+  'roarmetroidrun',
   'roarcaromaster',
   'roarbaucuatet',
   'roarcuppinglab',
@@ -593,6 +603,11 @@ export const PlayGamesPage: React.FC = () => {
     roarcuppinglab: 2,
     roarroastcurve: 2,
     roarwordsearch: 2,
+    roarroasterytycoon: 2,
+    roarroguedeck: 2,
+    roardungeonrpg: 2,
+    roartacticsgrid: 2,
+    roarmetroidrun: 2,
   });
   const [gameProgressMap, setGameProgressMap] = useState<
     Record<string, SavedGameProgressEntry>
@@ -1001,6 +1016,11 @@ export const PlayGamesPage: React.FC = () => {
     tagEn: string;
     isNew?: boolean;
   }> = [
+    { key: 'roarroasterytycoon', category: GAME_CATEGORY_MAP.roarroasterytycoon, icon: <Crown className="w-4 h-4" />, shortVi: 'ROAR Empire · Đế Chế Xưởng Rang (Full)', shortEn: 'ROAR Empire Tycoon (Full)', tagVi: 'Game kinh doanh chuyên sâu 30 ngày: sàn hạt nhân, rang mộc, nhân sự, 4 chi nhánh & sự kiện thị trường', tagEn: 'Full 30-day business tycoon: green bean trading, roasting, staff, 4 branches & live market events', isNew: true },
+    { key: 'roarroguedeck', category: GAME_CATEGORY_MAP.roarroguedeck, icon: <Swords className="w-4 h-4" />, shortVi: 'ROAR Chiến Thần Thẻ Bài (Full)', shortEn: 'ROAR Roguelike Deckbuilder (Full)', tagVi: 'Roguelike Deckbuilder 6 tầng: 12+ lá bài chiến thuật, tuyển thẻ mới, lửa trại nâng cấp & Boss Hắc Sương', tagEn: '6-floor Slay-the-Spire deckbuilder: card drafting, campfires, burn/block combos & final boss', isNew: true },
+    { key: 'roardungeonrpg', category: GAME_CATEGORY_MAP.roardungeonrpg, icon: <Flame className="w-4 h-4" />, shortVi: 'ROAR Hầm Ngục Đại Ngàn RPG (Full)', shortEn: 'ROAR Dungeon Action RPG (Full)', tagVi: 'Action RPG 60fps 5 tầng hầm ngục: lên cấp chọn kỹ năng, Dash né đạn, chiêu cuối ROAR Nova & Boss cuối', tagEn: '60fps top-down Action RPG across 5 floors with level-up perks, i-frame Dash, ROAR Nova & Boss', isNew: true },
+    { key: 'roartacticsgrid', category: GAME_CATEGORY_MAP.roartacticsgrid, icon: <Shield className="w-4 h-4" />, shortVi: 'ROAR Tactics · 8 Linh Vật (Full)', shortEn: 'ROAR Spirits Tactics RPG (Full)', tagVi: 'Chiến thuật theo lượt 4 chương trên sa bàn địa hình 8×6 với biệt đội 4 Linh Vật & tuyệt kỹ riêng', tagEn: '4-chapter turn-based tactical RPG on an 8×6 terrain grid commanding 4 ROAR Spirit Heroes', isNew: true },
+    { key: 'roarmetroidrun', category: GAME_CATEGORY_MAP.roarmetroidrun, icon: <Zap className="w-4 h-4" />, shortVi: 'ROAR Cyber Express · Boss Rush (Full)', shortEn: 'ROAR Cyber Express Platformer (Full)', tagVi: 'Hành động đi cảnh 60fps 3 màn đấu Boss: nhảy kép, nâng pháo 3 tia Spread & chinh phục đỉnh Langbiang', tagEn: '60fps run-and-gun action platformer across 3 boss-rush stages with double-jump & 3X Spread', isNew: true },
     { key: 'roarcaromaster', category: GAME_CATEGORY_MAP.roarcaromaster, icon: <Grid3X3 className="w-4 h-4" />, shortVi: 'ROAR Cờ Caro Cao Nguyên', shortEn: 'ROAR Highland Gomoku', tagVi: 'Đấu trí 5 quân thẳng hàng bàn 13×13 Hạt Robusta vs Arabica Vàng · AI 3 cấp, Gợi ý & Đi lại', tagEn: '13×13 Gomoku strategy duel: Robusta vs Golden Arabica against 3-tier AI with Hint & Undo', isNew: true },
     { key: 'roarbaucuatet', category: GAME_CATEGORY_MAP.roarbaucuatet, icon: <Dices className="w-4 h-4" />, shortVi: 'ROAR Bầu Cua Cao Nguyên', shortEn: 'ROAR Highland Bầu Cua', tagVi: 'Lắc bát gốm Tây Nguyên 3 xúc xắc 6 biểu tượng thủ công · 6 vòng nhân vốn & Bão x3 cực đã', tagEn: 'Vietnamese ceramic-bowl dice game with 6 handcrafted highland icons & 6-round bankroll cup', isNew: true },
     { key: 'roarcuppinglab', category: GAME_CATEGORY_MAP.roarcuppinglab, icon: <Coffee className="w-4 h-4" />, shortVi: 'ROAR Cupping Master', shortEn: 'ROAR Cupping Lab', tagVi: 'Hóa thân chuyên gia Q-Grader đọc thông số độ chua, body & chọn đúng 3 nốt hương qua 5 lô hạt', tagEn: 'Specialty Q-Grader sensory lab: read acidity & body telemetry to identify 3 flavor notes across 5 lots', isNew: true },
@@ -1566,6 +1586,11 @@ export const PlayGamesPage: React.FC = () => {
   const STARTER_FRIENDLY_KEYS = useMemo<Set<GameKey>>(
     () =>
       new Set<GameKey>([
+        'roarroasterytycoon',
+        'roarroguedeck',
+        'roardungeonrpg',
+        'roartacticsgrid',
+        'roarmetroidrun',
         'roarcaromaster',
         'roarbaucuatet',
         'roarcuppinglab',
@@ -5271,6 +5296,116 @@ export const PlayGamesPage: React.FC = () => {
                   savedProgress={gameProgressMap.roarwordsearch}
                   onSaveProgress={saveProgressHandlers.roarwordsearch}
                   onPlayReal={(useExtra, score) => handlePlayReal('roarwordsearch', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarroasterytycoon' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Empire · Đế Chế Xưởng Rang...', 'Opening ROAR Empire Tycoon...')}
+                  </div>
+                }
+              >
+                <RoarRoasteryTycoonGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarroasterytycoon ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarroasterytycoon}
+                  onSaveProgress={saveProgressHandlers.roarroasterytycoon}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarroasterytycoon', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarroguedeck' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Chiến Thần Thẻ Bài...', 'Opening ROAR Roguelike Deckbuilder...')}
+                  </div>
+                }
+              >
+                <RoarRogueDeckGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarroguedeck ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarroguedeck}
+                  onSaveProgress={saveProgressHandlers.roarroguedeck}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarroguedeck', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roardungeonrpg' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Hầm Ngục Đại Ngàn RPG...', 'Opening ROAR Dungeon Action RPG...')}
+                  </div>
+                }
+              >
+                <RoarDungeonRpgGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roardungeonrpg ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roardungeonrpg}
+                  onSaveProgress={saveProgressHandlers.roardungeonrpg}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roardungeonrpg', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roartacticsgrid' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Tactics · Chiến Thuật 8 Linh Vật...', 'Opening ROAR Tactics RPG...')}
+                  </div>
+                }
+              >
+                <RoarTacticsGridGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roartacticsgrid ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roartacticsgrid}
+                  onSaveProgress={saveProgressHandlers.roartacticsgrid}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roartacticsgrid', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarmetroidrun' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Cyber Express Platformer...', 'Opening ROAR Cyber Express...')}
+                  </div>
+                }
+              >
+                <RoarMetroidRunGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarmetroidrun ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarmetroidrun}
+                  onSaveProgress={saveProgressHandlers.roarmetroidrun}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarmetroidrun', useExtra, score)}
                   onRequireLogin={() => navigate(localePath('/account'))}
                   onDemoResult={handleDemoResult}
                 />

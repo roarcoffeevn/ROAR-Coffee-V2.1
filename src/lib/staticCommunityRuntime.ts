@@ -136,6 +136,7 @@ interface CommunityStore {
   events: CommunityEventRec[];
   dailyPostRewards: Record<string, boolean>; // `${userId}:${YYYY-MM-DD}`
   quests: Record<string, { completedKeys: string[]; claimedAt?: string }>; // `${userId}:${YYYY-MM-DD}`
+  passports?: Record<string, { stamps: number; cycleCount: number; midClaimedCycle: number; lastVoucherCode: string }>;
   arenaRooms: Array<{
     code: string;
     title: string;
@@ -1336,54 +1337,172 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
     });
   }
 
-  // 10. Daily Quests Passport Fallback
+  // 10. Daily Quests & 6-Slot Coffee Stamp Passport Fallback (matches Express server.ts)
+  const STATIC_DAILY_QUEST_CATALOG = [
+    {
+      key: 'play_game',
+      points: 10,
+      titleVi: 'Chơi 1 ván game tại ROAR Play & Win',
+      titleEn: 'Play 1 round at ROAR Play & Win',
+      descVi: 'Trải nghiệm bất kỳ trò chơi nào trong hệ sinh thái game ROAR để nhận điểm & dấu hộ chiếu.',
+      descEn: 'Enjoy any of our ROAR games to earn points & a passport stamp.',
+      ctaPath: '/play',
+    },
+    {
+      key: 'explore_nuts',
+      points: 10,
+      titleVi: 'Khám phá Hạt, Đồ ăn nhẹ & Cacao',
+      titleEn: 'Explore Nuts, Snacks & Cacao',
+      descVi: 'Ghé gian hàng Hạt điều, Mắc ca, Granola & Cacao nguyên chất Tây Nguyên.',
+      descEn: 'Browse roasted cashews, macadamias, granola & pure highland cacao.',
+      ctaPath: '/coffee/hat-do-an-nhe-cacao',
+    },
+    {
+      key: 'build_combo',
+      points: 10,
+      titleVi: 'Phối 1 Combo Quà Tặng Tiết Kiệm',
+      titleEn: 'Explore Combo & Gift Box Builder',
+      descVi: 'Thử ghép cặp Cà phê × Hạt & tạo Thiệp điện tử miễn phí.',
+      descEn: 'Pair Coffee × Nuts & preview a custom Digital Greeting Card.',
+      ctaPath: '/combo-tiet-kiem',
+    },
+    {
+      key: 'share_roar',
+      points: 10,
+      titleVi: 'Chia sẻ ROAR COFFEE® hoặc Phòng Đấu QR',
+      titleEn: 'Share ROAR COFFEE® or Live Cafe Arena',
+      descVi: 'Sao chép link mời bạn bè thưởng thức cà phê & thi đấu bảng xếp hạng.',
+      descEn: 'Copy a share link to invite friends to ROAR Coffee & Live Arena.',
+      ctaPath: '/cafe-arena',
+    },
+  ] as const;
+
+  const ensureStaticPassport = (cStore: CommunityStore, userId: number) => {
+    if (!cStore.passports) cStore.passports = {};
+    const pKey = String(userId || 0);
+    if (!cStore.passports[pKey]) {
+      cStore.passports[pKey] = { stamps: 0, cycleCount: 0, midClaimedCycle: 0, lastVoucherCode: '' };
+    }
+    return cStore.passports[pKey];
+  };
+
   if (pathname === '/api/quests/status' && method === 'GET') {
     const u = resolveTokenUser();
     const cStore = readCommunityStore();
-    const qKey = `${u?.id || 0}:${todayKey()}`;
+    const uid = u?.id || 0;
+    const today = todayKey();
+    const qKey = `${uid}:${today}`;
     const rec = cStore.quests[qKey] || { completedKeys: [] };
+    const doneSet = new Set(rec.completedKeys || []);
+    const p = ensureStaticPassport(cStore, uid);
+    const currentCycle = Number(p.cycleCount || 0) + 1;
+
     return jsonResponse({
-      date: todayKey(),
-      completedKeys: rec.completedKeys,
-      passportClaimed: Boolean(rec.claimedAt),
+      ok: true,
+      today,
+      date: today,
       signedIn: Boolean(u),
+      completedKeys: Array.from(doneSet),
+      quests: STATIC_DAILY_QUEST_CATALOG.map((q) => ({
+        ...q,
+        completed: doneSet.has(q.key),
+      })),
+      completedToday: doneSet.size,
+      totalQuests: STATIC_DAILY_QUEST_CATALOG.length,
+      passport: {
+        stamps: Number(p.stamps || 0),
+        maxStamps: 6,
+        cycleCount: Number(p.cycleCount || 0),
+        canClaimMid: Number(p.stamps || 0) >= 3 && Number(p.midClaimedCycle || 0) < currentCycle,
+        midClaimedThisCycle: Number(p.midClaimedCycle || 0) >= currentCycle,
+        canClaimFull: Number(p.stamps || 0) >= 6,
+        lastVoucherCode: p.lastVoucherCode || '',
+      },
     });
   }
 
   if (pathname === '/api/quests/complete' && method === 'POST') {
     const u = resolveTokenUser();
     const questKey = String(body?.questKey || '').trim();
-    if (!questKey) return jsonResponse({ error: 'Missing questKey' }, 400);
+    const quest = STATIC_DAILY_QUEST_CATALOG.find((q) => q.key === questKey);
+    if (!quest) return jsonResponse({ error: 'Nhiệm vụ không hợp lệ.' }, 400);
     const cStore = readCommunityStore();
-    const qKey = `${u?.id || 0}:${todayKey()}`;
+    const uid = u?.id || 0;
+    const qKey = `${uid}:${todayKey()}`;
     const rec = cStore.quests[qKey] || { completedKeys: [] };
-    let pointsAwarded = 0;
-    if (!rec.completedKeys.includes(questKey)) {
-      rec.completedKeys.push(questKey);
-      if (u) {
-        pointsAwarded = 15;
-        awardPoints(u, 15, `Hoàn thành nhiệm vụ ngày (${questKey})`, `Completed daily quest (${questKey})`, 'game');
-        writeState();
-      }
+    const p = ensureStaticPassport(cStore, uid);
+
+    if (rec.completedKeys.includes(questKey)) {
+      return jsonResponse({
+        ok: true,
+        alreadyCompleted: true,
+        stamps: Number(p.stamps || 0),
+        pointsAwarded: 0,
+        completedKeys: rec.completedKeys,
+      });
     }
+
+    rec.completedKeys.push(questKey);
+    p.stamps = Number(p.stamps || 0) + 1;
     cStore.quests[qKey] = rec;
+    const pointsAwarded = quest.points;
+    if (u) {
+      awardPoints(
+        u,
+        pointsAwarded,
+        `Nhiệm vụ ngày ROAR: ${quest.titleVi} (+${pointsAwarded} điểm & +1 dấu hộ chiếu)`,
+        `ROAR Daily Quest: ${quest.titleEn} (+${pointsAwarded} pts & +1 stamp)`,
+        'game'
+      );
+      writeState();
+    }
     writeCommunityStore(cStore);
-    return jsonResponse({ ok: true, completedKeys: rec.completedKeys, pointsAwarded });
+    return jsonResponse({
+      ok: true,
+      alreadyCompleted: false,
+      stamps: p.stamps,
+      pointsAwarded,
+      completedKeys: rec.completedKeys,
+    });
   }
 
   if (pathname === '/api/quests/claim-passport' && method === 'POST') {
     const u = resolveTokenUser();
-    if (!u) return jsonResponse({ error: 'Vui lòng đăng nhập để nhận thưởng Hộ Chiếu.' }, 401);
+    const tier = String(body?.tier || 'full').trim();
+    if (tier !== 'mid' && tier !== 'full') {
+      return jsonResponse({ error: 'Mốc đổi thưởng hộ chiếu không hợp lệ.' }, 400);
+    }
     const cStore = readCommunityStore();
-    const qKey = `${u.id}:${todayKey()}`;
-    const rec = cStore.quests[qKey] || { completedKeys: [] };
-    if (rec.claimedAt) return jsonResponse({ ok: true, alreadyClaimed: true, pointsAwarded: 0 });
-    rec.claimedAt = nowSql();
-    cStore.quests[qKey] = rec;
-    awardPoints(u, 60, 'Hoàn tất Hộ Chiếu Nhiệm Vụ Ngày ROAR', 'Completed ROAR Daily Quest Passport', 'game');
-    writeState();
+    const uid = u?.id || 0;
+    const p = ensureStaticPassport(cStore, uid);
+    const currentCycle = Number(p.cycleCount || 0) + 1;
+
+    if (tier === 'mid') {
+      if (Number(p.stamps || 0) < 3) {
+        return jsonResponse({ error: 'Bạn cần đủ ít nhất 3 con dấu để nhận thưởng mốc 3/6.' }, 400);
+      }
+      if (Number(p.midClaimedCycle || 0) >= currentCycle) {
+        return jsonResponse({ error: 'Bạn đã nhận thưởng mốc 3/6 của sổ Hộ chiếu này rồi.' }, 400);
+      }
+      p.midClaimedCycle = currentCycle;
+      if (u) {
+        awardPoints(u, 40, 'Thưởng mốc 3/6 Hộ chiếu Cà phê ROAR (+40 điểm)', 'ROAR 3/6 Coffee Passport Bonus (+40 pts)', 'game');
+        writeState();
+      }
+      writeCommunityStore(cStore);
+      return jsonResponse({ ok: true, rewardType: 'points', pointsAwarded: 40 });
+    }
+
+    if (Number(p.stamps || 0) < 6) {
+      return jsonResponse({ error: 'Bạn cần đủ 6 con dấu để mở khóa Voucher -15% độc quyền.' }, 400);
+    }
+    const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+    const voucherCode = `ROARPASS-${suffix}`;
+    p.stamps = Math.max(0, Number(p.stamps || 0) - 6);
+    p.cycleCount = Number(p.cycleCount || 0) + 1;
+    p.lastVoucherCode = voucherCode;
     writeCommunityStore(cStore);
-    return jsonResponse({ ok: true, pointsAwarded: 60, passportClaimed: true });
+    return jsonResponse({ ok: true, rewardType: 'voucher', voucherCode });
   }
 
   // 11. Cafe QR Arena Fallback

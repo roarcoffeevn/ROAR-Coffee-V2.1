@@ -48,6 +48,11 @@ interface ArenaScore {
 }
 
 const ARENA_GAMES = [
+  { key: 'roarroasterytycoon', labelVi: 'ROAR Empire — Đế Chế Xưởng Rang 30 Ngày (FULL)', labelEn: 'ROAR Empire Roastery Tycoon (FULL)', badge: 'FULL' },
+  { key: 'roarroguedeck', labelVi: 'ROAR Highlands — Chiến Thần Thẻ Bài Roguelike (FULL)', labelEn: 'ROAR Roguelike Deckbuilder (FULL)', badge: 'FULL' },
+  { key: 'roardungeonrpg', labelVi: 'ROAR Chronicles — Hầm Ngục Đại Ngàn Action RPG (FULL)', labelEn: 'ROAR Dungeon Action RPG (FULL)', badge: 'FULL' },
+  { key: 'roartacticsgrid', labelVi: 'ROAR Tactics — Chiến Thuật 8 Linh Vật 8×6 (FULL)', labelEn: 'ROAR Spirits Tactics RPG (FULL)', badge: 'FULL' },
+  { key: 'roarmetroidrun', labelVi: 'ROAR Cyber Express — Hành Động Boss Rush 60fps (FULL)', labelEn: 'ROAR Cyber Express Platformer (FULL)', badge: 'FULL' },
   { key: 'roarcaromaster', labelVi: 'ROAR Cờ Caro Cao Nguyên — Gomoku 13×13 AI', labelEn: 'ROAR Highland Gomoku 13×13', badge: 'NEW' },
   { key: 'roarbaucuatet', labelVi: 'ROAR Bầu Cua Cao Nguyên — Lắc Bát Gốm 3 Xúc Xắc', labelEn: 'ROAR Highland Bầu Cua', badge: 'NEW' },
   { key: 'roarcuppinglab', labelVi: 'ROAR Cupping Master — Thử Nếm Đặc Sản Q-Grader', labelEn: 'ROAR Specialty Cupping Lab', badge: 'NEW' },

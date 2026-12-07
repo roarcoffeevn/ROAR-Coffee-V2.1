@@ -157,6 +157,11 @@ const RAW_GAME_THEMES: RawThemeDef[] = [
   ['roarcuppinglab', 'Hương Vị Phòng Thử Nếm', 'Q-Grader Aroma Lounge', 'Nu-Jazz Bossa', 108, 62, 'lydian', 'sine', 'chill', '#10B981'],
   ['roarroastcurve', 'Nhịp Trống Rang 210°C', '210C Drum Roaster Pulse', 'Analog Synth Groove', 132, 58, 'dorian', 'sawtooth', 'four_floor', '#F97316'],
   ['roarwordsearch', 'Thư Viện Chữ Cà Phê', 'Morning Roast Word Calm', 'Warm Lo-Fi', 98, 64, 'major', 'sine', 'chill', '#C6A667'],
+  ['roarroasterytycoon', 'Đế Chế Xưởng Rang ROAR', 'Roastery Empire Jazz Groove', 'Executive Nu-Jazz', 116, 62, 'lydian', 'triangle', 'chill', '#C6A667'],
+  ['roarroguedeck', 'Chiến Thần Thẻ Bài Đại Ngàn', 'Highland Deckbuilder Duel', 'Epic Tactical Synth', 132, 57, 'harmonic', 'sawtooth', 'halftime', '#F59E0B'],
+  ['roardungeonrpg', 'Hầm Ngục Đại Ngàn RPG', 'Highland Dungeon Boss Theme', 'Action Orchestral Synth', 144, 56, 'phrygian', 'sawtooth', 'breakbeat', '#EF4444'],
+  ['roartacticsgrid', 'Bản Giao Hưởng 8 Linh Vật', '8 Spirits Tactical March', 'Heroic Tactics', 124, 60, 'dorian', 'triangle', 'march', '#10B981'],
+  ['roarmetroidrun', 'Tốc Hành Cao Nguyên Cyber', 'Cyber Express Boss Rush', 'Turbo Synthwave', 150, 58, 'minor', 'sawtooth', 'four_floor', '#F97316'],
 ];
 
 export const GAME_THEME_CATALOG: Record<GameKey, GameThemeSpec> = RAW_GAME_THEMES.reduce(

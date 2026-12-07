@@ -35,11 +35,54 @@ interface PassportState {
   lastVoucherCode: string;
 }
 
+const DEFAULT_DAILY_QUESTS: QuestItem[] = [
+  {
+    key: 'play_game',
+    points: 10,
+    titleVi: 'Chơi 1 ván game tại ROAR Play & Win',
+    titleEn: 'Play 1 round at ROAR Play & Win',
+    descVi: 'Trải nghiệm bất kỳ trò chơi nào trong hệ sinh thái game ROAR để nhận điểm & dấu hộ chiếu.',
+    descEn: 'Enjoy any of our ROAR games to earn points & a passport stamp.',
+    ctaPath: '/play',
+    completed: false,
+  },
+  {
+    key: 'explore_nuts',
+    points: 10,
+    titleVi: 'Khám phá Hạt, Đồ ăn nhẹ & Cacao',
+    titleEn: 'Explore Nuts, Snacks & Cacao',
+    descVi: 'Ghé gian hàng Hạt điều, Mắc ca, Granola & Cacao nguyên chất Tây Nguyên.',
+    descEn: 'Browse roasted cashews, macadamias, granola & pure highland cacao.',
+    ctaPath: '/coffee/hat-do-an-nhe-cacao',
+    completed: false,
+  },
+  {
+    key: 'build_combo',
+    points: 10,
+    titleVi: 'Phối 1 Combo Quà Tặng Tiết Kiệm',
+    titleEn: 'Explore Combo & Gift Box Builder',
+    descVi: 'Thử ghép cặp Cà phê × Hạt & tạo Thiệp điện tử miễn phí.',
+    descEn: 'Pair Coffee × Nuts & preview a custom Digital Greeting Card.',
+    ctaPath: '/combo-tiet-kiem',
+    completed: false,
+  },
+  {
+    key: 'share_roar',
+    points: 10,
+    titleVi: 'Chia sẻ ROAR COFFEE® hoặc Phòng Đấu QR',
+    titleEn: 'Share ROAR COFFEE® or Live Cafe Arena',
+    descVi: 'Sao chép link mời bạn bè thưởng thức cà phê & thi đấu bảng xếp hạng.',
+    descEn: 'Copy a share link to invite friends to ROAR Coffee & Live Arena.',
+    ctaPath: '/cafe-arena',
+    completed: false,
+  },
+];
+
 export const RoarDailyQuestPassport: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { lang, t, localePath } = useI18n();
   const { user, apiFetch, showToast, refreshUser } = useStore();
 
-  const [quests, setQuests] = useState<QuestItem[]>([]);
+  const [quests, setQuests] = useState<QuestItem[]>(DEFAULT_DAILY_QUESTS);
   const [passport, setPassport] = useState<PassportState>({
     stamps: 0,
     maxStamps: 6,
@@ -60,7 +103,12 @@ export const RoarDailyQuestPassport: React.FC<{ compact?: boolean }> = ({ compac
       const res = await apiFetch('/api/quests/status');
       if (res.ok) {
         const d = await res.json();
-        if (Array.isArray(d.quests)) setQuests(d.quests);
+        if (Array.isArray(d.quests) && d.quests.length > 0) {
+          setQuests(d.quests);
+        } else if (Array.isArray(d.completedKeys)) {
+          const done = new Set<string>(d.completedKeys);
+          setQuests(DEFAULT_DAILY_QUESTS.map((q) => ({ ...q, completed: done.has(q.key) })));
+        }
         if (d.passport) setPassport(d.passport);
       }
     } finally {

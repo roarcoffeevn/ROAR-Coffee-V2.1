@@ -101,6 +101,11 @@ const SHORT_GAME_LABELS: Record<GameKey, string> = {
   roarcuppinglab: 'ROAR Cupping Master Thử Nếm',
   roarroastcurve: 'ROAR Nhịp Rang 210°C',
   roarwordsearch: 'ROAR Ô Chữ Cà Phê & Linh Vật',
+  roarroasterytycoon: 'ROAR Empire · Đế Chế Xưởng Rang (Full)',
+  roarroguedeck: 'ROAR Chiến Thần Thẻ Bài Roguelike (Full)',
+  roardungeonrpg: 'ROAR Hầm Ngục Đại Ngàn Action RPG (Full)',
+  roartacticsgrid: 'ROAR Tactics · Chiến Thuật 8 Linh Vật (Full)',
+  roarmetroidrun: 'ROAR Cyber Express · Boss Rush (Full)',
 };
 
 const REWARD_BAR_COLORS = ['#00552B', '#C6A667', '#16A34A', '#0284C7', '#9333EA'];

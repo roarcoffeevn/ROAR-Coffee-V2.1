@@ -56,6 +56,11 @@ export const WEEKLY_FEATURED_GAMES: Array<{
   titleEn: string;
   bonusMultiplier: number;
 }> = [
+  { gameKey: 'roarroasterytycoon', titleVi: 'ROAR Empire · Đế Chế Xưởng Rang (Full)', titleEn: 'ROAR Empire Tycoon (Full)', bonusMultiplier: 2.5 },
+  { gameKey: 'roarroguedeck', titleVi: 'ROAR Chiến Thần Thẻ Bài (Full)', titleEn: 'ROAR Roguelike Deckbuilder (Full)', bonusMultiplier: 2.5 },
+  { gameKey: 'roardungeonrpg', titleVi: 'ROAR Hầm Ngục Đại Ngàn RPG (Full)', titleEn: 'ROAR Dungeon Action RPG (Full)', bonusMultiplier: 2.5 },
+  { gameKey: 'roartacticsgrid', titleVi: 'ROAR Tactics · 8 Linh Vật (Full)', titleEn: 'ROAR Spirits Tactics RPG (Full)', bonusMultiplier: 2.5 },
+  { gameKey: 'roarmetroidrun', titleVi: 'ROAR Cyber Express Boss Rush (Full)', titleEn: 'ROAR Cyber Express Platformer (Full)', bonusMultiplier: 2.5 },
   { gameKey: 'roarcaromaster', titleVi: 'ROAR Cờ Caro Cao Nguyên', titleEn: 'ROAR Highland Gomoku', bonusMultiplier: 2.0 },
   { gameKey: 'roarbaucuatet', titleVi: 'ROAR Bầu Cua Cao Nguyên', titleEn: 'ROAR Highland Bau Cua', bonusMultiplier: 2.0 },
   { gameKey: 'roarcuppinglab', titleVi: 'ROAR Cupping Master · Thử Nếm', titleEn: 'ROAR Cupping Lab', bonusMultiplier: 2.0 },

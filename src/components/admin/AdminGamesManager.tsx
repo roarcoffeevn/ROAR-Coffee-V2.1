@@ -120,6 +120,11 @@ const GAME_LABELS: Record<GameKey, string> = {
   roarcuppinglab: 'ROAR Cupping Master · Thử Nếm Đặc Sản Q-Grader',
   roarroastcurve: 'ROAR Nhịp Rang 210°C · Artisan Drum Roaster',
   roarwordsearch: 'ROAR Ô Chữ Cà Phê · Tìm Từ 8×8 Cỡ Chữ Lớn',
+  roarroasterytycoon: 'ROAR Empire · Đế Chế Xưởng Rang & Chuỗi Quán (Full 30 Ngày)',
+  roarroguedeck: 'ROAR Highlands · Chiến Thần Thẻ Bài Roguelike (Full 6 Tầng)',
+  roardungeonrpg: 'ROAR Chronicles · Hầm Ngục Đại Ngàn Action RPG (Full 60fps)',
+  roartacticsgrid: 'ROAR Tactics · Chiến Thuật 8 Linh Vật 8×6 (Full 4 Chương)',
+  roarmetroidrun: 'ROAR Cyber Express · Hành Động Platformer Đấu Boss (Full)',
 };
 
 const REWARD_TYPE_LABELS: Record<GameRewardType, string> = {

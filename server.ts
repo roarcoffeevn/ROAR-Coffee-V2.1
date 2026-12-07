@@ -12317,6 +12317,11 @@ app.post('/api/quests/claim-passport', requireAuth, (req: AuthedRequest, res) =>
 
 // ---------- LIVE CAFE MINI-TOURNAMENT QR ARENA ----------
 const ARENA_ALLOWED_GAMES = new Set([
+  'roarroasterytycoon',
+  'roarroguedeck',
+  'roardungeonrpg',
+  'roartacticsgrid',
+  'roarmetroidrun',
   'roarcaromaster',
   'roarbaucuatet',
   'roarcuppinglab',

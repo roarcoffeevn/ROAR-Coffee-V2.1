@@ -82,7 +82,12 @@ export type GameKey =
   | 'roarbaucuatet'
   | 'roarcuppinglab'
   | 'roarroastcurve'
-  | 'roarwordsearch';
+  | 'roarwordsearch'
+  | 'roarroasterytycoon'
+  | 'roarroguedeck'
+  | 'roardungeonrpg'
+  | 'roartacticsgrid'
+  | 'roarmetroidrun';
 
 export type GameCategoryKey =
   | 'all'
@@ -95,7 +100,9 @@ export type GameCategoryKey =
   | 'lucky';
 
 export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>> = {
-  // Hành động & Bắn súng (14)
+  // Hành động & Bắn súng (16)
+  roardungeonrpg: 'action',
+  roarmetroidrun: 'action',
   roarcyberbeat: 'action',
   roargalaxy: 'action',
   roardrift: 'action',
@@ -130,7 +137,8 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   clawmachine: 'arcade',
   harvest: 'arcade',
 
-  // Pha chế & Thư giãn (11)
+  // Pha chế & Thư giãn (12)
+  roarroasterytycoon: 'barista',
   roarcuppinglab: 'barista',
   roarroastcurve: 'barista',
   roarespressopipe: 'barista',
@@ -158,7 +166,9 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   layersort: 'puzzle',
   woodbolts: 'puzzle',
 
-  // Cờ, Bài & Chiến thuật (11)
+  // Cờ, Bài & Chiến thuật (13)
+  roarroguedeck: 'strategy',
+  roartacticsgrid: 'strategy',
   roarcaromaster: 'strategy',
   roaroanquan: 'strategy',
   roarludo: 'strategy',
@@ -279,6 +289,11 @@ export const GAME_URL_SLUGS: Record<GameKey, string> = {
   roarcuppinglab: 'roar-cupping-lab',
   roarroastcurve: 'roar-roast-curve',
   roarwordsearch: 'roar-word-search',
+  roarroasterytycoon: 'roar-roastery-tycoon',
+  roarroguedeck: 'roar-rogue-deck',
+  roardungeonrpg: 'roar-dungeon-rpg',
+  roartacticsgrid: 'roar-tactics-grid',
+  roarmetroidrun: 'roar-cyber-express',
 };
 
 export function resolveGameKeyFromParam(raw?: string | null): GameKey | null {
@@ -1396,6 +1411,61 @@ export const DEFAULT_GAME_CONFIGS: GameConfigRecord[] = [
     daily_free_plays: 2,
     extra_play_cost_points: 20,
     min_score_to_win: 240,
+    active: 1,
+  },
+  {
+    game_key: 'roarroasterytycoon',
+    title_vi: 'ROAR Empire · Đế Chế Xưởng Rang & Chuỗi Quán (30 Ngày)',
+    title_en: 'ROAR Empire · Roastery & Café Tycoon (30-Day Campaign)',
+    subtitle_vi: 'Game mô phỏng kinh doanh chuyên sâu 30 ngày: săn hạt nhân Tây Nguyên, vận hành lò rang, tuyển đội ngũ, mở rộng Flagship Q1 & xử lý sự kiện thị trường!',
+    subtitle_en: 'Deep 30-day business tycoon: trade Highland green beans, roast batches, hire staff, expand to Flagship & B2B export while navigating live events!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 350,
+    active: 1,
+  },
+  {
+    game_key: 'roarroguedeck',
+    title_vi: 'ROAR Highlands · Chiến Thần Thẻ Bài Roguelike',
+    title_en: 'ROAR Highlands · Roguelike Deckbuilder RPG',
+    subtitle_vi: 'Game thẻ bài chiến thuật 6 tầng chuẩn Slay-the-Spire: đọc ý định địch, xây bộ bài 12+ lá, nghỉ lửa trại nâng cấp năng lượng & hạ Boss Hắc Sương!',
+    subtitle_en: '6-floor tactical roguelike deckbuilder: read enemy intents, draft synergistic coffee-warrior cards, rest at campfires & defeat the Obsidian Boss!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 300,
+    active: 1,
+  },
+  {
+    game_key: 'roardungeonrpg',
+    title_vi: 'ROAR Chronicles · Hầm Ngục Đại Ngàn Action RPG',
+    title_en: 'ROAR Chronicles · Highland Dungeon Action RPG',
+    subtitle_vi: 'Nhập vai hành động 60fps vượt 5 tầng hầm ngục, lên cấp chọn kỹ năng (Đạn chùm, Công tốc, Máu tối đa), Lướt né đạn & tung ROAR Nova hạ Boss!',
+    subtitle_en: '60fps top-down Action RPG across 5 dungeon floors: level up RPG perks, dash with i-frames, charge ROAR Nova & conquer the Highland Boss!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 300,
+    active: 1,
+  },
+  {
+    game_key: 'roartacticsgrid',
+    title_vi: 'ROAR Tactics · Chiến Thuật 8 Linh Vật (4 Chương)',
+    title_en: 'ROAR Tactics · Highland Spirits Strategy RPG',
+    subtitle_vi: 'Game chiến thuật theo lượt trên sa bàn địa hình 8×6: chỉ huy Voi Bản Đôn, Sư Tử Đỏ, Đại Bàng Núi & Rồng Hoàng Kim với tuyệt kỹ riêng qua 4 chương!',
+    subtitle_en: 'Turn-based tactical RPG on an 8×6 terrain grid: command 4 ROAR Spirit Heroes with terrain bonuses & active skills across 4 campaign chapters!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 300,
+    active: 1,
+  },
+  {
+    game_key: 'roarmetroidrun',
+    title_vi: 'ROAR Cyber Express · Hành Động Platformer Đấu Boss',
+    title_en: 'ROAR Cyber Express · Action Platformer & Boss Rush',
+    subtitle_vi: 'Game hành động đi cảnh 60fps 3 màn đấu Boss cơ khí: nhảy kép trên bệ cao, nhặt pháo 3 tia Spread & chinh phục đỉnh Langbiang!',
+    subtitle_en: '60fps side-scrolling run-and-gun platformer across 3 boss-rush stages with double-jump physics and 3X Spread Blaster upgrades!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 320,
     active: 1,
   },
 ];
@@ -5306,6 +5376,11 @@ export const DEFAULT_GAME_REWARDS: Omit<GameRewardRecord, 'id'>[] = [
     'roarcuppinglab',
     'roarroastcurve',
     'roarwordsearch',
+    'roarroasterytycoon',
+    'roarroguedeck',
+    'roardungeonrpg',
+    'roartacticsgrid',
+    'roarmetroidrun',
   ] as const).flatMap((gk) => [
     {
       game_key: gk,
