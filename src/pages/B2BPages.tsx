@@ -803,7 +803,7 @@ export const ContactPage: React.FC = () => {
                 </button>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <Link to={localePath('/order-tracking')} className="font-semibold text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] inline-flex items-center gap-1">
+                <Link to={localePath('/track-order')} className="font-semibold text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] inline-flex items-center gap-1">
                   <span>{t('Tra cứu đơn hàng nhanh', 'Track an Order')}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
@@ -905,7 +905,7 @@ export const ContactPage: React.FC = () => {
                 </button>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <Link to={localePath('/oem-private-label')} className="font-semibold text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] inline-flex items-center gap-1">
+                <Link to={localePath('/oem-export')} className="font-semibold text-[#202020] dark:text-[#F1EFEA] hover:text-[#00552B] dark:hover:text-[#C6A667] inline-flex items-center gap-1">
                   <span>{t('Hồ sơ Gia công OEM & Xuất khẩu', 'OEM & Export Desk')}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
@@ -1209,7 +1209,7 @@ export const ContactPage: React.FC = () => {
             </h3>
             <div className="divide-y divide-[#202020]/8 dark:divide-white/8 text-sm">
               <Link
-                to={localePath('/order-tracking')}
+                to={localePath('/track-order')}
                 className="py-2.5 flex items-center justify-between text-[#202020]/85 dark:text-[#F1EFEA]/85 hover:text-[#00552B] dark:hover:text-[#C6A667] transition-colors"
               >
                 <span>{t('Tra cứu trạng thái đơn hàng & vận đơn', 'Live Order & Shipment Tracking')}</span>

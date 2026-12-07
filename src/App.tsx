@@ -345,6 +345,7 @@ function renderPublicRoutes() {
     <Route path="du-toan-quan-cafe" element={<CafeCalculatorPage />} />
     <Route path="cafe-calculator" element={<CafeCalculatorPage />} />
     <Route path="track-order" element={<OrderTrackPage />} />
+    <Route path="order-tracking" element={<OrderTrackPage />} />
     <Route path="tra-cuu-don-hang" element={<OrderTrackPage />} />
     <Route path="dai-su" element={<AffiliateMiniShopPage />} />
     <Route path="dai-su/:code" element={<AffiliateMiniShopPage />} />
@@ -380,6 +381,7 @@ function renderPublicRoutes() {
     <Route path="cong-dai-ly" element={<DistributorPortalPage />} />
     <Route path="distributor-portal" element={<DistributorPortalPage />} />
     <Route path="oem-export" element={<OemExportPage />} />
+    <Route path="oem-private-label" element={<OemExportPage />} />
     <Route path="gia-thi-truong" element={<MarketPricesPage />} />
     <Route path="market-prices" element={<MarketPricesPage />} />
     <Route path="journal" element={<JournalPage />} />
@@ -391,6 +393,7 @@ function renderPublicRoutes() {
     <Route path="giao-dinh-ky" element={<SubscriptionPage />} />
     <Route path="trace" element={<RoastBatchTrackerPage />} />
     <Route path="trace/:code" element={<RoastBatchTrackerPage />} />
+    <Route path="roast-tracker" element={<RoastBatchTrackerPage />} />
     <Route path="truy-xuat-me-rang" element={<RoastBatchTrackerPage />} />
     <Route path="gift" element={<RoarGiftHubPage section="home" />} />
     <Route path="gift/studio" element={<RoarGiftHubPage section="studio" />} />

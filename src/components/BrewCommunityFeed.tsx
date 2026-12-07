@@ -85,8 +85,8 @@ const BREW_METHODS = ['Phin', 'Espresso', 'Pour-Over V60', 'Cold Brew', 'Moka Po
 const PRESET_BREW_PHOTOS = [
   { url: '/assets/journal/journal_sua_da_culture.jpg', labelVi: 'Phin Sữa Đá', labelEn: 'Phin Iced Milk' },
   { url: '/assets/journal/journal_espresso_crema.jpg', labelVi: 'Espresso Crema', labelEn: 'Espresso Crema' },
-  { url: '/assets/journal/journal_pourover_craft.jpg', labelVi: 'Pour-Over V60', labelEn: 'Pour-Over V60' },
-  { url: '/assets/journal/journal_coldbrew_summer.jpg', labelVi: 'Cold Brew', labelEn: 'Cold Brew' },
+  { url: '/assets/journal/journal_degassing_bloom.jpg', labelVi: 'Pour-Over V60', labelEn: 'Pour-Over V60' },
+  { url: '/assets/journal/journal_latte_art_milk.jpg', labelVi: 'Cold Brew & Latte', labelEn: 'Cold Brew & Latte' },
 ];
 
 function formatRelativeTime(iso: string, lang: 'vi' | 'en'): string {

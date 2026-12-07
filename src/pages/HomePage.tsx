@@ -77,7 +77,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { localizeCoffeeType, localizeJournalCategory } from '../lib/i18nHelpers';
 import { getPromoVoucherImage } from '../lib/media';
-import { parseHeroMetrics, parseHeroSlides } from '../lib/heroBanners';
+import { parseHeroMetrics, parseHeroSlides, type HeroSlideConfig } from '../lib/heroBanners';
 import {
   formatMarketNumber,
   formatSignedChange,
@@ -105,6 +105,96 @@ interface HomeGameShowcaseItem {
 }
 
 const HOME_GAMES_SHOWCASE: HomeGameShowcaseItem[] = [
+  {
+    key: 'roarroasterytycoon',
+    titleVi: 'ROAR Empire Tycoon · Kinh Doanh Xưởng Rang 30 Ngày',
+    titleEn: 'ROAR Empire Tycoon · 30-Day Roastery Sim',
+    shortVi: 'Empire Tycoon',
+    shortEn: 'Empire Tycoon',
+    badgeVi: 'FULL PRO · MÔ PHỎNG 30 NGÀY',
+    badgeEn: 'FULL PRO · 30-DAY TYCOON',
+    descVi: 'Điều hành đế chế cà phê từ Xe Phin lên Xưởng Rang Probat 15kg & Xuất khẩu B2B: săn giá hạt biến động, rang hồ sơ Light/Med/Dark, thuê nhân sự và ký 5 hợp đồng lớn.',
+    descEn: 'Scale from street phin cart to 15kg Probat roastery & B2B export with live bean pricing, roast profiles, staff upgrades, market events, and milestone contracts.',
+    highlightVi: 'Chiến dịch 30 ngày · Biến động thị trường & Tự lưu tiến độ',
+    highlightEn: '30-day campaign · Live market events & Auto-save',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Quà Cà Phê Đặc Sản',
+    rewardEn: 'Points + 20% OFF Voucher + Specialty Coffee Gift',
+    accentGradient: 'from-[#2C1B0D] via-[#1B1208] to-[#0A2418]',
+    iconBg: 'bg-amber-400/20 text-amber-200 border-amber-300/40',
+    icon: <TrendingUp className="w-5 h-5" />,
+  },
+  {
+    key: 'roarroguedeck',
+    titleVi: 'ROAR Chiến Thần Thẻ Bài · Roguelike 6 Tầng',
+    titleEn: 'ROAR Brew Spire · 6-Floor Roguelike Deckbuilder',
+    shortVi: 'Chiến Thần Thẻ',
+    shortEn: 'Brew Spire',
+    badgeVi: 'FULL PRO · ROGUELIKE DECK',
+    badgeEn: 'FULL PRO · DECKBUILDER',
+    descVi: 'Xây dựng bộ bài chiến thuật 12 lá (Espresso Đòn, Khiên Bọt Sữa, Lửa Rang Thiêu Đốt...), đọc ý đồ quái, chọn thẻ sau trận, rèn bài tại Lửa Trại và hạ Boss Hắc Sương.',
+    descEn: 'Draft 12 tactical coffee-warrior cards across 6 spire floors with Enemy Intent telegraphs, Burn/Block synergies, Campfire upgrades, and Boss battle.',
+    highlightVi: '6 tầng tháp + Lửa Trại + Chọn bài 1-trong-3 & Đấu Boss',
+    highlightEn: '6-floor spire + Campfire forge + Card drafting & Boss',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Robusta Honey 250g',
+    rewardEn: 'Points + 20% OFF Voucher + Robusta Honey 250g',
+    accentGradient: 'from-[#2A1038] via-[#190B24] to-[#081F15]',
+    iconBg: 'bg-purple-400/20 text-purple-200 border-purple-300/40',
+    icon: <Layers className="w-5 h-5" />,
+  },
+  {
+    key: 'roardungeonrpg',
+    titleVi: 'ROAR Hầm Ngục Đại Ngàn · Action RPG 60fps',
+    titleEn: 'ROAR Highland Dungeon · 60fps Action RPG',
+    shortVi: 'Hầm Ngục RPG',
+    shortEn: 'Dungeon RPG',
+    badgeVi: 'FULL PRO · ACTION RPG 60FPS',
+    badgeEn: 'FULL PRO · ACTION RPG',
+    descVi: 'Phiêu lưu hành động 60fps qua 5 tầng hầm ngục Tây Nguyên: bắn tia Espresso tự ngắm, lướt né bất tử, tung chiêu cuối ROAR Nova 16 tia và chọn kỹ năng mỗi lần lên cấp.',
+    descEn: '60fps top-down action RPG across 5 dungeon floors + Final Boss with auto-aim Espresso Bolts, i-frame Dash, 16-bolt ROAR Nova ultimate, and level-up perks.',
+    highlightVi: '5 tầng hầm ngục + Boss · Lên cấp chọn kỹ năng & D-Pad mobile',
+    highlightEn: '5 floors + Final Boss · RPG level-up perks & touch D-pad',
+    rewardVi: 'Điểm thưởng + Voucher -22% + Quà Cà Phê Hạt Rang',
+    rewardEn: 'Points + 22% OFF Voucher + Whole Bean Coffee',
+    accentGradient: 'from-[#0B2D22] via-[#091D16] to-[#261409]',
+    iconBg: 'bg-emerald-400/20 text-emerald-200 border-emerald-300/40',
+    icon: <Swords className="w-5 h-5" />,
+  },
+  {
+    key: 'roartacticsgrid',
+    titleVi: 'ROAR Tactics 8 Linh Vật · Chiến Thuật Lưới 8×6',
+    titleEn: 'ROAR Spirit Tactics · 8×6 Tactical RPG',
+    shortVi: 'Tactics Linh Vật',
+    shortEn: 'Spirit Tactics',
+    badgeVi: 'FULL PRO · CHIẾN THUẬT 4 CHƯƠNG',
+    badgeEn: 'FULL PRO · TACTICAL RPG',
+    descVi: 'Chỉ huy đội hình 4 Linh Vật (Voi, Sư Tử, Đại Bàng, Rồng) qua 4 chương chiến dịch trên lưới địa hình Cao nguyên (+2 DEF), Suối (+7 HP/lượt) với kỹ năng chủ động & AI thông minh.',
+    descEn: 'Command 4 ROAR Spirit Heroes across 4 tactical campaign chapters on an 8×6 highland terrain grid with active cooldown skills and smart enemy AI.',
+    highlightVi: '4 chương chiến dịch · Lưới 8×6 địa hình & Kỹ năng Linh Vật',
+    highlightEn: '4 campaign chapters · 8×6 terrain grid & Hero skills',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Arabica Cầu Đất 250g',
+    rewardEn: 'Points + 20% OFF Voucher + Cau Dat Arabica 250g',
+    accentGradient: 'from-[#0E2836] via-[#0A1D27] to-[#1E190C]',
+    iconBg: 'bg-sky-400/20 text-sky-200 border-sky-300/40',
+    icon: <Shield className="w-5 h-5" />,
+  },
+  {
+    key: 'roarmetroidrun',
+    titleVi: 'ROAR Cyber Express · Đi Cảnh & Boss Rush 3 Màn',
+    titleEn: 'ROAR Cyber Express · Action Platformer & Boss Rush',
+    shortVi: 'Cyber Express',
+    shortEn: 'Cyber Express',
+    badgeVi: 'FULL PRO · PLATFORMER BOSS RUSH',
+    badgeEn: 'FULL PRO · BOSS RUSH',
+    descVi: 'Đi cảnh hành động 60fps vượt 3 màn chơi nhiều tầng địa hình: nhảy kép, săn súng 3 tia Spread Blaster, tiêu diệt Drone tuần tra và hạ gục Boss cuối mỗi màn.',
+    descEn: '60fps side-scrolling action platformer across 3 multi-tier stages featuring double jump, 3X Spread Blaster powerups, patrolling drones, and multi-phase Stage Bosses.',
+    highlightVi: '3 màn Boss Rush · Nhảy kép, Súng 3 tia & Điều khiển mượt',
+    highlightEn: '3 Boss Rush stages · Double jump, 3X Spread & smooth controls',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Phin Giấy Đặc Sản',
+    rewardEn: 'Points + 20% OFF Voucher + Specialty Drip Coffee',
+    accentGradient: 'from-[#2D142C] via-[#1B0E20] to-[#0A2218]',
+    iconBg: 'bg-rose-400/20 text-rose-200 border-rose-300/40',
+    icon: <Zap className="w-5 h-5" />,
+  },
   {
     key: 'roarmahjong',
     titleVi: 'ROAR Mạt Chược Chill · Mahjong Solitaire',
@@ -681,7 +771,7 @@ const HeroMetricsCarousel: React.FC<{
   lang: 'vi' | 'en';
   t: (vi: string, en: string) => string;
   localePath: (p: string) => string;
-}> = ({ items, lang, t, localePath }) => {
+}> = React.memo(({ items, lang, t, localePath }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const pausedRef = useRef(false);
   const manualPausedRef = useRef(false);
@@ -831,8 +921,9 @@ const HeroMetricsCarousel: React.FC<{
   if (items.length === 0) return null;
 
   return (
-    <div
-      className="pt-3 border-t border-white/15"
+    <section
+      aria-label={t('Điểm nhấn ROAR', 'ROAR Highlights')}
+      className="relative bg-[#0B2318] dark:bg-[#09140F] border-b border-[#C6A667]/20 text-white"
       onTouchStart={(e) => {
         e.stopPropagation();
         pausedRef.current = true;
@@ -846,88 +937,275 @@ const HeroMetricsCarousel: React.FC<{
         scheduleResume(1500);
       }}
     >
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="text-[10px] font-semibold tracking-[0.12em] uppercase text-[#C6A667]/85 whitespace-nowrap">
-          {t('Điểm nhấn ROAR', 'ROAR Highlights')}
-        </span>
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => nudge(-1)}
-            aria-label={t('Cuộn sang trái', 'Scroll highlights left')}
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#C6A667] text-white hover:text-[#111111] border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setManualPaused((p) => !p)}
-            aria-label={manualPaused ? t('Tiếp tục chạy băng chuyền', 'Resume highlights') : t('Tạm dừng băng chuyền', 'Pause highlights')}
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#C6A667] text-white hover:text-[#111111] border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
-          >
-            {manualPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => nudge(1)}
-            aria-label={t('Cuộn sang phải', 'Scroll highlights right')}
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#C6A667] text-white hover:text-[#111111] border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-3 sm:py-3.5">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#C6A667] whitespace-nowrap">
+              {t('Điểm nhấn ROAR', 'ROAR Highlights')}
+            </span>
+            <span className="hidden sm:inline text-[11px] text-white/45 truncate">
+              · {t('Cuộn độc lập · Kéo hoặc bấm mũi tên để xem nhanh', 'Independent ribbon · Drag or tap arrows to browse')}
+            </span>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => nudge(-1)}
+              aria-label={t('Cuộn sang trái', 'Scroll highlights left')}
+              className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#C6A667] text-white hover:text-[#111111] border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setManualPaused((p) => !p)}
+              aria-label={manualPaused ? t('Tiếp tục chạy băng chuyền', 'Resume highlights') : t('Tạm dừng băng chuyền', 'Pause highlights')}
+              className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#C6A667] text-white hover:text-[#111111] border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              {manualPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => nudge(1)}
+              aria-label={t('Cuộn sang phải', 'Scroll highlights right')}
+              className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#C6A667] text-white hover:text-[#111111] border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          ref={trackRef}
+          onScroll={wrapScrollEdges}
+          onMouseEnter={() => {
+            pausedRef.current = true;
+          }}
+          onMouseLeave={() => {
+            endMouseDrag();
+            if (!manualPausedRef.current) pausedRef.current = false;
+          }}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={endMouseDrag}
+          className="relative flex overflow-x-auto no-scrollbar select-none cursor-grab active:cursor-grabbing touch-pan-x [mask-image:linear-gradient(to_right,transparent,black_2%,black_98%,transparent)]"
+        >
+          {[0, 1, 2].map((dup) => (
+            <div key={dup} className="flex items-stretch gap-2.5 pr-2.5 shrink-0" aria-hidden={dup !== 1}>
+              {items.map((item, idx) => (
+                <Link
+                  key={`${dup}-${item.id || idx}`}
+                  to={localePath(item.to)}
+                  draggable={false}
+                  onClick={(e) => {
+                    if (movedDuringDragRef.current) {
+                      e.preventDefault();
+                      movedDuringDragRef.current = false;
+                    }
+                  }}
+                  className="group w-[178px] sm:w-[208px] shrink-0 p-2.5 sm:p-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.13] border border-white/12 hover:border-[#C6A667]/65 transition-colors"
+                >
+                  <div className="flex items-baseline justify-between gap-1">
+                    <span className="font-mono text-sm sm:text-base font-bold text-[#C6A667] tabular-nums group-hover:scale-105 transition-transform origin-left">
+                      {item.value}
+                    </span>
+                    <span className={`w-1.5 h-1.5 rounded-full ${item.dot}`} />
+                  </div>
+                  <span className="block text-[11.5px] font-semibold text-white leading-tight mt-0.5 truncate">
+                    {lang === 'vi' ? item.titleVi : item.titleEn}
+                  </span>
+                  <span className="block text-[10.5px] text-[#F8F5EF]/70 mt-0.5 truncate">
+                    {lang === 'vi' ? item.subVi : item.subEn}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+});
+
+const HeroBannerSlider: React.FC<{
+  slides: HeroSlideConfig[];
+  lang: 'vi' | 'en';
+  t: (vi: string, en: string) => string;
+  localePath: (p: string) => string;
+}> = React.memo(({ slides, lang, t, localePath }) => {
+  const [heroIdx, setHeroIdx] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+
+  const isCarouselPaused = heroPaused || userPaused;
+
+  useEffect(() => {
+    if (isCarouselPaused || slides.length <= 1) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+    const timer = window.setInterval(() => {
+      setHeroIdx((prev) => (prev + 1) % slides.length);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [isCarouselPaused, slides.length]);
+
+  if (slides.length === 0) return null;
+
+  const safeHeroIdx = heroIdx % slides.length;
+  const activeSlide = slides[safeHeroIdx];
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || slides.length <= 1) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const delta = endX - touchStartX.current;
+    if (Math.abs(delta) > 45) {
+      setHeroIdx((prev) => (delta < 0 ? (prev + 1) % slides.length : (prev - 1 + slides.length) % slides.length));
+    }
+    touchStartX.current = null;
+  };
+
+  return (
+    <section
+      aria-label={t('Banner nổi bật ROAR COFFEE', 'ROAR COFFEE Hero Banner')}
+      className={`relative ${activeSlide.surfaceClass} text-white overflow-hidden transition-colors duration-700`}
+      onMouseEnter={() => setHeroPaused(true)}
+      onMouseLeave={() => setHeroPaused(false)}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-5 pb-5 lg:pt-8 lg:pb-7 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
+        <div className="lg:col-span-6 flex flex-col justify-center space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <AdaptiveLogo variant="horizontal" surface="dark" size="sm" />
+            <span className="font-mono text-[11px] text-[#C6A667]/90 border border-[#C6A667]/30 px-2 py-0.5 rounded tabular-nums">
+              {String(safeHeroIdx + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+            </span>
+          </div>
+
+          <div key={activeSlide.id} className="space-y-4 transition-opacity duration-500">
+            <div className="space-y-2 sm:space-y-2.5 min-h-[144px] sm:min-h-[184px] flex flex-col justify-center">
+              <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#C6A667] leading-snug pt-0.5">
+                {lang === 'vi' ? activeSlide.badgeVi : activeSlide.badgeEn}
+              </p>
+              <h1 className="text-[clamp(1.45rem,2.85vw,2.5rem)] leading-[1.24] font-bold tracking-tight text-balance pt-0.5 pb-0.5">
+                {lang === 'vi' ? activeSlide.titleVi : activeSlide.titleEn}
+              </h1>
+              <p className="text-xs sm:text-sm text-[#F8F5EF]/82 leading-relaxed max-w-xl pt-0.5 line-clamp-3">
+                {lang === 'vi' ? activeSlide.descVi : activeSlide.descEn}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                to={localePath(activeSlide.primaryTo)}
+                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 bg-[#C6A667] text-[#111111] font-semibold text-xs sm:text-sm rounded-lg hover:bg-[#d4b67a] transition-colors whitespace-nowrap"
+              >
+                <span>{lang === 'vi' ? activeSlide.primaryCtaVi : activeSlide.primaryCtaEn}</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              {activeSlide.secondaryCtaVi && activeSlide.secondaryTo && (
+                <Link
+                  to={localePath(activeSlide.secondaryTo)}
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 border border-white/30 text-white font-medium text-xs sm:text-sm rounded-lg hover:bg-white/10 transition-colors whitespace-nowrap"
+                >
+                  <span>{lang === 'vi' ? activeSlide.secondaryCtaVi : activeSlide.secondaryCtaEn}</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Uniform Aspect Ratio Hero Media Frame */}
+        <div className="lg:col-span-6 w-full">
+          <div className="relative w-full aspect-[16/10] sm:aspect-[4/3] max-h-[360px] rounded-xl overflow-hidden border border-[#C6A667]/25 bg-black/25">
+            {slides.map((slide, idx) => (
+              <div
+                key={slide.id}
+                aria-hidden={idx !== safeHeroIdx}
+                className={`absolute inset-0 transition-all duration-700 ease-out ${
+                  idx === safeHeroIdx ? 'opacity-100 scale-100 z-10' : 'opacity-0 scale-[1.03] z-0 pointer-events-none'
+                }`}
+              >
+                <MediaImage
+                  imageKey={slide.imageKey}
+                  alt={lang === 'vi' ? slide.titleVi : slide.titleEn}
+                  className="w-full h-full object-cover object-center"
+                />
+              </div>
+            ))}
+            <div className="absolute inset-0 z-20 bg-gradient-to-t from-black/80 via-black/10 to-transparent flex items-end justify-between gap-3 p-4">
+              <p className="text-[11px] sm:text-xs text-[#F8F5EF]/90 max-w-md line-clamp-2">
+                {lang === 'vi' ? activeSlide.captionVi : activeSlide.captionEn}
+              </p>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setUserPaused((p) => !p)}
+                  aria-label={userPaused ? t('Tiếp tục chạy banner', 'Resume banner') : t('Tạm dừng banner', 'Pause banner')}
+                  className="w-8 h-8 rounded-full bg-black/55 border border-white/25 text-white flex items-center justify-center hover:bg-[#C6A667] hover:text-[#111111] transition-colors cursor-pointer"
+                >
+                  {userPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHeroIdx((prev) => (prev - 1 + slides.length) % slides.length)}
+                  aria-label={t('Banner trước', 'Previous banner')}
+                  className="w-8 h-8 rounded-full bg-black/55 border border-white/25 text-white flex items-center justify-center hover:bg-[#C6A667] hover:text-[#111111] transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHeroIdx((prev) => (prev + 1) % slides.length)}
+                  aria-label={t('Banner tiếp theo', 'Next banner')}
+                  className="w-8 h-8 rounded-full bg-black/55 border border-white/25 text-white flex items-center justify-center hover:bg-[#C6A667] hover:text-[#111111] transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div
-        ref={trackRef}
-        onScroll={wrapScrollEdges}
-        onMouseEnter={() => {
-          pausedRef.current = true;
-        }}
-        onMouseLeave={() => {
-          endMouseDrag();
-          if (!manualPausedRef.current) pausedRef.current = false;
-        }}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={endMouseDrag}
-        className="relative flex overflow-x-auto no-scrollbar select-none cursor-grab active:cursor-grabbing touch-pan-x [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]"
-      >
-        {[0, 1, 2].map((dup) => (
-          <div key={dup} className="flex items-stretch gap-2.5 pr-2.5 shrink-0" aria-hidden={dup !== 1}>
-            {items.map((item, idx) => (
-              <Link
-                key={`${dup}-${item.id || idx}`}
-                to={localePath(item.to)}
-                draggable={false}
-                onClick={(e) => {
-                  if (movedDuringDragRef.current) {
-                    e.preventDefault();
-                    movedDuringDragRef.current = false;
-                  }
-                }}
-                className="group w-[166px] sm:w-[192px] shrink-0 p-2.5 rounded-lg bg-white/6 hover:bg-white/14 border border-white/12 hover:border-[#C6A667]/60 transition-colors"
+      {/* Compact Hero Banner Selector Tabs with Dynamic Progress Track */}
+      <div className="border-t border-white/10 bg-black/15">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-2 grid grid-cols-2 lg:grid-cols-4 gap-2">
+          {slides.map((slide, idx) => {
+            const active = idx === safeHeroIdx;
+            return (
+              <button
+                key={slide.id}
+                type="button"
+                onClick={() => setHeroIdx(idx)}
+                className={`relative overflow-hidden text-left px-3 py-2 rounded-lg border text-[11px] sm:text-xs transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#C6A667] text-[#111111] border-[#C6A667] font-semibold'
+                    : 'bg-white/5 text-white/75 border-white/10 hover:bg-white/10 hover:text-white'
+                }`}
               >
-                <div className="flex items-baseline justify-between gap-1">
-                  <span className="font-mono text-sm sm:text-base font-bold text-[#C6A667] tabular-nums group-hover:scale-105 transition-transform origin-left">
-                    {item.value}
-                  </span>
-                  <span className={`w-1.5 h-1.5 rounded-full ${item.dot}`} />
-                </div>
-                <span className="block text-[11px] font-semibold text-white leading-tight mt-0.5 truncate">
-                  {lang === 'vi' ? item.titleVi : item.titleEn}
-                </span>
-                <span className="block text-[10px] text-[#F8F5EF]/70 mt-0.5 truncate">
-                  {lang === 'vi' ? item.subVi : item.subEn}
-                </span>
-              </Link>
-            ))}
-          </div>
-        ))}
+                <span className="block truncate">{lang === 'vi' ? slide.tabLabelVi : slide.tabLabelEn}</span>
+                {active && !isCarouselPaused && (
+                  <span
+                    key={`prog-${safeHeroIdx}`}
+                    className="absolute inset-x-0 bottom-0 h-[2.5px] bg-[#003D25]/60 animate-hero-progress"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
-    </div>
+    </section>
   );
-};
+});
 
 export const HomePage: React.FC = () => {
   const { lang, t, localePath } = useI18n();
@@ -950,15 +1228,11 @@ export const HomePage: React.FC = () => {
   const [giftOpen, setGiftOpen] = useState(false);
   const [gamesShowcaseOpen, setGamesShowcaseOpen] = useState(false);
   const [selectedShowcaseCat, setSelectedShowcaseCat] = useState<GameCategoryKey>('all');
-  const [selectedShowcaseGame, setSelectedShowcaseGame] = useState<GameKey>('roarmahjong');
+  const [selectedShowcaseGame, setSelectedShowcaseGame] = useState<GameKey>('roarroasterytycoon');
   const [articles, setArticles] = useState<any[]>([]);
   const [totalJournalCount, setTotalJournalCount] = useState<number>(50);
   const [promotions, setPromotions] = useState<any[]>([]);
   const [marketSnapshot, setMarketSnapshot] = useState<MarketPricesResponse | null>(null);
-  const [heroIdx, setHeroIdx] = useState(0);
-  const [heroPaused, setHeroPaused] = useState(false);
-  const [userPaused, setUserPaused] = useState(false);
-  const touchStartX = useRef<number | null>(null);
   const categoryTrackRef = useRef<HTMLDivElement | null>(null);
   const categoryPausedRef = useRef(false);
   const categoryResumeTimerRef = useRef<number | null>(null);
@@ -1142,20 +1416,7 @@ export const HomePage: React.FC = () => {
     });
   }, [rawHeroMetrics, allCatalogProducts.length, catalogStats.totalProducts, catalogStats.totalSkus, marketSnapshot, lang, totalGamesCount]);
 
-  const isCarouselPaused = heroPaused || userPaused;
-
-  useEffect(() => {
-    if (isCarouselPaused || heroSlides.length <= 1) return;
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
-    const timer = window.setInterval(() => {
-      setHeroIdx((prev) => (prev + 1) % heroSlides.length);
-    }, 6500);
-    return () => window.clearInterval(timer);
-  }, [isCarouselPaused, heroSlides.length]);
+  // Hero banner auto-rotation is isolated inside HeroBannerSlider so flipping slides never touches HomePage or HeroMetricsCarousel.
 
   useEffect(() => {
     const el = categoryTrackRef.current;
@@ -1219,168 +1480,26 @@ export const HomePage: React.FC = () => {
     }, 1800);
   };
 
-  const safeHeroIdx = heroSlides.length > 0 ? heroIdx % heroSlides.length : 0;
-  const activeSlide = heroSlides[safeHeroIdx];
   const selectedGreenSku = `${gcType}-${gcScreen}-${gcProc}`;
   const selectedGreenSlug = `green-${gcType.toLowerCase()}-${gcScreen.toLowerCase()}-${gcProc.toLowerCase()}`;
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0]?.clientX ?? null;
-  };
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX.current === null || heroSlides.length <= 1) return;
-    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
-    const delta = endX - touchStartX.current;
-    if (Math.abs(delta) > 45) {
-      setHeroIdx((prev) => (delta < 0 ? (prev + 1) % heroSlides.length : (prev - 1 + heroSlides.length) % heroSlides.length));
-    }
-    touchStartX.current = null;
-  };
-
   return (
     <div className="bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020] dark:text-[#F1EFEA] transition-colors">
-      {/* 1. COMPACT DYNAMIC MULTI-SLIDE HERO BANNER CAROUSEL */}
-      {activeSlide && (
-      <section
-        className={`relative ${activeSlide.surfaceClass} text-white overflow-hidden transition-colors duration-700`}
-        onMouseEnter={() => setHeroPaused(true)}
-        onMouseLeave={() => setHeroPaused(false)}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-5 pb-5 lg:pt-8 lg:pb-7 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
-          <div className="lg:col-span-6 flex flex-col justify-center space-y-3.5 sm:space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <AdaptiveLogo variant="horizontal" surface="dark" size="sm" />
-              <span className="font-mono text-[11px] text-[#C6A667]/90 border border-[#C6A667]/30 px-2 py-0.5 rounded tabular-nums">
-                {String(safeHeroIdx + 1).padStart(2, '0')} / {String(heroSlides.length).padStart(2, '0')}
-              </span>
-            </div>
+      {/* 1. INDEPENDENT MULTI-SLIDE HERO BANNER */}
+      <HeroBannerSlider
+        slides={heroSlides}
+        lang={lang}
+        t={t}
+        localePath={localePath}
+      />
 
-            <div key={activeSlide.id} className="space-y-3.5 sm:space-y-4 transition-all duration-500">
-              <div className="space-y-2 sm:space-y-2.5 min-h-[118px] sm:min-h-[168px] flex flex-col justify-center">
-                <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#C6A667] leading-snug pt-0.5">
-                  {lang === 'vi' ? activeSlide.badgeVi : activeSlide.badgeEn}
-                </p>
-                <h1 className="text-[clamp(1.45rem,2.85vw,2.5rem)] leading-[1.24] font-bold tracking-tight text-balance pt-0.5 pb-0.5">
-                  {lang === 'vi' ? activeSlide.titleVi : activeSlide.titleEn}
-                </h1>
-                <p className="text-xs sm:text-sm text-[#F8F5EF]/80 leading-relaxed max-w-xl pt-0.5 line-clamp-3">
-                  {lang === 'vi' ? activeSlide.descVi : activeSlide.descEn}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Link
-                  to={localePath(activeSlide.primaryTo)}
-                  className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 bg-[#C6A667] text-[#111111] font-semibold text-xs sm:text-sm rounded-lg hover:bg-[#d4b67a] transition-colors whitespace-nowrap"
-                >
-                  <span>{lang === 'vi' ? activeSlide.primaryCtaVi : activeSlide.primaryCtaEn}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                {activeSlide.secondaryCtaVi && activeSlide.secondaryTo && (
-                  <Link
-                    to={localePath(activeSlide.secondaryTo)}
-                    className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 border border-white/30 text-white font-medium text-xs sm:text-sm rounded-lg hover:bg-white/10 transition-colors whitespace-nowrap"
-                  >
-                    <span>{lang === 'vi' ? activeSlide.secondaryCtaVi : activeSlide.secondaryCtaEn}</span>
-                  </Link>
-                )}
-              </div>
-            </div>
-
-            {/* Independent, Continuous, Bidirectional Hero Highlights Carousel */}
-            <HeroMetricsCarousel
-              items={heroMetrics}
-              lang={lang}
-              t={t}
-              localePath={localePath}
-            />
-          </div>
-
-          {/* Uniform Aspect Ratio Hero Media Frame (sleeker 16:10 on mobile, 4:3 on desktop) */}
-          <div className="lg:col-span-6 w-full">
-            <div className="relative w-full aspect-[16/10] sm:aspect-[4/3] max-h-[370px] rounded-xl overflow-hidden border border-[#C6A667]/25 bg-black/25">
-              {heroSlides.map((slide, idx) => (
-                <div
-                  key={slide.id}
-                  aria-hidden={idx !== safeHeroIdx}
-                  className={`absolute inset-0 transition-all duration-700 ease-out ${
-                    idx === safeHeroIdx ? 'opacity-100 scale-100 z-10' : 'opacity-0 scale-[1.03] z-0 pointer-events-none'
-                  }`}
-                >
-                  <MediaImage
-                    imageKey={slide.imageKey}
-                    alt={lang === 'vi' ? slide.titleVi : slide.titleEn}
-                    className="w-full h-full object-cover object-center"
-                  />
-                </div>
-              ))}
-              <div className="absolute inset-0 z-20 bg-gradient-to-t from-black/80 via-black/10 to-transparent flex items-end justify-between gap-3 p-4">
-                <p className="text-[11px] sm:text-xs text-[#F8F5EF]/90 max-w-md line-clamp-2">
-                  {lang === 'vi' ? activeSlide.captionVi : activeSlide.captionEn}
-                </p>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setUserPaused((p) => !p)}
-                    aria-label={userPaused ? t('Tiếp tục chạy banner', 'Resume carousel') : t('Tạm dừng banner', 'Pause carousel')}
-                    className="w-8 h-8 rounded-full bg-black/55 border border-white/25 text-white flex items-center justify-center hover:bg-[#C6A667] hover:text-[#111111] transition-colors cursor-pointer"
-                  >
-                    {userPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHeroIdx((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)}
-                    aria-label={t('Banner trước', 'Previous banner')}
-                    className="w-8 h-8 rounded-full bg-black/55 border border-white/25 text-white flex items-center justify-center hover:bg-[#C6A667] hover:text-[#111111] transition-colors cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHeroIdx((prev) => (prev + 1) % heroSlides.length)}
-                    aria-label={t('Banner tiếp theo', 'Next banner')}
-                    className="w-8 h-8 rounded-full bg-black/55 border border-white/25 text-white flex items-center justify-center hover:bg-[#C6A667] hover:text-[#111111] transition-colors cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Compact Hero Banner Selector Tabs with Dynamic Progress Track */}
-        <div className="border-t border-white/10 bg-black/15">
-          <div className="max-w-[1280px] mx-auto px-5 sm:px-6 py-2 grid grid-cols-2 lg:grid-cols-4 gap-2">
-            {heroSlides.map((slide, idx) => {
-              const active = idx === safeHeroIdx;
-              return (
-                <button
-                  key={slide.id}
-                  type="button"
-                  onClick={() => setHeroIdx(idx)}
-                  className={`relative overflow-hidden text-left px-3 py-2 rounded-lg border text-[11px] sm:text-xs transition-all cursor-pointer ${
-                    active
-                      ? 'bg-[#C6A667] text-[#111111] border-[#C6A667] font-semibold'
-                      : 'bg-white/5 text-white/75 border-white/10 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <span className="block truncate">{lang === 'vi' ? slide.tabLabelVi : slide.tabLabelEn}</span>
-                  {active && !isCarouselPaused && (
-                    <span
-                      key={`prog-${safeHeroIdx}`}
-                      className="absolute inset-x-0 bottom-0 h-[2.5px] bg-[#003D25]/60 animate-hero-progress"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-      )}
+      {/* 1B. DECOUPLED FULL-WIDTH ROAR HIGHLIGHTS CAROUSEL (ZERO COUPLING WITH HERO BANNER) */}
+      <HeroMetricsCarousel
+        items={heroMetrics}
+        lang={lang}
+        t={t}
+        localePath={localePath}
+      />
 
       {/* TIME-OF-DAY CHILL COFFEE RITUAL & UNIFIED QUICK-JUMP RIBBON */}
       <LazyViewportSection minHeight="72px" rootMargin="360px 0px">
@@ -1580,7 +1699,7 @@ export const HomePage: React.FC = () => {
                         </span>
                       </span>
                       <span className="text-[11px] font-semibold text-[#8C6D32] dark:text-[#C6A667]">
-                        {t('+5 Game Hot Chill Mới', '+5 New Chill Hits')}
+                        {t('+5 Game Full Chuyên Nghiệp Mới', '+5 New Full Pro Games')}
                       </span>
                     </div>
                     <h2 className="text-base sm:text-xl font-bold text-[#202020] dark:text-[#F1EFEA] leading-snug">
@@ -1904,9 +2023,11 @@ export const HomePage: React.FC = () => {
                   </p>
                 </div>
                 <div>
-                  <p className="font-mono text-base font-bold text-[#00552B] dark:text-[#C6A667]">07</p>
+                  <p className="font-mono text-base font-bold text-[#00552B] dark:text-[#C6A667]">
+                    {String(personalities.length || 8).padStart(2, '0')}
+                  </p>
                   <p className="text-[11px] text-[#202020]/65 dark:text-[#F1EFEA]/65 mt-0.5">
-                    {t('Cá tính độc bản', 'Personalities')}
+                    {t('Linh vật bản sắc', 'Brand Archetypes')}
                   </p>
                 </div>
               </div>
@@ -1928,8 +2049,8 @@ export const HomePage: React.FC = () => {
             </h2>
             <p className="text-base text-[#202020]/80 dark:text-[#F1EFEA]/80 leading-relaxed">
               {t(
-                'ROAR COFFEE kết hợp nguồn gốc cà phê Việt Nam chân thực, tay nghề chế tác chuẩn mực, phong cách sống hiện đại và bảy cá tính độc bản. Từ tách cà phê hằng ngày đến chuỗi cung ứng nhân xanh thương mại S14/S16/S18, mọi điểm chạm đều nhất quán về chất lượng và sự minh bạch.',
-                'ROAR COFFEE bridges authentic Vietnamese highland coffee origins, disciplined craft, modern lifestyles, and seven distinct character archetypes — spanning daily roasted rituals, luxury Reserve gifting, and institutional S14/S16/S18 green bean supply.'
+                'ROAR COFFEE kết hợp nguồn gốc cà phê Việt Nam chân thực, tay nghề chế tác chuẩn mực, phong cách sống hiện đại và tám linh vật bản sắc độc bản. Từ tách cà phê hằng ngày đến chuỗi cung ứng nhân xanh thương mại S14/S16/S18, mọi điểm chạm đều nhất quán về chất lượng và sự minh bạch.',
+                'ROAR COFFEE bridges authentic Vietnamese highland coffee origins, disciplined craft, modern lifestyles, and eight distinct character archetypes — spanning daily roasted rituals, luxury Reserve gifting, and institutional S14/S16/S18 green bean supply.'
               )}
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
@@ -3436,7 +3557,7 @@ export const HomePage: React.FC = () => {
               titleVi: 'Tìm Đúng Gu & Cá Tính ROAR',
               titleEn: 'Find Your ROAR Archetype',
               descVi: '4 câu hỏi nhanh định vị gu đậm – thơm – thanh, gợi ý 2 dòng hạt hợp nhất & xuất ảnh Story 9:16.',
-              descEn: '4 quick questions map your palate to 1 of 7 ROAR personalities with top 2 coffee matches.',
+              descEn: '4 quick questions map your palate to 1 of 8 ROAR personalities with top 2 coffee matches.',
               ctaVi: 'Làm trắc nghiệm ngay',
               ctaEn: 'Start 30s Quiz',
             },

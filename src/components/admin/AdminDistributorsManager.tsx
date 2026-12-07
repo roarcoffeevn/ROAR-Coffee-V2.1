@@ -148,6 +148,7 @@ export const AdminDistributorsManager: React.FC<AdminDistributorsManagerProps> =
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [tierFilter, setTierFilter] = useState<string>('all');
   const [refreshing, setRefreshing] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   // Tracking modal state
   const [selected, setSelected] = useState<DistributorInquiryRecord | null>(null);
@@ -275,10 +276,8 @@ export const AdminDistributorsManager: React.FC<AdminDistributorsManagerProps> =
   };
 
   const handleDelete = async (inq: DistributorInquiryRecord) => {
-    if (!window.confirm(t(`Xóa hồ sơ đại lý "${inq.contact_name || inq.company_name}"?`, `Delete distributor "${inq.contact_name || inq.company_name}"?`))) {
-      return;
-    }
     const res = await apiFetch(`/api/admin/b2b/${inq.id}`, { method: 'DELETE' });
+    setConfirmDeleteId(null);
     if (res.ok) {
       showToast(t('Đã xóa hồ sơ đại lý', 'Deleted distributor record'));
       if (selected?.id === inq.id) setSelected(null);
@@ -704,14 +703,33 @@ export const AdminDistributorsManager: React.FC<AdminDistributorsManagerProps> =
                             <ClipboardList className="w-3.5 h-3.5" />
                             <span>{t('Theo dõi', 'Track')}</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(inq)}
-                            className="p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg cursor-pointer"
-                            title={t('Xóa hồ sơ', 'Delete')}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {confirmDeleteId === inq.id ? (
+                            <span className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(inq)}
+                                className="px-2 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                {t('Xóa', 'Delete')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-2 py-1 rounded-lg bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-white text-[11px] font-semibold cursor-pointer"
+                              >
+                                {t('Hủy', 'Cancel')}
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(inq.id)}
+                              className="p-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg cursor-pointer"
+                              title={t('Xóa hồ sơ', 'Delete')}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

@@ -49,6 +49,7 @@ import {
   type DailyQuestState,
 } from '../lib/dailyQuestEngine';
 import { prefetchRoute } from '../lib/routePrefetch';
+import { TOTAL_GAMES_COUNT } from '../lib/gamesCatalog';
 import { encodeGiftQueryPayload } from '../lib/growthCloudService';
 import {
   DEFAULT_HUB_PINS,
@@ -1129,7 +1130,7 @@ export const FloatingAssistDock: React.FC = () => {
                     >
                       <span className="inline-flex items-center gap-2.5">
                         <Gamepad2 className="w-4 h-4 text-[#00552B] dark:text-[#C6A667] shrink-0" />
-                        <span>{t('Sảnh 69 Mini-Game Săn Quà', '69 Mini-Games Arena')}</span>
+                        <span>{t(`Sảnh ${TOTAL_GAMES_COUNT} Game Săn Quà`, `${TOTAL_GAMES_COUNT} Games Arena`)}</span>
                       </span>
                       <ArrowRight className="w-3.5 h-3.5 opacity-45" />
                     </Link>

@@ -32,6 +32,7 @@ import { PWAInstallButton } from './PWAInstallPrompt';
 import { stripLocalePrefix, useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { groupSubMenuItems, parseCmsMenus, type CmsMenuItem, type CmsSubMenuItem, type SubMenuGroup } from '../lib/cmsNavigation';
+import { TOTAL_GAMES_COUNT } from '../lib/gamesCatalog';
 
 function isExternalHref(path: string): boolean {
   return /^https?:\/\//i.test(path);
@@ -126,13 +127,13 @@ const DISCOVER_VISUAL_MAP: Array<{
     imageKey: 'hero_highland_harvest_banner',
     kickerVi: 'Tạp chí & ROAR Play',
     kickerEn: 'Journal & ROAR Play',
-    titleVi: '69 Mini-Game Săn Voucher & Quà Cà Phê Thật',
-    titleEn: '69 Mini-Games · Win Real Coffee & Vouchers',
+    titleVi: `${TOTAL_GAMES_COUNT} Game & Mini-Game Săn Voucher & Quà Cà Phê Thật`,
+    titleEn: `${TOTAL_GAMES_COUNT} Games · Win Real Coffee & Vouchers`,
     descVi: 'Chơi miễn phí mỗi ngày, tích Tiền ROAR và đổi mã giảm đến 100K hoặc Freeship.',
     descEn: 'Play free daily, earn ROAR Coins, and unlock vouchers up to 100K or Freeship.',
     ctaPath: '/play',
-    ctaVi: 'Vào Sảnh 69 Game',
-    ctaEn: 'Enter 69-Game Hub',
+    ctaVi: `Vào Sảnh ${TOTAL_GAMES_COUNT} Game`,
+    ctaEn: `Enter ${TOTAL_GAMES_COUNT}-Game Hub`,
   },
   {
     match: /cộng đồng|community/i,
@@ -1549,7 +1550,7 @@ export const Header: React.FC = () => {
                     {t('Mã ROARWELCOME10 · Giảm 10%', 'Code ROARWELCOME10 · 10% OFF')}
                   </p>
                   <p className="text-[10px] text-white/80 truncate">
-                    {t('Freeship từ 500K · Quà 69 Mini-Game', 'Free shipping 500K · 69 Game Rewards')}
+                    {t(`Freeship từ 500K · Quà ${TOTAL_GAMES_COUNT} Game`, `Free shipping 500K · ${TOTAL_GAMES_COUNT} Game Rewards`)}
                   </p>
                   <div className="flex items-center gap-2 mt-1.5">
                     <button

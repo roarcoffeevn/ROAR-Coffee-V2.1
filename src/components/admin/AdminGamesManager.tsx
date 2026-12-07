@@ -171,6 +171,7 @@ export const AdminGamesManager: React.FC = () => {
   const [showAllGameGrid, setShowAllGameGrid] = useState(false);
   const [configs, setConfigs] = useState<GameConfigRecord[]>([]);
   const [rewards, setRewards] = useState<GameRewardRecord[]>([]);
+  const [confirmDeleteRewardId, setConfirmDeleteRewardId] = useState<number | null>(null);
   const [claims, setClaims] = useState<GameRewardClaimRecord[]>([]);
   const [checkinSchedule, setCheckinSchedule] = useState<CheckinScheduleDay[]>(DEFAULT_CHECKIN_SCHEDULE);
   const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
@@ -404,10 +405,10 @@ export const AdminGamesManager: React.FC = () => {
   };
 
   const handleDeleteReward = async (rw: GameRewardRecord) => {
-    if (!window.confirm(`Xóa phần thưởng "${rw.label_vi}" khỏi ${GAME_LABELS[rw.game_key]}?`)) return;
     const res = await apiFetch(`/api/admin/games/rewards/${rw.id}`, { method: 'DELETE' });
+    setConfirmDeleteRewardId(null);
     if (res.ok) {
-      showToast('Đã xóa phần thưởng');
+      showToast(`Đã xóa phần thưởng "${rw.label_vi}"`);
       await loadAll();
     }
   };
@@ -908,14 +909,33 @@ export const AdminGamesManager: React.FC = () => {
                               <Edit3 className="w-3.5 h-3.5" />
                               <span>Sửa / Thay Quà</span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteReward(rw)}
-                              className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
-                              aria-label="Delete"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {confirmDeleteRewardId === rw.id ? (
+                              <span className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteReward(rw)}
+                                  className="px-2 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  Xóa
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteRewardId(null)}
+                                  className="px-2 py-1 rounded-lg bg-black/10 dark:bg-white/10 text-[#202020] dark:text-white text-[11px] font-semibold cursor-pointer"
+                                >
+                                  Hủy
+                                </button>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteRewardId(rw.id)}
+                                className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                                aria-label="Delete"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

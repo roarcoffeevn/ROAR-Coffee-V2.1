@@ -83,6 +83,7 @@ import {
   GAME_CATEGORIES,
   GAME_CATEGORY_MAP,
   GAME_URL_SLUGS,
+  TOTAL_GAMES_COUNT,
   resolveGameKeyFromParam,
   type GameCategoryKey,
   type GameConfigRecord,
@@ -771,8 +772,8 @@ export const PlayGamesPage: React.FC = () => {
         }
         showToast(
           t(
-            '🎉 Đã mở khóa ngay +1 lượt chơi miễn phí trên toàn bộ 69 trò chơi!',
-            '🎉 Unlocked +1 free play across all 69 games!'
+            `🎉 Đã mở khóa ngay +1 lượt chơi miễn phí trên toàn bộ ${TOTAL_GAMES_COUNT} trò chơi!`,
+            `🎉 Unlocked +1 free play across all ${TOTAL_GAMES_COUNT} games!`
           )
         );
         void loadGamesData();

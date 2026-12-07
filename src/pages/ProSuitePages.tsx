@@ -79,7 +79,7 @@ export const DigitalCoaPage: React.FC = () => {
         'Inspect SCA cupping scores, bean moisture, density, farm elevation, and optimal degas windows for every ROAR Coffee roast batch.'
       )}
       relatedLinks={[
-        { to: '/roast-tracker', label: t('Theo dõi Mẻ Rang', 'Roast Tracker') },
+        { to: '/trace', label: t('Theo dõi Mẻ Rang', 'Roast Tracker') },
         { to: '/dat-lich-thu-nem', label: t('Đặt lịch Thử Nếm', 'Book Cupping') },
       ]}
     >

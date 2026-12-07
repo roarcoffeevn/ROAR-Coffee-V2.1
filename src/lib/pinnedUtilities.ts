@@ -1,3 +1,5 @@
+import { TOTAL_GAMES_COUNT } from './gamesCatalog';
+
 export type PinnableCategory = 'user' | 'community' | 'cafe' | 'b2b';
 
 export interface PinnableUtilityItem {
@@ -71,7 +73,7 @@ export const PINNABLE_UTILITIES_CATALOG: PinnableUtilityItem[] = [
   { id: 'community_story', path: '/the-gu-story', labelVi: 'Thẻ Story 9:16', labelEn: '9:16 Story Card', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
   { id: 'community_tarot', path: '/rut-que-ca-phe', labelVi: 'Rút Quẻ Cà Phê', labelEn: 'Coffee Tarot', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
   { id: 'community_restock', path: '/nhac-het-hat', labelVi: 'Nhắc Hết Hạt & SN', labelEn: 'Restock Alert', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
-  { id: 'community_play', path: '/play', labelVi: 'Sảnh 69 Mini-Game', labelEn: '69 Mini-Games', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_play', path: '/play', labelVi: `Sảnh ${TOTAL_GAMES_COUNT} Game`, labelEn: `${TOTAL_GAMES_COUNT} Games Hub`, category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
 
   // Chủ quán F&B (Café)
   { id: 'mini_pos', path: '/mini-pos-quay-bar', labelVi: 'Mini POS & Tem Ly', labelEn: 'Mini Bar POS', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },

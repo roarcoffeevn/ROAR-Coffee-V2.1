@@ -96,7 +96,7 @@ export const CommunityUtilityBridgeBar: React.FC<CommunityUtilityBridgeBarProps>
           brewTime: '03:30',
           caption: caption.trim(),
           productSlug: 'robusta-honey',
-          fallbackImageUrl: '/assets/products/robusta-honey.webp',
+          fallbackImageUrl: '/assets/roasted-beans/robusta-s18-honey.jpg',
         }),
       });
       const data = await res.json().catch(() => ({}));
