@@ -51,6 +51,7 @@ import { SubscriptionSelfServicePanel } from '../components/SubscriptionSelfServ
 import { MemberAvatarUploader } from '../components/MemberAvatar';
 import { MemberBirthdayAutoGiftCard } from '../components/gift/RoarGiftPhase5Panels';
 import { AccountGiftCardManager } from '../components/gift/AccountGiftCardManager';
+import { OtpVerificationBox, type ActiveOtpChallenge } from '../components/auth/OtpVerificationBox';
 
 export const AccountPage: React.FC = () => {
   const { lang, t, localePath } = useI18n();
@@ -76,10 +77,21 @@ export const AccountPage: React.FC = () => {
   const [referralPreview, setReferralPreview] = useState<{ referrerName: string; voucherCode: string } | null>(null);
   const [referralHub, setReferralHub] = useState<any>(null);
   const [mySubscriptions, setMySubscriptions] = useState<any[]>([]);
-  const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
   const [resetStep, setResetStep] = useState<'request' | 'confirm'>('request');
-  const [demoCodeHint, setDemoCodeHint] = useState('');
+  const [forgotOtpChallenge, setForgotOtpChallenge] = useState<ActiveOtpChallenge | null>(null);
+  const [forgotOtpCode, setForgotOtpCode] = useState('');
+  const [forgotOtpBusy, setForgotOtpBusy] = useState(false);
+  const [forgotOtpError, setForgotOtpError] = useState('');
+
+  // In-App OTP state for New Member Registration
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [regStep, setRegStep] = useState<'form' | 'otp'>('form');
+  const [regOtpChallenge, setRegOtpChallenge] = useState<ActiveOtpChallenge | null>(null);
+  const [regOtpCode, setRegOtpCode] = useState('');
+  const [regOtpBusy, setRegOtpBusy] = useState(false);
+  const [regOtpError, setRegOtpError] = useState('');
 
   const initialTab = (searchParams.get('tab') as any) || 'dashboard';
   const [tab, setTab] = useState<'dashboard' | 'gift_cards' | 'wallet' | 'subscriptions' | 'affiliate' | 'achievements' | 'rma' | 'wishlist' | 'notifications' | 'vouchers' | 'orders' | 'rewards' | 'profile'>(
@@ -141,6 +153,11 @@ export const AccountPage: React.FC = () => {
   const [newAddressLine, setNewAddressLine] = useState('');
   const [currPass, setCurrPass] = useState('');
   const [nextPass, setNextPass] = useState('');
+  const [confirmNextPass, setConfirmNextPass] = useState('');
+  const [changePassOtpChallenge, setChangePassOtpChallenge] = useState<ActiveOtpChallenge | null>(null);
+  const [changePassOtpCode, setChangePassOtpCode] = useState('');
+  const [changePassOtpBusy, setChangePassOtpBusy] = useState(false);
+  const [changePassOtpError, setChangePassOtpError] = useState('');
 
   // 2FA TOTP Login Challenge & Security Setup
   const [requires2FA, setRequires2FA] = useState(false);
@@ -743,72 +760,197 @@ export const AccountPage: React.FC = () => {
     }
   };
 
+  const buildActiveOtpChallenge = (d: any): ActiveOtpChallenge => {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const expiresAt = Number(d?.inAppOtp?.expiresAt || nowSec + Number(d?.expiresInSeconds || 300));
+    const cooldown = Number(d?.resendCooldownSeconds || 30);
+    return {
+      challengeId: String(d.challengeId || ''),
+      maskedTarget: String(d.maskedTarget || email),
+      expiresAt,
+      resendAvailableAt: nowSec + cooldown,
+      inAppCode: d?.inAppOtp?.code ? String(d.inAppOtp.code) : undefined,
+      channelLabel: d?.inAppOtp?.channel ? String(d.inAppOtp.channel) : 'ROAR App Security Inbox',
+    };
+  };
+
+  const requestRegisterOtp = async () => {
+    if (!fullName.trim() || !email.trim() || password.length < 8) {
+      showToast(t('Vui lòng nhập đầy đủ họ tên, email và mật khẩu (tối thiểu 8 ký tự).', 'Please complete name, email, and password (min 8 chars).'));
+      return;
+    }
+    if (password !== regConfirmPassword) {
+      showToast(t('Mật khẩu xác nhận không khớp.', 'Confirmation password does not match.'));
+      return;
+    }
+    setRegOtpBusy(true);
+    setRegOtpError('');
+    try {
+      const res = await apiFetch('/api/auth/otp/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ purpose: 'register', email: email.trim(), phone: phone.trim() }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.challengeId) {
+        const msg = d.error || t('Không thể gửi mã OTP xác minh.', 'Unable to issue verification OTP.');
+        setRegOtpError(msg);
+        showToast(msg);
+        return;
+      }
+      setRegOtpChallenge(buildActiveOtpChallenge(d));
+      setRegOtpCode('');
+      setRegStep('otp');
+      showToast(t('Đã phát hành mã OTP 6 số trên ứng dụng ROAR!', '6-digit in-app OTP issued!'));
+    } finally {
+      setRegOtpBusy(false);
+    }
+  };
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch('/api/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email,
-        password,
-        fullName,
-        phone,
-        roleIntent,
-        companyName,
-        referralCode: referralCodeInput.trim() || undefined,
-      }),
-    });
-    const d = await res.json().catch(() => ({}));
-    if (res.ok && d.user) {
-      try {
-        window.localStorage.removeItem('roar_pending_ref');
-      } catch {
-        // ignore
+    if (regStep === 'form') {
+      await requestRegisterOtp();
+      return;
+    }
+    if (!regOtpChallenge || regOtpCode.replace(/\D/g, '').length !== 6) {
+      const msg = t('Vui lòng nhập đầy đủ mã OTP 6 chữ số.', 'Please enter the full 6-digit OTP.');
+      setRegOtpError(msg);
+      showToast(msg);
+      return;
+    }
+    setRegOtpBusy(true);
+    setRegOtpError('');
+    try {
+      const res = await apiFetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password,
+          fullName,
+          phone,
+          roleIntent,
+          companyName,
+          referralCode: referralCodeInput.trim() || undefined,
+          otpChallengeId: regOtpChallenge.challengeId,
+          otpCode: regOtpCode.replace(/\D/g, ''),
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok && d.user) {
+        try {
+          window.localStorage.removeItem('roar_pending_ref');
+        } catch {
+          // ignore
+        }
+        setRegStep('form');
+        setRegOtpChallenge(null);
+        setRegOtpCode('');
+        setRegConfirmPassword('');
+        setAuthSession(d.user, d.token);
+        const startPts = Number(d.user?.points?.available || 100);
+        showToast(
+          referralCodeInput.trim()
+            ? t(
+                `Xác minh OTP & đăng ký thành công! Nhận ngay +${startPts} điểm & mã ROARREF50K (-50.000₫ đơn đầu).`,
+                `OTP verified! Welcome with +${startPts} pts & ROARREF50K (-50,000 VND first order).`
+              )
+            : t('Xác minh OTP thành công! Chào mừng gia nhập ROAR Member.', 'OTP verified! Welcome to ROAR COFFEE Members!')
+        );
+        redirectAfterAuth();
+      } else {
+        const msg = d.error || t('Xác minh OTP hoặc đăng ký thất bại.', 'OTP verification or registration failed.');
+        setRegOtpError(msg);
+        showToast(msg);
       }
-      setAuthSession(d.user, d.token);
-      const startPts = Number(d.user?.points?.available || 100);
-      showToast(
-        referralCodeInput.trim()
-          ? t(
-              `Đăng ký thành công! Bạn nhận ngay +${startPts} điểm & mã ROARREF50K (-50.000₫ đơn đầu).`,
-              `Welcome! You earned +${startPts} pts & ROARREF50K (-50,000 VND first order).`
-            )
-          : t('Tạo tài khoản ROAR Member thành công!', 'Welcome to ROAR COFFEE Members!')
-      );
-      redirectAfterAuth();
-    } else {
-      showToast(d.error || t('Đăng ký thất bại', 'Registration failed'));
+    } finally {
+      setRegOtpBusy(false);
+    }
+  };
+
+  const requestForgotOtp = async () => {
+    if (!email.trim()) {
+      showToast(t('Vui lòng nhập email đã đăng ký.', 'Please enter your registered email.'));
+      return;
+    }
+    setForgotOtpBusy(true);
+    setForgotOtpError('');
+    try {
+      const res = await apiFetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.challengeId) {
+        const msg = d.error || t('Không thể gửi mã OTP khôi phục mật khẩu.', 'Unable to issue recovery OTP.');
+        setForgotOtpError(msg);
+        showToast(msg);
+        return;
+      }
+      setForgotOtpChallenge(buildActiveOtpChallenge(d));
+      setForgotOtpCode('');
+      setResetStep('confirm');
+      showToast(t('Đã phát hành mã OTP 6 số khôi phục mật khẩu!', '6-digit recovery OTP issued!'));
+    } finally {
+      setForgotOtpBusy(false);
     }
   };
 
   const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault();
     if (resetStep === 'request') {
-      const res = await fetch('/api/auth/forgot-password', {
+      await requestForgotOtp();
+      return;
+    }
+    if (!forgotOtpChallenge || forgotOtpCode.replace(/\D/g, '').length !== 6) {
+      const msg = t('Vui lòng nhập đầy đủ mã OTP 6 chữ số.', 'Please enter the full 6-digit OTP.');
+      setForgotOtpError(msg);
+      showToast(msg);
+      return;
+    }
+    if (newPassword.length < 8) {
+      const msg = t('Mật khẩu mới phải có tối thiểu 8 ký tự.', 'New password must be at least 8 characters.');
+      setForgotOtpError(msg);
+      showToast(msg);
+      return;
+    }
+    if (newPassword !== forgotConfirmPassword) {
+      const msg = t('Mật khẩu xác nhận không khớp.', 'Confirmation password does not match.');
+      setForgotOtpError(msg);
+      showToast(msg);
+      return;
+    }
+    setForgotOtpBusy(true);
+    setForgotOtpError('');
+    try {
+      const res = await apiFetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({
+          email: email.trim(),
+          otpChallengeId: forgotOtpChallenge.challengeId,
+          otpCode: forgotOtpCode.replace(/\D/g, ''),
+          newPassword,
+        }),
       });
-      const d = await res.json();
-      if (res.ok) {
-        if (d.demoResetCode) setDemoCodeHint(d.demoResetCode);
-        setResetStep('confirm');
-        showToast(t('Đã tạo mã khôi phục mật khẩu', 'Recovery code generated'));
-      }
-    } else {
-      const res = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, token: resetToken, newPassword }),
-      });
+      const d = await res.json().catch(() => ({}));
       if (res.ok) {
         setAuthMode('login');
         setResetStep('request');
-        showToast(t('Đã đặt lại mật khẩu thành công', 'Password updated successfully'));
+        setForgotOtpChallenge(null);
+        setForgotOtpCode('');
+        setNewPassword('');
+        setForgotConfirmPassword('');
+        showToast(t('Xác minh OTP & đặt lại mật khẩu thành công! Vui lòng đăng nhập lại.', 'Password reset verified via OTP! Please sign in.'));
       } else {
-        const d = await res.json();
-        showToast(d.error || 'Error');
+        const msg = d.error || t('Không thể đặt lại mật khẩu.', 'Unable to reset password.');
+        setForgotOtpError(msg);
+        showToast(msg);
       }
+    } finally {
+      setForgotOtpBusy(false);
     }
   };
 
@@ -911,20 +1053,79 @@ export const AccountPage: React.FC = () => {
     showToast(t('Đã xóa địa chỉ khỏi sổ giao hàng', 'Address removed'));
   };
 
+  const requestChangePasswordOtp = async () => {
+    if (!currPass || nextPass.length < 8) {
+      showToast(t('Vui lòng nhập mật khẩu hiện tại và mật khẩu mới tối thiểu 8 ký tự.', 'Enter current password and new password (min 8 chars).'));
+      return;
+    }
+    if (nextPass !== confirmNextPass) {
+      showToast(t('Mật khẩu mới xác nhận không khớp.', 'New password confirmation does not match.'));
+      return;
+    }
+    setChangePassOtpBusy(true);
+    setChangePassOtpError('');
+    try {
+      const res = await apiFetch('/api/auth/otp/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ purpose: 'change_password', currentPassword: currPass }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.challengeId) {
+        const msg = d.error || t('Không thể gửi mã OTP đổi mật khẩu.', 'Unable to issue password change OTP.');
+        setChangePassOtpError(msg);
+        showToast(msg);
+        return;
+      }
+      setChangePassOtpChallenge(buildActiveOtpChallenge(d));
+      setChangePassOtpCode('');
+      showToast(t('Đã phát hành mã OTP 6 số xác minh đổi mật khẩu!', '6-digit OTP issued for password change!'));
+    } finally {
+      setChangePassOtpBusy(false);
+    }
+  };
+
   const changePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch('/api/account/change-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentPassword: currPass, newPassword: nextPass }),
-    });
-    const d = await res.json();
-    if (res.ok) {
-      setCurrPass('');
-      setNextPass('');
-      showToast(t('Đã đổi mật khẩu', 'Password changed'));
-    } else {
-      showToast(d.error || 'Error');
+    if (!changePassOtpChallenge) {
+      await requestChangePasswordOtp();
+      return;
+    }
+    if (changePassOtpCode.replace(/\D/g, '').length !== 6) {
+      const msg = t('Vui lòng nhập đầy đủ mã OTP 6 chữ số.', 'Please enter the full 6-digit OTP.');
+      setChangePassOtpError(msg);
+      showToast(msg);
+      return;
+    }
+    setChangePassOtpBusy(true);
+    setChangePassOtpError('');
+    try {
+      const res = await apiFetch('/api/account/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: currPass,
+          newPassword: nextPass,
+          otpChallengeId: changePassOtpChallenge.challengeId,
+          otpCode: changePassOtpCode.replace(/\D/g, ''),
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setCurrPass('');
+        setNextPass('');
+        setConfirmNextPass('');
+        setChangePassOtpChallenge(null);
+        setChangePassOtpCode('');
+        await loadDashboard();
+        showToast(t('Xác minh OTP & đổi mật khẩu thành công!', 'Password changed & verified via OTP!'));
+      } else {
+        const msg = d.error || t('Không thể đổi mật khẩu.', 'Unable to update password.');
+        setChangePassOtpError(msg);
+        showToast(msg);
+      }
+    } finally {
+      setChangePassOtpBusy(false);
     }
   };
 
@@ -1184,60 +1385,115 @@ export const AccountPage: React.FC = () => {
 
           {authMode === 'register' && (
             <form onSubmit={handleRegister} className="space-y-3.5 text-sm">
-              <div>
-                <label className="block text-xs font-medium mb-1">{t('Loại tài khoản', 'Account Type')}</label>
-                <select value={roleIntent} onChange={(e) => setRoleIntent(e.target.value as any)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2">
-                  <option value="customer">{t('Khách hàng Thành viên (B2C)', 'Personal Member (B2C)')}</option>
-                  <option value="b2b_partner">{t('Đối tác Doanh nghiệp / HORECA (B2B)', 'Business / HORECA Partner (B2B)')}</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">{t('Họ và tên *', 'Full Name *')}</label>
-                <input type="text" required value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
-              </div>
-              {roleIntent === 'b2b_partner' && (
-                <div>
-                  <label className="block text-xs font-medium mb-1">{t('Tên Doanh nghiệp / Quán', 'Company Name')}</label>
-                  <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
-                </div>
-              )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium mb-1">Email *</label>
-                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1">{t('Số điện thoại', 'Phone')}</label>
-                  <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">{t('Mật khẩu (tối thiểu 8 ký tự) *', 'Password (min 8 chars) *')}</label>
-                <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">
-                  {t('Mã giới thiệu từ bạn bè (tuỳ chọn — nhận ngay -50.000₫ & +80 điểm)', 'Friend Referral Code (optional — get -50,000 VND & +80 pts)')}
-                </label>
-                <input
-                  type="text"
-                  value={referralCodeInput}
-                  onChange={(e) => setReferralCodeInput(e.target.value.toUpperCase())}
-                  placeholder="ROAR-XXXXXX"
-                  className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2 font-mono uppercase"
-                />
-                {referralPreview && (
-                  <p className="mt-1.5 text-xs text-[#00552B] dark:text-[#7CE0A8] font-medium">
-                    {t(
-                      `Lời mời hợp lệ từ ${referralPreview.referrerName} · Nhận ngay +80 điểm & mã ${referralPreview.voucherCode} giảm 50.000₫ đơn đầu!`,
-                      `Valid invite from ${referralPreview.referrerName} · Get +80 pts & ${referralPreview.voucherCode} (-50,000 VND first order)!`
+              {regStep === 'form' ? (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">{t('Loại tài khoản', 'Account Type')}</label>
+                    <select value={roleIntent} onChange={(e) => setRoleIntent(e.target.value as any)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2">
+                      <option value="customer">{t('Khách hàng Thành viên (B2C)', 'Personal Member (B2C)')}</option>
+                      <option value="b2b_partner">{t('Đối tác Doanh nghiệp / HORECA (B2B)', 'Business / HORECA Partner (B2B)')}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">{t('Họ và tên *', 'Full Name *')}</label>
+                    <input type="text" required value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+                  </div>
+                  {roleIntent === 'b2b_partner' && (
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t('Tên Doanh nghiệp / Quán', 'Company Name')}</label>
+                      <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">Email *</label>
+                      <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t('Số điện thoại', 'Phone')}</label>
+                      <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t('Mật khẩu (tối thiểu 8 ký tự) *', 'Password (min 8 chars) *')}</label>
+                      <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium mb-1">{t('Nhập lại mật khẩu *', 'Confirm Password *')}</label>
+                      <input type="password" required minLength={8} value={regConfirmPassword} onChange={(e) => setRegConfirmPassword(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium mb-1">
+                      {t('Mã giới thiệu từ bạn bè (tuỳ chọn — nhận ngay -50.000₫ & +80 điểm)', 'Friend Referral Code (optional — get -50,000 VND & +80 pts)')}
+                    </label>
+                    <input
+                      type="text"
+                      value={referralCodeInput}
+                      onChange={(e) => setReferralCodeInput(e.target.value.toUpperCase())}
+                      placeholder="ROAR-XXXXXX"
+                      className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2 font-mono uppercase"
+                    />
+                    {referralPreview && (
+                      <p className="mt-1.5 text-xs text-[#00552B] dark:text-[#7CE0A8] font-medium">
+                        {t(
+                          `Lời mời hợp lệ từ ${referralPreview.referrerName} · Nhận ngay +80 điểm & mã ${referralPreview.voucherCode} giảm 50.000₫ đơn đầu!`,
+                          `Valid invite from ${referralPreview.referrerName} · Get +80 pts & ${referralPreview.voucherCode} (-50,000 VND first order)!`
+                        )}
+                      </p>
                     )}
-                  </p>
-                )}
-              </div>
-              <button type="submit" className="w-full py-2.5 bg-[#00552B] text-white font-semibold rounded hover:bg-[#003D25] cursor-pointer">
-                {t('Tạo tài khoản', 'Create Account')}
-              </button>
+                  </div>
+                  {regOtpError && <p className="text-xs font-semibold text-red-600 dark:text-red-400">{regOtpError}</p>}
+                  <button
+                    type="submit"
+                    disabled={regOtpBusy}
+                    className="w-full py-2.5 bg-[#00552B] text-white font-semibold rounded hover:bg-[#003D25] disabled:opacity-60 cursor-pointer"
+                  >
+                    {regOtpBusy
+                      ? t('Đang phát hành mã OTP...', 'Issuing OTP...')
+                      : t('Tiếp tục · Nhận mã OTP xác minh', 'Continue · Get Verification OTP')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {regOtpChallenge && (
+                    <OtpVerificationBox
+                      lang={lang}
+                      challenge={regOtpChallenge}
+                      code={regOtpCode}
+                      onCodeChange={(v) => {
+                        setRegOtpCode(v);
+                        if (regOtpError) setRegOtpError('');
+                      }}
+                      onResend={requestRegisterOtp}
+                      resending={regOtpBusy}
+                      errorText={regOtpError}
+                      titleVi="Bước 2/2 · Xác minh OTP Đăng ký Thành viên"
+                      titleEn="Step 2/2 · Verify Registration OTP"
+                    />
+                  )}
+                  <button
+                    type="submit"
+                    disabled={regOtpBusy || regOtpCode.replace(/\D/g, '').length !== 6}
+                    className="w-full py-2.5 bg-[#00552B] text-white font-semibold rounded hover:bg-[#003D25] disabled:opacity-55 cursor-pointer"
+                  >
+                    {regOtpBusy
+                      ? t('Đang xác minh & tạo tài khoản...', 'Verifying & creating account...')
+                      : t('Xác minh OTP & Tạo tài khoản ROAR', 'Verify OTP & Create ROAR Account')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRegStep('form');
+                      setRegOtpError('');
+                    }}
+                    className="w-full py-2 text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline cursor-pointer"
+                  >
+                    {t('← Quay lại chỉnh sửa thông tin đăng ký', '← Back to edit registration details')}
+                  </button>
+                </>
+              )}
             </form>
           )}
 
@@ -1245,28 +1501,98 @@ export const AccountPage: React.FC = () => {
             <form onSubmit={handleForgot} className="space-y-4 text-sm">
               <div>
                 <label className="block text-xs font-medium mb-1">Email</label>
-                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+                <input
+                  type="email"
+                  required
+                  disabled={resetStep === 'confirm'}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2 disabled:opacity-65"
+                />
               </div>
-              {resetStep === 'confirm' && (
+              {resetStep === 'confirm' && forgotOtpChallenge && (
                 <>
-                  {demoCodeHint && (
-                    <p className="text-xs bg-[#F8F5EF] dark:bg-[#0E1512] p-2.5 rounded font-mono text-[#00552B] dark:text-[#C6A667]">
-                      {t('Mã khôi phục (Dev mode):', 'Dev recovery code:')} {demoCodeHint}
-                    </p>
-                  )}
+                  <OtpVerificationBox
+                    lang={lang}
+                    challenge={forgotOtpChallenge}
+                    code={forgotOtpCode}
+                    onCodeChange={(v) => {
+                      setForgotOtpCode(v);
+                      if (forgotOtpError) setForgotOtpError('');
+                    }}
+                    onResend={requestForgotOtp}
+                    resending={forgotOtpBusy}
+                    errorText={forgotOtpError}
+                    titleVi="Xác minh OTP Khôi phục Mật khẩu"
+                    titleEn="Password Recovery OTP Verification"
+                  />
                   <div>
-                    <label className="block text-xs font-medium mb-1">{t('Mã khôi phục', 'Recovery Code')}</label>
-                    <input type="text" required value={resetToken} onChange={(e) => setResetToken(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2 font-mono uppercase" />
+                    <label className="block text-xs font-medium mb-1">{t('Mật khẩu mới (tối thiểu 8 ký tự)', 'New Password (min 8 chars)')}</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2"
+                    />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">{t('Mật khẩu mới (min 8)', 'New Password')}</label>
-                    <input type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+                    <label className="block text-xs font-medium mb-1">{t('Xác nhận mật khẩu mới', 'Confirm New Password')}</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      value={forgotConfirmPassword}
+                      onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                      className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2"
+                    />
                   </div>
                 </>
               )}
-              <button type="submit" className="w-full py-2.5 bg-[#00552B] text-white font-semibold rounded cursor-pointer">
-                {resetStep === 'request' ? t('Gửi mã khôi phục', 'Request Recovery Code') : t('Đặt lại mật khẩu', 'Reset Password')}
+              {resetStep === 'request' && forgotOtpError && (
+                <p className="text-xs font-semibold text-red-600 dark:text-red-400">{forgotOtpError}</p>
+              )}
+              <button
+                type="submit"
+                disabled={forgotOtpBusy || (resetStep === 'confirm' && forgotOtpCode.replace(/\D/g, '').length !== 6)}
+                className="w-full py-2.5 bg-[#00552B] hover:bg-[#003D25] text-white font-semibold rounded disabled:opacity-55 cursor-pointer"
+              >
+                {forgotOtpBusy
+                  ? t('Đang xử lý...', 'Processing...')
+                  : resetStep === 'request'
+                    ? t('Gửi mã OTP 6 số khôi phục', 'Send 6-Digit Recovery OTP')
+                    : t('Xác minh OTP & Đặt lại mật khẩu', 'Verify OTP & Reset Password')}
               </button>
+              <div className="flex items-center justify-between text-xs pt-0.5">
+                {resetStep === 'confirm' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetStep('request');
+                      setForgotOtpChallenge(null);
+                      setForgotOtpCode('');
+                      setForgotOtpError('');
+                    }}
+                    className="text-[#00552B] dark:text-[#C6A667] hover:underline cursor-pointer"
+                  >
+                    {t('← Đổi email khác', '← Use another email')}
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('login');
+                    setResetStep('request');
+                    setForgotOtpError('');
+                  }}
+                  className="text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#00552B] dark:hover:text-[#C6A667] cursor-pointer"
+                >
+                  {t('Quay lại Đăng nhập', 'Back to Sign In')}
+                </button>
+              </div>
             </form>
           )}
         </div>
@@ -3375,18 +3701,98 @@ export const AccountPage: React.FC = () => {
           </form>
 
           <form onSubmit={changePassword} className="bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-4 text-sm">
-            <h2 className="text-lg font-bold">{t('Đổi mật khẩu', 'Change Password')}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold">{t('Đổi mật khẩu (Bảo vệ bằng OTP)', 'Change Password (OTP Protected)')}</h2>
+              <span className="inline-flex items-center gap-1 rounded-lg bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#00552B]/25 dark:border-[#C6A667]/30 px-2.5 py-1 text-[11px] font-bold text-[#00552B] dark:text-[#C6A667]">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                {t('Xác minh OTP 6 số', '6-Digit OTP')}
+              </span>
+            </div>
             <div>
               <label className="block text-xs font-medium mb-1">{t('Mật khẩu hiện tại', 'Current Password')}</label>
-              <input type="password" required value={currPass} onChange={(e) => setCurrPass(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+              <input
+                type="password"
+                required
+                disabled={Boolean(changePassOtpChallenge)}
+                value={currPass}
+                onChange={(e) => setCurrPass(e.target.value)}
+                className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2 disabled:opacity-65"
+              />
             </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">{t('Mật khẩu mới (min 8)', 'New Password')}</label>
-              <input type="password" required minLength={8} value={nextPass} onChange={(e) => setNextPass(e.target.value)} className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium mb-1">{t('Mật khẩu mới (tối thiểu 8 ký tự)', 'New Password (min 8 chars)')}</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  disabled={Boolean(changePassOtpChallenge)}
+                  value={nextPass}
+                  onChange={(e) => setNextPass(e.target.value)}
+                  className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2 disabled:opacity-65"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1">{t('Nhập lại mật khẩu mới', 'Confirm New Password')}</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  disabled={Boolean(changePassOtpChallenge)}
+                  value={confirmNextPass}
+                  onChange={(e) => setConfirmNextPass(e.target.value)}
+                  className="w-full border border-[#202020]/15 dark:border-white/15 dark:bg-[#0E1512] rounded px-3 py-2 disabled:opacity-65"
+                />
+              </div>
             </div>
-            <button type="submit" className="px-5 py-2 bg-[#202020] dark:bg-[#C6A667] text-white dark:text-[#111111] text-xs font-semibold rounded cursor-pointer">
-              {t('Cập nhật mật khẩu', 'Update Password')}
-            </button>
+
+            {changePassOtpChallenge && (
+              <OtpVerificationBox
+                lang={lang}
+                challenge={changePassOtpChallenge}
+                code={changePassOtpCode}
+                onCodeChange={(v) => {
+                  setChangePassOtpCode(v);
+                  if (changePassOtpError) setChangePassOtpError('');
+                }}
+                onResend={requestChangePasswordOtp}
+                resending={changePassOtpBusy}
+                errorText={changePassOtpError}
+                titleVi="Xác minh OTP để hoàn tất đổi mật khẩu"
+                titleEn="Verify OTP to Complete Password Change"
+              />
+            )}
+
+            {!changePassOtpChallenge && changePassOtpError && (
+              <p className="text-xs font-semibold text-red-600 dark:text-red-400">{changePassOtpError}</p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="submit"
+                disabled={changePassOtpBusy || (Boolean(changePassOtpChallenge) && changePassOtpCode.replace(/\D/g, '').length !== 6)}
+                className="px-5 py-2.5 bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold rounded disabled:opacity-55 cursor-pointer"
+              >
+                {changePassOtpBusy
+                  ? t('Đang xử lý...', 'Processing...')
+                  : changePassOtpChallenge
+                    ? t('Xác minh OTP & Cập nhật mật khẩu', 'Verify OTP & Update Password')
+                    : t('Gửi mã OTP xác minh đổi mật khẩu', 'Request OTP to Change Password')}
+              </button>
+              {changePassOtpChallenge && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChangePassOtpChallenge(null);
+                    setChangePassOtpCode('');
+                    setChangePassOtpError('');
+                  }}
+                  className="px-3 py-2 text-xs font-semibold text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:underline cursor-pointer"
+                >
+                  {t('Hủy / Nhập lại mật khẩu', 'Cancel / Edit passwords')}
+                </button>
+              )}
+            </div>
           </form>
 
           <div className="bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-4 text-sm">

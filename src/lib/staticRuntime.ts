@@ -12,6 +12,13 @@ import { buildLiveShippingTracking } from './shippingTracking';
 import { handleStaticGiftFallback, listStaticGiftCardsForAdmin } from './staticGiftRuntime';
 import { handleStaticSocialFlowApi } from './staticSocialflowRuntime';
 import {
+  isValidStaticOtpEmail,
+  issueStaticOtpChallenge,
+  normalizeStaticOtpEmail,
+  verifyStaticOtpChallenge,
+  type StaticOtpPurpose,
+} from './staticOtpRuntime';
+import {
   getTierIndexByName,
   normalizeMembershipTierName,
   resolveEffectiveMembershipTier,
@@ -1221,19 +1228,263 @@ export async function handleStaticApiFallback(
     });
   }
 
+  // 1a. Auth: In-App OTP Request & Verify (Register / Forgot Password / Change Password)
+  if (pathname === '/api/auth/otp/request' && method === 'POST') {
+    const rawPurpose = String(body.purpose || '').trim() as StaticOtpPurpose;
+    if (!['register', 'forgot_password', 'change_password'].includes(rawPurpose)) {
+      return jsonResponse({ error: 'Mục đích xác minh OTP không hợp lệ.' }, 400);
+    }
+
+    if (rawPurpose === 'change_password') {
+      const u = resolveTokenUser(headers, state);
+      if (!u) {
+        return jsonResponse({ error: 'Vui lòng đăng nhập trước khi yêu cầu mã OTP đổi mật khẩu.' }, 401);
+      }
+      if (body.currentPassword !== undefined && String(body.currentPassword) !== String(u.password || '')) {
+        return jsonResponse({ error: 'Mật khẩu hiện tại không chính xác.' }, 401);
+      }
+      const issued = issueStaticOtpChallenge({ purpose: 'change_password', email: u.email, userId: u.id });
+      if (!issued.ok) {
+        return jsonResponse({ error: issued.error, retryAfterSeconds: issued.retryAfterSeconds }, issued.status);
+      }
+      pushMemberNotification(state, u.id, {
+        title_vi: 'Yêu cầu mã OTP đổi mật khẩu',
+        title_en: 'Password Change OTP Requested',
+        message_vi: 'Hệ thống vừa phát hành mã OTP 6 số trên ứng dụng (hiệu lực 5 phút) để xác minh đổi mật khẩu.',
+        message_en: 'A 6-digit in-app OTP (valid 5 minutes) was issued for your password change.',
+        category: 'system',
+        link_url: '/account?tab=settings',
+      });
+      writeState(state);
+      return jsonResponse({
+        ok: true,
+        challengeId: issued.challengeId,
+        expiresInSeconds: issued.expiresInSeconds,
+        resendCooldownSeconds: issued.resendCooldownSeconds,
+        maskedTarget: issued.maskedTarget,
+        inAppOtp: {
+          code: issued.code,
+          channel: 'ROAR App Security Inbox',
+          expiresAt: issued.expiresAt,
+        },
+      });
+    }
+
+    const email = normalizeStaticOtpEmail(body.email || '');
+    if (!isValidStaticOtpEmail(email)) {
+      return jsonResponse({ error: 'Vui lòng nhập địa chỉ email hợp lệ.' }, 400);
+    }
+
+    if (rawPurpose === 'register') {
+      if (state.users.some((u) => u.email.toLowerCase() === email)) {
+        return jsonResponse({ error: 'Email này đã được đăng ký tài khoản ROAR COFFEE®.' }, 409);
+      }
+      const issued = issueStaticOtpChallenge({ purpose: 'register', email, userId: null });
+      if (!issued.ok) {
+        return jsonResponse({ error: issued.error, retryAfterSeconds: issued.retryAfterSeconds }, issued.status);
+      }
+      return jsonResponse({
+        ok: true,
+        challengeId: issued.challengeId,
+        expiresInSeconds: issued.expiresInSeconds,
+        resendCooldownSeconds: issued.resendCooldownSeconds,
+        maskedTarget: issued.maskedTarget,
+        inAppOtp: {
+          code: issued.code,
+          channel: 'ROAR App Security Inbox',
+          expiresAt: issued.expiresAt,
+        },
+      });
+    }
+
+    // forgot_password
+    const matched = state.users.find((u) => u.email.toLowerCase() === email);
+    if (!matched) {
+      return jsonResponse({ error: 'Email này chưa được đăng ký tài khoản ROAR COFFEE®.' }, 404);
+    }
+    const issued = issueStaticOtpChallenge({ purpose: 'forgot_password', email: matched.email, userId: matched.id });
+    if (!issued.ok) {
+      return jsonResponse({ error: issued.error, retryAfterSeconds: issued.retryAfterSeconds }, issued.status);
+    }
+    return jsonResponse({
+      ok: true,
+      challengeId: issued.challengeId,
+      expiresInSeconds: issued.expiresInSeconds,
+      resendCooldownSeconds: issued.resendCooldownSeconds,
+      maskedTarget: issued.maskedTarget,
+      inAppOtp: {
+        code: issued.code,
+        channel: 'ROAR App Security Inbox',
+        expiresAt: issued.expiresAt,
+      },
+    });
+  }
+
+  if (pathname === '/api/auth/otp/verify' && method === 'POST') {
+    const rawPurpose = String(body.purpose || '').trim() as StaticOtpPurpose;
+    if (!['register', 'forgot_password', 'change_password'].includes(rawPurpose)) {
+      return jsonResponse({ error: 'Mục đích xác minh OTP không hợp lệ.' }, 400);
+    }
+    const u = rawPurpose === 'change_password' ? resolveTokenUser(headers, state) : null;
+    if (rawPurpose === 'change_password' && !u) {
+      return jsonResponse({ error: 'Vui lòng đăng nhập lại.' }, 401);
+    }
+    const check = verifyStaticOtpChallenge({
+      challengeId: String(body.challengeId || ''),
+      code: String(body.code || ''),
+      purpose: rawPurpose,
+      expectedEmail: rawPurpose === 'change_password' ? u?.email : body.email ? String(body.email) : undefined,
+      expectedUserId: rawPurpose === 'change_password' ? u?.id : undefined,
+      consume: false,
+    });
+    if (!check.ok) {
+      return jsonResponse({ error: check.error, attemptsRemaining: check.attemptsRemaining }, check.status);
+    }
+    return jsonResponse({ ok: true, verified: true, challengeId: check.challengeId });
+  }
+
+  if (pathname === '/api/auth/forgot-password' && method === 'POST') {
+    const email = normalizeStaticOtpEmail(body.email || '');
+    if (!isValidStaticOtpEmail(email)) {
+      return jsonResponse({ error: 'Vui lòng nhập địa chỉ email hợp lệ.' }, 400);
+    }
+    const matched = state.users.find((u) => u.email.toLowerCase() === email);
+    if (!matched) {
+      return jsonResponse({ error: 'Email này chưa được đăng ký tài khoản ROAR COFFEE®.' }, 404);
+    }
+    const issued = issueStaticOtpChallenge({ purpose: 'forgot_password', email: matched.email, userId: matched.id });
+    if (!issued.ok) {
+      return jsonResponse({ error: issued.error, retryAfterSeconds: issued.retryAfterSeconds }, issued.status);
+    }
+    return jsonResponse({
+      ok: true,
+      challengeId: issued.challengeId,
+      expiresInSeconds: issued.expiresInSeconds,
+      resendCooldownSeconds: issued.resendCooldownSeconds,
+      maskedTarget: issued.maskedTarget,
+      inAppOtp: {
+        code: issued.code,
+        channel: 'ROAR App Security Inbox',
+        expiresAt: issued.expiresAt,
+      },
+    });
+  }
+
+  if (pathname === '/api/auth/reset-password' && method === 'POST') {
+    const email = normalizeStaticOtpEmail(body.email || '');
+    const newPassword = String(body.newPassword || '');
+    if (!isValidStaticOtpEmail(email) || newPassword.length < 8) {
+      return jsonResponse({ error: 'Vui lòng nhập email hợp lệ, mã OTP 6 số và mật khẩu mới tối thiểu 8 ký tự.' }, 400);
+    }
+    const matched = state.users.find((u) => u.email.toLowerCase() === email);
+    if (!matched) {
+      return jsonResponse({ error: 'Mã OTP không hợp lệ hoặc đã hết hạn.' }, 400);
+    }
+    const check = verifyStaticOtpChallenge({
+      challengeId: String(body.otpChallengeId || ''),
+      code: String(body.otpCode || body.token || ''),
+      purpose: 'forgot_password',
+      expectedEmail: email,
+      expectedUserId: matched.id,
+      consume: true,
+    });
+    if (!check.ok) {
+      return jsonResponse({ error: check.error, attemptsRemaining: check.attemptsRemaining }, check.status);
+    }
+    matched.password = newPassword;
+    pushMemberNotification(state, matched.id, {
+      title_vi: 'Đặt lại mật khẩu thành công qua OTP',
+      title_en: 'Password Reset Verified via OTP',
+      message_vi: 'Mật khẩu tài khoản ROAR COFFEE® của bạn vừa được đặt lại an toàn qua mã OTP 6 số.',
+      message_en: 'Your ROAR COFFEE® password was safely reset with 6-digit OTP verification.',
+      category: 'system',
+      link_url: '/account?tab=settings',
+    });
+    writeState(state);
+    await upsertCloudMemberVault({
+      identifier: matched.email,
+      password: newPassword,
+      memberCode: matched.memberCode,
+      displayName: matched.fullName,
+      role: matched.role,
+    });
+    return jsonResponse({ ok: true });
+  }
+
+  if (pathname === '/api/account/change-password' && method === 'POST') {
+    const u = resolveTokenUser(headers, state);
+    if (!u) return jsonResponse({ error: 'Unauthorized' }, 401);
+    const currentPassword = String(body.currentPassword || '');
+    const newPassword = String(body.newPassword || '');
+    if (!currentPassword || newPassword.length < 8) {
+      return jsonResponse({ error: 'Vui lòng nhập mật khẩu hiện tại và mật khẩu mới tối thiểu 8 ký tự.' }, 400);
+    }
+    if (String(u.password || '') !== currentPassword) {
+      return jsonResponse({ error: 'Mật khẩu hiện tại không chính xác.' }, 401);
+    }
+    const check = verifyStaticOtpChallenge({
+      challengeId: String(body.otpChallengeId || ''),
+      code: String(body.otpCode || ''),
+      purpose: 'change_password',
+      expectedEmail: u.email,
+      expectedUserId: u.id,
+      consume: true,
+    });
+    if (!check.ok) {
+      return jsonResponse(
+        { error: check.error, requiresOtp: true, attemptsRemaining: check.attemptsRemaining },
+        check.status
+      );
+    }
+    u.password = newPassword;
+    pushMemberNotification(state, u.id, {
+      title_vi: 'Đổi mật khẩu thành công',
+      title_en: 'Password Updated Successfully',
+      message_vi: 'Mật khẩu tài khoản ROAR COFFEE® của bạn đã được cập nhật an toàn qua mã OTP 6 chữ số.',
+      message_en: 'Your ROAR COFFEE® password was safely updated using 6-digit OTP verification.',
+      category: 'system',
+      link_url: '/account?tab=settings',
+    });
+    writeState(state);
+    await upsertCloudMemberVault({
+      identifier: u.email,
+      password: newPassword,
+      memberCode: u.memberCode,
+      displayName: u.fullName,
+      role: u.role,
+    });
+    return jsonResponse({ ok: true });
+  }
+
   if (pathname === '/api/auth/register' && method === 'POST') {
-    const email = String(body.email || '').trim().toLowerCase();
+    const email = normalizeStaticOtpEmail(body.email || '');
     const password = String(body.password || '');
     const fullName = String(body.fullName || '').trim();
     const phone = String(body.phone || '').trim();
     if (!email || !password || !fullName) {
       return jsonResponse({ error: 'Vui lòng nhập đầy đủ họ tên, email và mật khẩu.' }, 400);
     }
-    if (password.length < 6) {
-      return jsonResponse({ error: 'Mật khẩu cần tối thiểu 6 ký tự.' }, 400);
+    if (!isValidStaticOtpEmail(email)) {
+      return jsonResponse({ error: 'Địa chỉ email không hợp lệ.' }, 400);
+    }
+    if (password.length < 8) {
+      return jsonResponse({ error: 'Mật khẩu cần tối thiểu 8 ký tự.' }, 400);
     }
     if (state.users.some((u) => u.email.toLowerCase() === email)) {
       return jsonResponse({ error: 'Email này đã được đăng ký tài khoản.' }, 409);
+    }
+    const otpCheck = verifyStaticOtpChallenge({
+      challengeId: String(body.otpChallengeId || ''),
+      code: String(body.otpCode || ''),
+      purpose: 'register',
+      expectedEmail: email,
+      consume: true,
+    });
+    if (!otpCheck.ok) {
+      return jsonResponse(
+        { error: otpCheck.error, requiresOtp: true, attemptsRemaining: otpCheck.attemptsRemaining },
+        otpCheck.status
+      );
     }
     const role = body.roleIntent === 'b2b_partner' ? 'b2b_partner' : 'customer';
     const policy = getReferralPolicy(state);
