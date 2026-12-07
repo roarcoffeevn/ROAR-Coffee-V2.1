@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { TOTAL_GAMES_COUNT } from '../lib/gamesCatalog';
+import { trackSocialFlowUtmConversion } from '../lib/utmTracker';
 import {
   Banknote,
   Building2,
@@ -1896,6 +1897,11 @@ export const CheckoutPage: React.FC = () => {
       }));
       const d = await res.json();
       if (res.ok) {
+        trackSocialFlowUtmConversion({
+          eventType: 'order',
+          revenueVnd: Number(d.order?.total_vnd || d.totalVnd || 0),
+          promoCode: voucherCode.trim(),
+        });
         if (requireInvoice && saveVatForNext && invoiceCompanyName.trim() && invoiceTaxId.trim()) {
           saveVatProfile(user?.id, {
             companyName: invoiceCompanyName,

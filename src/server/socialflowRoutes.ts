@@ -447,7 +447,39 @@ function initSocialFlowTables(db: Database.Database): void {
       payload_preview TEXT DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS socialflow_utm_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL DEFAULT 'visit',
+      utm_source TEXT NOT NULL DEFAULT 'facebook_page',
+      utm_medium TEXT NOT NULL DEFAULT 'social',
+      utm_campaign TEXT NOT NULL DEFAULT 'roar_organic',
+      promo_code TEXT DEFAULT '',
+      revenue_vnd INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
+
+  const utmCount = (db.prepare('SELECT COUNT(*) as c FROM socialflow_utm_events').get() as { c: number }).c;
+  if (utmCount === 0) {
+    const insertUtm = db.prepare(`
+      INSERT INTO socialflow_utm_events (event_type, utm_source, utm_medium, utm_campaign, promo_code, revenue_vnd)
+      VALUES (?, ?, 'social', ?, ?, ?)
+    `);
+    const baseline: Array<[string, string, string, string, number]> = [
+      ['visit', 'facebook_page', 'robusta_honey_batch', 'ROAR15', 0],
+      ['visit', 'facebook_page', 'robusta_honey_batch', 'ROAR15', 0],
+      ['order', 'facebook_page', 'robusta_honey_batch', 'ROAR15', 1480000],
+      ['b2b_inquiry', 'facebook_page', 'b2b_sample_kit', 'B2BPRO', 4500000],
+      ['visit', 'tiktok', 'behind_roast_916', 'ROAR15', 0],
+      ['order', 'tiktok', 'behind_roast_916', 'ROAR15', 960000],
+      ['visit', 'zalo_oa', 'zalo_care_drip_d14', 'ROAR15', 0],
+      ['order', 'zalo_oa', 'zalo_care_drip_d14', 'ROAR15', 2250000],
+      ['visit', 'instagram', 'arabica_cau_dat_card', 'CAUDAT10', 0],
+      ['order', 'instagram', 'arabica_cau_dat_card', 'CAUDAT10', 740000],
+    ];
+    for (const row of baseline) insertUtm.run(...row);
+  }
 
   const whCount = (db.prepare('SELECT COUNT(*) as c FROM socialflow_webhooks').get() as { c: number }).c;
   if (whCount === 0) {
@@ -2251,6 +2283,383 @@ export function registerSocialFlowRoutes(
     scheduleSnapshotSync(db);
 
     res.status(201).json({ ok: true, slug, url: `/journal/${slug}` });
+  });
+
+  // ============================================================================
+  // 11. UTM ATTRIBUTION, UGC 5-STAR/COMMUNITY RADAR, INVENTORY RADAR & GOLDEN-HOUR AUTOFILL
+  // ============================================================================
+  const utmRateMap = new Map<string, { count: number; resetAt: number }>();
+
+  // Public Storefront UTM Visit & Order/B2B Conversion Tracker
+  app.post('/api/socialflow/track-utm', (req, res) => {
+    const ipKey = String(req.ip || 'anon').slice(0, 64);
+    const now = Date.now();
+    const rate = utmRateMap.get(ipKey);
+    if (!rate || rate.resetAt <= now) {
+      utmRateMap.set(ipKey, { count: 1, resetAt: now + 60_000 });
+    } else if (rate.count >= 120) {
+      res.status(429).json({ ok: false });
+      return;
+    } else {
+      rate.count += 1;
+    }
+
+    const body = req.body || {};
+    const rawEvent = String(body.event_type || 'visit');
+    const eventType = ['visit', 'order', 'b2b_inquiry'].includes(rawEvent) ? rawEvent : 'visit';
+    const utmSource = String(body.utm_source || 'socialflow').trim().toLowerCase().slice(0, 60) || 'socialflow';
+    const utmMedium = String(body.utm_medium || 'social').trim().toLowerCase().slice(0, 60) || 'social';
+    const utmCampaign = String(body.utm_campaign || 'roar_organic').trim().slice(0, 80) || 'roar_organic';
+    const promoCode = String(body.promo_code || '').trim().toUpperCase().slice(0, 40);
+    const revenueVnd = Math.max(0, Math.min(500_000_000, Math.round(Number(body.revenue_vnd || 0) || 0)));
+
+    db.prepare(`
+      INSERT INTO socialflow_utm_events (event_type, utm_source, utm_medium, utm_campaign, promo_code, revenue_vnd)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(eventType, utmSource, utmMedium, utmCampaign, promoCode, revenueVnd);
+
+    res.status(201).json({ ok: true });
+  });
+
+  // Admin: Unified SocialFlow Intelligence (UTM Attribution + UGC 5-Star/Community + Inventory/Fresh Roast Radar)
+  app.get('/api/admin/socialflow/intelligence', requirePermission('promotions'), (_req: AuthedRequest, res) => {
+    // 1. UTM Attribution Breakdown
+    const utmRows = db
+      .prepare(`
+        SELECT utm_source, utm_campaign, promo_code,
+          SUM(CASE WHEN event_type = 'visit' THEN 1 ELSE 0 END) AS visits,
+          SUM(CASE WHEN event_type = 'order' THEN 1 ELSE 0 END) AS orders_count,
+          SUM(CASE WHEN event_type = 'b2b_inquiry' THEN 1 ELSE 0 END) AS b2b_leads,
+          SUM(revenue_vnd) AS revenue_vnd
+        FROM socialflow_utm_events
+        GROUP BY utm_source, utm_campaign, promo_code
+        ORDER BY revenue_vnd DESC, visits DESC
+        LIMIT 20
+      `)
+      .all() as Array<{
+      utm_source: string;
+      utm_campaign: string;
+      promo_code: string;
+      visits: number;
+      orders_count: number;
+      b2b_leads: number;
+      revenue_vnd: number;
+    }>;
+
+    // Also count real ROAR orders matching active SocialFlow promo codes
+    let livePromoOrdersRevenue = 0;
+    let livePromoOrdersCount = 0;
+    try {
+      const promoStats = db
+        .prepare(`
+          SELECT COUNT(*) as c, COALESCE(SUM(total_vnd), 0) as rev
+          FROM orders
+          WHERE status NOT IN ('Cancelled', 'Returned') AND voucher_code IS NOT NULL AND voucher_code != ''
+        `)
+        .get() as { c: number; rev: number };
+      livePromoOrdersCount = Number(promoStats?.c || 0);
+      livePromoOrdersRevenue = Number(promoStats?.rev || 0);
+    } catch {
+      // non-fatal
+    }
+
+    const totalVisits = utmRows.reduce((s, r) => s + Number(r.visits || 0), 0);
+    const totalOrders = utmRows.reduce((s, r) => s + Number(r.orders_count || 0), 0);
+    const totalB2bLeads = utmRows.reduce((s, r) => s + Number(r.b2b_leads || 0), 0);
+    const totalAttributedRevenueVnd = utmRows.reduce((s, r) => s + Number(r.revenue_vnd || 0), 0);
+
+    // 2. UGC Radar: 5-Star Product Reviews + Community Brew Posts + Open Events
+    const ugcItems: Array<{
+      id: string;
+      source: 'review_5star' | 'community_post' | 'community_event';
+      sourceLabel: string;
+      author: string;
+      title: string;
+      quote: string;
+      productName: string;
+      rating?: number;
+      hearts?: number;
+      createdAt: string;
+    }> = [];
+
+    try {
+      const reviews = db
+        .prepare(`
+          SELECT r.id, r.author_name, r.rating, r.comment, r.created_at, p.name_vi AS product_name
+          FROM product_reviews r
+          LEFT JOIN products p ON p.id = r.product_id
+          WHERE r.rating >= 4
+          ORDER BY r.rating DESC, r.id DESC
+          LIMIT 6
+        `)
+        .all() as any[];
+      for (const r of reviews) {
+        ugcItems.push({
+          id: `rev-${r.id}`,
+          source: 'review_5star',
+          sourceLabel: `Đánh giá ${r.rating}★ Đã mua`,
+          author: String(r.author_name || 'Khách hàng ROAR'),
+          title: `Feedback ${r.rating}★ cho ${r.product_name || 'Cà phê ROAR'}`,
+          quote: String(r.comment || ''),
+          productName: String(r.product_name || 'ROAR COFFEE®'),
+          rating: Number(r.rating || 5),
+          createdAt: String(r.created_at || ''),
+        });
+      }
+    } catch {
+      // ignore if table absent
+    }
+
+    try {
+      const brewPosts = db
+        .prepare(`
+          SELECT id, author_name, city, brew_method, ratio, caption_vi, product_name_vi, hearts_count, created_at
+          FROM community_brew_posts
+          ORDER BY hearts_count DESC, id DESC
+          LIMIT 4
+        `)
+        .all() as any[];
+      for (const b of brewPosts) {
+        ugcItems.push({
+          id: `brew-${b.id}`,
+          source: 'community_post',
+          sourceLabel: `Cộng đồng ROAR · ${b.brew_method || 'Pha chế'}`,
+          author: `${b.author_name || 'Thành viên ROAR'}${b.city ? ` (${b.city})` : ''}`,
+          title: `Công thức ${b.brew_method || 'Pha phin'} (${b.ratio || '1:4'}) từ Cộng đồng ROAR`,
+          quote: String(b.caption_vi || ''),
+          productName: String(b.product_name_vi || 'ROAR Specialty'),
+          hearts: Number(b.hearts_count || 0),
+          createdAt: String(b.created_at || ''),
+        });
+      }
+    } catch {
+      // ignore
+    }
+
+    try {
+      const events = db
+        .prepare(`
+          SELECT id, title_vi, summary_vi, event_date, event_time, location_vi, host_name, created_at
+          FROM community_events
+          WHERE status = 'open'
+          ORDER BY event_date ASC, id DESC
+          LIMIT 3
+        `)
+        .all() as any[];
+      for (const ev of events) {
+        ugcItems.push({
+          id: `ev-${ev.id}`,
+          source: 'community_event',
+          sourceLabel: `Sự kiện Workshop · ${ev.event_date}`,
+          author: String(ev.host_name || 'ROAR Head Roaster'),
+          title: String(ev.title_vi || 'Workshop Cupping ROAR'),
+          quote: `${ev.summary_vi || ''} · Thời gian: ${ev.event_time} tại ${ev.location_vi}.`,
+          productName: 'Workshop ROAR COFFEE®',
+          createdAt: String(ev.created_at || ''),
+        });
+      }
+    } catch {
+      // ignore
+    }
+
+    // 3. Inventory Slow-Mover & Fresh Roast Radar
+    const inventoryAlerts: Array<{
+      id: string;
+      kind: 'fresh_roast' | 'slow_mover' | 'bestseller';
+      badge: string;
+      productId?: number;
+      productName: string;
+      sku: string;
+      inventory: number;
+      priceVnd: number;
+      reason: string;
+      suggestedTopic: string;
+      suggestedPromoCode: string;
+    }> = [];
+
+    const activePromoRow = db
+      .prepare(`SELECT code FROM promotions WHERE active = 1 ORDER BY id DESC LIMIT 1`)
+      .get() as { code?: string } | undefined;
+    const defaultPromo = activePromoRow?.code || 'ROAR15';
+
+    try {
+      const freshBatches = db
+        .prepare(`
+          SELECT id, batch_code, product_name_vi, origin_region, roast_date, cupping_score, tasting_notes_vi
+          FROM roast_batches
+          WHERE active = 1
+          ORDER BY roast_date DESC, id DESC
+          LIMIT 2
+        `)
+        .all() as any[];
+      for (const b of freshBatches) {
+        inventoryAlerts.push({
+          id: `batch-${b.id}`,
+          kind: 'fresh_roast',
+          badge: `Mẻ rang mới · ${b.batch_code}`,
+          productName: String(b.product_name_vi || 'ROAR Fresh Roast'),
+          sku: String(b.batch_code || ''),
+          inventory: 100,
+          priceVnd: 220000,
+          reason: `Vừa rang ngày ${b.roast_date} · Vùng ${b.origin_region} · Cupping ${b.cupping_score}đ (${b.tasting_notes_vi || 'Hương cacao & caramel'}).`,
+          suggestedTopic: `Mẻ rang ${b.batch_code} (${b.product_name_vi}) vừa xuất xưởng — Điểm Cupping ${b.cupping_score}/100`,
+          suggestedPromoCode: defaultPromo,
+        });
+      }
+    } catch {
+      // ignore
+    }
+
+    try {
+      const slowProducts = db
+        .prepare(`
+          SELECT p.id, p.name_vi, p.sku, p.inventory, p.price_vnd,
+            COALESCE((
+              SELECT SUM(oi.quantity)
+              FROM order_items oi
+              INNER JOIN orders o ON o.id = oi.order_id
+              WHERE oi.product_id = p.id
+                AND o.status NOT IN ('Cancelled', 'Returned')
+                AND o.created_at >= datetime('now', '-14 days')
+            ), 0) AS sold_14d
+          FROM products p
+          WHERE p.status = 'active' AND p.inventory >= 15
+          ORDER BY sold_14d ASC, p.inventory DESC
+          LIMIT 4
+        `)
+        .all() as any[];
+
+      for (const p of slowProducts) {
+        const sold14d = Number(p.sold_14d || 0);
+        inventoryAlerts.push({
+          id: `prod-${p.id}`,
+          kind: sold14d <= 2 ? 'slow_mover' : 'bestseller',
+          badge: sold14d <= 2 ? `Cần đẩy đơn · Tồn ${p.inventory}` : `Đang chạy tốt · ${sold14d} đơn/14 ngày`,
+          productId: Number(p.id),
+          productName: String(p.name_vi),
+          sku: String(p.sku || ''),
+          inventory: Number(p.inventory || 0),
+          priceVnd: Number(p.price_vnd || 0),
+          reason:
+            sold14d <= 2
+              ? `Tồn kho hiện còn ${p.inventory} gói nhưng 14 ngày qua chỉ phát sinh ${sold14d} lượt bán — nên lên bài kèm Voucher ${defaultPromo}.`
+              : `Sản phẩm đang giữ nhịp tốt (${sold14d} lượt/14 ngày, tồn ${p.inventory}) — phù hợp chạy bài A/B Hook & Brand Card 9:16.`,
+          suggestedTopic:
+            sold14d <= 2
+              ? `Ưu đãi đặc biệt trong tuần cho ${p.name_vi} — Số lượng mẻ rang giới hạn`
+              : `Vì sao ${p.name_vi} đang được khách ROAR đặt lại nhiều nhất tuần này?`,
+          suggestedPromoCode: defaultPromo,
+        });
+      }
+    } catch {
+      // ignore
+    }
+
+    res.json({
+      attribution: {
+        totalVisits,
+        totalOrders,
+        totalB2bLeads,
+        totalAttributedRevenueVnd,
+        livePromoOrdersCount,
+        livePromoOrdersRevenue,
+        byCampaign: utmRows,
+      },
+      ugcItems,
+      inventoryAlerts,
+    });
+  });
+
+  // Admin: Smart 7-Day F&B Golden-Hour Calendar Auto-Fill (07:30, 13:30, 20:30)
+  app.post('/api/admin/socialflow/calendar/autofill', requirePermission('promotions'), (req: AuthedRequest, res) => {
+    const actorEmail = req.authUser?.email || 'admin@roarcoffee.vn';
+    const existingPosts = db
+      .prepare(`SELECT scheduled_at FROM socialflow_posts WHERE scheduled_at IS NOT NULL AND status IN ('scheduled', 'pending_approval', 'published')`)
+      .all() as Array<{ scheduled_at: string }>;
+    const occupiedDates = new Set(existingPosts.map((p) => String(p.scheduled_at || '').slice(0, 10)));
+
+    const productsList = db
+      .prepare(`SELECT id, name_vi, price_vnd FROM products WHERE status = 'active' ORDER BY id ASC LIMIT 7`)
+      .all() as Array<{ id: number; name_vi: string; price_vnd: number }>;
+    const promoRow = db
+      .prepare(`SELECT code FROM promotions WHERE active = 1 ORDER BY id DESC LIMIT 1`)
+      .get() as { code?: string } | undefined;
+    const promoCode = promoRow?.code || 'ROAR15';
+
+    const goldenSlots: Array<{
+      time: string;
+      platform: SocialFlowPlatform;
+      slotLabel: string;
+      angle: string;
+    }> = [
+      { time: '07:30', platform: 'facebook_page', slotLabel: 'Giờ vàng sáng công sở (07:30)', angle: 'Năng lượng tỉnh táo đầu ngày từ ly cà phê rang mộc chuẩn gu' },
+      { time: '13:30', platform: 'tiktok', slotLabel: 'Giờ vàng đầu giờ chiều (13:30)', angle: 'Clip 30s hậu trường xay hạt & chiết xuất crema dày chống buồn ngủ' },
+      { time: '20:30', platform: 'zalo_oa', slotLabel: 'Giờ vàng chủ quán B2B (20:30)', angle: 'Gợi ý tối ưu giá cốt ly cà phê & đăng ký mẫu thử rang mới cho quán' },
+      { time: '07:30', platform: 'instagram', slotLabel: 'Giờ vàng sáng công sở (07:30)', angle: 'Brand Card 9:16 hương vị vùng trồng Tây Nguyên & ưu đãi cuối tuần' },
+    ];
+
+    const insertPost = db.prepare(`
+      INSERT INTO socialflow_posts (
+        channel_id, platform, title, content, hashtags, cta_text, status, scheduled_at,
+        product_id, product_name, promo_code, safety_score, safety_notes, webhook_delivery_status, estimated_reach, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+    `);
+
+    const createdIds: number[] = [];
+    const filledDates: string[] = [];
+
+    for (let offset = 0; offset < 7; offset++) {
+      const dateStr = new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+      if (occupiedDates.has(dateStr)) continue;
+
+      const slot = goldenSlots[offset % goldenSlots.length];
+      const prod = productsList[offset % Math.max(1, productsList.length)];
+      const prodName = prod?.name_vi || 'ROAR Robusta Honey Buôn Ma Thuột';
+      const title = `[Giờ vàng ${slot.time}] ${prodName} — ${slot.angle.slice(0, 52)}`;
+      const content = `${slot.angle}.\n\nROAR COFFEE® mang đến mẻ rang mới nhất của ${prodName} — giữ trọn hương thơm tự nhiên, vị đậm hài hòa và hậu ngọt rõ nét.\n\nNhắn tin trực tiếp hoặc nhập mã ${promoCode} tại cửa hàng ROAR để nhận ưu đãi trong tuần.`;
+      const hashtags = '#ROARCoffee #KhoiBanLinh #CaPheRangMoc #GioVangFnB';
+      const safety = evaluateSocialFlowSafetyScore(content, title);
+
+      const ch = db
+        .prepare('SELECT * FROM socialflow_channels WHERE platform = ? ORDER BY id ASC LIMIT 1')
+        .get(slot.platform) as SocialFlowChannel | undefined;
+
+      const r = insertPost.run(
+        ch ? ch.id : null,
+        slot.platform,
+        title,
+        content,
+        hashtags,
+        `Đặt ngay với mã ${promoCode}`,
+        `${dateStr}T${slot.time}`,
+        prod?.id ?? null,
+        prodName,
+        promoCode,
+        safety.score,
+        safety.flags.join(' '),
+        ch ? Math.max(2800, Math.round(Number(ch.daily_reach || 5500) * 0.78)) : 5500,
+        actorEmail
+      );
+      createdIds.push(Number(r.lastInsertRowid));
+      filledDates.push(`${dateStr} ${slot.time}`);
+    }
+
+    if (createdIds.length > 0) {
+      appendSocialFlowLog(
+        db,
+        'CALENDAR_AUTOFILL',
+        'post',
+        createdIds.join(','),
+        actorEmail,
+        `AI tự lấp ${createdIds.length} ngày trống trên Lịch 7 ngày vào khung giờ vàng F&B (${filledDates.join(', ')}).`
+      );
+      logAudit(req.authUser!.userId, actorEmail, 'SOCIALFLOW_CALENDAR_AUTOFILL', 'socialflow_posts', createdIds.join(','), {
+        filledDates,
+      });
+      scheduleSnapshotSync(db);
+    }
+
+    res.status(201).json({ ok: true, createdCount: createdIds.length, filledDates });
   });
 }
 

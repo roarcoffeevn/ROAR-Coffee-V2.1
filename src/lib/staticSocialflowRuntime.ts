@@ -29,6 +29,17 @@ function generateBrowserHexToken(bytes = 20): string {
   return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+interface StaticUtmEvent {
+  id: number;
+  event_type: 'visit' | 'order' | 'b2b_inquiry';
+  utm_source: string;
+  utm_medium: string;
+  utm_campaign: string;
+  promo_code: string;
+  revenue_vnd: number;
+  created_at: string;
+}
+
 interface StaticSocialFlowStore {
   channels: SocialFlowChannel[];
   posts: SocialFlowPost[];
@@ -38,6 +49,19 @@ interface StaticSocialFlowStore {
   logs: SocialFlowLog[];
   webhooks: SocialFlowInboundWebhook[];
   webhookDeliveries: SocialFlowWebhookDelivery[];
+  utmEvents: StaticUtmEvent[];
+}
+
+function createDefaultUtmEvents(): StaticUtmEvent[] {
+  const now = new Date().toISOString();
+  return [
+    { id: 1, event_type: 'visit', utm_source: 'facebook_page', utm_medium: 'social', utm_campaign: 'robusta_honey_batch', promo_code: 'ROAR15', revenue_vnd: 0, created_at: now },
+    { id: 2, event_type: 'order', utm_source: 'facebook_page', utm_medium: 'social', utm_campaign: 'robusta_honey_batch', promo_code: 'ROAR15', revenue_vnd: 1480000, created_at: now },
+    { id: 3, event_type: 'b2b_inquiry', utm_source: 'facebook_page', utm_medium: 'social', utm_campaign: 'b2b_sample_kit', promo_code: 'B2BPRO', revenue_vnd: 4500000, created_at: now },
+    { id: 4, event_type: 'order', utm_source: 'tiktok', utm_medium: 'social', utm_campaign: 'behind_roast_916', promo_code: 'ROAR15', revenue_vnd: 960000, created_at: now },
+    { id: 5, event_type: 'order', utm_source: 'zalo_oa', utm_medium: 'social', utm_campaign: 'zalo_care_drip_d14', promo_code: 'ROAR15', revenue_vnd: 2250000, created_at: now },
+    { id: 6, event_type: 'order', utm_source: 'instagram', utm_medium: 'social', utm_campaign: 'arabica_cau_dat_card', promo_code: 'CAUDAT10', revenue_vnd: 740000, created_at: now },
+  ];
 }
 
 function createDefaultStaticWebhook(): SocialFlowInboundWebhook {
@@ -75,6 +99,10 @@ function loadStaticSocialFlowStore(snap?: any): StaticSocialFlowStore {
               ? parsed.webhooks
               : [createDefaultStaticWebhook()],
           webhookDeliveries: Array.isArray(parsed.webhookDeliveries) ? parsed.webhookDeliveries : [],
+          utmEvents:
+            Array.isArray(parsed.utmEvents) && parsed.utmEvents.length > 0
+              ? parsed.utmEvents
+              : createDefaultUtmEvents(),
         };
       }
     }
@@ -97,6 +125,7 @@ function loadStaticSocialFlowStore(snap?: any): StaticSocialFlowStore {
     logs: Array.isArray(t?.socialflow_logs) && t.socialflow_logs.length > 0 ? t.socialflow_logs : seed.logs,
     webhooks: [createDefaultStaticWebhook()],
     webhookDeliveries: [],
+    utmEvents: createDefaultUtmEvents(),
   };
   saveStaticSocialFlowStore(initial);
   return initial;
@@ -1012,6 +1041,183 @@ export async function handleStaticSocialFlowApi(ctx: StaticSocialFlowContext): P
     );
     saveStaticSocialFlowStore(store);
     return jsonResponse({ ok: true, slug, url: `/journal/${slug}` }, 201);
+  }
+
+  // 22. POST /api/socialflow/track-utm
+  if (pathname === '/api/socialflow/track-utm' && method === 'POST') {
+    const rawEvent = String(body.event_type || 'visit');
+    const eventType = (['visit', 'order', 'b2b_inquiry'].includes(rawEvent) ? rawEvent : 'visit') as StaticUtmEvent['event_type'];
+    store.utmEvents.unshift({
+      id: nextId(store.utmEvents),
+      event_type: eventType,
+      utm_source: String(body.utm_source || 'socialflow').slice(0, 60),
+      utm_medium: String(body.utm_medium || 'social').slice(0, 60),
+      utm_campaign: String(body.utm_campaign || 'roar_organic').slice(0, 80),
+      promo_code: String(body.promo_code || '').toUpperCase().slice(0, 40),
+      revenue_vnd: Math.max(0, Math.round(Number(body.revenue_vnd || 0) || 0)),
+      created_at: nowIso,
+    });
+    saveStaticSocialFlowStore(store);
+    return jsonResponse({ ok: true }, 201);
+  }
+
+  // 23. GET /api/admin/socialflow/intelligence
+  if (pathname === '/api/admin/socialflow/intelligence' && method === 'GET') {
+    const map = new Map<string, { utm_source: string; utm_campaign: string; promo_code: string; visits: number; orders_count: number; b2b_leads: number; revenue_vnd: number }>();
+    for (const ev of store.utmEvents) {
+      const k = `${ev.utm_source}|${ev.utm_campaign}|${ev.promo_code}`;
+      const row = map.get(k) || {
+        utm_source: ev.utm_source,
+        utm_campaign: ev.utm_campaign,
+        promo_code: ev.promo_code,
+        visits: 0,
+        orders_count: 0,
+        b2b_leads: 0,
+        revenue_vnd: 0,
+      };
+      if (ev.event_type === 'visit') row.visits += 1;
+      if (ev.event_type === 'order') row.orders_count += 1;
+      if (ev.event_type === 'b2b_inquiry') row.b2b_leads += 1;
+      row.revenue_vnd += Number(ev.revenue_vnd || 0);
+      map.set(k, row);
+    }
+    const byCampaign = Array.from(map.values()).sort((a, b) => b.revenue_vnd - a.revenue_vnd);
+    const totalVisits = byCampaign.reduce((s, r) => s + r.visits, 0);
+    const totalOrders = byCampaign.reduce((s, r) => s + r.orders_count, 0);
+    const totalB2bLeads = byCampaign.reduce((s, r) => s + r.b2b_leads, 0);
+    const totalAttributedRevenueVnd = byCampaign.reduce((s, r) => s + r.revenue_vnd, 0);
+
+    const staticProducts: any[] = Array.isArray(snap?.tables?.products) ? snap.tables.products : [];
+    const staticBatches: any[] = Array.isArray(snap?.tables?.roast_batches) ? snap.tables.roast_batches : [];
+    const inventoryAlerts: any[] = [];
+    for (const b of staticBatches.slice(0, 2)) {
+      inventoryAlerts.push({
+        id: `batch-${b.id}`,
+        kind: 'fresh_roast',
+        badge: `Mẻ rang mới · ${b.batch_code}`,
+        productName: b.product_name_vi || 'ROAR Fresh Roast',
+        sku: b.batch_code || '',
+        inventory: 100,
+        priceVnd: 220000,
+        reason: `Vừa rang ngày ${b.roast_date} · Vùng ${b.origin_region} · Cupping ${b.cupping_score}đ.`,
+        suggestedTopic: `Mẻ rang ${b.batch_code} (${b.product_name_vi}) vừa xuất xưởng — Cupping ${b.cupping_score}/100`,
+        suggestedPromoCode: 'ROAR15',
+      });
+    }
+    for (const p of staticProducts.slice(0, 4)) {
+      inventoryAlerts.push({
+        id: `prod-${p.id}`,
+        kind: 'slow_mover',
+        badge: `Cần đẩy đơn · Tồn ${p.inventory || 40}`,
+        productId: Number(p.id),
+        productName: p.name_vi,
+        sku: p.sku || '',
+        inventory: Number(p.inventory || 40),
+        priceVnd: Number(p.price_vnd || 195000),
+        reason: `Tồn kho hiện còn ${p.inventory || 40} gói — phù hợp đẩy bài ưu đãi kèm mã ROAR15.`,
+        suggestedTopic: `Ưu đãi mẻ rang mới cho ${p.name_vi} — Số lượng giới hạn tuần này`,
+        suggestedPromoCode: 'ROAR15',
+      });
+    }
+
+    const ugcItems = [
+      {
+        id: 'ugc-static-1',
+        source: 'review_5star',
+        sourceLabel: 'Đánh giá 5★ Đã mua',
+        author: 'Nguyễn Minh Tuấn · Q.3, TP.HCM',
+        title: 'Feedback 5★ cho ROAR Robusta Honey Buôn Ma Thuột',
+        quote: 'Pha máy crema dày mịn, hậu ngọt caramel rất rõ. Khách văn phòng ở quán mình khen đậm vị mà không bị gắt cổ.',
+        productName: 'ROAR Robusta Honey Buôn Ma Thuột',
+        rating: 5,
+        createdAt: nowIso,
+      },
+      {
+        id: 'ugc-static-2',
+        source: 'community_post',
+        sourceLabel: 'Cộng đồng ROAR · Phin',
+        author: 'Chị Thảo Vy (Đà Nẵng)',
+        title: 'Công thức Phin 25g / 90ml từ Cộng đồng ROAR',
+        quote: 'Ủ 45 giây nước 93°C với hạt rang mộc ROAR, thơm ngập phòng làm việc buổi sáng, uống đá không cần nhiều đường.',
+        productName: 'ROAR Signature Blend',
+        hearts: 28,
+        createdAt: nowIso,
+      },
+      {
+        id: 'ugc-static-3',
+        source: 'community_event',
+        sourceLabel: 'Sự kiện Workshop · Thứ 7',
+        author: 'Nguyễn Hoàng Minh · ROAR Head Roaster',
+        title: 'Workshop Cupping & Thử Mẻ Rang Mới Tại Xưởng ROAR',
+        quote: 'Trải nghiệm thử nếm 5 dòng hạt đặc sản Tây Nguyên & chia sẻ công thức tối ưu giá cốt cho chủ quán.',
+        productName: 'Workshop ROAR COFFEE®',
+        createdAt: nowIso,
+      },
+    ];
+
+    return jsonResponse({
+      attribution: {
+        totalVisits,
+        totalOrders,
+        totalB2bLeads,
+        totalAttributedRevenueVnd,
+        livePromoOrdersCount: totalOrders,
+        livePromoOrdersRevenue: totalAttributedRevenueVnd,
+        byCampaign,
+      },
+      ugcItems,
+      inventoryAlerts,
+    });
+  }
+
+  // 24. POST /api/admin/socialflow/calendar/autofill
+  if (pathname === '/api/admin/socialflow/calendar/autofill' && method === 'POST') {
+    const occupied = new Set(store.posts.map((p) => String(p.scheduled_at || '').slice(0, 10)));
+    const goldenSlots: Array<{ time: string; platform: SocialFlowPlatform; angle: string }> = [
+      { time: '07:30', platform: 'facebook_page', angle: 'Năng lượng tỉnh táo đầu ngày từ cà phê rang mộc ROAR' },
+      { time: '13:30', platform: 'tiktok', angle: 'Clip 30s hậu trường xay hạt & chiết xuất crema dày' },
+      { time: '20:30', platform: 'zalo_oa', angle: 'Gợi ý tối ưu giá cốt ly cà phê & mẫu thử B2B cho chủ quán' },
+      { time: '07:30', platform: 'instagram', angle: 'Brand Card 9:16 hương vị Tây Nguyên & ưu đãi cuối tuần' },
+    ];
+    const staticProducts: any[] = Array.isArray(snap?.tables?.products) ? snap.tables.products : [];
+    const filledDates: string[] = [];
+    for (let offset = 0; offset < 7; offset++) {
+      const dateStr = new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+      if (occupied.has(dateStr)) continue;
+      const slot = goldenSlots[offset % goldenSlots.length];
+      const prod = staticProducts[offset % Math.max(1, staticProducts.length)];
+      const prodName = prod?.name_vi || 'ROAR Robusta Honey Buôn Ma Thuột';
+      const post: SocialFlowPost = {
+        id: nextId(store.posts),
+        channel_id: store.channels.find((c) => c.platform === slot.platform)?.id || null,
+        platform: slot.platform,
+        title: `[Giờ vàng ${slot.time}] ${prodName}`,
+        content: `${slot.angle}.\n\nNhập mã ROAR15 tại cửa hàng ROAR COFFEE® để nhận ưu đãi mẻ rang mới trong tuần.`,
+        hashtags: '#ROARCoffee #KhoiBanLinh #CaPheRangMoc #GioVangFnB',
+        cta_text: 'Đặt ngay với mã ROAR15',
+        status: 'scheduled',
+        scheduled_at: `${dateStr}T${slot.time}`,
+        published_at: null,
+        product_id: prod?.id || null,
+        product_name: prodName,
+        promo_code: 'ROAR15',
+        article_slug: '',
+        safety_score: 96,
+        safety_notes: '',
+        webhook_delivery_status: 'pending',
+        estimated_reach: 5800,
+        created_by: actorEmail,
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+      store.posts.unshift(post);
+      filledDates.push(`${dateStr} ${slot.time}`);
+    }
+    if (filledDates.length > 0) {
+      appendLog(store, 'CALENDAR_AUTOFILL', 'post', filledDates.length, actorEmail, `AI tự lấp ${filledDates.length} ngày trống giờ vàng F&B.`);
+      saveStaticSocialFlowStore(store);
+    }
+    return jsonResponse({ ok: true, createdCount: filledDates.length, filledDates }, 201);
   }
 
   return jsonResponse({ error: 'SocialFlow endpoint không tồn tại.' }, 404);

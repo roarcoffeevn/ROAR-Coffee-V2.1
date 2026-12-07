@@ -1208,6 +1208,19 @@ export async function handleStaticApiFallback(
   const snap = await loadStaticSnapshot();
 
   // 1. Auth: Register
+  if (pathname === '/api/socialflow/track-utm' && method === 'POST') {
+    return handleStaticSocialFlowApi({
+      pathname,
+      method,
+      body,
+      actorEmail: 'visitor@roarcoffee.vn',
+      state,
+      snap,
+      writeState,
+      jsonResponse,
+    });
+  }
+
   if (pathname === '/api/auth/register' && method === 'POST') {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');

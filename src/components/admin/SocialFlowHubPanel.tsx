@@ -65,6 +65,14 @@ import { autoFixPostWithUtm, runPrePublishViralAudit } from '../../lib/socialflo
 import { SocialFlowBrandCardDesigner, SocialFlowTeleprompterWidget } from './SocialFlowBrandStudio';
 import { SocialFlowB2bPipelineTab, SocialFlowGrowthAutopilotTab } from './SocialFlowDeepTabs';
 import { SocialFlowWebhookStudio } from './SocialFlowWebhookStudio';
+import {
+  SocialFlowAttributionAndInventoryPanel,
+  SocialFlowSmartCalendarView,
+  SocialFlowUgcRadarPanel,
+  type SocialFlowIntelligenceData,
+  type SocialFlowInventoryAlert,
+  type SocialFlowUgcItem,
+} from './SocialFlowIntelligencePanels';
 
 export type SocialFlowTab = 'overview' | 'studio' | 'scheduler' | 'inbox' | 'channels' | 'growth' | 'b2b_kanban';
 type StudioToolTab = 'campaign' | 'hooks' | 'teleprompter' | 'brand_card';
@@ -143,6 +151,8 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<SocialFlowTab>('overview');
   const [data, setData] = useState<SocialFlowOverviewPayload | null>(null);
+  const [intelligence, setIntelligence] = useState<SocialFlowIntelligenceData | null>(null);
+  const [intelligenceLoading, setIntelligenceLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
@@ -201,10 +211,28 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
   } | null>(null);
   const [confirmDeleteChannelId, setConfirmDeleteChannelId] = useState<number | null>(null);
 
+  const loadIntelligence = useCallback(async () => {
+    setIntelligenceLoading(true);
+    try {
+      const res = await apiFetch('/api/admin/socialflow/intelligence');
+      if (res.ok) {
+        const payload = (await res.json()) as SocialFlowIntelligenceData;
+        setIntelligence(payload);
+      }
+    } catch {
+      // non-fatal; overview still works
+    } finally {
+      setIntelligenceLoading(false);
+    }
+  }, [apiFetch]);
+
   const loadOverview = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiFetch('/api/admin/socialflow/overview');
+      const [res] = await Promise.all([
+        apiFetch('/api/admin/socialflow/overview'),
+        loadIntelligence(),
+      ]);
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         showToast(err.error || 'Không thể tải dữ liệu SocialFlow Hub.');
@@ -225,7 +253,7 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [apiFetch, onDataSnapshot, showToast]);
+  }, [apiFetch, loadIntelligence, onDataSnapshot, showToast]);
 
   useEffect(() => {
     loadOverview();
@@ -762,22 +790,113 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
     }
   };
 
+  // Intelligence & Smart Calendar handlers
+  const handlePromoteInventoryAlert = (alert: SocialFlowInventoryAlert, openBrandCard = false) => {
+    if (alert.productId) {
+      setSelectedProductId(String(alert.productId));
+    }
+    if (alert.suggestedPromoCode) {
+      setSelectedPromoCode(alert.suggestedPromoCode);
+    }
+    setStudioTopic(alert.suggestedTopic);
+    setStudioTool(openBrandCard ? 'brand_card' : 'campaign');
+    setActiveTab('studio');
+    showToast(
+      openBrandCard
+        ? `Đã nạp "${alert.productName}" sang Brand Card Designer (chọn 9:16 hoặc Carousel)!`
+        : `Đã nạp "${alert.productName}" kèm mã ${alert.suggestedPromoCode} vào AI Studio!`
+    );
+  };
+
+  const handleAutofillCalendar = async () => {
+    setBusyAction('calendar-autofill');
+    try {
+      const res = await apiFetch('/api/admin/socialflow/calendar/autofill', { method: 'POST' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(json.error || 'Không thể lấp lịch tự động.');
+        return;
+      }
+      if (Number(json.createdCount || 0) === 0) {
+        showToast('Lịch 7 ngày tới đã kín bài — không còn ngày trống!');
+      } else {
+        showToast(`AI đã tự lấp ${json.createdCount} ngày trống vào khung giờ vàng F&B!`);
+      }
+      await loadOverview();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleReschedulePost = async (post: SocialFlowPost, nextScheduledAt: string) => {
+    setBusyAction(`resched-${post.id}`);
+    try {
+      const nextStatus: SocialFlowPostStatus = post.status === 'draft' ? 'scheduled' : post.status;
+      const res = await apiFetch(`/api/admin/socialflow/posts/${post.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scheduled_at: nextScheduledAt, status: nextStatus }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(json.error || 'Không thể đổi giờ đăng bài.');
+        return;
+      }
+      showToast(`Đã dời lịch bài "${post.title}" sang ${nextScheduledAt.replace('T', ' ')}!`);
+      await loadOverview();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleCreateUgcPost = async (item: SocialFlowUgcItem, platform: SocialFlowPlatform) => {
+    setBusyAction(`ugc-${item.id}`);
+    try {
+      const matchedCh = data?.channels.find((c) => c.platform === platform);
+      const promoCode = selectedPromoCode || 'ROAR15';
+      const title = `[Khách thật nói gì] ${item.title}`;
+      const content = `“${item.quote}”\n— Chia sẻ từ ${item.author} (${item.sourceLabel}).\n\nCảm ơn cộng đồng ROAR COFFEE® luôn đồng hành cùng những mẻ rang mộc chuẩn vị Tây Nguyên.\nTrải nghiệm ngay ${item.productName} và nhập mã ${promoCode} tại cửa hàng ROAR hôm nay!`;
+      const res = await apiFetch('/api/admin/socialflow/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channel_id: matchedCh?.id || null,
+          platform,
+          title,
+          content,
+          hashtags: '#ROARCoffee #FeedbackKhachHang #CongDongROAR #CaPheRangMoc',
+          cta_text: `Trải nghiệm cùng mã ${promoCode}`,
+          status: 'pending_approval',
+          scheduled_at: `${new Date(Date.now() + 86400000).toISOString().slice(0, 10)}T07:30`,
+          product_name: item.productName,
+          promo_code: promoCode,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(json.error || 'Không thể tạo bài Feedback.');
+        return;
+      }
+      showToast(`Đã biến "${item.sourceLabel}" thành bài Feedback chờ duyệt trong Lịch đăng!`);
+      await loadOverview();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleOpenBrandCardFromUgc = (item: SocialFlowUgcItem) => {
+    setStudioTopic(`“${item.quote.slice(0, 110)}” — ${item.author}`);
+    setStudioTool('brand_card');
+    setActiveTab('studio');
+    showToast(`Đã nạp lời khen của ${item.author} sang Brand Card Designer — chọn định dạng 9:16 để xuất ảnh!`);
+  };
+
   // Filtered lists
   const filteredPosts = useMemo(() => {
     const all = data?.posts || [];
     if (postFilter === 'all') return all;
     return all.filter((p) => p.status === postFilter);
   }, [data?.posts, postFilter]);
-
-  const calendarGroups = useMemo(() => {
-    const map = new Map<string, SocialFlowPost[]>();
-    for (const p of filteredPosts) {
-      const dateKey = (p.scheduled_at || p.published_at || p.created_at || '').slice(0, 10) || 'Chưa đặt ngày';
-      if (!map.has(dateKey)) map.set(dateKey, []);
-      map.get(dateKey)!.push(p);
-    }
-    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
-  }, [filteredPosts]);
 
   const filteredInbox = useMemo(() => {
     const all = data?.inbox || [];
@@ -1023,6 +1142,15 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
               </div>
             </div>
           </div>
+
+          {/* UTM Revenue Attribution + Inventory Slow-Mover & Fresh Roast Radar */}
+          <SocialFlowAttributionAndInventoryPanel
+            intelligence={intelligence}
+            loading={intelligenceLoading}
+            onRefresh={loadIntelligence}
+            onCopyText={copyToClipboard}
+            onPromoteAlert={handlePromoteInventoryAlert}
+          />
 
           {/* Recent Activity Logs */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#16221D] p-5 shadow-sm">
@@ -1806,57 +1934,22 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
                 })}
               </div>
             ) : (
-              /* Calendar View grouped by Date */
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {calendarGroups.map(([dateKey, items]) => (
-                  <div
-                    key={dateKey}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0E1512] p-3.5 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-                      <span className="text-xs font-bold text-[#00552B] dark:text-[#C6A667] inline-flex items-center gap-1.5">
-                        <CalendarIcon className="w-3.5 h-3.5" />
-                        {dateKey}
-                      </span>
-                      <span className="text-[11px] text-slate-500">{items.length} bài</span>
-                    </div>
-                    <div className="space-y-2">
-                      {items.map((p) => {
-                        const meta = getPlatformMeta(p.platform);
-                        const stMeta = POST_STATUS_LABELS[p.status] || POST_STATUS_LABELS.draft;
-                        return (
-                          <div
-                            key={p.id}
-                            className="rounded-xl bg-white dark:bg-[#16221D] border border-slate-200/70 dark:border-slate-700/70 p-2.5 space-y-1.5"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${meta.bgClass} ${meta.textClass}`}>
-                                {meta.shortLabel}
-                              </span>
-                              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${stMeta.badgeClass}`}>
-                                {stMeta.label}
-                              </span>
-                            </div>
-                            <div className="text-xs font-semibold text-slate-900 dark:text-white line-clamp-2">{p.title}</div>
-                            <div className="flex items-center justify-between text-[10px] text-slate-500">
-                              <span>{p.scheduled_at ? p.scheduled_at.slice(11, 16) : '--:--'}</span>
-                              {p.status !== 'published' && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdatePostStatus(p, 'published')}
-                                  className="text-[#00552B] dark:text-[#C6A667] font-bold hover:underline"
-                                >
-                                  Xuất bản ngay
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              /* Smart 7-Day F&B Golden-Hour Calendar View */
+              <SocialFlowSmartCalendarView
+                posts={filteredPosts}
+                busyAction={busyAction}
+                onAutofillCalendar={handleAutofillCalendar}
+                onReschedulePost={handleReschedulePost}
+                onPublishPost={(post) => handleUpdatePostStatus(post, 'published')}
+                onQuickSelectDate={(dateStr, goldenTime) => {
+                  setPostForm((prev) => ({
+                    ...prev,
+                    scheduled_at: `${dateStr}T${goldenTime}`,
+                    status: 'scheduled',
+                  }));
+                  showToast(`Đã chọn khung giờ vàng ${dateStr} lúc ${goldenTime} trong form soạn bài bên trái!`);
+                }}
+              />
             )}
           </div>
         </div>
@@ -2512,18 +2605,26 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
         </div>
       )}
 
-      {/* ===================== TAB 6: GROWTH AUTOPILOT, LEAD HUNTER & CARE DRIP ===================== */}
+      {/* ===================== TAB 6: GROWTH AUTOPILOT, LEAD HUNTER & UGC RADAR ===================== */}
       {activeTab === 'growth' && data && (
-        <SocialFlowGrowthAutopilotTab
-          posts={data.posts}
-          orders={orders}
-          products={products}
-          promotions={promotions}
-          apiFetch={apiFetch}
-          showToast={showToast}
-          onRefreshSocialFlow={loadOverview}
-          onB2bConverted={onB2bConverted}
-        />
+        <div className="space-y-5">
+          <SocialFlowUgcRadarPanel
+            ugcItems={intelligence?.ugcItems || []}
+            busyAction={busyAction}
+            onCreateUgcPost={handleCreateUgcPost}
+            onOpenBrandCardFromUgc={handleOpenBrandCardFromUgc}
+          />
+          <SocialFlowGrowthAutopilotTab
+            posts={data.posts}
+            orders={orders}
+            products={products}
+            promotions={promotions}
+            apiFetch={apiFetch}
+            showToast={showToast}
+            onRefreshSocialFlow={loadOverview}
+            onB2bConverted={onB2bConverted}
+          />
+        </div>
       )}
 
       {/* ===================== TAB 7: B2B SALES KANBAN & INSTANT QUOTATION ===================== */}

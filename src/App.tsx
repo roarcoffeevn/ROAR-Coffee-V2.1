@@ -19,6 +19,7 @@ import { I18nProvider, stripLocalePrefix, useI18n } from './i18n/I18nContext';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { captureReferralFromUrl } from './lib/roarCubeEngine';
+import { captureSocialFlowUtmFromUrl } from './lib/utmTracker';
 import { prefetchPrimaryRoutesIdle } from './lib/routePrefetch';
 import { trackRouteForDailyQuest } from './lib/dailyQuestEngine';
 import { installGlobalLoudspeakerUnlock } from './lib/mobileLoudspeakerAudio';
@@ -236,6 +237,7 @@ function GlobalReferralCapture() {
   const { search } = useLocation();
   useEffect(() => {
     captureReferralFromUrl();
+    captureSocialFlowUtmFromUrl();
   }, [search]);
   return null;
 }
