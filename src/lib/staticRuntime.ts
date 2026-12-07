@@ -10,6 +10,7 @@ import { calculateShippingFee, resolveVolumeTier } from './pricing';
 import { ALL_ADMIN_PERMISSIONS } from './rbac';
 import { buildLiveShippingTracking } from './shippingTracking';
 import { handleStaticGiftFallback, listStaticGiftCardsForAdmin } from './staticGiftRuntime';
+import { handleStaticSocialFlowApi } from './staticSocialflowRuntime';
 import {
   getTierIndexByName,
   normalizeMembershipTierName,
@@ -3155,6 +3156,20 @@ export async function handleStaticApiFallback(
       pathname.startsWith('/api/admin/production-vault/')
     ) {
       await hydrateStaticStateFromCloud(state, pathname.startsWith('/api/admin/production-vault/'));
+    }
+
+    if (pathname.startsWith('/api/admin/socialflow')) {
+      return handleStaticSocialFlowApi({
+        pathname,
+        method,
+        body,
+        actorEmail: u.email || 'admin@roarcoffee.vn',
+        state,
+        snap,
+        writeState,
+        jsonResponse,
+        pushCloudInquiry,
+      });
     }
 
     // Production Data Vault on Vercel (Summary / Export / Non-Destructive Additive Merge)

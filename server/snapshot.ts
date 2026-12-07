@@ -27,6 +27,12 @@ export interface RoarCmsSnapshot {
     inventory_logs?: any[];
     crm_automation_rules?: any[];
     crm_automation_runs?: any[];
+    socialflow_channels?: any[];
+    socialflow_posts?: any[];
+    socialflow_inbox?: any[];
+    socialflow_automations?: any[];
+    socialflow_campaigns?: any[];
+    socialflow_logs?: any[];
   };
 }
 
@@ -58,8 +64,22 @@ export function buildCmsSnapshot(db: Database.Database): RoarCmsSnapshot {
       inventory_logs: db.prepare('SELECT * FROM inventory_logs ORDER BY id DESC LIMIT 120').all(),
       crm_automation_rules: db.prepare('SELECT * FROM crm_automation_rules ORDER BY id ASC').all(),
       crm_automation_runs: db.prepare('SELECT * FROM crm_automation_runs ORDER BY id DESC LIMIT 40').all(),
+      socialflow_channels: safeSelectAll(db, 'SELECT * FROM socialflow_channels ORDER BY id ASC'),
+      socialflow_posts: safeSelectAll(db, 'SELECT * FROM socialflow_posts ORDER BY id DESC'),
+      socialflow_inbox: safeSelectAll(db, 'SELECT * FROM socialflow_inbox ORDER BY id DESC'),
+      socialflow_automations: safeSelectAll(db, 'SELECT * FROM socialflow_automations ORDER BY id ASC'),
+      socialflow_campaigns: safeSelectAll(db, 'SELECT * FROM socialflow_campaigns ORDER BY id ASC'),
+      socialflow_logs: safeSelectAll(db, 'SELECT * FROM socialflow_logs ORDER BY id DESC LIMIT 60'),
     },
   };
+}
+
+function safeSelectAll(db: Database.Database, sql: string): any[] {
+  try {
+    return db.prepare(sql).all();
+  } catch {
+    return [];
+  }
 }
 
 export function exportCmsSnapshotToDisk(db: Database.Database): RoarCmsSnapshot {

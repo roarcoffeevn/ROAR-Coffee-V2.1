@@ -48,12 +48,14 @@ import {
   Shield,
   ShieldAlert,
   ShoppingCart,
+  Sparkles,
   Store,
   Sun,
   Tag,
   Trash2,
   TrendingUp,
   Truck,
+  Tv,
   Upload,
   Users,
   Webhook,
@@ -119,12 +121,17 @@ import {
   subscribeFirebaseAuth,
 } from '../lib/firebaseClient';
 
+import { AdminCommandPaletteModal, SocialFlowWarRoomTvModal } from '../components/admin/SocialFlowCommandAndWarRoom';
+import type { SocialFlowLaunchPreset } from '../components/admin/SocialFlowHubPanel';
+import type { SocialFlowOverviewPayload } from '../lib/socialflowShared';
+
 const AdminMiniPosPanel = lazyNamedWithRetry(() => import('../components/admin/AdminMiniPosPanel'), 'AdminMiniPosPanel');
 const AdminOpsAutomationPanel = lazyNamedWithRetry(() => import('../components/admin/AdminOpsAutomationPanel'), 'AdminOpsAutomationPanel');
 const RealtimeOpsDashboard = lazyNamedWithRetry(() => import('../components/admin/RealtimeOpsDashboard'), 'RealtimeOpsDashboard');
 const AdminRoarGiftCenter = lazyNamedWithRetry(() => import('../components/admin/AdminRoarGiftCenter'), 'AdminRoarGiftCenter');
+const SocialFlowHubPanel = lazyNamedWithRetry(() => import('../components/admin/SocialFlowHubPanel'), 'SocialFlowHubPanel');
 
-type CmsSection = AdminPermission | 'ops_center' | 'mini_pos' | 'ops_automation' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'roar_gift' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact';
+type CmsSection = AdminPermission | 'ops_center' | 'mini_pos' | 'ops_automation' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'roar_gift' | 'socialflow' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact';
 
 const CATEGORY_LABELS_VI: Record<string, string> = {
   roasted: 'Cà phê Rang xay',
@@ -247,6 +254,28 @@ export const AdminCmsPage: React.FC = () => {
     isFirebaseAdminUser(getFirebaseAuth().currentUser)
   );
   const [syncingCloudAuth, setSyncingCloudAuth] = useState(false);
+
+  // SocialFlow Deep App-Wide States (War Room TV, Command Palette Ctrl+K, Quick-Promote Presets)
+  const [warRoomOpen, setWarRoomOpen] = useState(false);
+  const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
+  const [socialFlowSnapshot, setSocialFlowSnapshot] = useState<SocialFlowOverviewPayload | null>(null);
+  const [socialFlowLaunchPreset, setSocialFlowLaunchPreset] = useState<SocialFlowLaunchPreset | null>(null);
+
+  const launchSocialFlow = (opts: Omit<SocialFlowLaunchPreset, 'nonce'>) => {
+    setSocialFlowLaunchPreset({ ...opts, nonce: Date.now() });
+    setSection('socialflow');
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     return subscribeFirebaseAuth((fbUser) => {
@@ -449,7 +478,7 @@ export const AdminCmsPage: React.FC = () => {
         ? hasAdminPermission(user, 'settings')
         : requestedSectionParam === 'distributors'
           ? hasAdminPermission(user, 'b2b')
-          : requestedSectionParam === 'games' || requestedSectionParam === 'roar_cube' || requestedSectionParam === 'roar_gift'
+          : requestedSectionParam === 'games' || requestedSectionParam === 'roar_cube' || requestedSectionParam === 'roar_gift' || requestedSectionParam === 'socialflow'
             ? hasAdminPermission(user, 'promotions')
             : requestedSectionParam === 'combos'
               ? hasAdminPermission(user, 'promotions') || hasAdminPermission(user, 'products')
@@ -1072,6 +1101,7 @@ export const AdminCmsPage: React.FC = () => {
       groupLabel: t('Marketing, Quà tặng & Game', 'Marketing, Gifts & Games'),
       items: [
         { id: 'promotions', label: t('Khuyến mãi & Voucher', 'Promotions & Vouchers'), icon: <Tag className="w-4 h-4" />, count: promotions.length },
+        { id: 'socialflow', label: t('SocialFlow V1.1 Hub (AI & Đa kênh)', 'SocialFlow V1.1 Hub'), icon: <Megaphone className="w-4 h-4" /> },
         { id: 'games', label: t('ROAR Play & Win (79 Games)', 'ROAR Play & Win (79 Games)'), icon: <Gamepad2 className="w-4 h-4" /> },
         { id: 'roar_gift', label: t('ROAR Gift V2 CMS', 'ROAR Gift V2 CMS'), icon: <Gift className="w-4 h-4" /> },
         { id: 'roar_cube', label: t('ROAR Cube 3D CMS', 'ROAR Cube 3D CMS'), icon: <Boxes className="w-4 h-4" /> },
@@ -1141,7 +1171,7 @@ export const AdminCmsPage: React.FC = () => {
           ? hasAdminPermission(user, 'settings')
           : item.id === 'distributors' || item.id === 'b2b_credit' || item.id === 'sample_pipeline' || item.id === 'supply_contracts' || item.id === 'partner_kit' || item.id === 'esg_impact'
             ? hasAdminPermission(user, 'b2b')
-            : item.id === 'games' || item.id === 'roar_cube' || item.id === 'roar_gift'
+            : item.id === 'games' || item.id === 'roar_cube' || item.id === 'roar_gift' || item.id === 'socialflow'
               ? hasAdminPermission(user, 'promotions')
               : item.id === 'combos'
                 ? hasAdminPermission(user, 'promotions') || hasAdminPermission(user, 'products')
@@ -1461,6 +1491,27 @@ export const AdminCmsPage: React.FC = () => {
             )}
             <button
               type="button"
+              onClick={() => setCmdPaletteOpen(true)}
+              title={t('Tìm nhanh toàn hệ thống CMS & SocialFlow (Ctrl+K)', 'Quick Search CMS & SocialFlow (Ctrl+K)')}
+              className="hidden md:inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#354E43] bg-white dark:bg-[#1E2E27] hover:border-[#00552B] dark:hover:border-[#D9BA78] text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Search className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+              <span>{t('Tìm nhanh', 'Search')}</span>
+              <kbd className="rounded bg-slate-100 dark:bg-[#0E1512] px-1.5 py-0.5 text-[10px] font-mono text-slate-500 dark:text-slate-300">⌘K</kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setWarRoomOpen(true)}
+              title={t('Mở màn hình trực chiến War Room TV', 'Open War Room TV Executive Dashboard')}
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-lg bg-[#003D25] hover:bg-[#00552B] border border-[#C6A667]/40 text-xs font-bold text-[#C6A667] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Tv className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">War Room TV</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               title={theme === 'dark' ? t('Chuyển sang chế độ Sáng', 'Switch to Light Mode') : t('Chuyển sang chế độ Tối', 'Switch to Dark Mode')}
               className="inline-flex items-center justify-center gap-1.5 min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#354E43] bg-white dark:bg-[#1E2E27] hover:border-[#00552B] dark:hover:border-[#D9BA78] text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-[#E5C98B] transition-colors cursor-pointer whitespace-nowrap"
@@ -1687,16 +1738,34 @@ export const AdminCmsPage: React.FC = () => {
                           </p>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingProduct(p);
-                          setProductModalOpen(true);
-                        }}
-                        className="px-2.5 py-1 border border-slate-200 dark:border-[#2C4238] rounded-md font-semibold text-slate-700 dark:text-slate-200 shrink-0 cursor-pointer"
-                      >
-                        {t('Sửa', 'Edit')}
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {hasAdminPermission(user, 'promotions') && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              launchSocialFlow({
+                                tab: 'studio',
+                                productId: String(p.id),
+                                topic: `Giới thiệu ${p.name_vi} — Mẻ rang chuẩn vị ROAR COFFEE®`,
+                              })
+                            }
+                            title={t('Tạo chiến dịch SocialFlow cho sản phẩm này', 'Promote in SocialFlow')}
+                            className="p-1.5 rounded-md bg-[#00552B]/10 dark:bg-[#C6A667]/20 text-[#00552B] dark:text-[#C6A667] cursor-pointer"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProduct(p);
+                            setProductModalOpen(true);
+                          }}
+                          className="px-2.5 py-1 border border-slate-200 dark:border-[#2C4238] rounded-md font-semibold text-slate-700 dark:text-slate-200 shrink-0 cursor-pointer"
+                        >
+                          {t('Sửa', 'Edit')}
+                        </button>
+                      </div>
                     </div>
                     <div className="grid grid-cols-3 gap-1.5 items-center">
                       <div>
@@ -1877,6 +1946,23 @@ export const AdminCmsPage: React.FC = () => {
                             </div>
                           ) : (
                             <div className="inline-flex items-center gap-1.5">
+                              {hasAdminPermission(user, 'promotions') && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    launchSocialFlow({
+                                      tab: 'studio',
+                                      productId: String(p.id),
+                                      topic: `Giới thiệu ${p.name_vi} — Mẻ rang mới ROAR COFFEE®`,
+                                    })
+                                  }
+                                  className="px-2 py-1.5 rounded-md bg-[#00552B]/10 hover:bg-[#00552B] text-[#00552B] hover:text-white dark:bg-[#C6A667]/20 dark:text-[#C6A667] dark:hover:bg-[#C6A667] dark:hover:text-[#111111] font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+                                  title={t('Đẩy nhanh sang SocialFlow AI Studio để tạo bài đăng', 'Promote in SocialFlow AI Studio')}
+                                >
+                                  <Sparkles className="w-3.5 h-3.5" />
+                                  <span>SocialFlow</span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2744,22 +2830,38 @@ export const AdminCmsPage: React.FC = () => {
                       <p className="font-semibold text-slate-900 dark:text-slate-50 truncate">{lang === 'en' ? pm.title_en : pm.title_vi}</p>
                       <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">{pm.start_date} → {pm.end_date}</p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await apiFetch(`/api/admin/promotions/${pm.id}`, {
-                          method: 'PATCH',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ active: !pm.active }),
-                        });
-                        loadAll();
-                      }}
-                      className={`px-2.5 py-1 rounded font-semibold shrink-0 cursor-pointer ${
-                        pm.active ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300' : 'bg-slate-100 dark:bg-[#22342C] text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {pm.active ? t('Bật', 'On') : t('Tắt', 'Off')}
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          launchSocialFlow({
+                            tab: 'studio',
+                            promoCode: String(pm.code),
+                            topic: `Ưu đãi mã ${pm.code}: ${pm.title_vi || 'Chiến dịch khuyến mãi ROAR COFFEE®'}`,
+                          })
+                        }
+                        title={t('Đăng chiến dịch SocialFlow với mã này', 'Promote code in SocialFlow')}
+                        className="p-1.5 rounded bg-[#00552B]/10 dark:bg-[#C6A667]/20 text-[#00552B] dark:text-[#C6A667] cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await apiFetch(`/api/admin/promotions/${pm.id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ active: !pm.active }),
+                          });
+                          loadAll();
+                        }}
+                        className={`px-2.5 py-1 rounded font-semibold shrink-0 cursor-pointer ${
+                          pm.active ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300' : 'bg-slate-100 dark:bg-[#22342C] text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {pm.active ? t('Bật', 'On') : t('Tắt', 'Off')}
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -2772,7 +2874,7 @@ export const AdminCmsPage: React.FC = () => {
                       <th className="p-3 text-left">{t('Chương trình', 'Campaign')}</th>
                       <th className="p-3 text-left">{t('Thời gian áp dụng', 'Window')}</th>
                       <th className="p-3 text-right">{t('Đã dùng / Giới hạn', 'Used / Limit')}</th>
-                      <th className="p-3 text-left">{t('Trạng thái', 'Status')}</th>
+                      <th className="p-3 text-left">{t('Trạng thái & SocialFlow', 'Status & SocialFlow')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-[#263A31]">
@@ -2783,22 +2885,39 @@ export const AdminCmsPage: React.FC = () => {
                         <td className="p-3 font-mono tabular-nums">{pm.start_date} → {pm.end_date}</td>
                         <td className="p-3 text-right font-mono tabular-nums">{pm.used_count} / {pm.usage_limit}</td>
                         <td className="p-3">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await apiFetch(`/api/admin/promotions/${pm.id}`, {
-                                method: 'PATCH',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ active: !pm.active }),
-                              });
-                              loadAll();
-                            }}
-                            className={`px-2.5 py-1 rounded font-semibold cursor-pointer ${
-                              pm.active ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300' : 'bg-slate-100 dark:bg-[#22342C] text-slate-600 dark:text-slate-300'
-                            }`}
-                          >
-                            {pm.active ? t('Đang kích hoạt', 'Enabled') : t('Tạm tắt', 'Disabled')}
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await apiFetch(`/api/admin/promotions/${pm.id}`, {
+                                  method: 'PATCH',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ active: !pm.active }),
+                                });
+                                loadAll();
+                              }}
+                              className={`px-2.5 py-1 rounded font-semibold cursor-pointer ${
+                                pm.active ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300' : 'bg-slate-100 dark:bg-[#22342C] text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              {pm.active ? t('Đang kích hoạt', 'Enabled') : t('Tạm tắt', 'Disabled')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                launchSocialFlow({
+                                  tab: 'studio',
+                                  promoCode: String(pm.code),
+                                  topic: `Ưu đãi mã ${pm.code}: ${pm.title_vi || 'Chiến dịch khuyến mãi ROAR COFFEE®'}`,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#00552B]/10 hover:bg-[#00552B] text-[#00552B] hover:text-white dark:bg-[#C6A667]/20 dark:text-[#C6A667] dark:hover:bg-[#C6A667] dark:hover:text-[#111111] font-semibold transition cursor-pointer"
+                              title={t('Mở SocialFlow AI Studio & Brand Card với mã ưu đãi này', 'Promote in SocialFlow')}
+                            >
+                              <Sparkles className="w-3 h-3" />
+                              <span>SocialFlow</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -2834,6 +2953,26 @@ export const AdminCmsPage: React.FC = () => {
           {resolvedSection === 'roar_gift' && hasAdminPermission(user, 'promotions') && (
             <Suspense fallback={<div className="p-8 text-center text-xs opacity-60">{t('Đang tải ROAR Gift Admin Center...', 'Loading ROAR Gift Admin Center...')}</div>}>
               <AdminRoarGiftCenter />
+            </Suspense>
+          )}
+
+          {/* 7B4. SOCIALFLOW V1.1 HUB (AI CONTENT STUDIO, SCHEDULER, INBOX, B2B KANBAN, LEAD HUNTER, CHANNELS & WEBHOOKS) */}
+          {resolvedSection === 'socialflow' && hasAdminPermission(user, 'promotions') && (
+            <Suspense fallback={<div className="p-8 text-center text-xs opacity-60">{t('Đang tải SocialFlow V1.1 Hub...', 'Loading SocialFlow V1.1 Hub...')}</div>}>
+              <SocialFlowHubPanel
+                products={products}
+                promotions={promotions}
+                articles={articles}
+                orders={orders}
+                inquiries={inquiries}
+                customers={customers}
+                apiFetch={apiFetch}
+                showToast={showToast}
+                onB2bConverted={loadAll}
+                launchPreset={socialFlowLaunchPreset}
+                onOpenWarRoom={() => setWarRoomOpen(true)}
+                onDataSnapshot={setSocialFlowSnapshot}
+              />
             </Suspense>
           )}
 
@@ -4222,6 +4361,26 @@ export const AdminCmsPage: React.FC = () => {
         target={resetPasswordTarget}
         onClose={() => setResetPasswordTarget(null)}
         onSuccess={loadAll}
+      />
+
+      <SocialFlowWarRoomTvModal
+        open={warRoomOpen}
+        onClose={() => setWarRoomOpen(false)}
+        orders={orders}
+        inquiries={inquiries}
+        customers={customers}
+        socialData={socialFlowSnapshot}
+      />
+
+      <AdminCommandPaletteModal
+        open={cmdPaletteOpen}
+        onClose={() => setCmdPaletteOpen(false)}
+        products={products}
+        promotions={promotions}
+        inquiries={inquiries}
+        onJumpSection={(sec) => setSection(sec as CmsSection)}
+        onLaunchSocialFlow={(opts) => launchSocialFlow(opts)}
+        onOpenWarRoom={() => setWarRoomOpen(true)}
       />
     </div>
   );

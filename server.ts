@@ -37,6 +37,7 @@ import { dispatchOperationalAlert, registerOpsPosRoutes } from './serverOpsPosRo
 import { registerCommunityRoutes } from './serverCommunityRoutes.ts';
 import { registerEngagementRoutes } from './serverEngagementRoutes.ts';
 import { registerRoarGiftRoutes } from './src/server/roarGiftRoutes.ts';
+import { registerSocialFlowRoutes } from './src/server/socialflowRoutes.ts';
 import { attachRealtimeWebSocketServer, registerRealtimeSagaRoutes } from './server/realtimeSaga.ts';
 import { hashBackupCode, verifyTotpCode } from './server/totp.ts';
 import { dispatchB2BInquiryEmail, dispatchGiftVoucherCodesEmail, dispatchOrderConfirmationEmail } from './server/mailer.ts';
@@ -11813,6 +11814,11 @@ registerEngagementRoutes(app, db, {
 registerRoarGiftRoutes(app, db, {
   requireAuth,
   requirePermission,
+});
+registerSocialFlowRoutes(app, db, {
+  requirePermission,
+  logAudit,
+  scheduleSnapshotSync,
 });
 
 // ---------- DAILY QUESTS & 6-SLOT COFFEE STAMP PASSPORT ----------
