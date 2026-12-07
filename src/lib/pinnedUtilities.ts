@@ -1,0 +1,177 @@
+export type PinnableCategory = 'user' | 'community' | 'cafe' | 'b2b';
+
+export interface PinnableUtilityItem {
+  id: string;
+  path: string;
+  labelVi: string;
+  labelEn: string;
+  category: PinnableCategory;
+  tagVi: string;
+  tagEn: string;
+}
+
+export const ROAR_HUB_PINS_STORAGE_KEY = 'roar_hub_quick_pins_v1';
+export const ROAR_PINS_EVENT = 'roar:pins-changed';
+export const MAX_HUB_PINS = 6;
+
+export const DEFAULT_HUB_PINS: string[] = [
+  'caffeine_budget',
+  'focus_cafe',
+  'community_feed',
+  'mini_pos',
+];
+
+export const PIN_PRESET_PACKS: Array<{
+  id: string;
+  labelVi: string;
+  labelEn: string;
+  ids: string[];
+}> = [
+  {
+    id: 'user_community',
+    labelVi: 'User + Cộng đồng',
+    labelEn: 'User + Community',
+    ids: ['caffeine_budget', 'focus_cafe', 'mood_picker', 'community_feed', 'community_group', 'community_events'],
+  },
+  {
+    id: 'cafe_ops',
+    labelVi: 'Chủ quán F&B',
+    labelEn: 'Café Ops',
+    ids: ['mini_pos', 'kds_bar', 'cash_drawer', 'supplier_payables', 'utility_cost', 'mini_pnl'],
+  },
+  {
+    id: 'b2b_barista',
+    labelVi: 'B2B & Barista',
+    labelEn: 'B2B & Barista',
+    ids: ['b2b_distributor', 'b2b_oem', 'b2b_coa', 'barista_cupping', 'barista_water', 'community_recipes'],
+  },
+];
+
+export const PINNABLE_UTILITIES_CATALOG: PinnableUtilityItem[] = [
+  // Cá nhân & Văn phòng (User)
+  { id: 'caffeine_budget', path: '/theo-doi-caffeine-ngan-sach', labelVi: 'Caffeine & Ngân sách', labelEn: 'Caffeine & Budget', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
+  { id: 'focus_cafe', path: '/roar-focus-cafe', labelVi: 'ROAR Focus Café', labelEn: 'ROAR Focus Café', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
+  { id: 'mood_picker', path: '/quay-mon-hom-nay', labelVi: 'Quay món hôm nay', labelEn: 'Drink Picker', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
+  { id: 'bill_splitter', path: '/chia-tien-ca-phe-nhom', labelVi: 'Chia tiền + VietQR', labelEn: 'Split Bill VietQR', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
+  { id: 'bean_vault', path: '/tu-hat-ca-phe-tai-nha', labelVi: 'Tủ hạt tại nhà', labelEn: 'Home Bean Vault', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
+  { id: 'brew_card', path: '/the-gu-ca-phe-ca-nhan', labelVi: 'Thẻ Gu cá nhân', labelEn: 'My Brew Card', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
+  { id: 'coffee_lab', path: '/coffee-lab', labelVi: 'Coffee Lab & Tìm Gu', labelEn: 'Coffee Lab', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
+  { id: 'combo_builder', path: '/combo-tiet-kiem', labelVi: 'Combo Tiết Kiệm', labelEn: 'Combo Builder', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
+  { id: 'nutrition_planner', path: '/dinh-duong-7-ngay', labelVi: 'Dinh Dưỡng 7 Ngày', labelEn: '7-Day Nutrition', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
+
+  // Cộng đồng ROAR (Community)
+  { id: 'community_feed', path: '/cong-dong', labelVi: 'Khoe Ly Sáng', labelEn: 'Brew Feed', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_group', path: '/mua-chung', labelVi: 'Đơn Nhóm Live', labelEn: 'Group Order', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_recipes', path: '/cong-thuc', labelVi: 'Thi Công Thức', labelEn: 'Recipe Contest', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_qa', path: '/hoi-dap-roaster', labelVi: 'Hỏi Chuyên Gia', labelEn: 'Ask a Roaster', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_events', path: '/su-kien-roar', labelVi: 'Sự Kiện & Vé QR', labelEn: 'Events & QR Pass', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_reviews', path: '/anh-danh-gia', labelVi: 'Ảnh Đánh Giá', labelEn: 'Photo Reviews', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_habit7', path: '/thu-thach-7-ngay', labelVi: 'Thử Thách 7 Ngày', labelEn: '7-Day Habit', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_passport', path: '/ho-chieu-ca-phe', labelVi: 'Hộ Chiếu 8 Vùng', labelEn: 'Coffee Passport', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_story', path: '/the-gu-story', labelVi: 'Thẻ Story 9:16', labelEn: '9:16 Story Card', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_tarot', path: '/rut-que-ca-phe', labelVi: 'Rút Quẻ Cà Phê', labelEn: 'Coffee Tarot', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_restock', path: '/nhac-het-hat', labelVi: 'Nhắc Hết Hạt & SN', labelEn: 'Restock Alert', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_play', path: '/play', labelVi: 'Sảnh 69 Mini-Game', labelEn: '69 Mini-Games', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+
+  // Chủ quán F&B (Café)
+  { id: 'mini_pos', path: '/mini-pos-quay-bar', labelVi: 'Mini POS & Tem Ly', labelEn: 'Mini Bar POS', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },
+  { id: 'kds_bar', path: '/man-hinh-bar-kds', labelVi: 'Màn hình Bar KDS', labelEn: 'Bar KDS Queue', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },
+  { id: 'cash_drawer', path: '/kiem-dem-ket-tien', labelVi: 'Kiểm két chốt ca', labelEn: 'Cash Drawer EOD', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },
+  { id: 'supplier_payables', path: '/so-cong-no-nha-cung-cap', labelVi: 'Sổ Công Nợ NCC', labelEn: 'Supplier Payables', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },
+  { id: 'barista_quiz', path: '/kiem-tra-thu-viec-barista', labelVi: 'Test Barista 15 câu', labelEn: 'Barista Quiz', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },
+  { id: 'utility_cost', path: '/uoc-tinh-dien-nuoc-thiet-bi', labelVi: 'Điện/Nước & Máy', labelEn: 'Utility & Equip Cost', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },
+  { id: 'mini_pnl', path: '/bao-cao-lai-lo-quan', labelVi: 'Báo cáo Lãi/Lỗ P&L', labelEn: 'Mini Café P&L', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },
+  { id: 'cafe_menu_qr', path: '/tao-menu-quan', labelVi: 'Menu A4 & QR Bàn', labelEn: 'Table QR Menu', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },
+  { id: 'app_pricing', path: '/tinh-gia-app-giao-hang', labelVi: 'Giá Grab / Shopee', labelEn: 'Delivery Pricing', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },
+  { id: 'fifo_labels', path: '/tem-han-dung-quay-bar', labelVi: 'Tem hạn dùng FIFO', labelEn: 'FIFO Bar Labels', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },
+  { id: 'pin_clock', path: '/cham-cong-pin-quay-bar', labelVi: 'Chấm công mã PIN', labelEn: 'PIN Clock-In', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },
+  { id: 'batch_scaler', path: '/quy-doi-cong-thuc-me', labelVi: 'Quy đổi công thức mẻ', labelEn: 'Batch Recipe Scaler', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café' },
+
+  // B2B & Barista
+  { id: 'b2b_distributor', path: '/cong-dai-ly', labelVi: 'Cổng Đại Lý Giá Sỉ', labelEn: 'Distributor Portal', category: 'b2b', tagVi: 'B2B', tagEn: 'B2B' },
+  { id: 'b2b_oem', path: '/oem-studio', labelVi: 'OEM Bao Bì Studio', labelEn: 'OEM Bag Studio', category: 'b2b', tagVi: 'B2B', tagEn: 'B2B' },
+  { id: 'b2b_coa', path: '/chung-thu-coa', labelVi: 'Chứng Thư COA Số', labelEn: 'Digital COA', category: 'b2b', tagVi: 'B2B', tagEn: 'B2B' },
+  { id: 'barista_cupping', path: '/cupping-lab', labelVi: 'SCA Cupping Lab', labelEn: 'SCA Cupping Lab', category: 'b2b', tagVi: 'Barista', tagEn: 'Barista' },
+  { id: 'barista_water', path: '/nuoc-pha-che', labelVi: 'Hóa Học Nước Pha', labelEn: 'Brew Water Lab', category: 'b2b', tagVi: 'Barista', tagEn: 'Barista' },
+  { id: 'barista_sop', path: '/sop-barista', labelVi: 'Sổ Tay SOP Barista', labelEn: 'Barista SOPs', category: 'b2b', tagVi: 'Barista', tagEn: 'Barista' },
+];
+
+const VALID_PIN_IDS = new Set(PINNABLE_UTILITIES_CATALOG.map((item) => item.id));
+
+export function loadHubPinnedIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(ROAR_HUB_PINS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const cleaned = parsed.filter((id): id is string => typeof id === 'string' && VALID_PIN_IDS.has(id));
+        return cleaned.slice(0, MAX_HUB_PINS);
+      }
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return [...DEFAULT_HUB_PINS];
+}
+
+export function saveHubPinnedIds(ids: string[]): string[] {
+  const deduped = Array.from(new Set(ids.filter((id) => VALID_PIN_IDS.has(id)))).slice(0, MAX_HUB_PINS);
+  try {
+    window.localStorage.setItem(ROAR_HUB_PINS_STORAGE_KEY, JSON.stringify(deduped));
+    window.dispatchEvent(new CustomEvent(ROAR_PINS_EVENT, { detail: deduped }));
+  } catch {
+    // ignore storage write error
+  }
+  return deduped;
+}
+
+export function toggleHubPinById(id: string): { next: string[]; added: boolean; limitReached: boolean } {
+  const current = loadHubPinnedIds();
+  if (current.includes(id)) {
+    const next = saveHubPinnedIds(current.filter((x) => x !== id));
+    return { next, added: false, limitReached: false };
+  }
+  if (current.length >= MAX_HUB_PINS) {
+    return { next: current, added: false, limitReached: true };
+  }
+  const next = saveHubPinnedIds([...current, id]);
+  return { next, added: true, limitReached: false };
+}
+
+export function moveHubPin(id: string, direction: -1 | 1): string[] {
+  const current = loadHubPinnedIds();
+  const idx = current.indexOf(id);
+  if (idx < 0) return current;
+  const target = idx + direction;
+  if (target < 0 || target >= current.length) return current;
+  const copy = [...current];
+  [copy[idx], copy[target]] = [copy[target], copy[idx]];
+  return saveHubPinnedIds(copy);
+}
+
+export function findPinItemByPath(pathname: string): PinnableUtilityItem | undefined {
+  const clean = pathname.replace(/^\/(vi|en)(?=\/|$)/, '') || '/';
+  return PINNABLE_UTILITIES_CATALOG.find((item) => item.path === clean);
+}
+
+export function subscribeHubPins(listener: (ids: string[]) => void): () => void {
+  const onCustom = (e: Event) => {
+    const custom = e as CustomEvent<string[]>;
+    if (Array.isArray(custom.detail)) {
+      listener(custom.detail);
+    } else {
+      listener(loadHubPinnedIds());
+    }
+  };
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === ROAR_HUB_PINS_STORAGE_KEY) {
+      listener(loadHubPinnedIds());
+    }
+  };
+  window.addEventListener(ROAR_PINS_EVENT, onCustom);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(ROAR_PINS_EVENT, onCustom);
+    window.removeEventListener('storage', onStorage);
+  };
+}

@@ -26,6 +26,7 @@ import {
   MessageCircle,
   PackageSearch,
   PhoneCall,
+  Pin,
   Search,
   Send,
   ShoppingBag,
@@ -49,6 +50,18 @@ import {
 } from '../lib/dailyQuestEngine';
 import { prefetchRoute } from '../lib/routePrefetch';
 import { encodeGiftQueryPayload } from '../lib/growthCloudService';
+import {
+  DEFAULT_HUB_PINS,
+  loadHubPinnedIds,
+  MAX_HUB_PINS,
+  moveHubPin,
+  PIN_PRESET_PACKS,
+  PINNABLE_UTILITIES_CATALOG,
+  type PinnableCategory,
+  saveHubPinnedIds,
+  subscribeHubPins,
+  toggleHubPinById,
+} from '../lib/pinnedUtilities';
 
 interface RecommendedProductCard {
   id: number;
@@ -184,6 +197,48 @@ export const FloatingAssistDock: React.FC = () => {
   const [scrollingDown, setScrollingDown] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [quest, setQuest] = useState<DailyQuestState>(() => getDailyQuestState());
+
+  // Pinned favorite utilities inside ROAR Hub (max 6 quick-launch shortcuts, synced globally)
+  const [pinnedHubIds, setPinnedHubIds] = useState<string[]>(() => loadHubPinnedIds());
+  const [editingPins, setEditingPins] = useState(false);
+  const [pinCatFilter, setPinCatFilter] = useState<'all' | PinnableCategory>('all');
+  const [pinSearch, setPinSearch] = useState('');
+
+  useEffect(() => subscribeHubPins(setPinnedHubIds), []);
+
+  const togglePinHubTool = (toolId: string) => {
+    const res = toggleHubPinById(toolId);
+    if (res.limitReached) {
+      showToast(
+        t(
+          `Tối đa ${MAX_HUB_PINS} tiện ích ghim nhanh — hãy bỏ ghim 1 mục trước.`,
+          `Max ${MAX_HUB_PINS} pinned shortcuts — unpin one first.`
+        )
+      );
+      return;
+    }
+    setPinnedHubIds(res.next);
+  };
+
+  const handleMoveHubPin = (toolId: string, dir: -1 | 1) => {
+    setPinnedHubIds(moveHubPin(toolId, dir));
+  };
+
+  const handleApplyPinPreset = (ids: string[], label: string) => {
+    setPinnedHubIds(saveHubPinnedIds(ids));
+    showToast(t(`Đã áp dụng bộ ghim "${label}"!`, `Applied "${label}" pin preset!`));
+  };
+
+  const filteredPinnableTools = PINNABLE_UTILITIES_CATALOG.filter((item) => {
+    if (pinCatFilter !== 'all' && item.category !== pinCatFilter) return false;
+    const q = pinSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.labelVi.toLowerCase().includes(q) ||
+      item.labelEn.toLowerCase().includes(q) ||
+      item.tagVi.toLowerCase().includes(q)
+    );
+  });
 
   // Quick Wax-Seal Gift Card Creator inside ROAR Hub
   const HUB_GIFT_THEMES = [
@@ -811,6 +866,189 @@ export const FloatingAssistDock: React.FC = () => {
                         AI
                       </span>
                     </button>
+
+                    {/* Pinned Favorite Tools (1-Tap Launch & Full Customizer inside ROAR Hub) */}
+                    <div className="rounded-xl bg-[#F8F5EF] dark:bg-white/5 border border-[#202020]/10 dark:border-white/10 p-2 space-y-2">
+                      <div className="flex items-center justify-between gap-2 px-1">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#00552B] dark:text-[#C6A667]">
+                          <Pin className="w-3 h-3" />
+                          {t(
+                            `Tiện ích đã ghim (${pinnedHubIds.length}/${MAX_HUB_PINS})`,
+                            `Pinned Tools (${pinnedHubIds.length}/${MAX_HUB_PINS})`
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setEditingPins((v) => !v)}
+                          className="text-[10px] font-semibold text-[#00552B] dark:text-[#E6C987] hover:underline cursor-pointer"
+                        >
+                          {editingPins ? t('Xong', 'Done') : t('Thay đổi ghim', 'Customize')}
+                        </button>
+                      </div>
+
+                      {!editingPins ? (
+                        pinnedHubIds.length > 0 ? (
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {pinnedHubIds.map((pid) => {
+                              const item = PINNABLE_UTILITIES_CATALOG.find((x) => x.id === pid);
+                              if (!item) return null;
+                              return (
+                                <Link
+                                  key={item.id}
+                                  to={localePath(item.path)}
+                                  onClick={() => setHubOpen(false)}
+                                  className="px-2 py-1.5 rounded-lg bg-white dark:bg-[#131F19] border border-[#202020]/10 dark:border-white/10 hover:border-[#00552B] dark:hover:border-[#C6A667] text-[11px] font-semibold text-[#202020] dark:text-[#F1EFEA] truncate flex items-center justify-between gap-1 transition-colors"
+                                >
+                                  <span className="truncate">{t(item.labelVi, item.labelEn)}</span>
+                                  <ArrowRight className="w-3 h-3 shrink-0 opacity-45" />
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-[#202020]/55 dark:text-[#F1EFEA]/55 px-1">
+                            {t(
+                              `Nhấn "Thay đổi ghim" để chọn tối đa ${MAX_HUB_PINS} tiện ích (Cá nhân, Cộng đồng, Quán, B2B).`,
+                              `Tap "Customize" to pin up to ${MAX_HUB_PINS} daily or community tools.`
+                            )}
+                          </p>
+                        )
+                      ) : (
+                        <div className="space-y-2">
+                          {/* Current pinned list with reorder ↑/↓ and remove × */}
+                          {pinnedHubIds.length > 0 && (
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between px-1">
+                                <span className="text-[9.5px] font-bold uppercase text-[#202020]/55 dark:text-[#F1EFEA]/55">
+                                  {t('Thứ tự đang ghim', 'Pinned order')}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleApplyPinPreset(DEFAULT_HUB_PINS, t('Mặc định', 'Default'))}
+                                  className="text-[9.5px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline cursor-pointer"
+                                >
+                                  {t('Mặc định', 'Reset')}
+                                </button>
+                              </div>
+                              {pinnedHubIds.map((pid, idx) => {
+                                const item = PINNABLE_UTILITIES_CATALOG.find((x) => x.id === pid);
+                                if (!item) return null;
+                                return (
+                                  <div
+                                    key={`ord-${pid}`}
+                                    className="px-2 py-1 rounded-lg bg-[#00552B]/10 dark:bg-[#00552B]/30 border border-[#00552B]/20 flex items-center justify-between gap-1 text-[10.5px]"
+                                  >
+                                    <span className="font-semibold truncate text-[#003D1F] dark:text-[#E6CB8A]">
+                                      {idx + 1}. {t(item.labelVi, item.labelEn)}
+                                    </span>
+                                    <span className="inline-flex items-center gap-0.5 shrink-0">
+                                      <button
+                                        type="button"
+                                        disabled={idx === 0}
+                                        onClick={() => handleMoveHubPin(pid, -1)}
+                                        className="px-1 py-0.5 rounded bg-white/80 dark:bg-black/30 disabled:opacity-30 cursor-pointer text-[9.5px] font-bold"
+                                        title={t('Đưa lên', 'Move up')}
+                                      >
+                                        ↑
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={idx === pinnedHubIds.length - 1}
+                                        onClick={() => handleMoveHubPin(pid, 1)}
+                                        className="px-1 py-0.5 rounded bg-white/80 dark:bg-black/30 disabled:opacity-30 cursor-pointer text-[9.5px] font-bold"
+                                        title={t('Đưa xuống', 'Move down')}
+                                      >
+                                        ↓
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => togglePinHubTool(pid)}
+                                        className="px-1 py-0.5 rounded bg-red-500/15 text-red-600 dark:text-red-400 cursor-pointer text-[9.5px] font-bold"
+                                        title={t('Bỏ ghim', 'Remove')}
+                                      >
+                                        ×
+                                      </button>
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* 1-tap Preset Packs */}
+                          <div className="flex flex-wrap gap-1">
+                            {PIN_PRESET_PACKS.map((pack) => (
+                              <button
+                                key={pack.id}
+                                type="button"
+                                onClick={() => handleApplyPinPreset(pack.ids, t(pack.labelVi, pack.labelEn))}
+                                className="px-2 py-0.5 rounded-md bg-[#C6A667]/20 hover:bg-[#C6A667]/35 text-[#003D1F] dark:text-[#E6CB8A] text-[9.5px] font-bold cursor-pointer"
+                              >
+                                ⚡ {t(pack.labelVi, pack.labelEn)}
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Search + Category Filter */}
+                          <input
+                            type="text"
+                            value={pinSearch}
+                            onChange={(e) => setPinSearch(e.target.value)}
+                            placeholder={t('Tìm tiện ích để ghim...', 'Search tool to pin...')}
+                            className="w-full px-2 py-1 rounded-lg bg-white dark:bg-[#131F19] border border-[#202020]/15 dark:border-white/15 text-[11px] focus:outline-none focus:border-[#00552B]"
+                          />
+                          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                            {([
+                              { id: 'all', vi: 'Tất cả', en: 'All' },
+                              { id: 'user', vi: 'Cá nhân', en: 'User' },
+                              { id: 'community', vi: 'Cộng đồng', en: 'Community' },
+                              { id: 'cafe', vi: 'Chủ quán', en: 'Café' },
+                              { id: 'b2b', vi: 'B2B', en: 'B2B' },
+                            ] as Array<{ id: 'all' | PinnableCategory; vi: string; en: string }>).map((cat) => (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => setPinCatFilter(cat.id)}
+                                className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-semibold cursor-pointer ${
+                                  pinCatFilter === cat.id
+                                    ? 'bg-[#00552B] text-white'
+                                    : 'bg-white dark:bg-[#131F19] text-[#202020]/70 dark:text-[#F1EFEA]/70'
+                                }`}
+                              >
+                                {t(cat.vi, cat.en)}
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Catalog List */}
+                          <div className="max-h-36 overflow-y-auto space-y-1 pr-0.5">
+                            {filteredPinnableTools.map((item) => {
+                              const isPinned = pinnedHubIds.includes(item.id);
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => togglePinHubTool(item.id)}
+                                  className={`w-full px-2 py-1 rounded-lg text-[11px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                                    isPinned
+                                      ? 'bg-[#00552B] text-white font-semibold'
+                                      : 'bg-white dark:bg-[#131F19] text-[#202020] dark:text-[#F1EFEA] hover:bg-[#00552B]/10'
+                                  }`}
+                                >
+                                  <span className="truncate">
+                                    {t(item.labelVi, item.labelEn)}{' '}
+                                    <span className={`text-[9px] ${isPinned ? 'text-[#E6C987]' : 'opacity-55'}`}>
+                                      · {t(item.tagVi, item.tagEn)}
+                                    </span>
+                                  </span>
+                                  <span className="text-[10px] shrink-0">{isPinned ? '✓' : '+'}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
 
                     <button
                       type="button"

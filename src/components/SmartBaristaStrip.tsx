@@ -146,22 +146,22 @@ export const SmartBaristaStrip: React.FC<SmartBaristaStripProps> = ({ products, 
 
   return (
     <>
-      <div className="rounded-xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+      <div className="rounded-xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 px-3 py-2.5 sm:px-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2 text-xs overflow-hidden">
         {/* Time-of-Day Smart Barista Pick */}
-        <div className="flex items-center gap-2 min-w-0 flex-1">
-          {timeSlot.icon}
-          <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="font-bold text-[#00552B] dark:text-[#C6A667] whitespace-nowrap">
+        <div className="flex items-start sm:items-center gap-2 min-w-0 md:flex-1">
+          <div className="mt-0.5 sm:mt-0 shrink-0">{timeSlot.icon}</div>
+          <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2 gap-y-0.5">
+            <span className="font-bold text-[#00552B] dark:text-[#C6A667] shrink-0">
               {lang === 'vi' ? timeSlot.labelVi : timeSlot.labelEn}
             </span>
-            <span className="text-[#202020]/75 dark:text-[#F1EFEA]/75 truncate">
+            <span className="text-[#202020]/75 dark:text-[#F1EFEA]/75 text-[11px] sm:text-xs leading-snug line-clamp-1">
               {lang === 'vi' ? timeSlot.tipVi : timeSlot.tipEn}
             </span>
           </div>
         </div>
 
         {/* Action Strip */}
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 md:shrink-0">
           {featuredPick && (
             <Link
               to={localePath(`/product/${featuredPick.slug}`)}

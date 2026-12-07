@@ -207,14 +207,14 @@ export const CommunityEventsHub: React.FC = () => {
                       </span>
                     </div>
 
-                    {evt.attendees.length > 0 && (
+                    {Array.isArray(evt.attendees) && evt.attendees.length > 0 && (
                       <div className="flex items-center gap-2 pt-1">
                         <div className="flex -space-x-2">
-                          {evt.attendees.map((a) => (
+                          {evt.attendees.map((a, idx) => (
                             <MemberAvatar
-                              key={a.user_id}
-                              name={a.attendee_name}
-                              avatarUrl={a.avatar_url}
+                              key={`${a.user_id || idx}`}
+                              name={a.attendee_name || 'ROAR Member'}
+                              avatarUrl={a.avatar_url || ''}
                               size="xs"
                               className="ring-2 ring-white dark:ring-[#16221C]"
                             />

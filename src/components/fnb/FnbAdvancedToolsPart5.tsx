@@ -7,14 +7,22 @@ import {
   MessageSquareHeart,
   Plus,
   Printer,
+  RefreshCw,
   RotateCcw,
   Star,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { generateGiftQrDataUrl } from '../gift/giftExportUtils';
 import { PoweredByRoarFooter } from './FnbOpsToolsPart1';
 import { VndNumberInput } from './fnbPrintUtils';
+import {
+  FNB_POS_DAILY_SYNC_KEY,
+  FNB_UTILITY_SYNC_KEY,
+  type PosDailySyncPayload,
+  type UtilitySyncPayload,
+} from './FnbOpsExpansionPart8';
 
 function downloadCsv(filename: string, rows: Array<Array<string | number>>) {
   const csv = rows
@@ -696,6 +704,51 @@ export const MiniCafePnlTool: React.FC = () => {
     showToast('Đã xuất file CSV Báo cáo P&L tháng!');
   };
 
+  const handleSyncPosToPnl = () => {
+    try {
+      const raw = localStorage.getItem(FNB_POS_DAILY_SYNC_KEY);
+      if (!raw) {
+        showToast('Chưa có dữ liệu đơn hàng Mini POS hôm nay để đồng bộ.');
+        return;
+      }
+      const payload = JSON.parse(raw) as PosDailySyncPayload;
+      if (!payload || payload.totalRevenue <= 0) {
+        showToast('Mini POS hôm nay chưa ghi nhận doanh thu.');
+        return;
+      }
+      const projectedMonthly = Math.round(payload.totalRevenue * 30);
+      setPnl((prev) => ({ ...prev, revDineIn: projectedMonthly }));
+      showToast(
+        `Đã quy đổi doanh thu Mini POS hôm nay (${formatPrice(payload.totalRevenue)} × 30 ngày) = ${formatPrice(projectedMonthly)} vào P&L!`
+      );
+    } catch {
+      showToast('Không thể đọc dữ liệu đồng bộ Mini POS.');
+    }
+  };
+
+  const handleSyncUtilityToPnl = () => {
+    try {
+      const raw = localStorage.getItem(FNB_UTILITY_SYNC_KEY);
+      if (!raw) {
+        showToast('Hãy mở công cụ Ước tính Điện/Nước & Khấu hao để tính trước.');
+        return;
+      }
+      const payload = JSON.parse(raw) as UtilitySyncPayload;
+      const utilitiesTotal = Math.round((payload.monthlyElectricityVnd || 0) + (payload.monthlyWaterIceVnd || 0));
+      const depTotal = Math.round(payload.monthlyDepreciationVnd || 0);
+      setPnl((prev) => ({
+        ...prev,
+        costUtilities: utilitiesTotal > 0 ? utilitiesTotal : prev.costUtilities,
+        costOther: depTotal > 0 ? depTotal : prev.costOther,
+      }));
+      showToast(
+        `Đã đồng bộ Điện/Nước/Đá (${formatPrice(utilitiesTotal)}) & Khấu hao (${formatPrice(depTotal)}) vào P&L!`
+      );
+    } catch {
+      showToast('Không thể đọc dữ liệu Điện/Nước & Thiết bị.');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="bg-white dark:bg-[#131F19] border border-[#202020]/10 dark:border-white/10 rounded-2xl p-5 sm:p-6 space-y-5">
@@ -713,6 +766,20 @@ export const MiniCafePnlTool: React.FC = () => {
             </p>
           </div>
           <div className="print:hidden flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSyncPosToPnl}
+              className="px-3 py-2 rounded-xl border border-[#00552B]/25 bg-[#00552B]/8 text-[#00552B] dark:text-[#7CE0A3] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#00552B]/15 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Kéo DT Mini POS (×30d)
+            </button>
+            <button
+              type="button"
+              onClick={handleSyncUtilityToPnl}
+              className="px-3 py-2 rounded-xl border border-[#C6A667]/40 bg-[#C6A667]/12 text-[#7A5B1F] dark:text-[#E6C987] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#C6A667]/20 cursor-pointer"
+            >
+              <Zap className="w-3.5 h-3.5" /> Kéo Điện/Nước &amp; Khấu hao
+            </button>
             <button
               type="button"
               onClick={handleExportCsv}

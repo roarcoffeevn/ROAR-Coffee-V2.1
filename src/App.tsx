@@ -92,6 +92,10 @@ const FnbSuiteHubPage = lazyNamedWithRetry(
   () => import('./components/fnb/FnbSuiteHubPage'),
   'FnbSuiteHubPage'
 );
+const UserCoffeeUtilitiesPage = lazyNamedWithRetry(
+  () => import('./components/UserCoffeeUtilitiesSuite'),
+  'UserCoffeeUtilitiesPage'
+);
 
 function RouteLoadingFallback() {
   return (
@@ -121,16 +125,22 @@ function RouteLoadingFallback() {
 }
 
 class AppErrorBoundary extends React.Component<
-  { children: React.ReactNode },
+  { children: React.ReactNode; resetKey?: string },
   { error: Error | null }
 > {
-  constructor(props: { children: React.ReactNode }) {
+  constructor(props: { children: React.ReactNode; resetKey?: string }) {
     super(props);
     this.state = { error: null };
   }
 
   static getDerivedStateFromError(error: Error) {
     return { error };
+  }
+
+  componentDidUpdate(prevProps: { children: React.ReactNode; resetKey?: string }) {
+    if (this.state.error && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ error: null });
+    }
   }
 
   componentDidCatch(error: Error) {
@@ -516,8 +526,31 @@ function renderPublicRoutes() {
     <Route path="nhat-ky-huy-hang" element={<FnbSuiteHubPage initialTool="waste_log" />} />
     <Route path="tao-bien-danh-gia-qr" element={<FnbSuiteHubPage initialTool="review_standee" />} />
     <Route path="bao-cao-lai-lo-quan" element={<FnbSuiteHubPage initialTool="mini_pnl" />} />
-    <Route path="tools" element={<ToolsHubPage />} />
-    <Route path="tien-ich" element={<ToolsHubPage />} />
+    <Route path="mini-pos-quay-bar" element={<FnbSuiteHubPage initialTool="mini_pos" />} />
+    <Route path="kiem-dem-ket-tien" element={<FnbSuiteHubPage initialTool="cash_drawer" />} />
+    <Route path="quy-doi-cong-thuc-me" element={<FnbSuiteHubPage initialTool="batch_scaler" />} />
+    <Route path="cham-cong-pin-quay-bar" element={<FnbSuiteHubPage initialTool="pin_clock" />} />
+    <Route path="man-hinh-bar-kds" element={<FnbSuiteHubPage initialTool="kds_bar" />} />
+    <Route path="so-cong-no-nha-cung-cap" element={<FnbSuiteHubPage initialTool="supplier_payables" />} />
+    <Route path="kiem-tra-thu-viec-barista" element={<FnbSuiteHubPage initialTool="barista_quiz" />} />
+    <Route path="uoc-tinh-dien-nuoc-thiet-bi" element={<FnbSuiteHubPage initialTool="utility_cost" />} />
+    <Route path="tien-ich-ca-phe" element={<UserCoffeeUtilitiesPage initialTool="bill_splitter" />} />
+    <Route path="chia-tien-ca-phe-nhom" element={<UserCoffeeUtilitiesPage initialTool="bill_splitter" />} />
+    <Route path="tu-hat-ca-phe-tai-nha" element={<UserCoffeeUtilitiesPage initialTool="bean_vault" />} />
+    <Route path="the-gu-ca-phe-ca-nhan" element={<UserCoffeeUtilitiesPage initialTool="brew_card" />} />
+    <Route path="theo-doi-caffeine-ngan-sach" element={<UserCoffeeUtilitiesPage initialTool="caffeine_budget" />} />
+    <Route path="roar-focus-cafe" element={<UserCoffeeUtilitiesPage initialTool="focus_cafe" />} />
+    <Route path="quay-mon-hom-nay" element={<UserCoffeeUtilitiesPage initialTool="mood_picker" />} />
+    <Route path="tools" element={<ToolsHubPage initialRole="all" />} />
+    <Route path="tien-ich" element={<ToolsHubPage initialRole="all" />} />
+    <Route path="cho-user" element={<ToolsHubPage initialRole="drinker" />} />
+    <Route path="cho-nguoi-dung" element={<ToolsHubPage initialRole="drinker" />} />
+    <Route path="cho-barista" element={<ToolsHubPage initialRole="barista" />} />
+    <Route path="cho-quan" element={<ToolsHubPage initialRole="cafe_owner" />} />
+    <Route path="cho-chu-quan" element={<ToolsHubPage initialRole="cafe_owner" />} />
+    <Route path="cho-b2b" element={<ToolsHubPage initialRole="b2b_partner" />} />
+    <Route path="cho-dai-ly" element={<ToolsHubPage initialRole="b2b_partner" />} />
+    <Route path="cho-quan-tri" element={<ToolsHubPage initialRole="admin" />} />
     <Route path="account" element={<AccountPage />} />
     <Route path="contact" element={<ContactPage />} />
     <Route path="privacy" element={<LegalPage doc="privacy" />} />
@@ -572,14 +605,16 @@ function AppLayout() {
       <Header />
       <Breadcrumb />
       <main className="flex-1 min-w-0 w-full">
-        <Suspense fallback={<RouteLoadingFallback />}>
-          <Routes>
-            <Route path="/">{renderPublicRoutes()}</Route>
-            <Route path="/vi">{renderPublicRoutes()}</Route>
-            <Route path="/en">{renderPublicRoutes()}</Route>
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </Suspense>
+        <AppErrorBoundary resetKey={pathname}>
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <Routes>
+              <Route path="/">{renderPublicRoutes()}</Route>
+              <Route path="/vi">{renderPublicRoutes()}</Route>
+              <Route path="/en">{renderPublicRoutes()}</Route>
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
+        </AppErrorBoundary>
       </main>
       <Footer />
       <MobileBottomNav />

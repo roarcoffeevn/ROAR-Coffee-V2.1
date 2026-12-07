@@ -88,7 +88,7 @@ export const VndNumberInput: React.FC<VndNumberInputProps> = ({
   );
 };
 
-function escapeHtml(input: string): string {
+export function escapeHtml(input: string): string {
   return String(input || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -377,3 +377,91 @@ export function printThermalFifoLabels(opts: {
 
   printIsolatedHtml(html);
 }
+
+/**
+ * Prints Drink Cup Sticker Labels (50x30mm thermal sticker or A4 sheet) for café counter POS orders.
+ */
+export function printThermalCupStickers(opts: {
+  format: 'label50x30' | 'a4';
+  shopName: string;
+  orderCode: string;
+  cups: Array<{
+    drinkName: string;
+    size: string;
+    sugar: string;
+    ice: string;
+    note?: string;
+    priceText: string;
+    cupIndex: number;
+    totalCups: number;
+  }>;
+}) {
+  const { format, shopName, orderCode, cups } = opts;
+  const isSticker = format === 'label50x30';
+  const timeStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
+  const cardsHtml = cups
+    .map(
+      (c) => `
+      <div class="cup">
+        <div class="head">
+          <span class="shop">${escapeHtml(shopName)}</span>
+          <span class="idx">#${escapeHtml(orderCode)} · ${c.cupIndex}/${c.totalCups}</span>
+        </div>
+        <div class="drink">${escapeHtml(c.drinkName)} (${escapeHtml(c.size)})</div>
+        <div class="opts">Đường: <strong>${escapeHtml(c.sugar)}</strong> · Đá: <strong>${escapeHtml(c.ice)}</strong></div>
+        ${c.note ? `<div class="note">Ghi chú: ${escapeHtml(c.note)}</div>` : ''}
+        <div class="foot">
+          <span>${escapeHtml(timeStr)}</span>
+          <span class="price">${escapeHtml(c.priceText)}</span>
+        </div>
+      </div>`
+    )
+    .join('');
+
+  const html = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Tem Ly #${escapeHtml(orderCode)} — ${escapeHtml(shopName)}</title>
+  <style>
+    @page {
+      size: ${isSticker ? '50mm 30mm' : 'A4 portrait'};
+      margin: ${isSticker ? '1.5mm' : '10mm'};
+    }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Be Vietnam Pro", "Plus Jakarta Sans", sans-serif;
+      color: #111;
+      background: #fff;
+    }
+    ${
+      isSticker
+        ? `.grid { display: block; }
+           .cup { width: 47mm; height: 27mm; border: 1px solid #111; border-radius: 2px; padding: 1.8mm 2mm; page-break-after: always; display: flex; flex-direction: column; justify-content: space-between; }
+           .cup:last-child { page-break-after: auto; }
+           .head { display: flex; justify-content: space-between; font-size: 6.5px; font-weight: 800; border-bottom: 0.7px solid #111; padding-bottom: 1px; }
+           .drink { font-size: 9.5px; font-weight: 900; line-height: 1.15; margin-top: 1px; }
+           .opts { font-size: 7px; color: #111; }
+           .note { font-size: 6.5px; font-style: italic; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+           .foot { display: flex; justify-content: space-between; font-size: 7px; font-family: monospace; font-weight: 800; border-top: 0.7px dashed #444; padding-top: 1px; }`
+        : `.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+           .cup { border: 1.5px dashed #00552B; border-radius: 6px; padding: 3.5mm; break-inside: avoid; background: #FFFDF9; }
+           .head { display: flex; justify-content: space-between; font-size: 9px; font-weight: 800; color: #00552B; border-bottom: 1px solid #ddd; padding-bottom: 3px; margin-bottom: 4px; }
+           .drink { font-size: 13px; font-weight: 800; margin-bottom: 3px; }
+           .opts { font-size: 10px; margin-bottom: 2px; }
+           .note { font-size: 9.5px; color: #555; font-style: italic; margin-bottom: 4px; }
+           .foot { display: flex; justify-content: space-between; font-size: 10px; font-family: monospace; font-weight: 800; border-top: 1px dashed #ccc; padding-top: 4px; }`
+    }
+  </style>
+</head>
+<body>
+  <div class="grid">${cardsHtml}</div>
+</body>
+</html>`;
+
+  printIsolatedHtml(html);
+}
+

@@ -2313,12 +2313,25 @@ export const AccountPage: React.FC = () => {
                     {t('Sử dụng mã ROAR-GIFT-... tại bước thanh toán để trừ trực tiếp mệnh giá vào đơn hàng.', 'Apply any active ROAR-GIFT-... code at checkout.')}
                   </p>
                 </div>
-                <Link
-                  to={localePath('/coffee/gift-vouchers')}
-                  className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
-                >
-                  {t('Mua / Tặng thêm Voucher →', 'Buy / Gift More →')}
-                </Link>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await Promise.all([loadGiftDispatches(), loadDashboard()]);
+                      showToast(t('Đã cập nhật trạng thái E-Voucher mới nhất!', 'Refreshed E-Voucher status!'));
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#00552B]/25 dark:border-[#C6A667]/30 text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/5 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>{t('Cập nhật mã', 'Refresh')}</span>
+                  </button>
+                  <Link
+                    to={localePath('/coffee/gift-vouchers')}
+                    className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
+                  >
+                    {t('Mua / Tặng thêm Voucher →', 'Buy / Gift More →')}
+                  </Link>
+                </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {giftDispatches.map((gd) => (

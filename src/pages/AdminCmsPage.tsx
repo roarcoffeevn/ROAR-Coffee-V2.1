@@ -2139,9 +2139,43 @@ export const AdminCmsPage: React.FC = () => {
                         </div>
 
                         {/* Shopee Seller Center 1-Click Action Footer */}
+                        {(() => {
+                          const hasGiftDispatches = Array.isArray((o as any).gift_dispatches) && (o as any).gift_dispatches.length > 0;
+                          const isVoucherItemOrder =
+                            hasGiftDispatches ||
+                            (Array.isArray(o.items) &&
+                              o.items.some((it: any) =>
+                                /voucher|evoucher|e-voucher|gift/i.test(`${it.sku || ''} ${it.product_name_vi || ''}`)
+                              ));
+                          const isVoucherPendingUnlock =
+                            isVoucherItemOrder &&
+                            o.order_status !== 'Cancelled' &&
+                            o.order_status !== 'Returned' &&
+                            (o.payment_status !== 'paid' && o.payment_status !== 'paid_wallet');
+
+                          return (
                         <div className="px-4 py-3 bg-slate-50 dark:bg-[#1D2D26]/50 border-t border-slate-100 dark:border-[#23352D] flex flex-wrap items-center justify-between gap-2 text-xs">
                           <div className="flex flex-wrap items-center gap-2">
-                            {o.order_status === 'Pending' && (
+                            {isVoucherPendingUnlock && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateOrderRecord(o.id, {
+                                    orderStatus: 'Completed',
+                                    paymentStatus: 'paid',
+                                    resolutionNote: t(
+                                      'Đã đối soát thanh toán & mở khóa cấp mã E-Voucher điện tử cho khách hàng.',
+                                      'Payment reconciled & electronic E-Voucher code(s) unlocked for customer.'
+                                    ),
+                                  })
+                                }
+                                className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                {t('Duyệt thanh toán & Cấp mã E-Voucher', 'Approve Payment & Issue E-Voucher')}
+                              </button>
+                            )}
+                            {o.order_status === 'Pending' && !isVoucherPendingUnlock && (
                               <button
                                 type="button"
                                 onClick={() =>
@@ -2156,7 +2190,7 @@ export const AdminCmsPage: React.FC = () => {
                                 {t('Duyệt đơn ngay', 'Approve Order')}
                               </button>
                             )}
-                            {o.order_status === 'Confirmed' && (
+                            {o.order_status === 'Confirmed' && !isVoucherPendingUnlock && (
                               <button
                                 type="button"
                                 onClick={() =>
@@ -2198,8 +2232,10 @@ export const AdminCmsPage: React.FC = () => {
                               </button>
                             )}
                             {o.payment_status !== 'paid' &&
+                              o.payment_status !== 'paid_wallet' &&
                               o.order_status !== 'Cancelled' &&
-                              o.order_status !== 'Returned' && (
+                              o.order_status !== 'Returned' &&
+                              !isVoucherPendingUnlock && (
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -2234,6 +2270,8 @@ export const AdminCmsPage: React.FC = () => {
                             </button>
                           </div>
                         </div>
+                          );
+                        })()}
                       </div>
                     );
                   })}

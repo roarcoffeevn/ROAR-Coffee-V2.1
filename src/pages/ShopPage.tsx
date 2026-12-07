@@ -483,6 +483,85 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
         );
       })()}
 
+      {/* Category Showcase Banner — Compact strip placed ABOVE products on both Mobile & Desktop */}
+      {(() => {
+        if (matchingCategoryBanners.length === 0) return null;
+        const safeIdx = catBannerIdx % matchingCategoryBanners.length;
+        const activeBanner = matchingCategoryBanners[safeIdx];
+        const eyebrow = lang === 'en' ? activeBanner.eyebrowEn : activeBanner.eyebrowVi;
+        const title = lang === 'en' ? activeBanner.titleEn : activeBanner.titleVi;
+        const subtitle = lang === 'en' ? activeBanner.subtitleEn : activeBanner.subtitleVi;
+        const ctaLabel = lang === 'en' ? activeBanner.ctaLabelEn : activeBanner.ctaLabelVi;
+
+        return (
+          <section className="order-3 md:order-3 relative rounded-lg overflow-hidden bg-[#0D1B14] border border-[#00552B]/25 dark:border-[#C6A667]/25 shadow-xs grid grid-cols-12 items-stretch min-h-[58px] sm:h-[72px] lg:h-[78px]">
+            <div className="col-span-9 sm:col-span-9 px-3 py-1.5 sm:px-4 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 min-w-0">
+              <div className="min-w-0 space-y-0.5">
+                {eyebrow && (
+                  <p className="text-[8.5px] sm:text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#C6A667] truncate">
+                    {eyebrow}
+                  </p>
+                )}
+                <h2 className="text-xs sm:text-sm font-bold text-white leading-tight line-clamp-1">
+                  {title}
+                </h2>
+                {subtitle && (
+                  <p className="hidden lg:block text-[11px] text-[#F1EFEA]/70 leading-tight line-clamp-1 max-w-2xl">
+                    {subtitle}
+                  </p>
+                )}
+              </div>
+
+              {ctaLabel && activeBanner.ctaPath && (
+                <div className="shrink-0 flex items-center">
+                  <Link
+                    to={localePath(activeBanner.ctaPath)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 bg-[#C6A667] hover:bg-[#d5b578] text-[#111111] text-[10px] sm:text-[11px] font-bold rounded transition-colors whitespace-nowrap"
+                  >
+                    <span>{ctaLabel}</span>
+                    <ArrowRight className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            <div className="col-span-3 sm:col-span-3 relative bg-[#09120D] overflow-hidden">
+              <MediaImage
+                imageKey={activeBanner.imageUrl}
+                alt={title}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#0D1B14] via-[#0D1B14]/35 to-transparent pointer-events-none" />
+              {matchingCategoryBanners.length > 1 && (
+                <div className="absolute bottom-1 right-1 z-10 flex items-center gap-0.5 bg-black/60 border border-white/20 rounded-full px-1 py-0.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCatBannerIdx((prev) => (prev - 1 + matchingCategoryBanners.length) % matchingCategoryBanners.length)
+                    }
+                    aria-label={t('Banner trước', 'Previous banner')}
+                    className="p-0.5 text-white hover:text-[#C6A667] cursor-pointer"
+                  >
+                    <ChevronLeft className="w-3 h-3" />
+                  </button>
+                  <span className="font-mono text-[9px] text-white/90 px-0.5 tabular-nums">
+                    {safeIdx + 1}/{matchingCategoryBanners.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCatBannerIdx((prev) => (prev + 1) % matchingCategoryBanners.length)}
+                    aria-label={t('Banner tiếp', 'Next banner')}
+                    className="p-0.5 text-white hover:text-[#C6A667] cursor-pointer"
+                  >
+                    <ChevronRight className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      })()}
+
       {/* Promo & Discovery Stack: ABOVE products on Desktop (md:order-4), BELOW products on Mobile (order-5) */}
       <div className="order-5 md:order-4 space-y-2.5 sm:space-y-3.5">
       {/* ROAR Cube 3D Daily Voucher Banner */}
@@ -543,84 +622,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
         );
       })()}
 
-      {/* Category Showcase Banner (Managed via Admin CMS -> Banner Danh Mục Sản Phẩm) */}
-      {(() => {
-        if (matchingCategoryBanners.length === 0) return null;
-        const safeIdx = catBannerIdx % matchingCategoryBanners.length;
-        const activeBanner = matchingCategoryBanners[safeIdx];
-        const eyebrow = lang === 'en' ? activeBanner.eyebrowEn : activeBanner.eyebrowVi;
-        const title = lang === 'en' ? activeBanner.titleEn : activeBanner.titleVi;
-        const subtitle = lang === 'en' ? activeBanner.subtitleEn : activeBanner.subtitleVi;
-        const ctaLabel = lang === 'en' ? activeBanner.ctaLabelEn : activeBanner.ctaLabelVi;
-
-        return (
-          <section className="relative rounded-xl overflow-hidden bg-[#0D1B14] border border-[#00552B]/25 dark:border-[#C6A667]/25 shadow-sm grid grid-cols-12 items-stretch min-h-[96px] sm:h-[112px] lg:h-[118px]">
-            <div className="col-span-8 lg:col-span-8 px-3.5 py-2.5 sm:px-5 sm:py-3 lg:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 min-w-0">
-              <div className="min-w-0 space-y-0.5 sm:space-y-1">
-                {eyebrow && (
-                  <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C6A667] truncate">
-                    {eyebrow}
-                  </p>
-                )}
-                <h2 className="text-[13px] sm:text-base lg:text-lg font-bold text-white leading-snug line-clamp-1">
-                  {title}
-                </h2>
-                {subtitle && (
-                  <p className="hidden md:block text-xs text-[#F1EFEA]/75 leading-snug line-clamp-1 max-w-2xl">
-                    {subtitle}
-                  </p>
-                )}
-              </div>
-
-              {ctaLabel && activeBanner.ctaPath && (
-                <div className="shrink-0 flex items-center gap-2">
-                  <Link
-                    to={localePath(activeBanner.ctaPath)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 sm:px-3.5 sm:py-1.5 bg-[#C6A667] hover:bg-[#d5b578] text-[#111111] text-[10px] sm:text-xs font-bold rounded transition-colors whitespace-nowrap"
-                  >
-                    <span>{ctaLabel}</span>
-                    <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                  </Link>
-                </div>
-              )}
-            </div>
-
-            <div className="col-span-4 lg:col-span-4 relative bg-[#09120D] overflow-hidden">
-              <MediaImage
-                imageKey={activeBanner.imageUrl}
-                alt={title}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#0D1B14] via-[#0D1B14]/30 to-transparent pointer-events-none" />
-              {matchingCategoryBanners.length > 1 && (
-                <div className="absolute bottom-2 right-2 z-10 flex items-center gap-1 bg-black/55 border border-white/20 rounded-full px-1.5 py-0.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCatBannerIdx((prev) => (prev - 1 + matchingCategoryBanners.length) % matchingCategoryBanners.length)
-                    }
-                    aria-label={t('Banner trước', 'Previous banner')}
-                    className="p-0.5 text-white hover:text-[#C6A667] cursor-pointer"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="font-mono text-[10px] text-white/90 px-1 tabular-nums">
-                    {safeIdx + 1}/{matchingCategoryBanners.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setCatBannerIdx((prev) => (prev + 1) % matchingCategoryBanners.length)}
-                    aria-label={t('Banner tiếp', 'Next banner')}
-                    className="p-0.5 text-white hover:text-[#C6A667] cursor-pointer"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-            </div>
-          </section>
-        );
-      })()}
+      {/* (Category Showcase Banner moved compactly above product grid at order-3) */}
 
       {/* Smart Time-of-Day Barista Recommender + Restock 1-Tap + Wax-Seal Coffee Invite */}
       {products.length > 0 && category !== 'green_bean' && (

@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Building2,
@@ -13,6 +13,14 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
+import {
+  findPinItemByPath,
+  loadHubPinnedIds,
+  MAX_HUB_PINS,
+  PINNABLE_UTILITIES_CATALOG,
+  subscribeHubPins,
+  toggleHubPinById,
+} from '../lib/pinnedUtilities';
 
 type ToolRole = 'all' | 'drinker' | 'barista' | 'cafe_owner' | 'b2b_partner' | 'admin';
 
@@ -57,6 +65,126 @@ const TOOLS_DIRECTORY: ToolDirectoryItem[] = [
     categoryVi: 'Dinh dưỡng & Hạt',
     categoryEn: 'Nutrition & Pairing',
     keywords: 'dinh duong 7 ngay nutrition eat clean gym keto me bau omega 3 hat granola cacao',
+  },
+  {
+    id: 'user-office-bill-splitter',
+    role: 'drinker',
+    titleVi: 'Chia Tiền Cà Phê Nhóm Văn Phòng + VietQR Từng Người',
+    titleEn: 'Office Group Coffee Bill Splitter + Individual VietQR',
+    descVi: 'Tự chia phí ship & voucher giảm giá theo tỷ lệ món hoặc đều đầu người, tạo mã VietQR riêng cho từng đồng nghiệp quét trả chủ xị.',
+    descEn: 'Split group coffee delivery fees and vouchers fairly with instant individual VietQR transfer codes.',
+    to: '/chia-tien-ca-phe-nhom',
+    categoryVi: 'Văn phòng & Nhóm',
+    categoryEn: 'Group & Office',
+    keywords: 'chia tien ca phe nhom van phong vietqr bill splitter ship voucher chuyen khoan',
+  },
+  {
+    id: 'user-home-bean-vault',
+    role: 'drinker',
+    titleVi: 'Tủ Hạt Cà Phê Tại Nhà & Nhắc Độ Tươi Degas',
+    titleEn: 'Home Coffee Bean Vault & Degas Freshness Tracker',
+    descVi: 'Theo dõi ngày rang, cửa sổ đỉnh hương vị (Peak Flavor), trừ gram theo từng ly uống mỗi sáng và cảnh báo khi sắp hết hạt.',
+    descEn: 'Track roast dates, peak degas flavor window, daily cup consumption, and low-bean restock alerts.',
+    to: '/tu-hat-ca-phe-tai-nha',
+    categoryVi: 'Tủ hạt tại nhà',
+    categoryEn: 'Home Bean Vault',
+    keywords: 'tu hat ca phe tai nha degas do tuoi ngay rang het hat home brewer bean tracker',
+  },
+  {
+    id: 'user-coffee-order-card',
+    role: 'drinker',
+    titleVi: 'Thẻ Gu Cà Phê Cá Nhân (Tải Ảnh PNG Đưa Barista)',
+    titleEn: 'Personal Coffee Order Card (PNG Export & Bean Match)',
+    descVi: 'Lưu chuẩn gu uống (cách pha, mức rang, % đường, % đá, sữa, ghi chú Barista) thành thẻ ảnh PNG bỏ túi và gợi ý dòng hạt ROAR hợp vị.',
+    descEn: 'Design and export a personal PNG coffee preference card for baristas with dynamic ROAR bean matching.',
+    to: '/the-gu-ca-phe-ca-nhan',
+    categoryVi: 'Gu cá nhân',
+    categoryEn: 'Personal Taste',
+    keywords: 'the gu ca phe ca nhan order card barista png tai anh do ngot it da sua dac',
+  },
+  {
+    id: 'user-caffeine-budget',
+    role: 'drinker',
+    titleVi: 'Theo Dõi Caffeine Giờ Ngủ & Ngân Sách Cà Phê Tháng',
+    titleEn: 'Caffeine Half-Life Sleep Curve & Monthly Coffee Budget Tracker',
+    descVi: 'Ghi nhận từng ly cà phê trong ngày, xem đường cong bán hủy caffeine lúc đi ngủ và tính tiền tiết kiệm khi tự pha hạt ROAR tại nhà.',
+    descEn: 'Log daily cups, visualize bedtime caffeine decay curve, and compare café spend vs home-brewing savings.',
+    to: '/theo-doi-caffeine-ngan-sach',
+    categoryVi: 'Sức khỏe & Ngân sách',
+    categoryEn: 'Caffeine & Savings',
+    keywords: 'caffeine ban huy ngan sach thang tiet kiem tu pha giac ngu mat ngu sleep budget tracker',
+  },
+  {
+    id: 'user-roar-focus-cafe',
+    role: 'drinker',
+    titleVi: 'ROAR Focus Café · Pomodoro 25/50p + Mixer Âm Thanh Quán',
+    titleEn: 'ROAR Focus Café · Pomodoro Timer & Web Audio Ambient Mixer',
+    descVi: 'Đồng hồ Pomodoro tập trung sâu kết hợp mixer tiếng mưa rơi, không gian quán cà phê, máy rang xay và brown noise tạo ngay trên trình duyệt.',
+    descEn: 'Deep-work Pomodoro timer paired with a procedural Web Audio rain, café murmur, roaster & brown-noise mixer.',
+    to: '/roar-focus-cafe',
+    categoryVi: 'Tập trung làm việc',
+    categoryEn: 'Focus & Ambient',
+    keywords: 'roar focus cafe pomodoro tap trung am thanh mua tieng quan ca phe brown noise ambient mixer',
+  },
+  {
+    id: 'user-mood-drink-picker',
+    role: 'drinker',
+    titleVi: 'Hôm Nay Uống Gì? (Gợi Ý Theo Tâm Trạng & Quay Cho Team)',
+    titleEn: 'What to Drink Today? (Mood Matcher & Office Team Spinner)',
+    descVi: 'Chọn tâm trạng/thời tiết để gợi ý món chuẩn gu hoặc nhập danh sách đồng nghiệp để quay random món & copy gửi Zalo 1 chạm.',
+    descEn: 'Match your mood or weather to the right coffee drink, or spin randomized drink picks for your office team.',
+    to: '/quay-mon-hom-nay',
+    categoryVi: 'Gợi ý món & Team',
+    categoryEn: 'Mood & Team Picker',
+    keywords: 'hom nay uong gi tam trang random quay mon ca phe team van phong zalo picker',
+  },
+  {
+    id: 'community-feed',
+    role: 'drinker',
+    titleVi: 'Cộng Đồng Khoe Ly Sáng & Giao Lưu Yêu Cà Phê',
+    titleEn: 'ROAR Community Brew Feed & Morning Check-In',
+    descVi: 'Đăng ảnh ly cà phê sáng, chia sẻ kết quả từ các tiện ích ROAR và nhận +30 điểm thưởng mỗi bài đăng.',
+    descEn: 'Share your daily brew photos, publish directly from ROAR utilities, and earn +30 community points.',
+    to: '/cong-dong',
+    categoryVi: 'Cộng đồng ROAR',
+    categoryEn: 'Community Hub',
+    keywords: 'cong dong khoe ly sang feed community chia se diem thuong',
+  },
+  {
+    id: 'community-group-order',
+    role: 'drinker',
+    titleVi: 'Đơn Nhóm Live & Mua Chung Văn Phòng',
+    titleEn: 'Live Group Coffee Order & Office Split',
+    descVi: 'Tạo phòng đặt cà phê chung trực tiếp với đồng nghiệp, liên kết mượt với công cụ Chia Tiền + VietQR.',
+    descEn: 'Create live group ordering rooms for your office team, linked directly with the VietQR Bill Splitter.',
+    to: '/mua-chung',
+    categoryVi: 'Cộng đồng ROAR',
+    categoryEn: 'Community Hub',
+    keywords: 'mua chung don nhom live van phong group order cong dong',
+  },
+  {
+    id: 'community-recipes',
+    role: 'drinker',
+    titleVi: 'Thi Công Thức Pha Chế Cộng Đồng',
+    titleEn: 'Community Brew Recipe Contest',
+    descVi: 'Gửi công thức Phin, Cold Brew, Cà phê muối riêng của bạn để cộng đồng bình chọn và săn quà ROAR.',
+    descEn: 'Submit your custom Phin, Cold Brew, or signature coffee recipes for community voting.',
+    to: '/cong-thuc',
+    categoryVi: 'Cộng đồng ROAR',
+    categoryEn: 'Community Hub',
+    keywords: 'thi cong thuc pha che cong dong recipe contest binh chon',
+  },
+  {
+    id: 'community-events-reviews',
+    role: 'drinker',
+    titleVi: 'Sự Kiện Workshop Vé QR & Ảnh Đánh Giá Thật',
+    titleEn: 'ROAR Events QR Pass & Verified Photo Reviews',
+    descVi: 'Đăng ký nhận vé QR Workshop Cupping/Rang xay miễn phí và xem ảnh đánh giá thật từ khách mua hàng.',
+    descEn: 'Claim instant QR passes for live ROAR cupping workshops and browse verified customer photo reviews.',
+    to: '/su-kien-roar',
+    categoryVi: 'Cộng đồng ROAR',
+    categoryEn: 'Community Hub',
+    keywords: 'su kien workshop ve qr anh danh gia that cong dong events reviews',
   },
   {
     id: 'coffee-lab',
@@ -410,6 +538,102 @@ const TOOLS_DIRECTORY: ToolDirectoryItem[] = [
     categoryEn: 'Monthly P&L',
     keywords: 'pnl bao cao lai lo quan cafe tai chinh prime cost cogs labor rent',
   },
+  {
+    id: 'fnb-mini-pos',
+    role: 'cafe_owner',
+    titleVi: 'Mini POS Quầy Bar, VietQR Động & In Tem Ly Nhiệt',
+    titleEn: 'Mini Counter Bar POS, Dynamic VietQR & Cup Sticker Printer',
+    descVi: 'Chọn món nhanh cho xe take-away/quán nhỏ, tự tính tiền thối, sinh mã VietQR đúng tiền đơn, in bill K80/K58 và tem dán ly 50×30mm.',
+    descEn: 'Fast counter POS with change calculator, dynamic VietQR, K80/K58 thermal receipts, and 50x30mm cup stickers.',
+    to: '/mini-pos-quay-bar',
+    categoryVi: 'POS & In Tem Ly',
+    categoryEn: 'POS & Labels',
+    keywords: 'mini pos quay bar in bill nhiet k80 k58 tem ly 50x30 vietqr thu ngan take away',
+  },
+  {
+    id: 'fnb-cash-drawer',
+    role: 'cafe_owner',
+    titleVi: 'Kiểm Đếm Két Tiền Mặt & Chốt Ca Cuối Ngày',
+    titleEn: 'Cash Drawer Denomination Counter & EOD Reconciliation',
+    descVi: 'Đếm từng mệnh giá tiền trong két (500k–1k), đối soát thừa/thiếu với POS/VietQR/Grab và in phiếu chốt ca nhiệt ký bàn giao.',
+    descEn: 'Count banknotes by denomination, reconcile drawer over/short against POS/apps, and print thermal EOD handover slips.',
+    to: '/kiem-dem-ket-tien',
+    categoryVi: 'Két tiền & Chốt ca',
+    categoryEn: 'Cash Drawer EOD',
+    keywords: 'kiem dem ket tien chot ca menh gia doi soat thua thieu thu ngan cash drawer',
+  },
+  {
+    id: 'fnb-batch-scaler',
+    role: 'cafe_owner',
+    titleVi: 'Quy Đổi Công Thức Mẻ Lớn (1L–10L) & Bảng SOP A4',
+    titleEn: 'Batch Recipe Scaler (1L–10L) & Laminated A4 Bar SOP',
+    descVi: 'Nhân tỷ lệ chính xác theo từng gram/ml cho cốt phin, Cold Brew, kem muối, trà ủ, tự tính giá vốn từng ly và in bảng A4 treo quầy bar.',
+    descEn: 'Scale café master recipes by batch multiplier with live cost-per-cup math and printable A4 bar SOP sheets.',
+    to: '/quy-doi-cong-thuc-me',
+    categoryVi: 'Công thức & SOP',
+    categoryEn: 'Batch SOP',
+    keywords: 'quy doi cong thuc me lon batch scaler cold brew cot phin kem muoi sop a4 quay bar',
+  },
+  {
+    id: 'fnb-pin-clock',
+    role: 'cafe_owner',
+    titleVi: 'Máy Chấm Công Nhân Viên Quầy Bar Bằng Mã PIN',
+    titleEn: 'Barista PIN Clock-In / Clock-Out Attendance Terminal',
+    descVi: 'Nhân viên bấm Vào ca / Ra ca bằng PIN 4 số ngay tại quầy bar, tự tổng hợp giờ công, lương tạm tính và xuất CSV/in bảng công.',
+    descEn: 'Countertop 4-digit PIN clock-in/out terminal tracking live on-shift staff, hours worked, and estimated payroll.',
+    to: '/cham-cong-pin-quay-bar',
+    categoryVi: 'Chấm công nhân sự',
+    categoryEn: 'PIN Attendance',
+    keywords: 'cham cong pin nhan vien barista vao ca ra ca gio cong bang luong clock in out',
+  },
+  {
+    id: 'fnb-kds-bar',
+    role: 'cafe_owner',
+    titleVi: 'Màn Hình Pha Chế Bar KDS & Bảng Gọi Số Lấy Ly Cho Khách',
+    titleEn: 'Mini Bar KDS Queue & Customer Pickup Number Board',
+    descVi: 'Nhận đơn trực tiếp từ Mini POS, chuyển trạng thái Chờ → Đang pha → Mời lấy ly kèm chuông gọi số và chế độ màn hình chờ cho khách.',
+    descEn: 'Live bar prep queue linked to Mini POS with Waiting/Making/Ready columns, pickup chime, and customer display mode.',
+    to: '/man-hinh-bar-kds',
+    categoryVi: 'Điều phối Quầy Bar',
+    categoryEn: 'Bar KDS Queue',
+    keywords: 'man hinh bar kds pha che bang goi so lay ly pickup board queue pos dong bo',
+  },
+  {
+    id: 'fnb-supplier-payables',
+    role: 'cafe_owner',
+    titleVi: 'Quản Lý Đơn Nhập Hàng (PO) & Sổ Công Nợ Nhà Cung Cấp',
+    titleEn: 'Supplier Purchase Orders & Payables Tracker',
+    descVi: 'Theo dõi phiếu nhập hạt, sữa, ly nắp từ các nhà cung cấp, tự cảnh báo phiếu sắp/quá hạn thanh toán và in đối chiếu công nợ A4.',
+    descEn: 'Track coffee, milk & cup supplier POs, overdue due-date alerts, partial payments, and printable A4 statements.',
+    to: '/so-cong-no-nha-cung-cap',
+    categoryVi: 'Công nợ & Nhập hàng',
+    categoryEn: 'Supplier Payables',
+    keywords: 'so cong no nha cung cap po don nhap hang qua han thanh toan doi chieu a4 supplier',
+  },
+  {
+    id: 'fnb-barista-quiz',
+    role: 'cafe_owner',
+    titleVi: 'Bài Test Thử Việc Barista (15 Câu SCA/ATTP) & Chấm Thực Hành',
+    titleEn: 'Barista Onboarding Quiz (15 Qs) & Practical Evaluation Rubric',
+    descVi: 'Trắc nghiệm 15 câu kiến thức Espresso, vệ sinh ATTP, FIFO, định lượng sữa kèm bảng chấm thực hành 5 tiêu chí và in biên bản A4.',
+    descEn: '15-question barista competency quiz (extraction, hygiene, FIFO) plus 5-point practical rubric & printable A4 evaluation.',
+    to: '/kiem-tra-thu-viec-barista',
+    categoryVi: 'Đào tạo Barista',
+    categoryEn: 'Barista Training',
+    keywords: 'kiem tra thu viec barista test 15 cau sca attp thuc hanh danh gia dao tao nhan su',
+  },
+  {
+    id: 'fnb-utility-cost',
+    role: 'cafe_owner',
+    titleVi: 'Ước Tính Điện, Nước, Đá Bi & Khấu Hao Thiết Bị Theo Tháng',
+    titleEn: 'Monthly Electricity, Water, Ice & Equipment Depreciation Estimator',
+    descVi: 'Tính kWh từng máy (Espresso, tủ mát, máy lạnh, máy đá), phân bổ chi phí ẩn vào mỗi ly và đồng bộ 1 chạm sang Báo cáo P&L.',
+    descEn: 'Calculate appliance kWh bills, water/ice costs, equipment depreciation per cup, and sync 1-click to Mini P&L.',
+    to: '/uoc-tinh-dien-nuoc-thiet-bi',
+    categoryVi: 'Chi phí vận hành',
+    categoryEn: 'Utility & Equip Cost',
+    keywords: 'uoc tinh dien nuoc da bi khau hao thiet bi kwh may espresso may lanh pnl chi phi an',
+  },
 
   // 4. Đại lý & Đối tác B2B (Distributors & B2B)
   {
@@ -538,22 +762,117 @@ function loadPinnedIds(): string[] {
   }
 }
 
-export const ToolsHubPage: React.FC = () => {
+const ROLE_ROUTE_MAP: Record<ToolRole, string> = {
+  all: '/tien-ich',
+  drinker: '/cho-user',
+  barista: '/cho-barista',
+  cafe_owner: '/cho-quan',
+  b2b_partner: '/cho-b2b',
+  admin: '/cho-quan-tri',
+};
+
+const ROLE_HEADER_COPY: Record<ToolRole, { badgeVi: string; badgeEn: string; titleVi: string; titleEn: string; descVi: string; descEn: string }> = {
+  all: {
+    badgeVi: 'Trung tâm Tiện ích ROAR COFFEE®',
+    badgeEn: 'ROAR COFFEE® Tools Directory',
+    titleVi: 'Mọi công cụ cà phê gọn gàng theo đúng nhu cầu của bạn',
+    titleEn: 'Every coffee utility organized by your role',
+    descVi: 'Lọc nhanh theo nhóm người dùng, tìm kiếm tức thì hoặc ghim các công cụ hay dùng nhất lên đầu trang để truy cập trong 1 chạm.',
+    descEn: 'Filter by role, search instantly, or pin your most-used tools to the top for one-tap access.',
+  },
+  drinker: {
+    badgeVi: 'Cổng Tiện Ích Cho User & Dân Văn Phòng (/cho-user)',
+    badgeEn: 'Coffee Drinker & Office Hub (/cho-user)',
+    titleVi: 'Tiện ích hằng ngày cho Người thưởng thức cà phê',
+    titleEn: 'Daily utilities for coffee lovers & offices',
+    descVi: 'Tự chọn combo tiết kiệm, chia tiền nhóm + VietQR, theo dõi tủ hạt Degas, Caffeine giấc ngủ, Pomodoro Focus Café và quay chọn món hôm nay.',
+    descEn: 'Mix & match bundles, group bill splitting with VietQR, home bean vault, caffeine tracker, Focus Café & drink picker.',
+  },
+  barista: {
+    badgeVi: 'Cổng Kỹ Thuật Cho Barista (/cho-barista)',
+    badgeEn: 'Barista & Technical Hub (/cho-barista)',
+    titleVi: 'Công cụ kỹ thuật chiết xuất & chất lượng cho Barista',
+    titleEn: 'Extraction & technical toolkit for Baristas',
+    descVi: 'Phòng thử nếm SCA Cupping Lab, tính khoáng nước pha chế, Sổ tay SOP Barista, quy đổi công thức mẻ và sổ Dial-In Espresso hằng ngày.',
+    descEn: 'SCA cupping lab, brew water chemistry, barista SOPs, batch recipe scaling, and daily espresso dial-in logs.',
+  },
+  cafe_owner: {
+    badgeVi: 'Cổng Vận Hành Cho Chủ Quán F&B (/cho-quan)',
+    badgeEn: 'Café Owner & F&B Operations Hub (/cho-quan)',
+    titleVi: 'Trọn bộ công cụ mở quán, vận hành & tối ưu lợi nhuận F&B',
+    titleEn: 'All-in-one toolkit to launch, run & scale your café',
+    descVi: 'Mini POS liên thông Màn hình Bar KDS, kiểm két chốt ca, công nợ NCC, test thử việc Barista, tính giá Grab/Shopee, điện nước khấu hao, P&L & Menu QR.',
+    descEn: 'Mini POS synced with Bar KDS, cash drawer EOD, supplier payables, barista quiz, delivery pricing, P&L & QR menu.',
+  },
+  b2b_partner: {
+    badgeVi: 'Cổng Đại Lý & Đối Tác B2B (/cho-b2b)',
+    badgeEn: 'Distributors & B2B Partner Hub (/cho-b2b)',
+    titleVi: 'Hệ sinh thái công cụ cho Đại lý phân phối & Khách hàng B2B',
+    titleEn: 'B2B partner, distributor & OEM roastery tools',
+    descVi: 'In bảng giá sỉ gắn tên đại lý riêng, thiết kế bao bì OEM Private Label, tra cứu COA kiểm nghiệm, đặt bộ mẫu thử B2B, công nợ VAT & kho Media Kit.',
+    descEn: 'Custom wholesale price lists, OEM bag mockup studio, digital COA certificates, sample kits, B2B credit & media kit.',
+  },
+  admin: {
+    badgeVi: 'Cổng Quản Trị & Vận Hành Xưởng (/cho-quan-tri)',
+    badgeEn: 'Roastery & Admin Operations Hub',
+    titleVi: 'Công cụ quản trị quầy Showroom & tự động hóa Xưởng rang',
+    titleEn: 'Showroom POS, VietQR webhooks & roast batch labels',
+    descVi: 'Mini POS quét mã Showroom, tự động đối soát VietQR Webhook và in tem nhãn QR truy xuất từng lô rang.',
+    descEn: 'Showroom counter POS, automated VietQR settlement webhooks, and traceable roast batch label printing.',
+  },
+};
+
+export const ToolsHubPage: React.FC<{ initialRole?: ToolRole }> = ({ initialRole = 'all' }) => {
   const { t, localePath } = useI18n();
-  const { user } = useStore();
+  const { user, showToast } = useStore();
+  const navigate = useNavigate();
   const isAdmin = user?.role === 'admin';
 
-  const [role, setRole] = useState<ToolRole>('all');
+  const [role, setRole] = useState<ToolRole>(initialRole);
   const [search, setSearch] = useState('');
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => loadPinnedIds());
+  const [hubPinnedIds, setHubPinnedIds] = useState<string[]>(() => loadHubPinnedIds());
+
+  useEffect(() => {
+    setRole(initialRole);
+  }, [initialRole]);
+
+  useEffect(() => subscribeHubPins(setHubPinnedIds), []);
+
+  const handleSelectRole = (nextRole: ToolRole) => {
+    setRole(nextRole);
+    navigate(localePath(ROLE_ROUTE_MAP[nextRole]));
+  };
 
   const togglePin = (id: string) => {
+    const dirItem = TOOLS_DIRECTORY.find((x) => x.id === id);
+    const hubMatch = dirItem ? findPinItemByPath(dirItem.to) : undefined;
+
     setPinnedIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev].slice(0, 8);
+      const removing = prev.includes(id);
+      const next = removing ? prev.filter((x) => x !== id) : [id, ...prev].slice(0, 8);
       try {
         window.localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(next));
       } catch {
         // ignore storage error
+      }
+      if (hubMatch) {
+        const currentlyInHub = hubPinnedIds.includes(hubMatch.id);
+        if (!removing && !currentlyInHub) {
+          const res = toggleHubPinById(hubMatch.id);
+          if (res.limitReached) {
+            showToast(
+              t(
+                `Đã ghim ở trang này (ROAR Hub đang đủ ${MAX_HUB_PINS} ghim — bạn có thể đổi trong ROAR Hub).`,
+                `Pinned here (ROAR Hub already has ${MAX_HUB_PINS} pins — swap any inside ROAR Hub).`
+              )
+            );
+          } else {
+            showToast(t('Đã ghim & đồng bộ lên hộp nổi ROAR Hub!', 'Pinned & synced to ROAR Hub!'));
+          }
+        } else if (removing && currentlyInHub) {
+          toggleHubPinById(hubMatch.id);
+        }
       }
       return next;
     });
@@ -575,37 +894,56 @@ export const ToolsHubPage: React.FC = () => {
     });
   }, [isAdmin, role, search]);
 
-  const pinnedTools = useMemo(
-    () =>
-      pinnedIds
-        .map((id) => TOOLS_DIRECTORY.find((x) => x.id === id && (!x.adminOnly || isAdmin)))
-        .filter((x): x is ToolDirectoryItem => Boolean(x)),
-    [pinnedIds, isAdmin]
-  );
+  const pinnedTools = useMemo(() => {
+    const fromDirectory = pinnedIds
+      .map((id) => TOOLS_DIRECTORY.find((x) => x.id === id && (!x.adminOnly || isAdmin)))
+      .filter((x): x is ToolDirectoryItem => Boolean(x));
+    const seenPaths = new Set(fromDirectory.map((x) => x.to));
+    const fromHub = hubPinnedIds
+      .map((hid) => PINNABLE_UTILITIES_CATALOG.find((c) => c.id === hid))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c))
+      .filter((c) => !seenPaths.has(c.path))
+      .map((c) => {
+        const matched = TOOLS_DIRECTORY.find((d) => d.to === c.path && (!d.adminOnly || isAdmin));
+        if (matched) return matched;
+        return {
+          id: c.id,
+          role: 'drinker' as const,
+          titleVi: c.labelVi,
+          titleEn: c.labelEn,
+          descVi: c.tagVi,
+          descEn: c.tagEn,
+          to: c.path,
+          categoryVi: c.tagVi,
+          categoryEn: c.tagEn,
+          keywords: '',
+        };
+      });
+    return [...fromDirectory, ...fromHub];
+  }, [pinnedIds, hubPinnedIds, isAdmin]);
 
   const roleTabs: Array<{ id: ToolRole; vi: string; en: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'all', vi: 'Tất cả tiện ích', en: 'All Tools', icon: Coffee },
-    { id: 'drinker', vi: 'Người thưởng thức', en: 'Coffee Drinkers', icon: Coffee },
-    { id: 'barista', vi: 'Barista & Kỹ thuật', en: 'Barista & Tech', icon: Flame },
-    { id: 'cafe_owner', vi: 'Chủ Quán & F&B', en: 'Cafe Owners', icon: Store },
-    { id: 'b2b_partner', vi: 'Đại Lý & B2B', en: 'Distributors & B2B', icon: Building2 },
+    { id: 'drinker', vi: 'Cho User', en: 'For Drinkers', icon: Coffee },
+    { id: 'barista', vi: 'Cho Barista', en: 'For Baristas', icon: Flame },
+    { id: 'cafe_owner', vi: 'Cho Quán F&B', en: 'For Cafés', icon: Store },
+    { id: 'b2b_partner', vi: 'Cho B2B & Đại Lý', en: 'For B2B', icon: Building2 },
     ...(isAdmin ? [{ id: 'admin' as const, vi: 'Quản trị Xưởng', en: 'Admin Ops', icon: ShieldCheck }] : []),
   ];
+
+  const headerCopy = ROLE_HEADER_COPY[role] ?? ROLE_HEADER_COPY.all;
 
   return (
     <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
       <div className="space-y-3 max-w-2xl">
         <p className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667]">
-          {t('Trung tâm Tiện ích ROAR COFFEE®', 'ROAR COFFEE® Tools Directory')}
+          {t(headerCopy.badgeVi, headerCopy.badgeEn)}
         </p>
         <h1 className="text-2xl sm:text-4xl font-bold text-[#202020] dark:text-[#F1EFEA] tracking-tight text-balance">
-          {t('Mọi công cụ cà phê gọn gàng theo đúng nhu cầu của bạn', 'Every coffee utility organized by your role')}
+          {t(headerCopy.titleVi, headerCopy.titleEn)}
         </h1>
         <p className="text-sm text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-relaxed">
-          {t(
-            'Lọc nhanh theo nhóm người dùng, tìm kiếm tức thì hoặc ghim các công cụ hay dùng nhất lên đầu trang để truy cập trong 1 chạm.',
-            'Filter by role, search instantly, or pin your most-used tools to the top for one-tap access.'
-          )}
+          {t(headerCopy.descVi, headerCopy.descEn)}
         </p>
       </div>
 
@@ -629,7 +967,7 @@ export const ToolsHubPage: React.FC = () => {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setRole(tab.id)}
+                onClick={() => handleSelectRole(tab.id)}
                 className={`snap-start shrink-0 min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                   active
                     ? 'bg-[#00552B] text-white shadow-xs'

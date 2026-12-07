@@ -4450,9 +4450,11 @@ app.get('/api/gift-vouchers/mine', requireAuth, (req: AuthedRequest, res) => {
   const userRow = db.prepare('SELECT id, email, phone FROM users WHERE id = ?').get(req.authUser!.userId) as any;
   const rows = db
     .prepare(`
-      SELECT d.*, p.name_vi as product_name_vi, p.name_en as product_name_en, p.image_key as product_image_key
+      SELECT d.*, p.name_vi as product_name_vi, p.name_en as product_name_en, p.image_key as product_image_key,
+             o.payment_status as parent_payment_status, o.order_status as parent_order_status
       FROM gift_voucher_dispatches d
       LEFT JOIN products p ON p.id = d.product_id
+      LEFT JOIN orders o ON o.id = d.order_id
       WHERE d.sender_user_id = ?
          OR (LOWER(d.sender_email) != '' AND LOWER(d.sender_email) = ?)
          OR (LOWER(d.recipient_contact) != '' AND (LOWER(d.recipient_contact) = ? OR d.recipient_contact = ?))
@@ -4465,6 +4467,17 @@ app.get('/api/gift-vouchers/mine', requireAuth, (req: AuthedRequest, res) => {
       String(userRow?.email || '').toLowerCase(),
       String(userRow?.phone || '')
     ) as any[];
+
+  // Auto-heal any pending_payment voucher whose parent order is already paid or Completed
+  for (const row of rows) {
+    const parentPaid = row.parent_payment_status === 'paid' || row.parent_payment_status === 'paid_wallet';
+    const parentCompleted = row.parent_order_status === 'Completed';
+    const parentCancelled = row.parent_order_status === 'Cancelled' || row.parent_order_status === 'Returned';
+    if (row.status === 'pending_payment' && !parentCancelled && (parentPaid || parentCompleted)) {
+      db.prepare("UPDATE gift_voucher_dispatches SET status = 'active' WHERE id = ?").run(row.id);
+      row.status = 'active';
+    }
+  }
   res.json({ dispatches: maskGiftDispatches(rows) });
 });
 
@@ -5569,12 +5582,22 @@ app.patch('/api/admin/orders/:id', requirePermission('orders'), (req: AuthedRequ
       ? `${order.notes ? `${order.notes}\n` : ''}[Xử lý ${new Date().toISOString().slice(0, 16).replace('T', ' ')}] ${cleanResolution}`
       : order.notes;
 
+    const nextPaymentResolved =
+      nextStatus === 'Completed' && nextPayment !== 'paid' && nextPayment !== 'paid_wallet'
+        ? 'paid'
+        : nextPayment;
+
     db.prepare(`
       UPDATE orders SET order_status = ?, payment_status = ?, tracking_code = ?, notes = ?, updated_at = datetime('now') WHERE id = ?
-    `).run(nextStatus, nextPayment, nextTracking, nextNotes, id);
+    `).run(nextStatus, nextPaymentResolved, nextTracking, nextNotes, id);
 
-    // Activate any digital Gift Vouchers tied to this order once payment is reconciled
-    if (nextPayment === 'paid' && nextStatus !== 'Cancelled' && nextStatus !== 'Returned') {
+    // Activate any digital Gift Vouchers tied to this order once payment is reconciled or order is marked Completed
+    const shouldActivateVouchers =
+      (nextPaymentResolved === 'paid' || nextPaymentResolved === 'paid_wallet' || nextStatus === 'Completed') &&
+      nextStatus !== 'Cancelled' &&
+      nextStatus !== 'Returned';
+
+    if (shouldActivateVouchers) {
       const pendingVouchers = db
         .prepare("SELECT * FROM gift_voucher_dispatches WHERE order_id = ? AND status = 'pending_payment'")
         .all(id) as any[];

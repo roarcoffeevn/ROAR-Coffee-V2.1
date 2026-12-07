@@ -149,7 +149,21 @@ export const VerifiedPhotoReviewWall: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filtered.map((rev) => (
+          {filtered.map((rev) => {
+            const prod = rev.product || {
+              productId: 1,
+              slug: 'roar-phin-traditional',
+              sku: 'ROAR-PHIN',
+              nameVi: 'ROAR Coffee',
+              nameEn: 'ROAR Coffee',
+              variantLabel: '250g',
+              priceVnd: 195000,
+              priceUsd: 9,
+              imageKey: '/assets/journal/journal_sua_da_culture.jpg',
+              category: 'roasted',
+            };
+            const scores = rev.scores || { body: 5, acidity: 3, aroma: 5, sweetness: 4 };
+            return (
             <article
               key={rev.id}
               className="bg-white dark:bg-[#16221C] rounded-2xl border border-[#202020]/10 dark:border-white/10 overflow-hidden flex flex-col justify-between"
@@ -163,7 +177,7 @@ export const VerifiedPhotoReviewWall: React.FC = () => {
                   >
                     <img
                       src={rev.photoUrl}
-                      alt={rev.product.nameVi}
+                      alt={prod.nameVi}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover hover:scale-[1.03] transition-transform duration-300"
                     />
@@ -171,8 +185,8 @@ export const VerifiedPhotoReviewWall: React.FC = () => {
                 ) : (
                   <div className="aspect-[16/9] bg-[#F8F5EF] dark:bg-[#0E1512] overflow-hidden">
                     <MediaImage
-                      imageKey={rev.product.imageKey}
-                      alt={rev.product.nameVi}
+                      imageKey={prod.imageKey}
+                      alt={prod.nameVi}
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -222,30 +236,30 @@ export const VerifiedPhotoReviewWall: React.FC = () => {
                   </p>
 
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-mono text-[#202020]/60 dark:text-[#F1EFEA]/60 tabular-nums">
-                    <span>Body {rev.scores.body}/5</span>
+                    <span>Body {scores.body}/5</span>
                     <span aria-hidden="true">·</span>
-                    <span>Aroma {rev.scores.aroma}/5</span>
+                    <span>Aroma {scores.aroma}/5</span>
                     <span aria-hidden="true">·</span>
-                    <span>Sweet {rev.scores.sweetness}/5</span>
+                    <span>Sweet {scores.sweetness}/5</span>
                   </div>
                 </div>
               </div>
 
               <div className="px-4 sm:px-5 py-3.5 border-t border-[#202020]/8 dark:border-white/10 flex items-center justify-between gap-2">
                 <Link
-                  to={localePath(`/product/${rev.product.slug}`)}
+                  to={localePath(`/product/${prod.slug}`)}
                   className="min-w-0 flex-1 group"
                 >
                   <p className="text-xs font-bold text-[#202020] dark:text-[#F1EFEA] group-hover:text-[#00552B] dark:group-hover:text-[#C6A667] truncate">
-                    {lang === 'en' ? rev.product.nameEn : rev.product.nameVi}
+                    {lang === 'en' ? prod.nameEn : prod.nameVi}
                   </p>
                   <p className="text-[11px] font-mono font-semibold text-[#00552B] dark:text-[#C6A667] tabular-nums">
-                    {formatPrice(rev.product.priceVnd, rev.product.priceUsd)}
+                    {formatPrice(prod.priceVnd, prod.priceUsd)}
                   </p>
                 </Link>
                 <button
                   type="button"
-                  onClick={() => handleQuickBuy(rev)}
+                  onClick={() => handleQuickBuy({ ...rev, product: prod })}
                   className="px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap"
                 >
                   <ShoppingBag className="w-3.5 h-3.5" />
@@ -253,7 +267,8 @@ export const VerifiedPhotoReviewWall: React.FC = () => {
                 </button>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
 

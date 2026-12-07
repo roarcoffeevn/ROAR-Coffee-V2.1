@@ -746,49 +746,74 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
     return jsonResponse({ ok: true, comment: newComment }, 201);
   }
 
-  // 5. Q&A Hub GET / POST
+  // 5. Q&A Hub GET / POST (Exact schema parity with serverCommunityRoutes.ts)
   if (pathname === '/api/community/qa' && method === 'GET') {
     const me = resolveTokenUser();
     const cStore = readCommunityStore();
+    const prodMap = buildProductLookup(state, snap);
     const productSlug = String(searchParams.get('productSlug') || '').trim();
-    const category = String(searchParams.get('category') || '').trim();
+    const topicFilter = String(searchParams.get('topic') || searchParams.get('category') || '').trim();
 
     const filtered = cStore.questions
-      .filter((q) => (!productSlug || q.product_slug === productSlug) && (!category || category === 'all' || q.category === category))
-      .map((q) => ({
-        ...q,
-        answers: q.answers.map((a) => ({
-          ...a,
-          votedHelpful: me ? Boolean(cStore.helpfulVotes[`${a.id}:${me.id}`]) : false,
-        })),
-      }));
+      .filter((q) => (!productSlug || q.product_slug === productSlug) && (!topicFilter || topicFilter === 'all' || q.category === topicFilter))
+      .map((q) => {
+        const prod = q.product_slug ? prodMap.get(q.product_slug) : null;
+        return {
+          id: q.id,
+          userId: q.user_id,
+          authorName: q.author_name,
+          authorAvatarUrl: q.author_avatar_url || '',
+          authorTier: q.author_tier || 'ROAR Member',
+          productSlug: q.product_slug || '',
+          productNameVi: prod?.nameVi || '',
+          productNameEn: prod?.nameEn || prod?.nameVi || '',
+          topic: q.category || 'brewing',
+          question: q.body ? `${q.title}${q.body && !q.title.endsWith('?') ? ' — ' : ' '}${q.body}`.trim() : q.title,
+          createdAt: q.created_at,
+          answers: (Array.isArray(q.answers) ? q.answers : []).map((a) => ({
+            id: a.id,
+            questionId: a.question_id,
+            userId: a.user_id,
+            authorName: a.author_name,
+            authorAvatarUrl: a.author_avatar_url || '',
+            authorTier: a.author_tier || 'ROAR Member',
+            isRoasterOfficial: Boolean(a.is_official_roaster),
+            isVerifiedBuyer: !a.is_official_roaster,
+            answer: a.body,
+            helpfulCount: Number(a.helpful_count || 0),
+            helpfulByMe: me ? Boolean(cStore.helpfulVotes[`${a.id}:${me.id}`]) : false,
+            createdAt: a.created_at,
+          })),
+        };
+      });
     return jsonResponse({ questions: filtered });
   }
 
   if (pathname === '/api/community/qa' && method === 'POST') {
     const u = resolveTokenUser();
     if (!u) return jsonResponse({ error: 'Vui lòng đăng nhập để đặt câu hỏi.' }, 401);
-    const title = String(body?.title || '').trim().slice(0, 220);
+    const questionText = String(body?.question || body?.title || '').trim().slice(0, 500);
     const qBody = String(body?.body || '').trim().slice(0, 1200);
-    if (title.length < 6) return jsonResponse({ error: 'Tiêu đề câu hỏi cần ít nhất 6 ký tự.' }, 400);
+    if (questionText.length < 6) return jsonResponse({ error: 'Vui lòng nhập câu hỏi rõ ràng tối thiểu 6 ký tự.' }, 400);
     const cStore = readCommunityStore();
     const nextId = Math.max(400, ...cStore.questions.map((q) => q.id)) + 1;
+    const topicVal = String(body?.topic || body?.category || 'brewing').trim() || 'brewing';
     const question: QaQuestionRec = {
       id: nextId,
       user_id: u.id,
       product_slug: String(body?.productSlug || '').trim(),
-      category: String(body?.category || 'brewing').trim(),
+      category: topicVal,
       author_name: u.fullName || 'ROAR Member',
       author_avatar_url: u.avatarUrl || '',
       author_tier: u.tier || 'ROAR Member',
-      title,
+      title: questionText,
       body: qBody,
       created_at: nowSql(),
       answers: [],
     };
     cStore.questions.unshift(question);
     writeCommunityStore(cStore);
-    return jsonResponse({ ok: true, question }, 201);
+    return jsonResponse({ ok: true, id: nextId, question }, 201);
   }
 
   const qaAnsMatch = pathname.match(/^\/api\/community\/qa\/(\d+)\/answers$/);
@@ -796,7 +821,7 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
     const u = resolveTokenUser();
     if (!u) return jsonResponse({ error: 'Vui lòng đăng nhập để trả lời.' }, 401);
     const qId = Number(qaAnsMatch[1]);
-    const ansBody = String(body?.body || '').trim().slice(0, 1200);
+    const ansBody = String(body?.answer || body?.body || '').trim().slice(0, 1200);
     if (ansBody.length < 4) return jsonResponse({ error: 'Câu trả lời quá ngắn.' }, 400);
     const cStore = readCommunityStore();
     const q = cStore.questions.find((item) => item.id === qId);
@@ -818,7 +843,7 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
     awardPoints(u, 10, 'Thưởng đóng góp câu trả lời cộng đồng ROAR', 'ROAR Community Q&A Answer Bonus', 'community');
     writeState();
     writeCommunityStore(cStore);
-    return jsonResponse({ ok: true, answer, pointsAwarded: 10 }, 201);
+    return jsonResponse({ ok: true, id: answer.id, answer, pointsAwarded: 10 }, 201);
   }
 
   const qaHelpfulMatch = pathname.match(/^\/api\/community\/qa\/answers\/(\d+)\/helpful$/);
@@ -841,15 +866,15 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
       delete cStore.helpfulVotes[key];
       targetAns.helpful_count = Math.max(0, targetAns.helpful_count - 1);
       writeCommunityStore(cStore);
-      return jsonResponse({ ok: true, voted: false, helpfulCount: targetAns.helpful_count });
+      return jsonResponse({ ok: true, helpful: false, voted: false, helpfulCount: targetAns.helpful_count });
     }
     cStore.helpfulVotes[key] = true;
     targetAns.helpful_count += 1;
     writeCommunityStore(cStore);
-    return jsonResponse({ ok: true, voted: true, helpfulCount: targetAns.helpful_count });
+    return jsonResponse({ ok: true, helpful: true, voted: true, helpfulCount: targetAns.helpful_count });
   }
 
-  // 6. Public Member Profile (Strictly NO PII!) & Follow
+  // 6. Public Member Profile (Strictly NO PII!) & Follow (Exact schema parity with serverCommunityRoutes.ts)
   const memberMatch = pathname.match(/^\/api\/community\/members\/(\d+)$/);
   if (memberMatch && method === 'GET') {
     const memberId = Number(memberMatch[1]);
@@ -858,7 +883,11 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
     if (!target) return jsonResponse({ error: 'Member not found' }, 404);
     const cStore = readCommunityStore();
     const memberPosts = cStore.posts.filter((p) => p.userId === memberId);
-    const totalHearts = memberPosts.reduce((s, p) => s + Number(p.hearts || 0), 0);
+    const likesReceived = memberPosts.reduce((s, p) => s + Number(p.hearts || 0), 0);
+    const answersCount = cStore.questions.reduce(
+      (s, q) => s + q.answers.filter((a) => a.user_id === memberId).length,
+      0
+    );
     const followersCount = Object.keys(cStore.follows).filter((k) => k.endsWith(`:${memberId}`)).length;
     const followingCount = Object.keys(cStore.follows).filter((k) => k.startsWith(`${memberId}:`)).length;
     const isFollowing = me ? Boolean(cStore.follows[`${me.id}:${memberId}`]) : false;
@@ -867,19 +896,38 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
       member: {
         id: target.id,
         fullName: target.fullName,
+        memberCode: target.memberCode || `ROAR-${target.id}`,
         avatarUrl: target.avatarUrl || '',
         tier: target.tier || 'ROAR Member',
         role: target.role || 'customer',
         bio: target.bio || '',
         city: target.city || 'Việt Nam',
         joinedAt: target.createdAt,
-        postsCount: memberPosts.length,
-        totalHearts,
         followersCount,
         followingCount,
         isFollowing,
+        isSelf: me ? me.id === memberId : false,
+        stats: {
+          postsCount: memberPosts.length,
+          likesReceived,
+          answersCount,
+          reviewsCount: 0,
+          communityScore: memberPosts.length * 25 + likesReceived * 5 + answersCount * 15 + followersCount * 10,
+        },
+        recentPosts: memberPosts.slice(0, 6).map((p) => ({
+          id: p.id,
+          brew_method: p.brewMethod,
+          ratio: p.ratio,
+          temp_c: p.tempC,
+          caption_vi: p.captionVi,
+          caption_en: p.captionEn || p.captionVi,
+          image_url: p.imageUrl,
+          product_slug: p.productSlug,
+          product_name_vi: p.productNameVi,
+          hearts_count: p.hearts,
+        })),
+        recentReviews: [],
       },
-      recentPosts: memberPosts.slice(0, 6),
     });
   }
 
@@ -904,26 +952,51 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
     return jsonResponse({ ok: true, following, followersCount });
   }
 
-  // 7. Community Leaderboard
+  // 7. Community Leaderboard (Exact schema parity with serverCommunityRoutes.ts)
   if (pathname === '/api/community/leaderboard' && method === 'GET') {
+    const me = resolveTokenUser();
     const cStore = readCommunityStore();
-    const byUser = new Map<number, { userId: number; fullName: string; avatarUrl: string; tier: string; postsCount: number; totalHearts: number; answersCount: number }>();
+    const byUser = new Map<
+      number,
+      {
+        id: number;
+        fullName: string;
+        memberCode: string;
+        tier: string;
+        role: string;
+        avatarUrl: string;
+        city: string;
+        postsCount: number;
+        likesReceived: number;
+        answersCount: number;
+        reviewsCount: number;
+        followersCount: number;
+      }
+    >();
+
     for (const u of (state.users || []) as StaticCommunityUser[]) {
+      const followersCount = Object.keys(cStore.follows).filter((k) => k.endsWith(`:${u.id}`)).length;
       byUser.set(u.id, {
-        userId: u.id,
+        id: u.id,
         fullName: u.fullName,
-        avatarUrl: u.avatarUrl || '',
+        memberCode: u.memberCode || `ROAR-${u.id}`,
         tier: u.tier || 'ROAR Member',
+        role: u.role || 'customer',
+        avatarUrl: u.avatarUrl || '',
+        city: u.city || 'Việt Nam',
         postsCount: 0,
-        totalHearts: 0,
+        likesReceived: 0,
         answersCount: 0,
+        reviewsCount: 0,
+        followersCount,
       });
     }
+
     for (const p of cStore.posts) {
       if (p.userId && byUser.has(p.userId)) {
         const rec = byUser.get(p.userId)!;
         rec.postsCount += 1;
-        rec.totalHearts += p.hearts;
+        rec.likesReceived += Number(p.hearts || 0);
       }
     }
     for (const q of cStore.questions) {
@@ -933,38 +1006,70 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
         }
       }
     }
-    const leaders = Array.from(byUser.values())
-      .map((r) => ({ ...r, score: r.postsCount * 30 + r.totalHearts * 2 + r.answersCount * 15 }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 10);
-    return jsonResponse({ leaders });
+
+    const members = Array.from(byUser.values())
+      .map((r) => ({
+        ...r,
+        score:
+          r.postsCount * 25 +
+          r.likesReceived * 5 +
+          r.answersCount * 15 +
+          r.reviewsCount * 20 +
+          r.followersCount * 10,
+        isFollowing: me ? Boolean(cStore.follows[`${me.id}:${r.id}`]) : false,
+        isSelf: me ? me.id === r.id : false,
+      }))
+      .sort((a, b) => b.score - a.score || a.id - b.id)
+      .slice(0, 20)
+      .map((r, idx) => ({ rank: idx + 1, ...r }));
+
+    return jsonResponse({ members });
   }
 
-  // 8. Community Events & RSVP
+  // 8. Community Events & RSVP (Exact schema parity with serverCommunityRoutes.ts)
   if (pathname === '/api/community/events' && method === 'GET') {
     const me = resolveTokenUser();
     const cStore = readCommunityStore();
+    const usersById = new Map<number, StaticCommunityUser>();
+    for (const usr of (state.users || []) as StaticCommunityUser[]) usersById.set(usr.id, usr);
+
     const events = cStore.events.map((ev) => {
-      const myRsvp = me ? ev.rsvps.find((r) => r.userId === me.id) : null;
-      const registeredCount = ev.rsvps.reduce((s, r) => s + Math.max(1, r.guestsCount || 1), 0);
+      const rsvps = Array.isArray(ev.rsvps) ? ev.rsvps : [];
+      const myRsvp = me ? rsvps.find((r) => r.userId === me.id) : null;
+      const rsvpCount = rsvps.reduce((s, r) => s + Math.max(1, Number(r.guestsCount || 1)), 0);
+      const capacity = Number(ev.capacity || 30);
       return {
         id: ev.id,
         slug: ev.slug,
-        title_vi: ev.title_vi,
-        title_en: ev.title_en,
-        subtitle_vi: ev.subtitle_vi,
-        subtitle_en: ev.subtitle_en,
-        event_type: ev.event_type,
-        city: ev.city,
-        venue_vi: ev.venue_vi,
-        venue_en: ev.venue_en,
-        event_date: ev.event_date,
-        event_time: ev.event_time,
-        capacity: ev.capacity,
-        points_reward: ev.points_reward,
-        image_url: ev.image_url,
-        registeredCount,
-        myRsvp: myRsvp ? { ticketCode: myRsvp.ticketCode, guestsCount: myRsvp.guestsCount } : null,
+        titleVi: ev.title_vi,
+        titleEn: ev.title_en,
+        summaryVi: ev.subtitle_vi,
+        summaryEn: ev.subtitle_en,
+        eventType: ev.event_type,
+        eventDate: ev.event_date,
+        eventTime: ev.event_time,
+        locationVi: ev.venue_vi,
+        locationEn: ev.venue_en,
+        hostName: ev.event_type === 'cupping' ? 'ROAR Head Roaster & Q-Grader' : 'ROAR COFFEE® Community Team',
+        imageUrl: ev.image_url,
+        capacity,
+        rsvpCount,
+        spotsLeft: Math.max(0, capacity - rsvpCount),
+        pointsReward: Number(ev.points_reward || 25),
+        arenaLink: ev.event_type === 'livestream' ? '/cafe-arena' : '',
+        myTicket: myRsvp
+          ? {
+              ticketCode: myRsvp.ticketCode,
+              attendeeName: myRsvp.fullName || me?.fullName || 'ROAR Member',
+              note: myRsvp.note || '',
+              createdAt: myRsvp.createdAt,
+            }
+          : null,
+        attendees: rsvps.slice(0, 6).map((r) => ({
+          user_id: r.userId,
+          attendee_name: r.fullName,
+          avatar_url: usersById.get(r.userId)?.avatarUrl || '',
+        })),
       };
     });
     return jsonResponse({ events });
@@ -980,24 +1085,46 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
     if (!ev) return jsonResponse({ error: 'Event not found' }, 404);
     const existing = ev.rsvps.find((r) => r.userId === me.id);
     if (existing) {
-      return jsonResponse({ ok: true, ticketCode: existing.ticketCode, pointsAwarded: 0 });
+      return jsonResponse({
+        ok: true,
+        alreadyRegistered: true,
+        ticket: {
+          ticketCode: existing.ticketCode,
+          attendeeName: existing.fullName || me.fullName,
+          note: existing.note || '',
+          createdAt: existing.createdAt,
+        },
+        ticketCode: existing.ticketCode,
+        pointsAwarded: 0,
+      });
     }
     const guestsCount = Math.min(4, Math.max(1, Number(body?.guestsCount || 1)));
+    const attendeeName = String(body?.attendeeName || me.fullName || 'ROAR Member').trim().slice(0, 80);
+    const note = String(body?.note || '').trim().slice(0, 200);
     const ticketCode = `ROAR-EVT-${Math.floor(100000 + Math.random() * 900000)}`;
+    const createdAt = nowSql();
     ev.rsvps.push({
       userId: me.id,
-      fullName: me.fullName,
+      fullName: attendeeName,
       ticketCode,
       guestsCount,
-      note: String(body?.note || '').trim().slice(0, 200),
-      createdAt: nowSql(),
+      note,
+      createdAt,
     });
     if (ev.points_reward > 0) {
       awardPoints(me, ev.points_reward, `Đăng ký tham dự ${ev.title_vi}`, `RSVP for ${ev.title_en}`, 'community');
       writeState();
     }
     writeCommunityStore(cStore);
-    return jsonResponse({ ok: true, ticketCode, pointsAwarded: ev.points_reward }, 201);
+    return jsonResponse(
+      {
+        ok: true,
+        ticket: { ticketCode, attendeeName, note, createdAt },
+        ticketCode,
+        pointsAwarded: ev.points_reward,
+      },
+      201
+    );
   }
 
   if (rsvpMatch && method === 'DELETE') {
@@ -1013,73 +1140,145 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
     return jsonResponse({ ok: true });
   }
 
-  // 9. Photo Reviews Wall & Community Pulse
+  // 9. Photo Reviews Wall & Community Pulse (Exact schema parity with serverCommunityRoutes.ts)
   if (pathname === '/api/community/photo-reviews' && method === 'GET') {
     const prodMap = buildProductLookup(state, snap);
+    const firstFallbackProd = Array.from(prodMap.values())[0] || {
+      productId: 1,
+      slug: 'roar-phin-traditional',
+      sku: 'ROAR-PHIN-250',
+      nameVi: 'ROAR Phin Sư Tử (Truyền Thống)',
+      nameEn: 'ROAR Traditional Phin (Lion)',
+      variantLabel: '250g',
+      priceVnd: 195000,
+      priceUsd: 9,
+      imageKey: '/assets/journal/journal_sua_da_culture.jpg',
+      category: 'roasted',
+    };
+    const resolveProductShape = (slug: string, fallbackNameVi?: string, fallbackNameEn?: string, fallbackImg?: string) => {
+      const found = prodMap.get(slug);
+      if (found) return found;
+      return {
+        ...firstFallbackProd,
+        slug: slug || firstFallbackProd.slug,
+        nameVi: fallbackNameVi || firstFallbackProd.nameVi,
+        nameEn: fallbackNameEn || fallbackNameVi || firstFallbackProd.nameEn,
+        imageKey: fallbackImg || firstFallbackProd.imageKey,
+      };
+    };
+
     const reviewsMap = state?.productReviews || {};
     const collected: any[] = [];
     for (const [slug, list] of Object.entries(reviewsMap)) {
       if (!Array.isArray(list)) continue;
-      const prod = prodMap.get(slug);
+      const product = resolveProductShape(slug);
       for (const rev of list as any[]) {
         collected.push({
           id: rev.id || Date.now() + collected.length,
-          productSlug: slug,
-          productNameVi: prod?.nameVi || slug,
-          productNameEn: prod?.nameEn || slug,
-          productShop: prod || null,
+          userId: rev.user_id ?? null,
           authorName: rev.author_name || rev.authorName || 'ROAR Member',
           authorAvatarUrl: rev.author_avatar_url || '',
+          authorTier: rev.author_tier || 'ROAR Member',
           rating: Number(rev.rating || 5),
           comment: rev.comment || '',
-          photoUrl: rev.photo_url || rev.photoUrl || prod?.imageKey || '/assets/journal/journal_espresso_crema.jpg',
           verifiedPurchase: Boolean(rev.verified_purchase ?? true),
+          photoUrl: rev.photo_url || rev.photoUrl || '',
+          brewMethod: rev.brew_method || rev.brewMethod || 'Phin Truyền Thống',
+          scores: {
+            body: Number(rev.score_body || 5),
+            acidity: Number(rev.score_acidity || 3),
+            aroma: Number(rev.score_aroma || 5),
+            sweetness: Number(rev.score_sweetness || 4),
+          },
           createdAt: rev.created_at || nowSql(),
+          product,
         });
       }
     }
-    // Seed rich verified reviews if empty
+
+    // Seed rich verified photo reviews if empty so the wall always displays authentic ROAR experiences
     if (collected.length === 0) {
       const seeds = [
         {
           id: 9101,
+          userId: 2,
           productSlug: 'roar-phin-traditional',
+          fallbackVi: 'ROAR Phin Truyền Thống (Sư Tử)',
+          fallbackEn: 'ROAR Traditional Phin (Lion)',
           authorName: 'Nguyễn Minh Quân',
+          authorTier: 'ROAR Reserve',
+          brewMethod: 'Phin Nhôm 25g',
           rating: 5,
           comment: 'Hạt rang mộc đều tăm tắp, pha phin chảy sánh kẹo, thơm mùi socola đen và caramel cực kỳ nịnh mũi!',
           photoUrl: '/assets/journal/journal_sua_da_culture.jpg',
           verifiedPurchase: true,
+          scores: { body: 5, acidity: 2, aroma: 5, sweetness: 4 },
           createdAt: '2026-12-01 09:00:00',
         },
         {
           id: 9102,
+          userId: null,
           productSlug: 'roar-espresso-gold',
+          fallbackVi: 'ROAR Espresso Gold (Đại Bàng)',
+          fallbackEn: 'ROAR Espresso Gold (Eagle)',
           authorName: 'Trần Khánh Linh',
+          authorTier: 'ROAR Gold',
+          brewMethod: 'Espresso 9 bar',
           rating: 5,
           comment: 'Đặt hộp 500g cho máy pha văn phòng, ai uống cũng khen lớp crema dày đẹp và hậu vị ngọt sâu.',
           photoUrl: '/assets/journal/journal_espresso_crema.jpg',
           verifiedPurchase: true,
+          scores: { body: 5, acidity: 3, aroma: 5, sweetness: 5 },
           createdAt: '2026-11-29 14:15:00',
         },
         {
           id: 9103,
+          userId: null,
           productSlug: 'roar-signature-reserve',
+          fallbackVi: 'ROAR Signature Reserve (Báo Đen)',
+          fallbackEn: 'ROAR Signature Reserve (Black Panther)',
           authorName: 'Phạm Hoàng Gia',
+          authorTier: 'ROAR Reserve',
+          brewMethod: 'Pour-Over V60',
           rating: 5,
           comment: 'Hộp thiếc đen ép vàng cực kỳ sang trọng, mua biếu sếp đối tác ai cũng ấn tượng. Pha V60 ngọt thanh hương hoa.',
           photoUrl: '/assets/journal/journal_pourover_craft.jpg',
           verifiedPurchase: true,
+          scores: { body: 4, acidity: 4, aroma: 5, sweetness: 5 },
           createdAt: '2026-11-28 11:20:00',
+        },
+        {
+          id: 9104,
+          userId: null,
+          productSlug: 'roar-espresso-fox',
+          fallbackVi: 'ROAR Espresso Cáo · Ủ Lạnh',
+          fallbackEn: 'ROAR Espresso Fox · Cold Brew',
+          authorName: 'Lê Hoàng Nam',
+          authorTier: 'ROAR Gold',
+          brewMethod: 'Cold Brew 14h',
+          rating: 5,
+          comment: 'Ủ lạnh 14 tiếng thêm lát cam vàng sấy, vị ngọt hậu cực sạch và tỉnh táo suốt cả buổi chiều.',
+          photoUrl: '/assets/journal/journal_coldbrew_summer.jpg',
+          verifiedPurchase: true,
+          scores: { body: 4, acidity: 4, aroma: 5, sweetness: 5 },
+          createdAt: '2026-11-26 16:40:00',
         },
       ];
       for (const s of seeds) {
-        const prod = prodMap.get(s.productSlug);
         collected.push({
-          ...s,
+          id: s.id,
+          userId: s.userId,
+          authorName: s.authorName,
           authorAvatarUrl: '',
-          productNameVi: prod?.nameVi || 'ROAR Coffee',
-          productNameEn: prod?.nameEn || 'ROAR Coffee',
-          productShop: prod || null,
+          authorTier: s.authorTier,
+          rating: s.rating,
+          comment: s.comment,
+          verifiedPurchase: s.verifiedPurchase,
+          photoUrl: s.photoUrl,
+          brewMethod: s.brewMethod,
+          scores: s.scores,
+          createdAt: s.createdAt,
+          product: resolveProductShape(s.productSlug, s.fallbackVi, s.fallbackEn, s.photoUrl),
         });
       }
     }
@@ -1088,17 +1287,52 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
 
   if (pathname === '/api/community/pulse' && method === 'GET') {
     const cStore = readCommunityStore();
-    const totalComments = cStore.comments.length;
-    const totalAnswers = cStore.questions.reduce((s, q) => s + q.answers.length, 0);
-    const totalRsvps = cStore.events.reduce((s, e) => s + e.rsvps.length, 0);
+    const totalRsvps = cStore.events.reduce((s, e) => s + (Array.isArray(e.rsvps) ? e.rsvps.length : 0), 0);
+    const activeArenas = (cStore.arenaRooms || []).filter((r) => r.status === 'open').length;
+    const totalReviews = Math.max(
+      4,
+      Object.values(state?.productReviews || {}).reduce((s: number, arr: any) => s + (Array.isArray(arr) ? arr.length : 0), 0)
+    );
+    const items = [
+      ...cStore.posts.slice(0, 4).map((p) => ({
+        id: `post-${p.id}`,
+        type: 'post',
+        textVi: `${p.authorName} vừa khoe ly ${p.brewMethod}${p.productNameVi ? ` · ${p.productNameVi}` : ''}`,
+        textEn: `${p.authorName} shared a ${p.brewMethod} recipe`,
+        link: '/community',
+        createdAt: p.createdAt,
+      })),
+      ...cStore.questions.slice(0, 3).map((q) => ({
+        id: `qa-${q.id}`,
+        type: 'qa',
+        textVi: `${q.author_name} hỏi chuyên gia rang: "${String(q.title || '').slice(0, 52)}..."`,
+        textEn: `${q.author_name} asked ROAR Roaster: "${String(q.title || '').slice(0, 52)}..."`,
+        link: '/hoi-dap-roaster',
+        createdAt: q.created_at,
+      })),
+      ...cStore.events
+        .flatMap((e) => (e.rsvps || []).map((r) => ({ evTitle: e.title_vi, r })))
+        .slice(0, 3)
+        .map(({ evTitle, r }, idx) => ({
+          id: `rsvp-${idx}-${r.ticketCode}`,
+          type: 'event',
+          textVi: `${r.fullName} vừa giữ vé QR sự kiện "${evTitle}"`,
+          textEn: `${r.fullName} reserved a QR ticket for "${evTitle}"`,
+          link: '/su-kien-roar',
+          createdAt: r.createdAt,
+        })),
+    ].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+
     return jsonResponse({
-      postsCount: cStore.posts.length,
-      questionsCount: cStore.questions.length,
-      answersCount: totalAnswers,
-      eventsCount: cStore.events.length,
-      rsvpsCount: totalRsvps,
-      commentsCount: totalComments,
-      membersCount: Math.max(128, (state.users || []).length * 42),
+      stats: {
+        totalPosts: cStore.posts.length,
+        totalQa: cStore.questions.length,
+        totalEvents: cStore.events.length,
+        totalRsvps,
+        activeArenas,
+        totalReviews,
+      },
+      items: items.slice(0, 8),
     });
   }
 

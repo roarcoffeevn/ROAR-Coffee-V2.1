@@ -20,6 +20,8 @@ import {
   LayoutGrid,
   MapPin,
   PackageOpen,
+  Pin,
+  PinOff,
   Scissors,
   Share2,
   Sparkles,
@@ -31,6 +33,12 @@ import {
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { copyShareText } from '../lib/socialShare';
+import {
+  loadHubPinnedIds,
+  MAX_HUB_PINS,
+  subscribeHubPins,
+  toggleHubPinById,
+} from '../lib/pinnedUtilities';
 import { BrewCommunityFeed } from '../components/BrewCommunityFeed';
 import { CoffeePassportStudio } from '../components/CoffeePassportStudio';
 import { CoffeeSoulmateMatch } from '../components/CoffeeSoulmateMatch';
@@ -178,6 +186,73 @@ export const CommunityViralPage: React.FC<{ defaultTab?: CommunityHubTab }> = ({
   useEffect(() => {
     setActiveTab(resolveTab());
   }, [searchParams, defaultTab]);
+
+  const [hubPinnedIds, setHubPinnedIds] = useState<string[]>(() => loadHubPinnedIds());
+  useEffect(() => subscribeHubPins(setHubPinnedIds), []);
+
+  const COMMUNITY_TAB_PIN_ID: Partial<Record<CommunityHubTab, string>> = {
+    feed: 'community_feed',
+    group: 'community_group',
+    recipes: 'community_recipes',
+    qa: 'community_qa',
+    events: 'community_events',
+    reviews: 'community_reviews',
+    habit7: 'community_habit7',
+    passport: 'community_passport',
+    story: 'community_story',
+    tarot: 'community_tarot',
+    restock: 'community_restock',
+  };
+  const activeCommunityPinId = COMMUNITY_TAB_PIN_ID[activeTab] || 'community_feed';
+  const isCommunityTabPinned = hubPinnedIds.includes(activeCommunityPinId);
+
+  const handleToggleCommunityPin = () => {
+    const res = toggleHubPinById(activeCommunityPinId);
+    if (res.limitReached) {
+      showToast(
+        t(
+          `ROAR Hub đang ghim tối đa ${MAX_HUB_PINS} tiện ích — hãy đổi trong ROAR Hub trước nhé.`,
+          `ROAR Hub already has ${MAX_HUB_PINS} pinned tools — swap one inside ROAR Hub first.`
+        )
+      );
+      return;
+    }
+    showToast(
+      res.added
+        ? t('Đã ghim tiện ích Cộng đồng này vào hộp nổi ROAR Hub!', 'Pinned this Community tool to ROAR Hub!')
+        : t('Đã bỏ ghim tiện ích này khỏi ROAR Hub.', 'Unpinned this tool from ROAR Hub.')
+    );
+  };
+
+  const connectedUtilityLinks = useMemo(() => {
+    if (activeTab === 'group' || activeTab === 'slash') {
+      return [
+        { labelVi: 'Chia Tiền Nhóm + VietQR', labelEn: 'Split Bill + VietQR', path: '/chia-tien-ca-phe-nhom' },
+        { labelVi: 'Quay Món Cho Team', labelEn: 'Team Drink Picker', path: '/quay-mon-hom-nay' },
+        { labelVi: 'Cổng User', labelEn: 'User Hub', path: '/cho-user' },
+      ];
+    }
+    if (activeTab === 'restock' || activeTab === 'reviews' || activeTab === 'qa') {
+      return [
+        { labelVi: 'Tủ Hạt Tại Nhà & Degas', labelEn: 'Home Bean Vault', path: '/tu-hat-ca-phe-tai-nha' },
+        { labelVi: 'Caffeine & Ngân Sách', labelEn: 'Caffeine & Budget', path: '/theo-doi-caffeine-ngan-sach' },
+        { labelVi: 'Hóa Học Nước Pha', labelEn: 'Water Lab', path: '/nuoc-pha-che' },
+      ];
+    }
+    if (activeTab === 'recipes' || activeTab === 'cupping') {
+      return [
+        { labelVi: 'Quy Đổi Công Thức Mẻ', labelEn: 'Batch Recipe Scaler', path: '/quy-doi-cong-thuc-me' },
+        { labelVi: 'Sổ Dial-In Espresso', labelEn: 'Espresso Dial-In', path: '/so-dial-in-espresso' },
+        { labelVi: 'Thẻ Gu Cá Nhân', labelEn: 'My Brew Card', path: '/the-gu-ca-phe-ca-nhan' },
+      ];
+    }
+    return [
+      { labelVi: 'Caffeine & Ngân Sách', labelEn: 'Caffeine & Budget', path: '/theo-doi-caffeine-ngan-sach' },
+      { labelVi: 'ROAR Focus Café', labelEn: 'ROAR Focus Café', path: '/roar-focus-cafe' },
+      { labelVi: 'Chia Tiền + VietQR', labelEn: 'Split Bill VietQR', path: '/chia-tien-ca-phe-nhom' },
+      { labelVi: 'Quay Món Hôm Nay', labelEn: 'Drink Picker', path: '/quay-mon-hom-nay' },
+    ];
+  }, [activeTab]);
 
   useEffect(() => {
     apiFetch('/api/community/pulse')
@@ -493,6 +568,44 @@ export const CommunityViralPage: React.FC<{ defaultTab?: CommunityHubTab }> = ({
           )}
         </div>
       </header>
+
+      {/* Two-way Bridge: Connect Community Tab with Daily/F&B Utilities + Pin to ROAR Hub */}
+      <div className="rounded-2xl bg-white dark:bg-[#131F19] border border-[#00552B]/15 dark:border-[#C6A667]/20 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#00552B] dark:text-[#C6A667] mr-1">
+            <Sparkles className="w-3.5 h-3.5" />
+            {t('Tiện ích liên kết:', 'Linked Utilities:')}
+          </span>
+          {connectedUtilityLinks.map((lnk) => (
+            <Link
+              key={lnk.path}
+              to={localePath(lnk.path)}
+              className="px-2.5 py-1 rounded-lg bg-[#F8F5EF] dark:bg-white/6 hover:bg-[#00552B]/10 dark:hover:bg-[#C6A667]/15 border border-[#202020]/10 dark:border-white/10 text-[11.5px] font-semibold text-[#202020] dark:text-[#F1EFEA] transition-colors"
+            >
+              {t(lnk.labelVi, lnk.labelEn)} →
+            </Link>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleToggleCommunityPin}
+          className={`px-3 py-1.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+            isCommunityTabPinned
+              ? 'bg-[#00552B] text-white border-[#00552B]'
+              : 'bg-[#F8F5EF] dark:bg-white/6 text-[#202020] dark:text-[#F1EFEA] border-[#202020]/15 dark:border-white/15 hover:border-[#00552B]'
+          }`}
+        >
+          {isCommunityTabPinned ? (
+            <PinOff className="w-3.5 h-3.5 text-[#E6CB8A]" />
+          ) : (
+            <Pin className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+          )}
+          {isCommunityTabPinned
+            ? t('Đã ghim ROAR Hub', 'Pinned in ROAR Hub')
+            : t('Ghim vào ROAR Hub', 'Pin to ROAR Hub')}
+        </button>
+      </div>
 
       {/* Active Feature Panel */}
       {activeTab === 'feed' && (

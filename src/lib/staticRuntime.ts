@@ -156,6 +156,34 @@ function applyCloudAuthorityToUser(
   return changed;
 }
 
+function syncOrderGiftDispatches(order: any): boolean {
+  if (!order || !Array.isArray(order.gift_dispatches) || order.gift_dispatches.length === 0) return false;
+  const status = String(order.order_status || '');
+  const pay = String(order.payment_status || '');
+  const isCancelled = status === 'Cancelled' || status === 'Returned';
+  const isPaidOrCompleted = pay === 'paid' || pay === 'paid_wallet' || status === 'Completed';
+  let changed = false;
+
+  if (isCancelled) {
+    order.gift_dispatches = order.gift_dispatches.map((d: any) => {
+      if (d.status === 'pending_payment' || d.status === 'active') {
+        changed = true;
+        return { ...d, status: 'cancelled' };
+      }
+      return d;
+    });
+  } else if (isPaidOrCompleted) {
+    order.gift_dispatches = order.gift_dispatches.map((d: any) => {
+      if (d.status === 'pending_payment' || d.is_code_masked) {
+        changed = true;
+        return { ...d, status: d.status === 'pending_payment' ? 'active' : d.status, is_code_masked: false };
+      }
+      return d;
+    });
+  }
+  return changed;
+}
+
 async function hydrateStaticStateFromCloud(state: StaticRuntimeState, force = false): Promise<boolean> {
   const now = Date.now();
   if (!force && now - lastAdminCloudHydrationMs < 15000) return false;
@@ -256,6 +284,9 @@ async function hydrateStaticStateFromCloud(state: StaticRuntimeState, force = fa
         exists.order_status = cloudStatus;
         exists.payment_status = cloudPay;
         if (ord.trackingCode) exists.tracking_code = String(ord.trackingCode);
+        dirty = true;
+      }
+      if (syncOrderGiftDispatches(exists)) {
         dirty = true;
       }
     }
@@ -1689,6 +1720,9 @@ export async function handleStaticApiFallback(
           stateChanged = true;
         }
       }
+      if (syncOrderGiftDispatches(o)) {
+        stateChanged = true;
+      }
     }
     if (stateChanged) writeState(state);
     const snapTiers = Array.isArray(snap?.tables?.membership_tiers) && snap.tables.membership_tiers.length > 0
@@ -2905,13 +2939,39 @@ export async function handleStaticApiFallback(
   if (pathname === '/api/gift-vouchers/mine' && method === 'GET') {
     const me = resolveTokenUser(headers, state);
     if (!me) return jsonResponse({ error: 'Unauthorized' }, 401);
-    const list = state.orders
-      .filter((o: any) => o.user_id === me.id || String(o.customer_email || '').toLowerCase() === me.email.toLowerCase())
+    const matchingOrders = state.orders.filter(
+      (o: any) => o.user_id === me.id || String(o.customer_email || '').toLowerCase() === me.email.toLowerCase()
+    );
+    // Live-sync orders with pending gift vouchers from authoritative Cloud Firestore so Admin approvals unlock codes immediately
+    const ordersWithDispatches = matchingOrders.filter((o: any) => Array.isArray(o.gift_dispatches) && o.gift_dispatches.length > 0);
+    let vouchersDirty = false;
+    if (ordersWithDispatches.length > 0) {
+      const cloudTracked = await lookupCloudOrderTrackingBatch(
+        ordersWithDispatches.slice(0, 15).map((o: any) => String(o.order_number || ''))
+      );
+      for (const o of ordersWithDispatches) {
+        const live = cloudTracked.get(String(o.order_number || '').trim().toUpperCase());
+        if (live) {
+          if (o.order_status !== live.order_status || o.payment_status !== live.payment_status) {
+            o.order_status = live.order_status;
+            o.payment_status = live.payment_status;
+            if (live.tracking_code) o.tracking_code = live.tracking_code;
+            o.updated_at = live.updated_at;
+            vouchersDirty = true;
+          }
+        }
+        if (syncOrderGiftDispatches(o)) {
+          vouchersDirty = true;
+        }
+      }
+    }
+    if (vouchersDirty) writeState(state);
+    const list = matchingOrders
       .flatMap((o: any) => (Array.isArray(o.gift_dispatches) ? o.gift_dispatches : []))
       .map((d: any) =>
         d.status === 'pending_payment'
           ? { ...d, voucher_code: 'ROAR-GIFT-••••-••••', is_code_masked: true }
-          : d
+          : { ...d, is_code_masked: false }
       );
     return jsonResponse({ dispatches: list });
   }
@@ -3000,6 +3060,9 @@ export async function handleStaticApiFallback(
           o.updated_at = live.updated_at;
           trackDirty = true;
         }
+      }
+      if (syncOrderGiftDispatches(o)) {
+        trackDirty = true;
       }
     }
     if (trackDirty) writeState(state);
@@ -3989,22 +4052,30 @@ export async function handleStaticApiFallback(
         ? `${order.notes ? `${order.notes}\n` : ''}[Xử lý ${new Date().toISOString().slice(0, 16).replace('T', ' ')}] ${cleanResolution}`
         : order.notes || '';
 
+      const resolvedPayment =
+        nextStatus === 'Completed' && nextPayment !== 'paid' && nextPayment !== 'paid_wallet'
+          ? 'paid'
+          : nextPayment;
+
       order.order_status = nextStatus;
-      order.payment_status = nextPayment;
+      order.payment_status = resolvedPayment;
       order.tracking_code = nextTracking;
       order.notes = nextNotes;
       order.updated_at = new Date().toISOString().slice(0, 19).replace('T', ' ');
 
-      if (Array.isArray(order.gift_dispatches)) {
-        if (nextPayment === 'paid' && nextStatus !== 'Cancelled' && nextStatus !== 'Returned') {
-          order.gift_dispatches = order.gift_dispatches.map((d: any) =>
-            d.status === 'pending_payment' ? { ...d, status: 'active' } : d
-          );
-        } else if (nextStatus === 'Cancelled' || nextStatus === 'Returned') {
-          order.gift_dispatches = order.gift_dispatches.map((d: any) =>
-            d.status === 'pending_payment' || d.status === 'active' ? { ...d, status: 'cancelled' } : d
-          );
-        }
+      const hadPendingVouchers = Array.isArray(order.gift_dispatches)
+        ? order.gift_dispatches.filter((d: any) => d.status === 'pending_payment')
+        : [];
+      const dispatchesChanged = syncOrderGiftDispatches(order);
+      if (dispatchesChanged && hadPendingVouchers.length > 0 && (resolvedPayment === 'paid' || resolvedPayment === 'paid_wallet' || nextStatus === 'Completed') && nextStatus !== 'Cancelled' && nextStatus !== 'Returned' && order.user_id) {
+        pushMemberNotification(state, Number(order.user_id), {
+          title_vi: `Đã mở khóa ${hadPendingVouchers.length} mã E-Voucher (${order.order_number})`,
+          title_en: `Unlocked ${hadPendingVouchers.length} E-Voucher code(s) (${order.order_number})`,
+          message_vi: `Đơn ${order.order_number} đã xác nhận thanh toán. Mã E-Voucher điện tử: ${hadPendingVouchers.map((v: any) => v.voucher_code).join(', ')}.`,
+          message_en: `Payment verified for ${order.order_number}. Active E-Voucher code(s): ${hadPendingVouchers.map((v: any) => v.voucher_code).join(', ')}.`,
+          category: 'promo',
+          link_url: '/account?tab=vouchers',
+        });
       }
 
       if (order.user_id && nextStatus === 'Completed' && !order.points_awarded) {
