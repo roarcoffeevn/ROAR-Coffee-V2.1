@@ -665,6 +665,270 @@ const HOME_GAMES_SHOWCASE: HomeGameShowcaseItem[] = [
   },
 ];
 
+interface HeroMetricCarouselItem {
+  id?: string;
+  value: string;
+  dot: string;
+  titleVi: string;
+  titleEn: string;
+  subVi: string;
+  subEn: string;
+  to: string;
+}
+
+const HeroMetricsCarousel: React.FC<{
+  items: HeroMetricCarouselItem[];
+  lang: 'vi' | 'en';
+  t: (vi: string, en: string) => string;
+  localePath: (p: string) => string;
+}> = ({ items, lang, t, localePath }) => {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const pausedRef = useRef(false);
+  const manualPausedRef = useRef(false);
+  const resumeTimerRef = useRef<number | null>(null);
+  const draggingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragStartScrollRef = useRef(0);
+  const movedDuringDragRef = useRef(false);
+  const [manualPaused, setManualPaused] = useState(false);
+
+  const scheduleResume = (delayMs = 1500) => {
+    if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
+    resumeTimerRef.current = window.setTimeout(() => {
+      if (!manualPausedRef.current && !draggingRef.current) {
+        pausedRef.current = false;
+      }
+    }, delayMs);
+  };
+
+  useEffect(() => {
+    manualPausedRef.current = manualPaused;
+    if (manualPaused) {
+      pausedRef.current = true;
+    } else {
+      pausedRef.current = false;
+    }
+  }, [manualPaused]);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el || items.length === 0) return;
+
+    // Position track at the start of the middle copy so both left & right swipes have full runway immediately
+    const initMiddle = () => {
+      const seg = el.scrollWidth / 3;
+      if (seg > 0 && el.scrollLeft < 10) {
+        el.scrollLeft = seg;
+      }
+    };
+    initMiddle();
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    let rafId = 0;
+    let lastTs = 0;
+    let carryPx = 0;
+    const speedPxPerSec = 32;
+
+    const step = (ts: number) => {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min((ts - lastTs) / 1000, 0.08);
+      lastTs = ts;
+
+      const seg = el.scrollWidth / 3;
+      if (!pausedRef.current && !manualPausedRef.current && !draggingRef.current && seg > 16) {
+        carryPx += speedPxPerSec * dt;
+        if (carryPx >= 0.5) {
+          const delta = Math.floor(carryPx);
+          carryPx -= delta;
+          el.scrollLeft += delta;
+          if (el.scrollLeft >= seg * 2) {
+            el.scrollLeft -= seg;
+          } else if (el.scrollLeft < seg * 0.5) {
+            el.scrollLeft += seg;
+          }
+        }
+      }
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (resumeTimerRef.current) window.clearTimeout(resumeTimerRef.current);
+    };
+  }, [items.length]);
+
+  const wrapScrollEdges = () => {
+    const el = trackRef.current;
+    if (!el) return;
+    const seg = el.scrollWidth / 3;
+    if (seg <= 16) return;
+    if (el.scrollLeft >= seg * 2) {
+      el.scrollLeft -= seg;
+    } else if (el.scrollLeft <= seg * 0.25) {
+      el.scrollLeft += seg;
+    }
+  };
+
+  const nudge = (direction: -1 | 1) => {
+    const el = trackRef.current;
+    if (!el) return;
+    pausedRef.current = true;
+    const seg = el.scrollWidth / 3;
+    const stepPx = 196;
+    if (seg > 16) {
+      if (direction === -1 && el.scrollLeft < seg * 0.6) {
+        el.scrollLeft += seg;
+      } else if (direction === 1 && el.scrollLeft >= seg * 1.85) {
+        el.scrollLeft -= seg;
+      }
+    }
+    el.scrollBy({ left: direction * stepPx, behavior: 'smooth' });
+    scheduleResume(2000);
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !trackRef.current) return;
+    draggingRef.current = true;
+    movedDuringDragRef.current = false;
+    pausedRef.current = true;
+    dragStartXRef.current = e.clientX;
+    dragStartScrollRef.current = trackRef.current.scrollLeft;
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!draggingRef.current || !trackRef.current) return;
+    const dx = e.clientX - dragStartXRef.current;
+    if (Math.abs(dx) > 6) {
+      movedDuringDragRef.current = true;
+    }
+    const el = trackRef.current;
+    const seg = el.scrollWidth / 3;
+    let nextScroll = dragStartScrollRef.current - dx;
+    if (seg > 16) {
+      if (nextScroll < seg * 0.35) {
+        nextScroll += seg;
+        dragStartScrollRef.current += seg;
+      } else if (nextScroll >= seg * 2) {
+        nextScroll -= seg;
+        dragStartScrollRef.current -= seg;
+      }
+    }
+    el.scrollLeft = nextScroll;
+  };
+
+  const endMouseDrag = () => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    scheduleResume(1200);
+  };
+
+  if (items.length === 0) return null;
+
+  return (
+    <div
+      className="pt-3 border-t border-white/15"
+      onTouchStart={(e) => {
+        e.stopPropagation();
+        pausedRef.current = true;
+      }}
+      onTouchEnd={(e) => {
+        e.stopPropagation();
+        scheduleResume(1500);
+      }}
+      onTouchCancel={(e) => {
+        e.stopPropagation();
+        scheduleResume(1500);
+      }}
+    >
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <span className="text-[10px] font-semibold tracking-[0.12em] uppercase text-[#C6A667]/85 whitespace-nowrap">
+          {t('Điểm nhấn ROAR', 'ROAR Highlights')}
+        </span>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => nudge(-1)}
+            aria-label={t('Cuộn sang trái', 'Scroll highlights left')}
+            className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#C6A667] text-white hover:text-[#111111] border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setManualPaused((p) => !p)}
+            aria-label={manualPaused ? t('Tiếp tục chạy băng chuyền', 'Resume highlights') : t('Tạm dừng băng chuyền', 'Pause highlights')}
+            className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#C6A667] text-white hover:text-[#111111] border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            {manualPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => nudge(1)}
+            aria-label={t('Cuộn sang phải', 'Scroll highlights right')}
+            className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#C6A667] text-white hover:text-[#111111] border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div
+        ref={trackRef}
+        onScroll={wrapScrollEdges}
+        onMouseEnter={() => {
+          pausedRef.current = true;
+        }}
+        onMouseLeave={() => {
+          endMouseDrag();
+          if (!manualPausedRef.current) pausedRef.current = false;
+        }}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={endMouseDrag}
+        className="relative flex overflow-x-auto no-scrollbar select-none cursor-grab active:cursor-grabbing touch-pan-x [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]"
+      >
+        {[0, 1, 2].map((dup) => (
+          <div key={dup} className="flex items-stretch gap-2.5 pr-2.5 shrink-0" aria-hidden={dup !== 1}>
+            {items.map((item, idx) => (
+              <Link
+                key={`${dup}-${item.id || idx}`}
+                to={localePath(item.to)}
+                draggable={false}
+                onClick={(e) => {
+                  if (movedDuringDragRef.current) {
+                    e.preventDefault();
+                    movedDuringDragRef.current = false;
+                  }
+                }}
+                className="group w-[166px] sm:w-[192px] shrink-0 p-2.5 rounded-lg bg-white/6 hover:bg-white/14 border border-white/12 hover:border-[#C6A667]/60 transition-colors"
+              >
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="font-mono text-sm sm:text-base font-bold text-[#C6A667] tabular-nums group-hover:scale-105 transition-transform origin-left">
+                    {item.value}
+                  </span>
+                  <span className={`w-1.5 h-1.5 rounded-full ${item.dot}`} />
+                </div>
+                <span className="block text-[11px] font-semibold text-white leading-tight mt-0.5 truncate">
+                  {lang === 'vi' ? item.titleVi : item.titleEn}
+                </span>
+                <span className="block text-[10px] text-[#F8F5EF]/70 mt-0.5 truncate">
+                  {lang === 'vi' ? item.subVi : item.subEn}
+                </span>
+              </Link>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 export const HomePage: React.FC = () => {
   const { lang, t, localePath } = useI18n();
   const { personalities, settings, formatPrice, addToCart, showToast, theme, apiFetch } = useStore();
@@ -985,7 +1249,7 @@ export const HomePage: React.FC = () => {
         onTouchEnd={handleTouchEnd}
       >
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-5 pb-5 lg:pt-8 lg:pb-7 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
-          <div key={activeSlide.id} className="lg:col-span-6 flex flex-col justify-center space-y-3.5 sm:space-y-4 transition-all duration-500">
+          <div className="lg:col-span-6 flex flex-col justify-center space-y-3.5 sm:space-y-4">
             <div className="flex items-center justify-between gap-3">
               <AdaptiveLogo variant="horizontal" surface="dark" size="sm" />
               <span className="font-mono text-[11px] text-[#C6A667]/90 border border-[#C6A667]/30 px-2 py-0.5 rounded tabular-nums">
@@ -993,69 +1257,45 @@ export const HomePage: React.FC = () => {
               </span>
             </div>
 
-            <div className="space-y-2 sm:space-y-2.5 min-h-[118px] sm:min-h-[168px] flex flex-col justify-center">
-              <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#C6A667] leading-snug pt-0.5">
-                {lang === 'vi' ? activeSlide.badgeVi : activeSlide.badgeEn}
-              </p>
-              <h1 className="text-[clamp(1.45rem,2.85vw,2.5rem)] leading-[1.24] font-bold tracking-tight text-balance pt-0.5 pb-0.5">
-                {lang === 'vi' ? activeSlide.titleVi : activeSlide.titleEn}
-              </h1>
-              <p className="text-xs sm:text-sm text-[#F8F5EF]/80 leading-relaxed max-w-xl pt-0.5 line-clamp-3">
-                {lang === 'vi' ? activeSlide.descVi : activeSlide.descEn}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link
-                to={localePath(activeSlide.primaryTo)}
-                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 bg-[#C6A667] text-[#111111] font-semibold text-xs sm:text-sm rounded-lg hover:bg-[#d4b67a] transition-colors whitespace-nowrap"
-              >
-                <span>{lang === 'vi' ? activeSlide.primaryCtaVi : activeSlide.primaryCtaEn}</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              {activeSlide.secondaryCtaVi && activeSlide.secondaryTo && (
-                <Link
-                  to={localePath(activeSlide.secondaryTo)}
-                  className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 border border-white/30 text-white font-medium text-xs sm:text-sm rounded-lg hover:bg-white/10 transition-colors whitespace-nowrap"
-                >
-                  <span>{lang === 'vi' ? activeSlide.secondaryCtaVi : activeSlide.secondaryCtaEn}</span>
-                </Link>
-              )}
-            </div>
-
-            {/* Dynamic Horizontal Running Carousel of Diverse Metrics */}
-            {heroMetrics.length > 0 && (
-              <div className="pt-3 border-t border-white/15">
-                <div className="relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_5%,black_95%,transparent)]">
-                  <div className="animate-metrics-marquee gap-2.5">
-                    {[0, 1].map((dup) => (
-                      <div key={dup} className="flex items-stretch gap-2.5 pr-2.5" aria-hidden={dup === 1}>
-                        {heroMetrics.map((item, idx) => (
-                          <Link
-                            key={`${dup}-${item.id || idx}`}
-                            to={localePath(item.to)}
-                            className="group w-[166px] sm:w-[192px] shrink-0 p-2.5 rounded-lg bg-white/6 hover:bg-white/14 border border-white/12 hover:border-[#C6A667]/60 transition-all"
-                          >
-                            <div className="flex items-baseline justify-between gap-1">
-                              <span className="font-mono text-sm sm:text-base font-bold text-[#C6A667] tabular-nums group-hover:scale-105 transition-transform origin-left">
-                                {item.value}
-                              </span>
-                              <span className={`w-1.5 h-1.5 rounded-full ${item.dot}`} />
-                            </div>
-                            <span className="block text-[11px] font-semibold text-white leading-tight mt-0.5 truncate">
-                              {lang === 'vi' ? item.titleVi : item.titleEn}
-                            </span>
-                            <span className="block text-[10px] text-[#F8F5EF]/70 mt-0.5 truncate">
-                              {lang === 'vi' ? item.subVi : item.subEn}
-                            </span>
-                          </Link>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                </div>
+            <div key={activeSlide.id} className="space-y-3.5 sm:space-y-4 transition-all duration-500">
+              <div className="space-y-2 sm:space-y-2.5 min-h-[118px] sm:min-h-[168px] flex flex-col justify-center">
+                <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#C6A667] leading-snug pt-0.5">
+                  {lang === 'vi' ? activeSlide.badgeVi : activeSlide.badgeEn}
+                </p>
+                <h1 className="text-[clamp(1.45rem,2.85vw,2.5rem)] leading-[1.24] font-bold tracking-tight text-balance pt-0.5 pb-0.5">
+                  {lang === 'vi' ? activeSlide.titleVi : activeSlide.titleEn}
+                </h1>
+                <p className="text-xs sm:text-sm text-[#F8F5EF]/80 leading-relaxed max-w-xl pt-0.5 line-clamp-3">
+                  {lang === 'vi' ? activeSlide.descVi : activeSlide.descEn}
+                </p>
               </div>
-            )}
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link
+                  to={localePath(activeSlide.primaryTo)}
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 bg-[#C6A667] text-[#111111] font-semibold text-xs sm:text-sm rounded-lg hover:bg-[#d4b67a] transition-colors whitespace-nowrap"
+                >
+                  <span>{lang === 'vi' ? activeSlide.primaryCtaVi : activeSlide.primaryCtaEn}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                {activeSlide.secondaryCtaVi && activeSlide.secondaryTo && (
+                  <Link
+                    to={localePath(activeSlide.secondaryTo)}
+                    className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 border border-white/30 text-white font-medium text-xs sm:text-sm rounded-lg hover:bg-white/10 transition-colors whitespace-nowrap"
+                  >
+                    <span>{lang === 'vi' ? activeSlide.secondaryCtaVi : activeSlide.secondaryCtaEn}</span>
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {/* Independent, Continuous, Bidirectional Hero Highlights Carousel */}
+            <HeroMetricsCarousel
+              items={heroMetrics}
+              lang={lang}
+              t={t}
+              localePath={localePath}
+            />
           </div>
 
           {/* Uniform Aspect Ratio Hero Media Frame (sleeker 16:10 on mobile, 4:3 on desktop) */}

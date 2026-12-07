@@ -6,16 +6,22 @@ import {
   BellRing,
   Bot,
   CalendarPlus,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Circle,
+  Copy,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   Gamepad2,
   Gift,
   Headphones,
   LayoutGrid,
+  Lock,
+  MailOpen,
   Maximize2,
   MessageCircle,
   PackageSearch,
@@ -42,6 +48,7 @@ import {
   type DailyQuestState,
 } from '../lib/dailyQuestEngine';
 import { prefetchRoute } from '../lib/routePrefetch';
+import { encodeGiftQueryPayload } from '../lib/growthCloudService';
 
 interface RecommendedProductCard {
   id: number;
@@ -168,15 +175,166 @@ const RecommendedProductStrip: React.FC<{
 
 export const FloatingAssistDock: React.FC = () => {
   const { lang, t, localePath } = useI18n();
-  const { apiFetch, settings, formatPrice, addToCart, showToast, setPendingVoucherCode } = useStore();
+  const { apiFetch, settings, formatPrice, addToCart, showToast, setPendingVoucherCode, user } = useStore();
   const { pathname } = useLocation();
 
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [hubOpen, setHubOpen] = useState(false);
-  const [hubTab, setHubTab] = useState<'tools' | 'calendar' | 'quest'>('tools');
+  const [hubTab, setHubTab] = useState<'tools' | 'gift' | 'calendar' | 'quest'>('tools');
   const [scrollingDown, setScrollingDown] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [quest, setQuest] = useState<DailyQuestState>(() => getDailyQuestState());
+
+  // Quick Wax-Seal Gift Card Creator inside ROAR Hub
+  const HUB_GIFT_THEMES = [
+    { code: 'black_gold', legacy: 'gold' as const, labelVi: 'Đen Vàng', labelEn: 'Black Gold', bg: '#141210', accent: '#C6A667', audioMood: 'roastery_lounge' },
+    { code: 'forest_green', legacy: 'emerald' as const, labelVi: 'Xanh ROAR', labelEn: 'ROAR Green', bg: '#004225', accent: '#E6C987', audioMood: 'morning_jazz' },
+    { code: 'warm_ivory', legacy: 'cream' as const, labelVi: 'Kem Cổ Điển', labelEn: 'Warm Ivory', bg: '#F3ECE0', accent: '#8B6B38', audioMood: 'gentle_acoustic' },
+    { code: 'lunar_new_year', legacy: 'gold' as const, labelVi: 'Đỏ Phúc Lộc', labelEn: 'Crimson', bg: '#6D171B', accent: '#E5BE67', audioMood: 'festive_chime' },
+  ];
+  const [giftRecipient, setGiftRecipient] = useState('');
+  const [giftSender, setGiftSender] = useState('');
+  const [giftMessage, setGiftMessage] = useState('');
+  const [giftTheme, setGiftTheme] = useState('black_gold');
+  const [giftPin, setGiftPin] = useState('');
+  const [giftPinHint, setGiftPinHint] = useState('');
+  const [giftShowPin, setGiftShowPin] = useState(false);
+  const [giftSubmitting, setGiftSubmitting] = useState(false);
+  const [giftError, setGiftError] = useState('');
+  const [giftCopied, setGiftCopied] = useState<'link' | 'pin' | null>(null);
+  const [giftCreated, setGiftCreated] = useState<{
+    giftId: string;
+    sharePath: string;
+    shareUrl: string;
+    recipientName: string;
+    pin: string;
+    pinHint: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (user?.fullName && !giftSender) {
+      setGiftSender(user.fullName);
+    }
+  }, [user?.fullName]);
+
+  const handleCreateHubGift = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGiftError('');
+    const cleanRecipient = giftRecipient.trim();
+    const cleanMessage = giftMessage.trim();
+    const cleanPin = giftPin.trim();
+    if (!cleanRecipient) {
+      setGiftError(t('Vui lòng nhập tên người nhận thiệp.', 'Please enter the recipient name.'));
+      return;
+    }
+    if (!cleanMessage) {
+      setGiftError(t('Vui lòng nhập lời chúc gửi tặng.', 'Please enter a greeting message.'));
+      return;
+    }
+    if (cleanPin && !/^[0-9]{4,8}$/.test(cleanPin)) {
+      setGiftError(t('Mã PIN cần từ 4 đến 8 chữ số (chỉ số 0–9).', 'PIN must be 4 to 8 numeric digits.'));
+      return;
+    }
+
+    const themeObj = HUB_GIFT_THEMES.find((th) => th.code === giftTheme) || HUB_GIFT_THEMES[0];
+    const resolvedSender = giftSender.trim() || user?.fullName || t('Người bạn từ ROAR COFFEE', 'Your ROAR COFFEE Friend');
+    const resolvedTitle = t('Thiệp Sáp Vàng ROAR COFFEE', 'ROAR COFFEE Wax-Seal Card');
+
+    setGiftSubmitting(true);
+    try {
+      const payload = {
+        senderName: resolvedSender,
+        senderIdentityMode: 'visible',
+        senderHint: '',
+        recipientName: cleanRecipient,
+        occasionCode: 'just_because',
+        customOccasion: '',
+        templateCode: themeObj.code,
+        personalityId: null,
+        sealCode: 'roar_crest',
+        sealFinish: 'antique_gold',
+        sealMonogram: '',
+        sealEffect3d: true,
+        cardTitle: resolvedTitle,
+        message: cleanMessage,
+        signature: t('Thân mến,', 'Warmly,'),
+        secretMessage: '',
+        language: lang,
+        openAt: null,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh',
+        pin: cleanPin,
+        pinHint: cleanPin ? giftPinHint.trim() : '',
+        expiresAt: null,
+        maxViews: null,
+        referralCode: null,
+        attachmentImageUrl: '',
+        attachmentAudioUrl: '',
+        attachmentVideoUrl: '',
+        audioMood: themeObj.audioMood,
+        giftMode: 'greeting_only',
+        voucherCode: '',
+        productSlugs: [],
+      };
+
+      const res = await apiFetch('/api/gift/cards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.giftId) {
+        setGiftError(data?.error || t('Không thể đóng dấu sáp lúc này. Vui lòng thử lại.', 'Could not seal card right now.'));
+        return;
+      }
+
+      const id = String(data.giftId);
+      let sharePath = `/gift/${encodeURIComponent(id)}`;
+      if (!cleanPin) {
+        const compact = encodeGiftQueryPayload({
+          giftToken: id,
+          senderName: resolvedSender,
+          recipientName: cleanRecipient,
+          message: cleanMessage,
+          cardTheme: themeObj.legacy,
+          voucherCode: '',
+          giftSummaryVi: resolvedTitle,
+          giftSummaryEn: resolvedTitle,
+          productSlugs: [],
+          audioMood: themeObj.audioMood,
+          openedCount: 0,
+        });
+        if (compact) sharePath = `/gift/${encodeURIComponent(id)}?g=${encodeURIComponent(compact)}`;
+      }
+      const shareUrl = `${window.location.origin}${localePath(sharePath)}`;
+      setGiftCreated({
+        giftId: id,
+        sharePath,
+        shareUrl,
+        recipientName: cleanRecipient,
+        pin: cleanPin,
+        pinHint: cleanPin ? giftPinHint.trim() : '',
+      });
+      showToast(t('Đã đóng dấu sáp vàng! Link thiệp đã sẵn sàng chia sẻ.', 'Wax seal stamped! Your card link is ready.'));
+    } catch {
+      setGiftError(t('Lỗi kết nối khi tạo thiệp. Vui lòng thử lại.', 'Connection error while creating card.'));
+    } finally {
+      setGiftSubmitting(false);
+    }
+  };
+
+  const handleCopyHubGift = (withPin: boolean) => {
+    if (!giftCreated) return;
+    const text = withPin && giftCreated.pin
+      ? t(
+          `Gửi ${giftCreated.recipientName} một tấm thiệp sáp vàng từ ROAR COFFEE:\n${giftCreated.shareUrl}\nMã PIN mở thiệp: ${giftCreated.pin}${giftCreated.pinHint ? ` (Gợi ý: ${giftCreated.pinHint})` : ''}`,
+          `A ROAR COFFEE wax-seal card for ${giftCreated.recipientName}:\n${giftCreated.shareUrl}\nUnlock PIN: ${giftCreated.pin}${giftCreated.pinHint ? ` (Hint: ${giftCreated.pinHint})` : ''}`
+        )
+      : giftCreated.shareUrl;
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setGiftCopied(withPin ? 'pin' : 'link');
+    showToast(withPin ? t('Đã copy Link kèm mã PIN!', 'Copied Link + PIN!') : t('Đã copy đường link thiệp!', 'Copied card link!'));
+    window.setTimeout(() => setGiftCopied(null), 1800);
+  };
 
   // Quick Calendar / Schedule Creator inside ROAR Hub
   interface HubScheduleItem {
@@ -576,49 +734,61 @@ export const FloatingAssistDock: React.FC = () => {
               <div
                 role="dialog"
                 aria-label={t('Trung tâm Tiện ích & Nhiệm vụ ROAR', 'ROAR Utility & Daily Quest Hub')}
-                className="mb-1.5 w-[min(calc(100vw-1.5rem),320px)] max-h-[min(70dvh,520px)] overflow-y-auto rounded-2xl bg-white/98 dark:bg-[#131F19]/98 backdrop-blur-md border border-[#202020]/12 dark:border-[#C6A667]/35 shadow-2xl text-xs"
+                className="mb-1.5 w-[min(calc(100vw-1.5rem),356px)] max-h-[min(74dvh,560px)] overflow-y-auto rounded-2xl bg-white/98 dark:bg-[#131F19]/98 backdrop-blur-md border border-[#202020]/12 dark:border-[#C6A667]/35 shadow-2xl text-xs"
               >
                 {/* Segmented Header Tabs */}
-                <div className="sticky top-0 z-10 p-1.5 bg-[#003D25] text-white grid grid-cols-3 gap-1">
+                <div className="sticky top-0 z-10 p-1.5 bg-[#003D25] text-white grid grid-cols-4 gap-1">
                   <button
                     type="button"
                     onClick={() => setHubTab('tools')}
-                    className={`min-h-[34px] py-1.5 px-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    className={`min-h-[42px] py-1 px-1 rounded-lg text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors whitespace-nowrap ${
                       hubTab === 'tools'
                         ? 'bg-[#C6A667] text-[#111111]'
                         : 'text-white/80 hover:bg-white/10'
                     }`}
                   >
                     <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{t('Tiện ích', 'Tools')}</span>
+                    <span>{t('Tiện ích', 'Tools')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHubTab('gift')}
+                    className={`min-h-[42px] py-1 px-1 rounded-lg text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors whitespace-nowrap ${
+                      hubTab === 'gift'
+                        ? 'bg-[#C6A667] text-[#111111]'
+                        : 'text-white/80 hover:bg-white/10'
+                    }`}
+                  >
+                    <Gift className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('Tạo thiệp', 'Card')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setHubTab('calendar')}
-                    className={`min-h-[34px] py-1.5 px-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    className={`min-h-[42px] py-1 px-1 rounded-lg text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors whitespace-nowrap ${
                       hubTab === 'calendar'
                         ? 'bg-[#C6A667] text-[#111111]'
                         : 'text-white/80 hover:bg-white/10'
                     }`}
                   >
                     <CalendarPlus className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{t('Tạo lịch', 'Schedule')}</span>
+                    <span>{t('Tạo lịch', 'Schedule')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setHubTab('quest')}
-                    className={`min-h-[34px] py-1.5 px-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    className={`relative min-h-[42px] py-1 px-1 rounded-lg text-[10px] font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors whitespace-nowrap ${
                       hubTab === 'quest'
                         ? 'bg-[#C6A667] text-[#111111]'
                         : 'text-white/80 hover:bg-white/10'
                     }`}
                   >
                     <Trophy className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">
+                    <span className="font-mono tabular-nums">
                       {cappedCount}/{DAILY_QUEST_TARGET}
                     </span>
                     {readyToClaim && (
-                      <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+                      <span className="absolute top-1 right-1.5 w-2 h-2 rounded-full bg-red-500 shrink-0" />
                     )}
                   </button>
                 </div>
@@ -640,6 +810,18 @@ export const FloatingAssistDock: React.FC = () => {
                       <span className="px-1.5 py-0.5 rounded bg-[#C6A667] text-[#111111] text-[9px] font-extrabold">
                         AI
                       </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setHubTab('gift')}
+                      className="w-full px-3 py-2 rounded-xl bg-[#C6A667]/12 hover:bg-[#C6A667]/22 text-[#003D25] dark:text-[#E6C987] font-semibold flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <Gift className="w-4 h-4 text-[#00552B] dark:text-[#C6A667] shrink-0" />
+                        <span>{t('Tạo Thiệp Sáp Vàng Nhanh', 'Quick Wax-Seal Gift Card')}</span>
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 opacity-60" />
                     </button>
 
                     <button
@@ -746,6 +928,254 @@ export const FloatingAssistDock: React.FC = () => {
                         <span>{t('Gọi ngay', 'Hotline')}</span>
                       </a>
                     </div>
+                  </div>
+                ) : hubTab === 'gift' ? (
+                  <div className="p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] font-bold text-[#003D25] dark:text-[#E6C987] flex items-center gap-1.5">
+                        <Gift className="w-3.5 h-3.5" />
+                        <span>{t('Tạo Thiệp Sáp Vàng Nhanh', 'Quick Wax-Seal Card')}</span>
+                      </p>
+                      <Link
+                        to={localePath('/gift/studio')}
+                        onMouseEnter={() => prefetchRoute('/gift/studio')}
+                        onClick={() => setHubOpen(false)}
+                        className="text-[10px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline whitespace-nowrap"
+                      >
+                        {t('Studio đầy đủ →', 'Full Studio →')}
+                      </Link>
+                    </div>
+
+                    {giftCreated ? (
+                      <div className="space-y-2.5">
+                        <div className="p-2.5 rounded-xl bg-[#00552B]/10 dark:bg-[#00552B]/30 border border-[#00552B]/25 dark:border-[#C6A667]/35 space-y-1.5">
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#003D25] dark:text-[#E6C987]">
+                            <CheckCircle2 className="w-4 h-4 text-[#00552B] dark:text-[#6EE7A8] shrink-0" />
+                            <span>{t('Đã niêm phong thiệp thành công!', 'Card sealed & ready to share!')}</span>
+                          </div>
+                          <p className="text-[11px] text-[#202020]/80 dark:text-[#F1EFEA]/80">
+                            {t('Gửi tới:', 'To:')} <strong>{giftCreated.recipientName}</strong>
+                            {giftCreated.pin && (
+                              <span className="ml-1.5 font-mono text-[10px] text-[#00552B] dark:text-[#C6A667]">
+                                · PIN: {giftCreated.pin}
+                              </span>
+                            )}
+                          </p>
+                          <div className="px-2 py-1.5 rounded-lg bg-white dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 font-mono text-[10px] truncate select-all text-[#202020]/80 dark:text-[#F1EFEA]/80">
+                            {giftCreated.shareUrl}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyHubGift(false)}
+                            className="py-2 px-2.5 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white font-bold text-[11px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            {giftCopied === 'link' ? <Check className="w-3.5 h-3.5 text-[#E6C987]" /> : <Copy className="w-3.5 h-3.5 text-[#E6C987]" />}
+                            <span>{giftCopied === 'link' ? t('Đã copy', 'Copied') : t('Copy Link', 'Copy Link')}</span>
+                          </button>
+                          {giftCreated.pin ? (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyHubGift(true)}
+                              className="py-2 px-2.5 rounded-xl bg-[#C6A667] hover:bg-[#d4b67a] text-[#111111] font-bold text-[11px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              {giftCopied === 'pin' ? <Check className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                              <span>{giftCopied === 'pin' ? t('Đã copy', 'Copied') : t('Copy + PIN', 'Copy + PIN')}</span>
+                            </button>
+                          ) : (
+                            <Link
+                              to={localePath(giftCreated.sharePath)}
+                              onClick={() => setHubOpen(false)}
+                              className="py-2 px-2.5 rounded-xl bg-[#C6A667] hover:bg-[#d4b67a] text-[#111111] font-bold text-[11px] inline-flex items-center justify-center gap-1.5"
+                            >
+                              <MailOpen className="w-3.5 h-3.5" />
+                              <span>{t('Mở xem thử', 'Preview')}</span>
+                            </Link>
+                          )}
+                        </div>
+
+                        {giftCreated.pin && (
+                          <Link
+                            to={localePath(giftCreated.sharePath)}
+                            onClick={() => setHubOpen(false)}
+                            className="w-full py-2 px-2.5 rounded-xl border border-[#00552B]/25 dark:border-[#C6A667]/35 text-[#00552B] dark:text-[#E6C987] font-semibold text-[11px] inline-flex items-center justify-center gap-1.5 hover:bg-[#00552B]/5"
+                          >
+                            <MailOpen className="w-3.5 h-3.5" />
+                            <span>{t('Mở xem thử bao thư', 'Preview Wax-Seal Envelope')}</span>
+                          </Link>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGiftCreated(null);
+                            setGiftRecipient('');
+                            setGiftMessage('');
+                            setGiftPin('');
+                            setGiftPinHint('');
+                            setGiftError('');
+                          }}
+                          className="w-full py-1.5 rounded-lg text-[11px] font-semibold text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#00552B] dark:hover:text-[#C6A667] cursor-pointer"
+                        >
+                          {t('+ Tạo thêm tấm thiệp mới', '+ Create another card')}
+                        </button>
+                      </div>
+                    ) : (
+                      <form onSubmit={handleCreateHubGift} className="space-y-2">
+                        {/* Compact Theme Selector */}
+                        <div className="grid grid-cols-4 gap-1">
+                          {HUB_GIFT_THEMES.map((th) => {
+                            const active = giftTheme === th.code;
+                            return (
+                              <button
+                                key={th.code}
+                                type="button"
+                                onClick={() => setGiftTheme(th.code)}
+                                className={`py-1.5 px-1 rounded-lg border text-[10px] font-semibold flex flex-col items-center gap-1 cursor-pointer transition-all ${
+                                  active
+                                    ? 'border-[#00552B] dark:border-[#C6A667] bg-[#00552B]/8 dark:bg-[#C6A667]/15 text-[#003D25] dark:text-[#E6C987]'
+                                    : 'border-[#202020]/12 dark:border-white/12 text-[#202020]/75 dark:text-[#F1EFEA]/75 hover:border-[#00552B]/50'
+                                }`}
+                              >
+                                <span
+                                  className="w-4 h-4 rounded-full border border-black/15"
+                                  style={{ background: `linear-gradient(135deg, ${th.bg} 55%, ${th.accent} 55%)` }}
+                                />
+                                <span className="truncate w-full text-center">{lang === 'en' ? th.labelEn : th.labelVi}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* 1-tap Greeting Presets */}
+                        <div className="flex flex-wrap gap-1">
+                          {[
+                            {
+                              label: t('Sinh nhật', 'Birthday'),
+                              msg: t(
+                                'Chúc mừng sinh nhật rực rỡ! Gửi bạn chút hương cà phê nguyên bản để ngày mới luôn ngập tràn năng lượng.',
+                                'Happy Birthday! Sending you warm ROAR coffee energy for a bright year ahead.'
+                              ),
+                            },
+                            {
+                              label: t('Cảm ơn', 'Thank you'),
+                              msg: t(
+                                'Cảm ơn bạn đã luôn đồng hành cùng mình. Chúc bạn mỗi buổi sáng đều thật thư thái bên tách cà phê thơm.',
+                                'Thank you for always being there. Wishing you calm mornings and great coffee.'
+                              ),
+                            },
+                            {
+                              label: t('Gửi năng lượng', 'Good vibes'),
+                              msg: t(
+                                'Gửi chút năng lượng đậm đà từ ROAR COFFEE — chúc bạn một ngày làm việc thật hứng khởi và suôn sẻ!',
+                                'Sending bold ROAR COFFEE energy — wishing you an inspired and smooth day!'
+                              ),
+                            },
+                            {
+                              label: t('Chúc mừng', 'Congrats'),
+                              msg: t(
+                                'Chúc mừng cột mốc tuyệt vời của bạn! Mong mọi dự định sắp tới đều thăng hoa rực rỡ.',
+                                'Congratulations on your milestone! Wishing you continued success ahead.'
+                              ),
+                            },
+                          ].map((p) => (
+                            <button
+                              key={p.label}
+                              type="button"
+                              onClick={() => setGiftMessage(p.msg)}
+                              className="px-2 py-1 rounded-md bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/12 dark:border-white/12 text-[10px] font-semibold hover:border-[#00552B] dark:hover:border-[#C6A667] cursor-pointer"
+                            >
+                              {p.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <input
+                            type="text"
+                            value={giftRecipient}
+                            onChange={(e) => setGiftRecipient(e.target.value)}
+                            placeholder={t('Người nhận *', 'Recipient *')}
+                            maxLength={60}
+                            className="px-2.5 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-[11px] focus:outline-none focus:border-[#00552B]"
+                          />
+                          <input
+                            type="text"
+                            value={giftSender}
+                            onChange={(e) => setGiftSender(e.target.value)}
+                            placeholder={t('Người gửi', 'From (optional)')}
+                            maxLength={60}
+                            className="px-2.5 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-[11px] focus:outline-none focus:border-[#00552B]"
+                          />
+                        </div>
+
+                        <textarea
+                          rows={3}
+                          value={giftMessage}
+                          onChange={(e) => setGiftMessage(e.target.value)}
+                          placeholder={t('Viết lời chúc của bạn (hoặc chạm mẫu nhanh ở trên)...', 'Write your message (or tap a quick preset above)...')}
+                          maxLength={600}
+                          className="w-full px-2.5 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-[11px] leading-relaxed resize-none focus:outline-none focus:border-[#00552B]"
+                        />
+
+                        {/* Optional PIN Lock */}
+                        <div className="space-y-1.5">
+                          <div className="relative flex items-center">
+                            <Lock className="w-3.5 h-3.5 text-[#00552B]/65 dark:text-[#C6A667]/75 absolute left-2.5 pointer-events-none" />
+                            <input
+                              type={giftShowPin ? 'text' : 'password'}
+                              inputMode="numeric"
+                              value={giftPin}
+                              onChange={(e) => setGiftPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                              placeholder={t('Khóa PIN 4–8 số (tùy chọn)', 'Optional 4–8 digit PIN')}
+                              maxLength={8}
+                              className="w-full pl-8 pr-8 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-[11px] font-mono tracking-wider focus:outline-none focus:border-[#00552B]"
+                            />
+                            {giftPin.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setGiftShowPin((s) => !s)}
+                                aria-label={giftShowPin ? t('Ẩn mã PIN', 'Hide PIN') : t('Hiện mã PIN', 'Show PIN')}
+                                className="absolute right-2 p-1 text-[#202020]/55 dark:text-[#F1EFEA]/55 hover:text-[#00552B] cursor-pointer"
+                              >
+                                {giftShowPin ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              </button>
+                            )}
+                          </div>
+                          {giftPin.length > 0 && (
+                            <input
+                              type="text"
+                              value={giftPinHint}
+                              onChange={(e) => setGiftPinHint(e.target.value)}
+                              placeholder={t('Gợi ý mã PIN (vd: ngày sinh của bạn)', 'PIN hint (e.g. your birthday)')}
+                              maxLength={80}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-[11px] focus:outline-none focus:border-[#00552B]"
+                            />
+                          )}
+                        </div>
+
+                        {giftError && (
+                          <p className="text-[11px] font-medium text-red-600 dark:text-red-400">
+                            {giftError}
+                          </p>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={giftSubmitting}
+                          className="w-full py-2.5 rounded-xl bg-[#00552B] hover:bg-[#003D25] disabled:opacity-50 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <Gift className="w-3.5 h-3.5 text-[#E6C987]" />
+                          <span>
+                            {giftSubmitting
+                              ? t('Đang đóng dấu sáp...', 'Sealing card...')
+                              : t('Đóng Dấu Sáp & Lấy Link', 'Seal Card & Get Link')}
+                          </span>
+                        </button>
+                      </form>
+                    )}
                   </div>
                 ) : hubTab === 'calendar' ? (
                   <div className="p-3 space-y-3">
