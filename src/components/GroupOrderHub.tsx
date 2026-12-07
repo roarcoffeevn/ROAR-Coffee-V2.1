@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, Copy, Gift, MessageSquare, Plus, Share2, ShoppingBag, Trash2, Users, Zap } from 'lucide-react';
+import { Check, Clock, Copy, Flame, Gift, MessageSquare, Plus, Share2, ShoppingBag, Trash2, Users, Zap } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { formatVndNumber } from '../lib/currencyFormat';
@@ -36,6 +36,37 @@ interface GroupOrderRoom {
   hostName: string;
   createdAt: string;
   entries: GroupOrderEntry[];
+}
+
+interface LivePublicGroupBuy {
+  id: number;
+  slug: string;
+  title_vi: string;
+  title_en: string;
+  subtitle_vi: string;
+  subtitle_en: string;
+  product_slug: string;
+  roast_note_vi: string;
+  roast_note_en: string;
+  participants_count: number;
+  tier1_target: number;
+  tier1_discount: number;
+  tier2_target: number;
+  tier2_discount: number;
+  ends_at: string;
+  joinedByMe?: boolean;
+  discountPct: number;
+  voucherCode: string;
+  freeship: boolean;
+}
+
+function formatEndsIn(endsAt: string, isVi: boolean): string {
+  const diffMs = Math.max(0, new Date(endsAt).getTime() - Date.now());
+  const totalHours = Math.max(1, Math.floor(diffMs / 3600000));
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  if (days > 0) return isVi ? `Còn ${days} ngày ${hours} giờ` : `${days}d ${hours}h left`;
+  return isVi ? `Còn ${hours} giờ` : `${hours}h left`;
 }
 
 const STORAGE_KEY = 'roar_group_order_rooms_v1';
@@ -81,9 +112,11 @@ export const GroupOrderHub: React.FC = () => {
   const { lang, t, localePath } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, addToCart, formatPrice, showToast, setCartOpen, setPendingVoucherCode } = useStore();
+  const { user, apiFetch, addToCart, formatPrice, showToast, setCartOpen, setPendingVoucherCode } = useStore();
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [publicGroupBuys, setPublicGroupBuys] = useState<LivePublicGroupBuy[]>([]);
+  const [joiningDropId, setJoiningDropId] = useState<number | null>(null);
   const [room, setRoom] = useState<GroupOrderRoom | null>(null);
   const [newRoomName, setNewRoomName] = useState('Team Văn Phòng Sáng Nay');
   const [newHostName, setNewHostName] = useState(user?.fullName || '');
@@ -114,7 +147,16 @@ export const GroupOrderHub: React.FC = () => {
         if (active.length > 0) setSelectedSlug(active[0].slug);
       })
       .catch(() => {});
-  }, []);
+
+    apiFetch('/api/community/commerce/overview')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.groupBuys)) {
+          setPublicGroupBuys(data.groupBuys);
+        }
+      })
+      .catch(() => {});
+  }, [apiFetch]);
 
   // Load room from URL ?room= or ?gdata= or localStorage
   useEffect(() => {
@@ -477,9 +519,164 @@ export const GroupOrderHub: React.FC = () => {
     else setCartOpen(true);
   };
 
+  const handleJoinPublicDrop = async (drop: LivePublicGroupBuy) => {
+    setJoiningDropId(drop.id);
+    try {
+      const res = await apiFetch(`/api/community/commerce/group-buys/${drop.id}/join`, {
+        method: 'POST',
+      });
+      const data = res.ok ? await res.json() : null;
+      const finalDiscount = Number(data?.discountPct ?? drop.discountPct ?? 10);
+      const finalVoucher = String(data?.voucherCode || drop.voucherCode || 'ROARGROUP10');
+      const finalCount = Number(data?.participantsCount ?? drop.participants_count);
+      const finalFreeship = Boolean(data?.freeship ?? drop.freeship);
+
+      setPublicGroupBuys((prev) =>
+        prev.map((item) =>
+          item.id === drop.id
+            ? {
+                ...item,
+                joinedByMe: true,
+                participants_count: finalCount,
+                discountPct: finalDiscount,
+                voucherCode: finalVoucher,
+                freeship: finalFreeship,
+              }
+            : item
+        )
+      );
+
+      const matched = products.find((p) => p.slug === drop.product_slug) || products[0];
+      if (matched) {
+        const firstVar = matched.variants?.[0] || {
+          label: 'Standard',
+          priceVnd: matched.price_vnd,
+          priceUsd: matched.price_usd,
+        };
+        addToCart({
+          productId: matched.id,
+          slug: matched.slug,
+          sku: matched.sku,
+          nameVi: matched.name_vi,
+          nameEn: matched.name_en,
+          variantLabel: `${firstVar.label} · ${t('Gom đơn mẻ rang', 'Group Roast')}`,
+          unitPriceVnd: firstVar.priceVnd,
+          unitPriceUsd: firstVar.priceUsd,
+          quantity: 1,
+          imageKey: matched.image_key,
+          unit: 'unit',
+        });
+      }
+      setPendingVoucherCode(finalVoucher);
+      setCartOpen(true);
+      showToast(
+        t(
+          `Đã tham gia phòng gom đơn! Đã thêm hạt vào giỏ & gắn sẵn mã ${finalVoucher} (-${finalDiscount}%${finalFreeship ? ' + Freeship' : ''}).`,
+          `Joined live group buy! Added coffee to cart with ${finalVoucher} (-${finalDiscount}%${finalFreeship ? ' + Free Shipping' : ''}).`
+        )
+      );
+    } catch {
+      showToast(t('Không thể tham gia phòng gom đơn lúc này.', 'Could not join group buy right now.'));
+    } finally {
+      setJoiningDropId(null);
+    }
+  };
+
+  const livePublicDropsSection =
+    publicGroupBuys.length > 0 ? (
+      <section className="bg-white dark:bg-[#16221C] rounded-2xl border border-[#00552B]/20 dark:border-[#C6A667]/25 p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667] inline-flex items-center gap-1.5">
+              <Flame className="w-3.5 h-3.5" />
+              <span>{t('Gom Đơn Mẻ Rang Cộng Đồng Đang Mở (Live)', 'Live Community Fresh-Roast Group Buys')}</span>
+            </p>
+            <h3 className="text-lg sm:text-xl font-bold text-[#202020] dark:text-[#F1EFEA]">
+              {t('Tham Gia Mẻ Rang Chung — Càng Đông Giá Càng Rẻ', 'Join Open Roast Drops — More Members, Deeper Savings')}
+            </h3>
+          </div>
+          <span className="text-xs font-mono font-semibold text-[#00552B] dark:text-[#C6A667] bg-[#F8F5EF] dark:bg-[#0E1512] px-3 py-1.5 rounded-lg border border-[#202020]/10 dark:border-white/10">
+            {t('Mốc 5 suất -10% · Mốc 15 suất -20% + Freeship', '5 joins -10% · 15 joins -20% + Freeship')}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {publicGroupBuys.map((drop) => {
+            const targetMax = Math.max(1, Number(drop.tier2_target || 15));
+            const pct = Math.min(100, Math.round((drop.participants_count / targetMax) * 100));
+            const remainingForTop = Math.max(0, targetMax - drop.participants_count);
+            const isJoining = joiningDropId === drop.id;
+            return (
+              <div
+                key={drop.id}
+                className="rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 p-4 flex flex-col justify-between gap-3.5"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                    <span className="font-bold text-[#00552B] dark:text-[#C6A667] inline-flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {formatEndsIn(drop.ends_at, lang === 'vi')}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-[#00552B] text-white font-bold">
+                      -{drop.discountPct}%
+                    </span>
+                  </div>
+
+                  <h4 className="text-sm font-bold text-[#202020] dark:text-[#F1EFEA] leading-snug">
+                    {lang === 'en' ? drop.title_en : drop.title_vi}
+                  </h4>
+
+                  <p className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-relaxed">
+                    {lang === 'en' ? drop.roast_note_en : drop.roast_note_vi}
+                  </p>
+
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center justify-between text-[11px] font-mono">
+                      <span className="font-bold text-[#202020] dark:text-[#F1EFEA] tabular-nums">
+                        {drop.participants_count}/{targetMax} {t('suất đã gom', 'joined')}
+                      </span>
+                      <span className="text-[#00552B] dark:text-[#C6A667] font-semibold">
+                        {remainingForTop === 0
+                          ? t('Đạt mốc VIP -20% ✓', 'Max -20% Unlocked ✓')
+                          : t(`Thiếu ${remainingForTop} suất mở -20%`, `${remainingForTop} left for -20%`)}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#00552B] to-[#C6A667] transition-all duration-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isJoining}
+                  onClick={() => handleJoinPublicDrop(drop)}
+                  className="w-full py-2.5 px-3 rounded-lg bg-[#00552B] hover:bg-[#003D25] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5 text-[#C6A667]" />
+                  <span>
+                    {isJoining
+                      ? t('Đang thêm vào giỏ...', 'Joining...')
+                      : drop.joinedByMe
+                        ? t(`Thêm nữa vào giỏ (-${drop.discountPct}%)`, `Add Again (-${drop.discountPct}%)`)
+                        : t(`Tham gia & Thêm vào giỏ (-${drop.discountPct}%)`, `Join & Add to Cart (-${drop.discountPct}%)`)}
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    ) : null;
+
   if (!room) {
     return (
-      <div className="bg-white dark:bg-[#16221C] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-6 sm:p-8 max-w-3xl mx-auto space-y-6">
+      <div className="space-y-6">
+        {livePublicDropsSection}
+        <div className="bg-white dark:bg-[#16221C] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-6 sm:p-8 max-w-3xl mx-auto space-y-6">
         <div className="space-y-1.5">
           <p className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667]">
             {t('Mua chung văn phòng · Mở khóa Freeship & Giá sỉ 5kg–20kg', 'Office Group Order · Unlock Freeship & Wholesale Tiers')}
@@ -532,6 +729,7 @@ export const GroupOrderHub: React.FC = () => {
           </div>
         </form>
       </div>
+      </div>
     );
   }
 
@@ -540,6 +738,7 @@ export const GroupOrderHub: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {livePublicDropsSection}
       {/* Room Header & Milestone Progress */}
       <div className="bg-white dark:bg-[#16221C] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#202020]/10 dark:border-white/10 pb-4">

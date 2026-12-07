@@ -1492,5 +1492,257 @@ export function handleStaticCommunityFallback(ctx: StaticCommunityContext): Resp
     return jsonResponse({ alerts });
   }
 
+  // 13. Community Commerce Upgrade (Public Group Buys, Roast Drop Vote, Daily Brew Streak & Clubs, Creator Rewards)
+  if (pathname.startsWith('/api/community/commerce/')) {
+    const COMMERCE_KEY = 'roar_static_community_commerce_v1';
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const yestKey = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+
+    const loadCommerce = () => {
+      try {
+        const raw = typeof window !== 'undefined' ? window.localStorage.getItem(COMMERCE_KEY) : null;
+        if (raw) return JSON.parse(raw);
+      } catch {
+        // ignore
+      }
+      return {
+        groupBuys: [
+          {
+            id: 1,
+            slug: 'gom-don-robusta-honey',
+            title_vi: 'Gom Đơn Mẻ Rang Robusta Honey Đắk Lắk (Xuất Xưởng Tuần Này)',
+            title_en: 'Fresh-Roast Dak Lak Robusta Honey Group Buy',
+            subtitle_vi: 'Đủ 5 người giảm 10% · Đủ 15 người giảm 20% + Freeship toàn quốc',
+            subtitle_en: '5 joins = 10% OFF · 15 joins = 20% OFF + Free Shipping',
+            product_slug: 'robusta-house-blend',
+            roast_note_vi: 'Sô-cô-la đen · Mật ong rừng · Hậu ngọt sâu chuẩn Phin Việt',
+            roast_note_en: 'Dark cacao · Wild honey · Deep syrupy Phin finish',
+            participants_count: 11,
+            tier1_target: 5,
+            tier1_discount: 10,
+            tier2_target: 15,
+            tier2_discount: 20,
+            ends_at: new Date(Date.now() + 2 * 86400000).toISOString(),
+          },
+          {
+            id: 2,
+            slug: 'gom-don-arabica-caudat',
+            title_vi: 'Gom Đơn Mẻ Arabica Cầu Đất Washed 1.500m (Rang Sáng Pour-Over)',
+            title_en: 'Cau Dat Washed Arabica 1,500m Group Buy',
+            subtitle_vi: 'Mẻ micro-lot giới hạn cho team Pour-Over & Cold Brew thanh mát',
+            subtitle_en: 'Limited micro-lot drop for Pour-Over & Cold Brew lovers',
+            product_slug: 'arabica-selection',
+            roast_note_vi: 'Hoa nhài · Cam chín · Hậu thanh ngọt không gắt',
+            roast_note_en: 'Jasmine blossom · Sweet citrus · Clean crisp finish',
+            participants_count: 7,
+            tier1_target: 5,
+            tier1_discount: 10,
+            tier2_target: 15,
+            tier2_discount: 20,
+            ends_at: new Date(Date.now() + 3 * 86400000).toISOString(),
+          },
+          {
+            id: 3,
+            slug: 'gom-don-espresso-gold',
+            title_vi: 'Gom Đơn Combo Espresso Gold Crema Dày (Cho Nhà & Văn Phòng)',
+            title_en: 'ROAR Espresso Gold Office & Home Group Buy',
+            subtitle_vi: 'Cùng gom đơn nhận giá sỉ rang mộc chuẩn máy 9-Bar',
+            subtitle_en: 'Unlock roastery wholesale tier for 9-Bar espresso lovers',
+            product_slug: 'roar-espresso-gold',
+            roast_note_vi: 'Hạt dẻ rang · Caramel · Lớp crema hổ phách dày mịn',
+            roast_note_en: 'Roasted hazelnut · Caramel · Velvet amber crema',
+            participants_count: 15,
+            tier1_target: 5,
+            tier1_discount: 10,
+            tier2_target: 15,
+            tier2_discount: 20,
+            ends_at: new Date(Date.now() + 5 * 86400000).toISOString(),
+          },
+        ],
+        joinedGroupIds: [] as number[],
+        roastDropOptions: [
+          {
+            id: 'drop-fine-robusta-honey',
+            name_vi: 'Fine Robusta Honey S18 (Phiên Bản Giới Hạn)',
+            name_en: 'Fine Robusta Honey S18 (Limited Micro-Lot)',
+            origin_vi: 'Buôn Ma Thuột · 750m',
+            origin_en: 'Buon Ma Thuot · 750m',
+            notes_vi: 'Cacao đậm · Caramel cháy · Kem béo mịn',
+            notes_en: 'Rich cacao · Burnt caramel · Velvety body',
+            product_slug: 'robusta-house-blend',
+            votes_count: 164,
+          },
+          {
+            id: 'drop-arabica-caudat-natural',
+            name_vi: 'Arabica Cầu Đất Natural Lên Men Yếm Khí',
+            name_en: 'Cau Dat Anaerobic Natural Arabica',
+            origin_vi: 'Cầu Đất, Đà Lạt · 1.550m',
+            origin_en: 'Cau Dat, Da Lat · 1,550m',
+            notes_vi: 'Việt quất · Đào chín · Hậu trà mật ong',
+            notes_en: 'Blueberry · Ripe peach · Honey tea finish',
+            product_slug: 'arabica-selection',
+            votes_count: 142,
+          },
+          {
+            id: 'drop-coldbrew-citrus',
+            name_vi: 'ROAR Cold Brew Citrus Blend (Mẻ Mùa Hè)',
+            name_en: 'ROAR Summer Citrus Cold Brew Blend',
+            origin_vi: 'Lâm Đồng · Blend 70A/30R',
+            origin_en: 'Lam Dong · 70A/30R Blend',
+            notes_vi: 'Vỏ cam vàng · Sô-cô-la sữa · Cực êm khi uống lạnh',
+            notes_en: 'Sweet orange peel · Milk chocolate · Ultra-smooth iced',
+            product_slug: 'signature-reserve',
+            votes_count: 118,
+          },
+        ],
+        myRoastVoteOptionId: null as string | null,
+        streaksByUser: {} as Record<string, { streakCount: number; totalCheckins: number; lastDate: string; clubId: string }>,
+        rewardedRecipeKeys: [] as string[],
+      };
+    };
+
+    const saveCommerce = (obj: any) => {
+      try {
+        if (typeof window !== 'undefined') window.localStorage.setItem(COMMERCE_KEY, JSON.stringify(obj));
+      } catch {
+        // ignore
+      }
+    };
+
+    const computeTier = (g: any) => {
+      if (g.participants_count >= g.tier2_target) return { discountPct: g.tier2_discount, voucherCode: 'ROARGROUP20', freeship: true };
+      if (g.participants_count >= g.tier1_target) return { discountPct: g.tier1_discount, voucherCode: 'ROARGROUP10', freeship: false };
+      return { discountPct: 5, voucherCode: 'ROARGROUP5', freeship: false };
+    };
+
+    const u = resolveTokenUser();
+    const store = loadCommerce();
+
+    if (pathname === '/api/community/commerce/overview' && method === 'GET') {
+      const sRec = u ? store.streaksByUser[String(u.id)] : null;
+      const activeStreak = sRec && (sRec.lastDate === todayKey || sRec.lastDate === yestKey) ? sRec.streakCount : 0;
+      return jsonResponse({
+        groupBuys: store.groupBuys.map((g: any) => ({
+          ...g,
+          joinedByMe: store.joinedGroupIds.includes(g.id),
+          ...computeTier(g),
+        })),
+        roastDrop: {
+          options: [...store.roastDropOptions].sort((a: any, b: any) => b.votes_count - a.votes_count),
+          myVoteOptionId: store.myRoastVoteOptionId,
+          earlyBirdVoucher: 'ROARDROP15',
+        },
+        streak: {
+          streakCount: activeStreak,
+          totalCheckins: sRec?.totalCheckins || 0,
+          checkedInToday: sRec?.lastDate === todayKey,
+          clubId: sRec?.clubId || 'phin_dam',
+          unlockedVoucher: activeStreak >= 7 ? 'ROARSTREAK15' : activeStreak >= 3 ? 'ROARHABIT10' : null,
+        },
+      });
+    }
+
+    const gbJoinMatch = pathname.match(/^\/api\/community\/commerce\/group-buys\/(\d+)\/join$/);
+    if (gbJoinMatch && method === 'POST') {
+      const id = Number(gbJoinMatch[1]);
+      const drop = store.groupBuys.find((g: any) => g.id === id);
+      if (!drop) return jsonResponse({ error: 'Không tìm thấy phòng gom đơn.' }, 404);
+      let newlyJoined = false;
+      if (!store.joinedGroupIds.includes(id)) {
+        store.joinedGroupIds.push(id);
+        drop.participants_count += 1;
+        newlyJoined = true;
+        saveCommerce(store);
+      }
+      return jsonResponse({ ok: true, newlyJoined, participantsCount: drop.participants_count, ...computeTier(drop) });
+    }
+
+    if (pathname === '/api/community/commerce/roast-drop/vote' && method === 'POST') {
+      const optionId = String(body?.optionId || '').trim();
+      const opt = store.roastDropOptions.find((o: any) => o.id === optionId);
+      if (!opt) return jsonResponse({ error: 'Lựa chọn mẻ rang không hợp lệ.' }, 400);
+      let pointsAwarded = 0;
+      const alreadyVoted = Boolean(store.myRoastVoteOptionId);
+      if (!alreadyVoted) {
+        store.myRoastVoteOptionId = optionId;
+        opt.votes_count += 1;
+        if (u) {
+          pointsAwarded = 15;
+          awardPoints(u, pointsAwarded, `Bình chọn Mẻ Rang Giới Hạn: ${opt.name_vi}`, `Voted Roast Drop: ${opt.name_en}`, 'community_poll');
+          writeState();
+        }
+        saveCommerce(store);
+      }
+      return jsonResponse({
+        ok: true,
+        alreadyVoted,
+        myVoteOptionId: store.myRoastVoteOptionId,
+        pointsAwarded,
+        earlyBirdVoucher: 'ROARDROP15',
+        options: [...store.roastDropOptions].sort((a: any, b: any) => b.votes_count - a.votes_count),
+      });
+    }
+
+    if (pathname === '/api/community/commerce/checkin' && method === 'POST') {
+      if (!u) return jsonResponse({ error: 'Vui lòng đăng nhập để check-in tích điểm.' }, 401);
+      const key = String(u.id);
+      const existing = store.streaksByUser[key] || { streakCount: 0, totalCheckins: 0, lastDate: '', clubId: 'phin_dam' };
+      const nextClub = ['phin_dam', 'pourover_espresso', 'horeca_b2b'].includes(String(body?.clubId || ''))
+        ? String(body.clubId)
+        : existing.clubId;
+      if (body?.clubOnly) {
+        store.streaksByUser[key] = { ...existing, clubId: nextClub };
+        saveCommerce(store);
+        return jsonResponse({ ok: true, clubId: nextClub, pointsAwarded: 0 });
+      }
+      if (existing.lastDate === todayKey) {
+        return jsonResponse({
+          ok: true,
+          alreadyCheckedIn: true,
+          streakCount: existing.streakCount,
+          totalCheckins: existing.totalCheckins,
+          clubId: nextClub,
+          pointsAwarded: 0,
+          unlockedVoucher: existing.streakCount >= 7 ? 'ROARSTREAK15' : existing.streakCount >= 3 ? 'ROARHABIT10' : null,
+        });
+      }
+      const nextStreak = existing.lastDate === yestKey ? existing.streakCount + 1 : 1;
+      const nextTotal = existing.totalCheckins + 1;
+      const pointsAwarded = nextStreak >= 7 ? 35 : 15;
+      store.streaksByUser[key] = { streakCount: nextStreak, totalCheckins: nextTotal, lastDate: todayKey, clubId: nextClub };
+      awardPoints(
+        u,
+        pointsAwarded,
+        `Check-in ly cà phê Cộng đồng ROAR (Chuỗi ngày ${nextStreak})`,
+        `ROAR Community Daily Brew Check-in (Day ${nextStreak})`,
+        'community_checkin'
+      );
+      writeState();
+      saveCommerce(store);
+      return jsonResponse({
+        ok: true,
+        alreadyCheckedIn: false,
+        streakCount: nextStreak,
+        totalCheckins: nextTotal,
+        clubId: nextClub,
+        pointsAwarded,
+        unlockedVoucher: nextStreak >= 7 ? 'ROARSTREAK15' : nextStreak >= 3 ? 'ROARHABIT10' : null,
+      });
+    }
+
+    const creatorRewardMatch = pathname.match(/^\/api\/community\/commerce\/posts\/(\d+)\/creator-reward$/);
+    if (creatorRewardMatch && method === 'POST') {
+      if (!u) return jsonResponse({ ok: true, rewarded: false, pointsAwarded: 0 });
+      const postId = Number(creatorRewardMatch[1]);
+      const rewardKey = `${postId}:${u.id}:${todayKey}`;
+      if (store.rewardedRecipeKeys.includes(rewardKey)) {
+        return jsonResponse({ ok: true, rewarded: false, pointsAwarded: 0 });
+      }
+      store.rewardedRecipeKeys.push(rewardKey);
+      saveCommerce(store);
+      return jsonResponse({ ok: true, rewarded: true, pointsAwarded: 20 });
+    }
+  }
+
   return null;
 }

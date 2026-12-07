@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Award, CalendarCheck2, Check, Download, Share2, Sparkles } from 'lucide-react';
+import { Award, CalendarCheck2, Check, Download, Gift, Share2, ShoppingBag, Sparkles } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { OFFICIAL_LOGOS } from '../lib/media';
@@ -117,7 +117,7 @@ function loadHabitStorage(): HabitStorage {
 
 export const SevenDayHabitChallenge: React.FC = () => {
   const { lang, t, localePath } = useI18n();
-  const { user, showToast } = useStore();
+  const { user, apiFetch, setPendingVoucherCode, setCartOpen, refreshUser, showToast } = useStore();
   const isVi = lang === 'vi';
 
   const [store, setStore] = useState<HabitStorage>(() => loadHabitStorage());
@@ -142,7 +142,7 @@ export const SevenDayHabitChallenge: React.FC = () => {
     }
   };
 
-  const toggleDayComplete = (dayObj: HabitDay) => {
+  const toggleDayComplete = async (dayObj: HabitDay) => {
     const already = store.completedDays.includes(dayObj.day);
     if (already) return;
     const next: HabitStorage = {
@@ -157,10 +157,58 @@ export const SevenDayHabitChallenge: React.FC = () => {
     } catch {
       // ignore
     }
+
+    let syncedMemberPts = 0;
+    if (user) {
+      try {
+        const res = await apiFetch('/api/community/commerce/checkin', {
+          method: 'POST',
+          body: JSON.stringify({}),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          syncedMemberPts = Number(data?.pointsAwarded || 0);
+          if (syncedMemberPts > 0) refreshUser();
+        }
+      } catch {
+        // non-blocking
+      }
+    }
+
+    const totalDone = next.completedDays.length;
+    if (totalDone === 7) {
+      setPendingVoucherCode('ROAR7DAY20');
+      showToast(
+        t(
+          `Chúc mừng hoàn thành 7/7 ngày! Đã mở khóa & lưu sẵn mã ROAR7DAY20 (-20%) trong giỏ hàng${syncedMemberPts ? ` + đồng bộ ${syncedMemberPts} điểm Thành viên` : ''}.`,
+          `7/7 days complete! Unlocked & saved code ROAR7DAY20 (-20%) to cart${syncedMemberPts ? ` + synced ${syncedMemberPts} Member pts` : ''}.`
+        )
+      );
+    } else if (totalDone === 3) {
+      setPendingVoucherCode('ROARHABIT10');
+      showToast(
+        t(
+          `Chạm mốc 3/7 ngày! Đã mở khóa & lưu sẵn mã ROARHABIT10 (-10%) trong giỏ hàng${syncedMemberPts ? ` + đồng bộ ${syncedMemberPts} điểm Thành viên` : ''}.`,
+          `Day 3 milestone reached! Unlocked & saved ROARHABIT10 (-10%) to cart${syncedMemberPts ? ` + synced ${syncedMemberPts} Member pts` : ''}.`
+        )
+      );
+    } else {
+      showToast(
+        t(
+          `Hoàn thành Ngày ${dayObj.day}! +${dayObj.rewardBeans} ROAR Bean${syncedMemberPts ? ` (+${syncedMemberPts} điểm Thành viên đã đồng bộ)` : ''}.`,
+          `Day ${dayObj.day} completed! +${dayObj.rewardBeans} ROAR Beans${syncedMemberPts ? ` (+${syncedMemberPts} Member pts synced)` : ''}.`
+        )
+      );
+    }
+  };
+
+  const handleApplyHabitVoucher = (code: string, pct: number) => {
+    setPendingVoucherCode(code);
+    setCartOpen(true);
     showToast(
       t(
-        `Hoàn thành Ngày ${dayObj.day}! +${dayObj.rewardBeans} ROAR Bean đã cộng vào hành trình của bạn.`,
-        `Day ${dayObj.day} completed! +${dayObj.rewardBeans} ROAR Beans awarded.`
+        `Đã lưu mã ${code} (-${pct}%) vào giỏ hàng — áp dụng ngay khi thanh toán!`,
+        `Saved ${code} (-${pct}%) to your cart for instant checkout!`
       )
     );
   };
@@ -354,6 +402,57 @@ export const SevenDayHabitChallenge: React.FC = () => {
             className="h-full rounded-full bg-[#00552B] dark:bg-[#C6A667] transition-all duration-300"
             style={{ width: `${Math.max(4, progressPct)}%` }}
           />
+        </div>
+
+        {/* Real Checkout Voucher Milestones */}
+        <div className="pt-2 border-t border-[#202020]/10 dark:border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {[
+            {
+              minDays: 3,
+              code: 'ROARHABIT10',
+              pct: 10,
+              labelVi: 'Mốc Ngày 3 · Voucher -10% (ROARHABIT10)',
+              labelEn: 'Day 3 Milestone · 10% OFF (ROARHABIT10)',
+            },
+            {
+              minDays: 7,
+              code: 'ROAR7DAY20',
+              pct: 20,
+              labelVi: 'Mốc Ngày 7 · Voucher VIP -20% (ROAR7DAY20)',
+              labelEn: 'Day 7 Milestone · 20% OFF (ROAR7DAY20)',
+            },
+          ].map((reward) => {
+            const unlocked = completedCount >= reward.minDays;
+            return (
+              <div
+                key={reward.code}
+                className={`px-3 py-2.5 rounded-lg border flex flex-wrap items-center justify-between gap-2 text-xs ${
+                  unlocked
+                    ? 'bg-[#00552B]/10 dark:bg-[#00552B]/25 border-[#00552B]/35 dark:border-[#C6A667]/45'
+                    : 'bg-white/75 dark:bg-[#16221C]/75 border-[#202020]/10 dark:border-white/10 opacity-80'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#202020] dark:text-[#F1EFEA]">
+                  <Gift className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667] shrink-0" />
+                  <span>{t(reward.labelVi, reward.labelEn)}</span>
+                </span>
+                {unlocked ? (
+                  <button
+                    type="button"
+                    onClick={() => handleApplyHabitVoucher(reward.code, reward.pct)}
+                    className="px-2.5 py-1 rounded-md bg-[#00552B] hover:bg-[#003D25] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <ShoppingBag className="w-3 h-3 text-[#C6A667]" />
+                    <span>{t('Lưu mã vào giỏ', 'Save to Cart')}</span>
+                  </button>
+                ) : (
+                  <span className="font-mono text-[11px] text-[#202020]/55 dark:text-[#F1EFEA]/55">
+                    {t(`Còn ${reward.minDays - completedCount} ngày`, `${reward.minDays - completedCount}d left`)}
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 

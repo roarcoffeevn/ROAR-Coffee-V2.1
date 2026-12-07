@@ -12,7 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
-import { useStore } from '../context/StoreContext';
+import { type Product, useStore } from '../context/StoreContext';
+import { fetchProductsWithFallback } from '../lib/staticFallback';
 import {
   getIsoWeekKey,
   getNextSundayCountdown,
@@ -44,9 +45,10 @@ const ROAR_PRODUCT_OPTIONS = [
 
 export const RecipeContestHub: React.FC = () => {
   const { t, localePath } = useI18n();
-  const { user, setPendingVoucherCode, showToast } = useStore();
+  const { user, addToCart, setCartOpen, setPendingVoucherCode, showToast } = useStore();
   const navigate = useNavigate();
 
+  const [products, setProducts] = useState<Product[]>([]);
   const [recipes, setRecipes] = useState<BrewRecipeEntry[]>([]);
   const [votedIds, setVotedIds] = useState<string[]>(() => getVotedRecipeIds());
   const [filterCat, setFilterCat] = useState<'all' | RecipeCategory>('all');
@@ -65,9 +67,47 @@ export const RecipeContestHub: React.FC = () => {
 
   useEffect(() => {
     loadWeeklyRecipes().then(setRecipes);
+    fetchProductsWithFallback()
+      .then((list) => {
+        if (Array.isArray(list)) setProducts(list.filter((p) => p.status === 'active'));
+      })
+      .catch(() => {});
     const id = window.setInterval(() => setCountdown(getNextSundayCountdown()), 60000);
     return () => window.clearInterval(id);
   }, []);
+
+  const handleQuickAddContestRoast = (item: BrewRecipeEntry) => {
+    const matched = products.find((p) => p.slug === item.productSlug) || products[0];
+    if (!matched) {
+      navigate(localePath(`/product/${item.productSlug}`));
+      return;
+    }
+    const firstVar = matched.variants?.[0] || {
+      label: 'Standard',
+      priceVnd: matched.price_vnd,
+      priceUsd: matched.price_usd,
+    };
+    addToCart({
+      productId: matched.id,
+      slug: matched.slug,
+      sku: matched.sku,
+      nameVi: matched.name_vi,
+      nameEn: matched.name_en,
+      variantLabel: firstVar.label,
+      unitPriceVnd: firstVar.priceVnd,
+      unitPriceUsd: firstVar.priceUsd,
+      quantity: 1,
+      imageKey: matched.image_key,
+      unit: 'unit',
+    });
+    setCartOpen(true);
+    showToast(
+      t(
+        `Đã thêm ${matched.name_vi} vào giỏ để bạn pha thử món "${item.title}"!`,
+        `Added ${matched.name_en} to cart so you can brew "${item.title}"!`
+      )
+    );
+  };
 
   useEffect(() => {
     if (user?.fullName && !authorName) setAuthorName(user.fullName);
@@ -355,17 +395,21 @@ export const RecipeContestHub: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[#202020]/10 dark:border-white/10 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-[#202020]/60 dark:text-[#F1EFEA]/60 truncate">
-                  {t('Dùng hạt:', 'Roast:')} <strong className="text-[#00552B] dark:text-[#C6A667]">{item.productSlug}</strong>
-                </span>
+              <div className="pt-3 border-t border-[#202020]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => navigate(localePath(`/product/${item.productSlug}`))}
-                  className="px-3 py-1.5 rounded-lg bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#C6A667] text-xs font-bold inline-flex items-center gap-1 hover:bg-[#00552B] hover:text-white transition-colors cursor-pointer shrink-0"
+                  className="text-[11px] font-medium text-[#202020]/65 dark:text-[#F1EFEA]/65 hover:text-[#00552B] dark:hover:text-[#C6A667] truncate cursor-pointer"
                 >
-                  <ShoppingBag className="w-3.5 h-3.5" />
-                  {t('Xem hạt pha món này', 'Shop This Roast')}
+                  {t('Dùng hạt:', 'Roast:')} <strong className="text-[#00552B] dark:text-[#C6A667] underline">{item.productSlug}</strong>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleQuickAddContestRoast(item)}
+                  className="px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5 text-[#C6A667]" />
+                  <span>{t('Thêm hạt vào giỏ', 'Add Roast to Cart')}</span>
                 </button>
               </div>
             </article>

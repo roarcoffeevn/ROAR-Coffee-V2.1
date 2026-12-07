@@ -1,8 +1,21 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, ChevronRight, Flame } from 'lucide-react';
+import { ArrowRight, Check, ChevronRight, Flame, ShoppingBag, Sparkles, Tag } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
-import { useStore } from '../context/StoreContext';
+import { type Product, useStore } from '../context/StoreContext';
+import { fetchProductsWithFallback } from '../lib/staticFallback';
+
+interface RoastDropOptionItem {
+  id: string;
+  name_vi: string;
+  name_en: string;
+  origin_vi: string;
+  origin_en: string;
+  notes_vi: string;
+  notes_en: string;
+  product_slug: string;
+  votes_count: number;
+}
 
 interface DailyPollItem {
   id: string;
@@ -192,11 +205,39 @@ interface DailyCoffeePollCardProps {
 
 export const DailyCoffeePollCard: React.FC<DailyCoffeePollCardProps> = ({ compact = false }) => {
   const { lang, t, localePath } = useI18n();
-  const { showToast } = useStore();
+  const { apiFetch, addToCart, setCartOpen, setPendingVoucherCode, refreshUser, showToast } = useStore();
   const isVi = lang === 'vi';
 
   const [pollOffset, setPollOffset] = useState(0);
   const [storeState, setStoreState] = useState<PollStorage>(() => loadPollStorage());
+  const [products, setProducts] = useState<Product[]>([]);
+  const [roastOptions, setRoastOptions] = useState<RoastDropOptionItem[]>([]);
+  const [myRoastVoteId, setMyRoastVoteId] = useState<string | null>(null);
+  const [earlyBirdVoucher, setEarlyBirdVoucher] = useState('ROARDROP15');
+  const [votingDropId, setVotingDropId] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchProductsWithFallback()
+      .then((list) => {
+        if (Array.isArray(list)) setProducts(list.filter((p) => p.status === 'active'));
+      })
+      .catch(() => {});
+
+    if (!compact) {
+      apiFetch('/api/community/commerce/overview')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.roastDrop && Array.isArray(data.roastDrop.options)) {
+            setRoastOptions(data.roastDrop.options);
+            setMyRoastVoteId(data.roastDrop.myVoteOptionId || null);
+            if (data.roastDrop.earlyBirdVoucher) {
+              setEarlyBirdVoucher(String(data.roastDrop.earlyBirdVoucher));
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }, [apiFetch, compact]);
 
   const activePollIndex = (getTodayPollIndex() + pollOffset) % DAILY_POLLS.length;
   const poll = DAILY_POLLS[activePollIndex];
@@ -236,7 +277,74 @@ export const DailyCoffeePollCard: React.FC<DailyCoffeePollCardProps> = ({ compac
   const pickedOption = userChoice === 'A' ? poll.optionA : userChoice === 'B' ? poll.optionB : null;
   const votedCount = Object.keys(storeState.votes).length;
 
+  const handleQuickAddBySlug = (slug: string, labelSuffix?: string, applyVoucher?: string) => {
+    const matched = products.find((p) => p.slug === slug) || products[0];
+    if (!matched) return;
+    const firstVar = matched.variants?.[0] || {
+      label: 'Standard',
+      priceVnd: matched.price_vnd,
+      priceUsd: matched.price_usd,
+    };
+    addToCart({
+      productId: matched.id,
+      slug: matched.slug,
+      sku: matched.sku,
+      nameVi: matched.name_vi,
+      nameEn: matched.name_en,
+      variantLabel: labelSuffix ? `${firstVar.label} · ${labelSuffix}` : firstVar.label,
+      unitPriceVnd: firstVar.priceVnd,
+      unitPriceUsd: firstVar.priceUsd,
+      quantity: 1,
+      imageKey: matched.image_key,
+      unit: 'unit',
+    });
+    if (applyVoucher) setPendingVoucherCode(applyVoucher);
+    setCartOpen(true);
+    showToast(
+      t(
+        `Đã thêm ${matched.name_vi} vào giỏ hàng${applyVoucher ? ` + gắn sẵn mã ${applyVoucher} (-15%)` : ''}!`,
+        `Added ${matched.name_en} to cart${applyVoucher ? ` + applied ${applyVoucher} (-15%)` : ''}!`
+      )
+    );
+  };
+
+  const handleVoteRoastDrop = async (opt: RoastDropOptionItem) => {
+    if (myRoastVoteId || votingDropId) return;
+    setVotingDropId(opt.id);
+    try {
+      const res = await apiFetch('/api/community/commerce/roast-drop/vote', {
+        method: 'POST',
+        body: JSON.stringify({ optionId: opt.id }),
+      });
+      const data = res.ok ? await res.json() : null;
+      if (data?.ok) {
+        if (Array.isArray(data.options)) setRoastOptions(data.options);
+        setMyRoastVoteId(String(data.myVoteOptionId || opt.id));
+        const code = String(data.earlyBirdVoucher || earlyBirdVoucher);
+        setEarlyBirdVoucher(code);
+        setPendingVoucherCode(code);
+        if (Number(data.pointsAwarded || 0) > 0) {
+          refreshUser();
+        }
+        showToast(
+          t(
+            `Đã bình chọn "${opt.name_vi}"!${data.pointsAwarded ? ` +${data.pointsAwarded} điểm thưởng &` : ''} Mở khóa mã đặt trước ${code} (-15%).`,
+            `Voted for "${opt.name_en}"!${data.pointsAwarded ? ` +${data.pointsAwarded} pts &` : ''} Unlocked early-bird code ${code} (-15%).`
+          )
+        );
+      }
+    } finally {
+      setVotingDropId(null);
+    }
+  };
+
+  const totalRoastDropVotes = useMemo(
+    () => roastOptions.reduce((sum, item) => sum + Number(item.votes_count || 0), 0),
+    [roastOptions]
+  );
+
   return (
+    <div className="space-y-6">
     <section
       aria-labelledby="daily-coffee-poll-heading"
       className={`bg-white dark:bg-[#16221C] rounded-2xl border border-[#202020]/10 dark:border-white/10 ${
@@ -367,13 +475,23 @@ export const DailyCoffeePollCard: React.FC<DailyCoffeePollCardProps> = ({ compac
               </strong>
             </span>
           </p>
-          <Link
-            to={localePath(`/product/${pickedOption.productSlug}`)}
-            className="font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
-          >
-            <span>{t('Thử ngay dòng này', 'Explore This Coffee')}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleQuickAddBySlug(pickedOption.productSlug)}
+              className="px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <ShoppingBag className="w-3.5 h-3.5 text-[#C6A667]" />
+              <span>{t('Thêm ngay vào giỏ', 'Add to Cart')}</span>
+            </button>
+            <Link
+              to={localePath(`/product/${pickedOption.productSlug}`)}
+              className="font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <span>{t('Xem chi tiết', 'Explore This Coffee')}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
       ) : (
         <p className="text-[11px] text-[#202020]/58 dark:text-[#F1EFEA]/62">
@@ -384,5 +502,110 @@ export const DailyCoffeePollCard: React.FC<DailyCoffeePollCardProps> = ({ compac
         </p>
       )}
     </section>
+
+    {/* Limited Roast Drop Vote & Early-Bird Pre-Order (-15%) */}
+    {!compact && roastOptions.length > 0 && (
+      <section className="bg-white dark:bg-[#16221C] rounded-2xl border border-[#00552B]/20 dark:border-[#C6A667]/25 p-6 sm:p-8 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667] inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{t('Bình Chọn Mẻ Rang Giới Hạn Tháng Tới · Early-Bird -15%', 'Next Limited Roast Drop Vote · Early-Bird -15%')}</span>
+            </p>
+            <h3 className="text-lg sm:text-xl font-bold text-[#202020] dark:text-[#F1EFEA]">
+              {t('Bạn Muốn Xưởng ROAR Rang Mẻ Micro-Lot Nào Tiếp Theo?', 'Which Micro-Lot Should ROAR Roastery Drop Next?')}
+            </h3>
+            <p className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70">
+              {t(
+                'Bình chọn 1 chạm để nhận +15 điểm ROAR Member & mở khóa ngay mã đặt trước -15% cho dòng hạt bạn yêu thích.',
+                'Vote in 1 tap to earn +15 ROAR Member Points and instantly unlock 15% OFF early-bird pre-order.'
+              )}
+            </p>
+          </div>
+          <span className="px-3 py-1.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#C6A667]/40 text-xs font-mono font-bold text-[#00552B] dark:text-[#C6A667] inline-flex items-center gap-1.5">
+            <Tag className="w-3.5 h-3.5" />
+            <span>{earlyBirdVoucher} (-15%)</span>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {roastOptions.map((opt) => {
+            const pct = totalRoastDropVotes > 0 ? Math.round((opt.votes_count / totalRoastDropVotes) * 100) : 0;
+            const isMine = myRoastVoteId === opt.id;
+            const isVoting = votingDropId === opt.id;
+            return (
+              <div
+                key={opt.id}
+                className={`rounded-xl border p-4 flex flex-col justify-between gap-3.5 transition-colors ${
+                  isMine
+                    ? 'border-[#00552B] dark:border-[#C6A667] bg-[#FAF7F0] dark:bg-[#0E1512]'
+                    : 'border-[#202020]/12 dark:border-white/12 bg-[#F8F5EF]/60 dark:bg-[#0E1512]/60'
+                }`}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                    <span className="text-[#00552B] dark:text-[#C6A667] font-semibold">
+                      {isVi ? opt.origin_vi : opt.origin_en}
+                    </span>
+                    <span className="font-bold text-[#202020] dark:text-[#F1EFEA] tabular-nums">
+                      {pct}% ({opt.votes_count})
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-bold text-[#202020] dark:text-[#F1EFEA]">
+                    {isVi ? opt.name_vi : opt.name_en}
+                  </h4>
+                  <p className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-relaxed">
+                    {isVi ? opt.notes_vi : opt.notes_en}
+                  </p>
+                  <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#00552B] dark:bg-[#C6A667] transition-all duration-500"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  {!myRoastVoteId ? (
+                    <button
+                      type="button"
+                      disabled={Boolean(votingDropId)}
+                      onClick={() => handleVoteRoastDrop(opt)}
+                      className="w-full py-2 px-3 rounded-lg bg-[#00552B] hover:bg-[#003D25] disabled:opacity-60 text-white text-xs font-bold cursor-pointer transition-colors"
+                    >
+                      {isVoting ? t('Đang ghi nhận...', 'Voting...') : t('Bình chọn (+15đ & mở -15%)', 'Vote (+15 pts & -15%)')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleQuickAddBySlug(
+                          opt.product_slug,
+                          t('Đặt trước Early-Bird', 'Early-Bird Pre-Order'),
+                          earlyBirdVoucher
+                        )
+                      }
+                      className={`w-full py-2 px-3 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                        isMine
+                          ? 'bg-[#00552B] hover:bg-[#003D25] text-white'
+                          : 'bg-[#C6A667] hover:bg-[#b59454] text-[#111111]'
+                      }`}
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      <span>
+                        {isMine
+                          ? t(`Đặt trước 1 chạm (-15% · ${earlyBirdVoucher})`, `1-Tap Pre-Order (-15%)`)
+                          : t('Thêm mẻ này (-15%)', 'Pre-Order (-15%)')}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    )}
+    </div>
   );
 };
