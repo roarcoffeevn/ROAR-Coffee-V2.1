@@ -58,11 +58,13 @@ export const PINNABLE_UTILITIES_CATALOG: PinnableUtilityItem[] = [
   { id: 'bean_vault', path: '/tu-hat-ca-phe-tai-nha', labelVi: 'Tủ hạt tại nhà', labelEn: 'Home Bean Vault', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
   { id: 'brew_card', path: '/the-gu-ca-phe-ca-nhan', labelVi: 'Thẻ Gu cá nhân', labelEn: 'My Brew Card', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
   { id: 'coffee_lab', path: '/coffee-lab', labelVi: 'Coffee Lab & Tìm Gu', labelEn: 'Coffee Lab', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
+  { id: 'coffee_pairing', path: '/ghep-cap-ca-phe-hat', labelVi: 'Ghép Cặp Cà Phê × Hạt', labelEn: 'Coffee × Nuts Pairing', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
   { id: 'combo_builder', path: '/combo-tiet-kiem', labelVi: 'Combo Tiết Kiệm', labelEn: 'Combo Builder', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
   { id: 'nutrition_planner', path: '/dinh-duong-7-ngay', labelVi: 'Dinh Dưỡng 7 Ngày', labelEn: '7-Day Nutrition', category: 'user', tagVi: 'Cá nhân', tagEn: 'User' },
 
   // Cộng đồng ROAR (Community)
   { id: 'community_feed', path: '/cong-dong', labelVi: 'Khoe Ly Sáng', labelEn: 'Brew Feed', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_roastdrop', path: '/san-me-rang-moi', labelVi: 'Săn Mẻ Rang Mới (-25%)', labelEn: 'Live Roast Drop', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
   { id: 'community_group', path: '/mua-chung', labelVi: 'Đơn Nhóm Live', labelEn: 'Group Order', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
   { id: 'community_recipes', path: '/cong-thuc', labelVi: 'Thi Công Thức', labelEn: 'Recipe Contest', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
   { id: 'community_qa', path: '/hoi-dap-roaster', labelVi: 'Hỏi Chuyên Gia', labelEn: 'Ask a Roaster', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
@@ -71,6 +73,7 @@ export const PINNABLE_UTILITIES_CATALOG: PinnableUtilityItem[] = [
   { id: 'community_habit7', path: '/thu-thach-7-ngay', labelVi: 'Thử Thách 7 Ngày', labelEn: '7-Day Habit', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
   { id: 'community_passport', path: '/ho-chieu-ca-phe', labelVi: 'Hộ Chiếu 8 Vùng', labelEn: 'Coffee Passport', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
   { id: 'community_story', path: '/the-gu-story', labelVi: 'Thẻ Story 9:16', labelEn: '9:16 Story Card', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
+  { id: 'community_wrapped', path: '/roar-wrapped', labelVi: 'ROAR Wrapped 9:16', labelEn: 'ROAR Wrapped', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
   { id: 'community_tarot', path: '/rut-que-ca-phe', labelVi: 'Rút Quẻ Cà Phê', labelEn: 'Coffee Tarot', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
   { id: 'community_restock', path: '/nhac-het-hat', labelVi: 'Nhắc Hết Hạt & SN', labelEn: 'Restock Alert', category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },
   { id: 'community_play', path: '/play', labelVi: `Sảnh ${TOTAL_GAMES_COUNT} Game`, labelEn: `${TOTAL_GAMES_COUNT} Games Hub`, category: 'community', tagVi: 'Cộng đồng', tagEn: 'Community' },

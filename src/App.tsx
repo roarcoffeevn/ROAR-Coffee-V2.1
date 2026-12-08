@@ -422,6 +422,8 @@ function renderPublicRoutes() {
     <Route path="squad-streak" element={<CommunityViralPage defaultTab="squad" />} />
     <Route path="chem-gia-tap-the" element={<CommunityViralPage defaultTab="slash" />} />
     <Route path="group-slash" element={<CommunityViralPage defaultTab="slash" />} />
+    <Route path="san-me-rang-moi" element={<CommunityViralPage defaultTab="roastdrop" />} />
+    <Route path="live-roast-drop" element={<CommunityViralPage defaultTab="roastdrop" />} />
     <Route path="dau-gia" element={<CommunityViralPage defaultTab="auction" />} />
     <Route path="live-auction" element={<CommunityViralPage defaultTab="auction" />} />
     <Route path="ca-phe-treo" element={<CommunityViralPage defaultTab="suspended" />} />
@@ -434,6 +436,8 @@ function renderPublicRoutes() {
     <Route path="daily-poll" element={<CommunityViralPage defaultTab="poll" />} />
     <Route path="the-gu-story" element={<CommunityViralPage defaultTab="story" />} />
     <Route path="story-card" element={<CommunityViralPage defaultTab="story" />} />
+    <Route path="roar-wrapped" element={<CommunityViralPage defaultTab="wrapped" />} />
+    <Route path="tong-ket-gu-ca-phe" element={<CommunityViralPage defaultTab="wrapped" />} />
     <Route path="moi-ban" element={<CommunityViralPage defaultTab="referral" />} />
     <Route path="referral" element={<CommunityViralPage defaultTab="referral" />} />
     <Route path="tarot" element={<CommunityViralPage defaultTab="tarot" />} />
@@ -468,6 +472,8 @@ function renderPublicRoutes() {
     <Route path="roast-lab" element={<CoffeeLabPage defaultTab="roast" />} />
     <Route path="hom-nay-uong-gi" element={<CoffeeLabPage defaultTab="mood" />} />
     <Route path="mood-picker" element={<CoffeeLabPage defaultTab="mood" />} />
+    <Route path="ghep-cap-ca-phe-hat" element={<CoffeeLabPage defaultTab="pairing" />} />
+    <Route path="coffee-pairing" element={<CoffeeLabPage defaultTab="pairing" />} />
     <Route path="tim-gu-ca-phe" element={<CoffeeLabPage defaultTab="quiz" />} />
     <Route path="tu-phoi-tron" element={<CoffeeLabPage defaultTab="blend" />} />
     <Route path="custom-blend" element={<CoffeeLabPage defaultTab="blend" />} />

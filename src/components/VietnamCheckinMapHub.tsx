@@ -3,7 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
+  Award,
+  Building2,
   Coffee,
+  Home,
   Layers,
   LocateFixed,
   Maximize2,
@@ -14,6 +17,8 @@ import {
   Send,
   ShoppingBag,
   Sparkles,
+  Store,
+  Tent,
   Users,
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
@@ -29,6 +34,27 @@ import { gameSound } from './games/RoarGamesSound';
 
 type MapLayerMode = 'satellite' | 'terrain' | 'street';
 type RegionFilter = 'all' | 'north' | 'central' | 'highlands' | 'south';
+type BrewSpotType = 'home' | 'office' | 'partner_cafe' | 'outdoor';
+
+const BREW_SPOTS: Array<{ id: BrewSpotType; vi: string; en: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'home', vi: 'Tại Nhà', en: 'Home Brew', icon: Home },
+  { id: 'office', vi: 'Văn Phòng', en: 'Office Desk', icon: Building2 },
+  { id: 'partner_cafe', vi: 'Quán Đối Tác ROAR', en: 'Partner Café', icon: Store },
+  { id: 'outdoor', vi: 'Ngoài Trời / Du Lịch', en: 'Outdoor / Travel', icon: Tent },
+];
+
+const USER_CITIES_STORAGE_KEY = 'roar_map_user_cities_v1';
+
+function loadUserVisitedCities(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(USER_CITIES_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 export const VietnamCheckinMapHub: React.FC = () => {
   const { lang, t, localePath } = useI18n();
@@ -43,9 +69,11 @@ export const VietnamCheckinMapHub: React.FC = () => {
 
   const [displayName, setDisplayName] = useState<string>(user?.fullName || '');
   const [drinkName, setDrinkName] = useState<string>('Phin Sữa Đá Robusta Cư M\'gar');
+  const [spotType, setSpotType] = useState<BrewSpotType>('home');
   const [note, setNote] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [justCheckedIn, setJustCheckedIn] = useState<boolean>(false);
+  const [visitedCityIds, setVisitedCityIds] = useState<string[]>(() => loadUserVisitedCities());
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -233,25 +261,39 @@ export const VietnamCheckinMapHub: React.FC = () => {
     e.preventDefault();
     setSubmitting(true);
     try {
+      const spotMeta = BREW_SPOTS.find((s) => s.id === spotType) || BREW_SPOTS[0];
+      const spotTag = lang === 'vi' ? spotMeta.vi : spotMeta.en;
+      const baseNote = note.trim() || t(`Chào buổi sáng từ ${selectedCity.nameVi}!`, `Good morning from ${selectedCity.nameEn}!`);
       const { entry } = await submitVietnamCheckin({
         displayName: displayName.trim() || t('Người Yêu ROAR', 'ROAR Lover'),
         cityId: selectedCity.id,
         cityName: selectedCity.nameVi,
         drinkName: drinkName.trim() || selectedCity.signatureDrink,
-        note: note.trim() || t(`Chào buổi sáng từ ${selectedCity.nameVi}!`, `Good morning from ${selectedCity.nameEn}!`),
+        note: `[${spotTag}] ${baseNote}`,
       });
       setCheckins((prev) => [entry, ...prev]);
       setNote('');
       setJustCheckedIn(true);
       setPendingVoucherCode('ROARMAP10');
+
+      if (!visitedCityIds.includes(selectedCity.id)) {
+        const nextVisited = [...visitedCityIds, selectedCity.id];
+        setVisitedCityIds(nextVisited);
+        try {
+          window.localStorage.setItem(USER_CITIES_STORAGE_KEY, JSON.stringify(nextVisited));
+        } catch {
+          // ignore
+        }
+      }
+
       gameSound.playWin();
       if (mapRef.current) {
         mapRef.current.flyTo([selectedCity.latitude, selectedCity.longitude], 8.5, { duration: 0.65 });
       }
       showToast(
         t(
-          `Đã thắp sáng ${selectedCity.nameVi} trên Bản Đồ ROAR! Tặng bạn mã ROARMAP10 (-10%)`,
-          `Lit up ${selectedCity.nameEn} on the ROAR Map! Code ROARMAP10 (10% OFF) saved!`
+          `Đã thắp sáng ${selectedCity.nameVi} (${spotTag})! Tặng bạn mã ROARMAP10 (-10%)`,
+          `Lit up ${selectedCity.nameEn} (${spotTag})! Code ROARMAP10 (10% OFF) saved!`
         )
       );
     } finally {
@@ -500,6 +542,44 @@ export const VietnamCheckinMapHub: React.FC = () => {
                 />
               </div>
 
+              {/* Brew Spot Selector + Thổ Địa Cà Phê Progress */}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-[#202020]/70 dark:text-[#F1EFEA]/70">
+                    {t('Không gian thưởng thức của bạn:', 'Your Brew Spot:')}
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-bold text-[#00552B] dark:text-[#E8CA86]">
+                    <Award className="w-3.5 h-3.5" />
+                    {visitedCityIds.length >= 5
+                      ? t(`Đại Sứ ROAR (${visitedCityIds.length}/12 tỉnh)`, `ROAR Ambassador (${visitedCityIds.length}/12)`)
+                      : visitedCityIds.length >= 2
+                        ? t(`Phượt Thủ Cà Phê (${visitedCityIds.length}/12 tỉnh)`, `Coffee Explorer (${visitedCityIds.length}/12)`)
+                        : t(`Huy hiệu Thổ Địa (${visitedCityIds.length}/12 tỉnh)`, `Local Guide Badge (${visitedCityIds.length}/12)`)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {BREW_SPOTS.map((spot) => {
+                    const Icon = spot.icon;
+                    const active = spotType === spot.id;
+                    return (
+                      <button
+                        key={spot.id}
+                        type="button"
+                        onClick={() => setSpotType(spot.id)}
+                        className={`px-2.5 py-2 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1.5 border cursor-pointer transition ${
+                          active
+                            ? 'bg-[#00552B] text-white border-[#00552B]'
+                            : 'bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020]/75 dark:text-white/75 border-[#202020]/10 dark:border-white/10 hover:border-[#00552B]'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{t(spot.vi, spot.en)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <input
                   type="text"
@@ -537,31 +617,54 @@ export const VietnamCheckinMapHub: React.FC = () => {
               )}
             </form>
 
-            {/* Top 5 Coffee Cities Leaderboard */}
+            {/* Top 5 Coffee Cities Monthly Leaderboard */}
             <div className="rounded-2xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 p-5 space-y-3">
-              <h3 className="text-xs font-bold text-[#00552B] dark:text-[#C6A667] flex items-center gap-1.5">
-                <Users className="w-4 h-4" />
-                {t('Top 5 tỉnh thành yêu ROAR nhất', 'Top 5 ROAR Coffee Cities')}
-              </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                {topCities.map((c, idx) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => handleSelectCity(c)}
-                    className={`rounded-xl p-2.5 border text-left transition-colors cursor-pointer ${
-                      selectedCity.id === c.id
-                        ? 'bg-[#00552B] text-white border-[#00552B]'
-                        : 'bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020] dark:text-[#F1EFEA] border-[#202020]/10 dark:border-white/10'
-                    }`}
-                  >
-                    <div className="text-[10px] font-mono opacity-75">#{idx + 1}</div>
-                    <div className="text-xs font-bold truncate">{lang === 'vi' ? c.nameVi : c.nameEn}</div>
-                    <div className="text-[11px] font-mono tabular-nums opacity-85">
-                      {(cityCounts[c.id] || 0).toLocaleString()}
-                    </div>
-                  </button>
-                ))}
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-[#00552B] dark:text-[#C6A667] flex items-center gap-1.5">
+                  <Users className="w-4 h-4" />
+                  {t('Top 5 Tỉnh/Thành Nghiện ROAR Nhất Tháng', 'Top 5 ROAR Cities This Month')}
+                </h3>
+                <span className="text-[10.5px] font-mono text-[#202020]/55 dark:text-white/55 tabular-nums">
+                  {totalCheckins.toLocaleString('vi-VN')} {t('ly', 'cups')}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {topCities.map((c, idx) => {
+                  const cnt = cityCounts[c.id] || 0;
+                  const topMax = cityCounts[topCities[0]?.id] || 1;
+                  const barPct = Math.max(12, Math.round((cnt / topMax) * 100));
+                  const sharePct = totalCheckins > 0 ? ((cnt / totalCheckins) * 100).toFixed(1) : '0';
+                  const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                  const isSel = selectedCity.id === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => handleSelectCity(c)}
+                      className={`w-full rounded-xl p-2.5 border text-left transition-colors cursor-pointer space-y-1.5 ${
+                        isSel
+                          ? 'bg-[#00552B] text-white border-[#00552B]'
+                          : 'bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020] dark:text-[#F1EFEA] border-[#202020]/10 dark:border-white/10 hover:border-[#00552B]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold truncate">
+                          <span className="mr-1.5">{medal}</span>
+                          {lang === 'vi' ? c.nameVi : c.nameEn}
+                        </span>
+                        <span className="font-mono text-[11px] font-bold tabular-nums shrink-0">
+                          {cnt.toLocaleString('vi-VN')} ({sharePct}%)
+                        </span>
+                      </div>
+                      <div className={`h-1.5 rounded-full overflow-hidden ${isSel ? 'bg-white/20' : 'bg-[#202020]/10 dark:bg-white/10'}`}>
+                        <div
+                          className={`h-full rounded-full ${isSel ? 'bg-[#E8CA86]' : 'bg-[#00552B] dark:bg-[#C6A667]'}`}
+                          style={{ width: `${barPct}%` }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

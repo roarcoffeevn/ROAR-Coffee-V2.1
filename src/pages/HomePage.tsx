@@ -3747,6 +3747,77 @@ export const HomePage: React.FC = () => {
             );
           })}
         </div>
+
+        {/* Interactive Spotlight Strip: Live Roast Drop · Coffee × Nuts Pairing · ROAR Wrapped */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+          {[
+            {
+              to: '/san-me-rang-moi',
+              icon: Flame,
+              badgeVi: 'LIVE ROAST DROP · -25%',
+              badgeEn: 'LIVE ROAST DROP · -25%',
+              titleVi: 'Săn Mẻ Rang Mới Trong 48h',
+              titleEn: 'Live Micro-Lot Roast Drops',
+              descVi: 'Gom chung mẻ rang nóng từ Buôn Ma Thuột & Cầu Đất — càng nhiều người gom, mã giảm càng sâu (ROARDROP10/18/25).',
+              descEn: 'Join live small-batch roasts from Dak Lak & Cau Dat — unlock deeper group tiers up to 25% off.',
+              ctaVi: 'Giữ suất mẻ rang',
+              ctaEn: 'Reserve Drop',
+            },
+            {
+              to: '/ghep-cap-ca-phe-hat',
+              icon: Coffee,
+              badgeVi: 'CÀ PHÊ × HẠT · -10%',
+              badgeEn: 'COFFEE × NUTS · -10%',
+              titleVi: 'Trạm Ghép Cặp Cà Phê & Hạt',
+              titleEn: 'Coffee × Highland Nuts Lab',
+              descVi: 'Chấm điểm đồng điệu cảm quan giữa 20+ gu cà phê với Macca, Hạt Điều, Cacao Đắk Lắk — 1 chạm áp ROARCOMBO10.',
+              descEn: 'Score sensory harmony between ROAR coffees & Highland Macadamia, Cashew, and Cacao with 1-click ROARCOMBO10.',
+              ctaVi: 'Ghép cặp chuẩn gu',
+              ctaEn: 'Launch Pairing Lab',
+            },
+            {
+              to: '/roar-wrapped',
+              icon: Award,
+              badgeVi: 'ROAR WRAPPED · 9:16 HD',
+              badgeEn: 'ROAR WRAPPED · 9:16 HD',
+              titleVi: 'Tổng Kết Gu & Xuất Poster Story',
+              titleEn: 'Your Coffee Year Wrapped',
+              descVi: 'Tổng hợp kỷ lục Q-Grader, bản đồ 12 tỉnh, bộ sưu tập 8 Linh Vật GS1 thành ảnh Poster 1080×1920 chia sẻ ngay.',
+              descEn: 'Turn your Q-Grader accuracy, 12-province map, and GS1 Blind-Box badges into a shareable 1080×1920 Story poster.',
+              ctaVi: 'Xem Wrapped của tôi',
+              ctaEn: 'Open My Wrapped',
+            },
+          ].map((spot, idx) => {
+            const SpotIcon = spot.icon;
+            return (
+              <ScrollReveal key={spot.to} variant="card" staggerIndex={idx} columns={3} className="h-full">
+                <Link
+                  to={localePath(spot.to)}
+                  className="group h-full rounded-xl bg-gradient-to-br from-[#003D25] to-[#00552B] text-[#F8F5EF] border border-[#C6A667]/35 hover:border-[#C6A667] p-5 flex flex-col justify-between gap-3.5 transition-all hover:-translate-y-0.5 shadow-sm"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#E6CB8A]">
+                        {lang === 'vi' ? spot.badgeVi : spot.badgeEn}
+                      </span>
+                      <SpotIcon className="w-4 h-4 text-[#E6CB8A]" />
+                    </div>
+                    <h3 className="text-base font-bold text-white group-hover:text-[#F3D79B] transition-colors">
+                      {lang === 'vi' ? spot.titleVi : spot.titleEn}
+                    </h3>
+                    <p className="text-xs text-[#F8F5EF]/80 leading-relaxed">
+                      {lang === 'vi' ? spot.descVi : spot.descEn}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#E6CB8A] pt-2 border-t border-white/15">
+                    <span>{lang === 'vi' ? spot.ctaVi : spot.ctaEn}</span>
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </Link>
+              </ScrollReveal>
+            );
+          })}
+        </div>
       </section>
 
       {/* 14. COFFEE JOURNAL */}

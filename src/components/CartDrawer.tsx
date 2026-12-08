@@ -118,22 +118,51 @@ export const CartDrawer: React.FC = () => {
   const mugTierRemaining = Math.max(0, TIER3_MUG_VND - cartSubtotalVnd);
   const progressPct = Math.min(100, Math.round((cartSubtotalVnd / TIER3_MUG_VND) * 100));
 
+  const { hasCoffeeInCart, hasNutsInCart } = useMemo(() => {
+    const coffeeCats = new Set(['roasted', 'roasted_beans', 'drip_bag', 'instant']);
+    let coffee = false;
+    let nuts = false;
+    for (const item of cart) {
+      if (item.category && coffeeCats.has(item.category)) coffee = true;
+      if (item.category === 'nuts_snacks_cacao') nuts = true;
+    }
+    return { hasCoffeeInCart: coffee, hasNutsInCart: nuts };
+  }, [cart]);
+
+  const needsNutsPairing = hasCoffeeInCart && !hasNutsInCart;
+  const needsCoffeePairing = hasNutsInCart && !hasCoffeeInCart;
+
   const upsellPicks = useMemo(() => {
     if (upsellCatalog.length === 0) return [];
     const cartIds = new Set(cart.map((c) => c.productId));
     const candidates = upsellCatalog.filter((p) => !cartIds.has(p.id) && (p.inventory > 0 || p.category === 'gift_voucher'));
+    const coffeeCats = new Set(['roasted', 'roasted_beans', 'drip_bag']);
     const sorted = [...candidates].sort((a, b) => {
       const pa = a.variants?.[0]?.priceVnd || a.price_vnd;
       const pb = b.variants?.[0]?.priceVnd || b.price_vnd;
-      const aSnackBoost = a.category === 'nuts_snacks_cacao' ? -35000 : 0;
-      const bSnackBoost = b.category === 'nuts_snacks_cacao' ? -35000 : 0;
+      const aPairingBoost =
+        needsNutsPairing && a.category === 'nuts_snacks_cacao'
+          ? -95000
+          : needsCoffeePairing && coffeeCats.has(a.category)
+            ? -95000
+            : a.category === 'nuts_snacks_cacao'
+              ? -35000
+              : 0;
+      const bPairingBoost =
+        needsNutsPairing && b.category === 'nuts_snacks_cacao'
+          ? -95000
+          : needsCoffeePairing && coffeeCats.has(b.category)
+            ? -95000
+            : b.category === 'nuts_snacks_cacao'
+              ? -35000
+              : 0;
       if (freeShipRemaining > 0) {
-        return (Math.abs(pa - freeShipRemaining) + aSnackBoost) - (Math.abs(pb - freeShipRemaining) + bSnackBoost);
+        return (Math.abs(pa - freeShipRemaining) + aPairingBoost) - (Math.abs(pb - freeShipRemaining) + bPairingBoost);
       }
-      return (pa + aSnackBoost) - (pb + bSnackBoost);
+      return (pa + aPairingBoost) - (pb + bPairingBoost);
     });
     return sorted.slice(0, 6);
-  }, [upsellCatalog, cart, freeShipRemaining]);
+  }, [upsellCatalog, cart, freeShipRemaining, needsNutsPairing, needsCoffeePairing]);
 
   const quickVoucherOptions = useMemo(() => {
     const items: Array<{ code: string; label: string; isGame: boolean }> = [];
@@ -159,6 +188,13 @@ export const CartDrawer: React.FC = () => {
         isGame: true,
       });
     }
+    if (hasCoffeeInCart && hasNutsInCart && cartSubtotalVnd >= 200000) {
+      pushUnique({
+        code: 'ROARCOMBO10',
+        label: t('ROARCOMBO10 · Ghép cặp Cà Phê × Hạt (-10%)', 'ROARCOMBO10 · Coffee × Nuts Pair (-10%)'),
+        isGame: false,
+      });
+    }
     if (cartSubtotalVnd >= 450000 && cartCount >= 5) {
       pushUnique({ code: 'ROARCOMBO15', label: 'ROARCOMBO15 · Combo 5+ (-15%)', isGame: false });
     }
@@ -172,7 +208,7 @@ export const CartDrawer: React.FC = () => {
       pushUnique({ code: 'ROARWELCOME10', label: 'ROARWELCOME10 · -10%', isGame: false });
     }
     return items.slice(0, 5);
-  }, [activeGameClaims, cartSubtotalVnd, cartCount, lang, t]);
+  }, [activeGameClaims, cartSubtotalVnd, cartCount, hasCoffeeInCart, hasNutsInCart, lang, t]);
 
   const availablePoints = user?.points?.available || 0;
   const maxRedeemPts = user && availablePoints > 0 && cartSubtotalVnd > 0
@@ -413,9 +449,13 @@ export const CartDrawer: React.FC = () => {
                 <p className="text-xs font-bold text-[#202020] dark:text-[#F1EFEA] inline-flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[#C6A667] shrink-0" />
                   <span>
-                    {freeShipRemaining > 0
-                      ? t('Bù đơn nhanh để đạt Freeship', 'Add-ons to unlock Free Shipping')
-                      : t('Thường được mua kèm', 'Frequently Paired With')}
+                    {needsNutsPairing
+                      ? t('Ghép Hạt & Cacao (-10% ROARCOMBO10)', 'Pair with Nuts & Cacao (-10% ROARCOMBO10)')
+                      : needsCoffeePairing
+                        ? t('Ghép thêm Cà Phê chuẩn gu (-10%)', 'Pair with ROAR Coffee (-10%)')
+                        : freeShipRemaining > 0
+                          ? t('Bù đơn nhanh để đạt Freeship', 'Add-ons to unlock Free Shipping')
+                          : t('Thường được mua kèm', 'Frequently Paired With')}
                   </span>
                 </p>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -440,11 +480,11 @@ export const CartDrawer: React.FC = () => {
                     </div>
                   )}
                   <Link
-                    to={localePath('/shop')}
+                    to={localePath(needsNutsPairing || needsCoffeePairing ? '/ghep-cap-ca-phe-hat' : '/shop')}
                     onClick={() => setCartOpen(false)}
                     className="text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline whitespace-nowrap"
                   >
-                    {t('Xem thêm', 'More')}
+                    {needsNutsPairing || needsCoffeePairing ? t('Ghép cặp →', 'Pair Lab →') : t('Xem thêm', 'More')}
                   </Link>
                 </div>
               </div>

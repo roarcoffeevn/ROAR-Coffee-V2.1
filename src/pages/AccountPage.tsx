@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Award, Bell, BellRing, CheckCheck, Cloud, Copy, Fingerprint, Gamepad2, Gift, KeyRound, LogOut, PlusCircle, Printer, QrCode, RefreshCw, Shield, ShieldCheck, Sparkles, Tag, Trash2, UserCheck, Wallet, X } from 'lucide-react';
+import { Award, Bell, BellRing, CheckCheck, Cloud, Copy, Fingerprint, Flame, Gamepad2, Gift, KeyRound, LogOut, MapPin, PlusCircle, Printer, QrCode, RefreshCw, Shield, ShieldCheck, Sparkles, Tag, Trash2, UserCheck, Wallet, X } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { localizeLedgerEntry, localizeOrderStatus, localizePaymentStatus, localizeVariantLabel } from '../lib/i18nHelpers';
@@ -2057,6 +2057,123 @@ export const AccountPage: React.FC = () => {
                 );
               })()}
             </div>
+
+            {/* Thành Tích & Kỷ Lục Tương Tác ROAR (Q-Grader · GS1 Blind-Box · Bản Đồ · Mẻ Rang · Wrapped) */}
+            {(() => {
+              let qBest = 0;
+              let qRounds = 0;
+              let gs1Packs = 0;
+              let mapCities = 0;
+              let dropJoins = 0;
+              try {
+                const qRaw = JSON.parse(localStorage.getItem('roar_qgrader_stats_v1') || '{}');
+                qBest = Number(qRaw?.bestScore || 0);
+                qRounds = Number(qRaw?.roundsPlayed || 0);
+              } catch { /* ignore */ }
+              try {
+                const bRaw = JSON.parse(localStorage.getItem('roar_blindbox_barcodes_v1') || '[]');
+                gs1Packs = Array.isArray(bRaw) ? bRaw.length : 0;
+              } catch { /* ignore */ }
+              try {
+                const mRaw = JSON.parse(localStorage.getItem('roar_map_user_cities_v1') || '[]');
+                mapCities = Array.isArray(mRaw) ? mRaw.length : 0;
+              } catch { /* ignore */ }
+              try {
+                const dRaw = JSON.parse(localStorage.getItem('roar_live_roast_drops_v1') || '[]');
+                dropJoins = Array.isArray(dRaw) ? dRaw.length : 0;
+              } catch { /* ignore */ }
+              return (
+                <div className="lg:col-span-12 bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-mono uppercase tracking-widest text-[#00552B] dark:text-[#C6A667]">
+                        {t('HỒ SƠ TƯƠNG TÁC & KỶ LỤC CẢM QUAN', 'INTERACTIVE ACHIEVEMENTS & SENSORY RECORDS')}
+                      </p>
+                      <h2 className="text-lg font-bold text-[#202020] dark:text-[#F1EFEA] mt-0.5">
+                        {t('Thành Tích & Kỷ Lục Tương Tác ROAR', 'ROAR Interactive Records & Milestones')}
+                      </h2>
+                    </div>
+                    <Link
+                      to={localePath('/roar-wrapped')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-bold shrink-0 transition-colors"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[#E6CB8A]" />
+                      <span>{t('Tạo Poster ROAR Wrapped 9:16 →', 'Create ROAR Wrapped 9:16 →')}</span>
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <Link
+                      to={localePath('/phong-thu-nem')}
+                      className="p-3.5 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 hover:border-[#00552B]/50 dark:hover:border-[#C6A667]/50 transition-colors space-y-1"
+                    >
+                      <div className="flex items-center justify-between text-[11px] text-[#202020]/65 dark:text-white/65">
+                        <span>{t('Đấu Trường Q-Grader', 'Q-Grader Arena')}</span>
+                        <Award className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                      </div>
+                      <p className="text-xl font-bold font-mono text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                        {qBest > 0 ? `${qBest}%` : '—'}
+                      </p>
+                      <p className="text-[11px] text-[#202020]/65 dark:text-white/65">
+                        {qRounds > 0
+                          ? t(`${qRounds} vòng thử nếm mù`, `${qRounds} blind cupping rounds`)
+                          : t('Thử đoán hương vị ngay →', 'Try blind cupping →')}
+                      </p>
+                    </Link>
+
+                    <Link
+                      to={localePath('/bo-suu-tap-linh-vat')}
+                      className="p-3.5 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 hover:border-[#00552B]/50 dark:hover:border-[#C6A667]/50 transition-colors space-y-1"
+                    >
+                      <div className="flex items-center justify-between text-[11px] text-[#202020]/65 dark:text-white/65">
+                        <span>{t('Gói GS1 Hộp Mù', 'GS1 Blind-Box Packs')}</span>
+                        <QrCode className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                      </div>
+                      <p className="text-xl font-bold font-mono text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                        {gs1Packs}
+                      </p>
+                      <p className="text-[11px] text-[#202020]/65 dark:text-white/65">
+                        {t('Quét mã 893531280... khui thú →', 'Scan 893531280... to unbox →')}
+                      </p>
+                    </Link>
+
+                    <Link
+                      to={localePath('/ban-do-roar')}
+                      className="p-3.5 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 hover:border-[#00552B]/50 dark:hover:border-[#C6A667]/50 transition-colors space-y-1"
+                    >
+                      <div className="flex items-center justify-between text-[11px] text-[#202020]/65 dark:text-white/65">
+                        <span>{t('Huy Hiệu Thổ Địa', 'Vietnam Map Check-in')}</span>
+                        <MapPin className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                      </div>
+                      <p className="text-xl font-bold font-mono text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                        {mapCities}/12
+                      </p>
+                      <p className="text-[11px] text-[#202020]/65 dark:text-white/65">
+                        {mapCities >= 3
+                          ? t('Đã mở khóa mã ROARMAP10!', 'Unlocked ROARMAP10!')
+                          : t('Cắm cờ 3 tỉnh nhận -10% →', 'Pin 3 cities for -10% →')}
+                      </p>
+                    </Link>
+
+                    <Link
+                      to={localePath('/san-me-rang-moi')}
+                      className="p-3.5 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 hover:border-[#00552B]/50 dark:hover:border-[#C6A667]/50 transition-colors space-y-1"
+                    >
+                      <div className="flex items-center justify-between text-[11px] text-[#202020]/65 dark:text-white/65">
+                        <span>{t('Suất Săn Mẻ Rang', 'Live Roast Drops')}</span>
+                        <Flame className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                      </div>
+                      <p className="text-xl font-bold font-mono text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                        {dropJoins}
+                      </p>
+                      <p className="text-[11px] text-[#202020]/65 dark:text-white/65">
+                        {t('Gom chung giảm đến 25% →', 'Group-buy up to 25% off →')}
+                      </p>
+                    </Link>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Gói Giao Cà Phê Định Kỳ */}
             <div className="lg:col-span-6 bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-4">

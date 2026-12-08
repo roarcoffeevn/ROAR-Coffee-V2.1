@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Bell, BookOpen, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Expand, Flame, Gamepad2, Gift, Heart, HelpCircle, Link2, RefreshCw, Share2, ShieldAlert, ShoppingBag, Star, Tag, X } from 'lucide-react';
+import { ArrowLeft, Bell, BookOpen, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Expand, Flame, Gamepad2, Gift, Heart, HelpCircle, Link2, Nut, RefreshCw, ScanBarcode, Share2, ShieldAlert, ShoppingBag, Sparkles, Star, Tag, X } from 'lucide-react';
 import { B2BInquiryModal } from '../components/B2BInquiryModal';
 import { CafeMarginCalculator } from '../components/CafeMarginCalculator';
 import { CoffeeCompareButton } from '../components/CoffeeCompareBar';
+import { Ean13BarcodeSvg } from '../components/Ean13BarcodeSvg';
 import { GiftVoucherModal } from '../components/GiftVoucherModal';
 import { RecentlyViewedStrip, recordRecentlyViewed } from '../components/RecentlyViewedStrip';
 import { MediaImage } from '../components/MediaImage';
@@ -16,7 +17,7 @@ import { applyRetailPackDiscount, RETAIL_PACK_DISCOUNT_TIERS, RETAIL_VOLUME_DISC
 import { updateCustomSeoHead, upsertJsonLd } from '../lib/routeSeo';
 import { fetchJournalWithFallback, fetchProductBySlugWithFallback, fetchProductsWithFallback } from '../lib/staticFallback';
 import { getArticlesForProduct } from '../lib/journalEcosystem';
-import { buildCanonicalShareUrl } from '../lib/socialShare';
+import { buildCanonicalShareUrl, copyShareText } from '../lib/socialShare';
 import { SocialShareBar } from '../components/SocialShareBar';
 import { ProductRichDetailSection } from '../components/ProductRichDetailSection';
 import { RoastedGuidelineTastingCard } from '../components/RoastedGuidelineTastingCard';
@@ -54,6 +55,8 @@ export const ProductDetailPage: React.FC = () => {
   const [product, setProduct] = useState<Product | null>(null);
   const [reviews, setReviews] = useState<any[]>([]);
   const [related, setRelated] = useState<Product[]>([]);
+  const [pairingMatch, setPairingMatch] = useState<Product | null>(null);
+  const [barcodeCopied, setBarcodeCopied] = useState(false);
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const [sendingWaxGift, setSendingWaxGift] = useState(false);
   const [autoMatchedGrind, setAutoMatchedGrind] = useState(false);
@@ -191,6 +194,7 @@ export const ProductDetailPage: React.FC = () => {
   useEffect(() => {
     fetchProduct();
     setLatestBatch(null);
+    setPairingMatch(null);
     if (slug) {
       apiFetch(`/api/roast-batches/by-product/${encodeURIComponent(slug)}`)
         .then((r) => (r.ok ? r.json() : null))
@@ -200,6 +204,36 @@ export const ProductDetailPage: React.FC = () => {
         .catch(() => {});
     }
   }, [slug]);
+
+  useEffect(() => {
+    if (!product) return;
+    const isCoffeeCat = ['roasted', 'roasted_beans', 'drip_bag', 'instant'].includes(product.category);
+    const isNutCat = product.category === 'nuts_snacks_cacao';
+    if (!isCoffeeCat && !isNutCat) {
+      setPairingMatch(null);
+      return;
+    }
+    let cancelled = false;
+    fetchProductsWithFallback()
+      .then((all) => {
+        if (cancelled) return;
+        const pool = isCoffeeCat
+          ? all.filter((p) => p.category === 'nuts_snacks_cacao' && p.inventory > 0)
+          : all.filter((p) => (p.category === 'roasted' || p.category === 'roasted_beans') && p.inventory > 0);
+        if (pool.length === 0) {
+          setPairingMatch(null);
+          return;
+        }
+        const pick = pool[product.id % pool.length] || pool[0];
+        setPairingMatch(pick);
+      })
+      .catch(() => {
+        if (!cancelled) setPairingMatch(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id, product?.category]);
 
   useEffect(() => {
     if (!product) return;
@@ -420,6 +454,7 @@ export const ProductDetailPage: React.FC = () => {
     priceUsd: product.price_usd,
   };
   const effectiveSku = activeVariant.sku || product.sku;
+  const effectiveBarcode = activeVariant.barcode || product.barcode || '';
   const effectiveImageKey = activeVariant.imageKey || product.image_key;
   const baseUnitVnd = activeTier ? activeTier.priceVnd : activeVariant.priceVnd;
   const baseUnitUsd = activeTier ? activeTier.priceUsd : activeVariant.priceUsd;
@@ -822,7 +857,7 @@ export const ProductDetailPage: React.FC = () => {
               <span>
                 {t('Mã SP:', 'SKU:')} {effectiveSku}
                 {product.sub_category && hasVolumeTiers ? ` (${product.sub_category})` : ''}
-                {product.barcode ? ` · Barcode: ${product.barcode}` : ''}
+                {effectiveBarcode ? ` · GS1: ${effectiveBarcode}` : ''}
                 {' · '}
                 {localizeCoffeeType(product.coffee_type, lang)}
               </span>
@@ -1521,12 +1556,146 @@ export const ProductDetailPage: React.FC = () => {
             );
           })()}
 
+          {/* Inline Coffee × Nuts & Cacao Pairing Cross-Sell (-10% ROARCOMBO10) */}
+          {pairingMatch && !isGreen && !isGiftOrMerch && (() => {
+            const pairVar = pairingMatch.variants?.[0] || {
+              label: 'Standard',
+              priceVnd: pairingMatch.price_vnd,
+              priceUsd: pairingMatch.price_usd,
+            };
+            const combinedVnd = effectiveUnitVnd + pairVar.priceVnd;
+            const discountedVnd = Math.round(combinedVnd * 0.9);
+            const saveVnd = combinedVnd - discountedVnd;
+            return (
+              <div className="mt-3 p-3.5 rounded-xl bg-gradient-to-br from-[#F8F5EF] to-[#F3ECD9]/75 dark:from-[#0E1512] dark:to-[#192820] border border-[#C6A667]/40 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#00552B] dark:text-[#C6A667]">
+                    <Nut className="w-3.5 h-3.5" />
+                    {t('Ghép Cặp Chuẩn Gu · Giảm 10% (ROARCOMBO10)', 'Perfect Pairing · Save 10% (ROARCOMBO10)')}
+                  </span>
+                  <Link
+                    to={localePath('/ghep-cap-ca-phe-hat')}
+                    className="text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline whitespace-nowrap"
+                  >
+                    {t('Phòng ghép cặp →', 'Pairing Lab →')}
+                  </Link>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Link
+                    to={localePath(`/product/${pairingMatch.slug}`)}
+                    className="w-14 h-14 rounded-lg overflow-hidden border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#16221C] shrink-0"
+                  >
+                    <MediaImage
+                      imageKey={pairingMatch.image_key}
+                      alt={lang === 'vi' ? pairingMatch.name_vi : pairingMatch.name_en}
+                      className="w-full h-full object-cover"
+                    />
+                  </Link>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-[#202020] dark:text-[#F1EFEA] line-clamp-1">
+                      + {lang === 'vi' ? pairingMatch.name_vi : pairingMatch.name_en}
+                    </p>
+                    <p className="text-[11px] text-[#202020]/65 dark:text-[#F1EFEA]/65 line-clamp-1 mt-0.5">
+                      {lang === 'vi' ? pairingMatch.tasting_notes_vi || pairingMatch.subtitle_vi : pairingMatch.tasting_notes_en || pairingMatch.subtitle_en}
+                    </p>
+                    <div className="flex flex-wrap items-baseline gap-2 mt-1">
+                      <span className="text-xs font-bold font-mono text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                        {formatPrice(discountedVnd)}
+                      </span>
+                      <span className="text-[11px] line-through opacity-50 font-mono tabular-nums">
+                        {formatPrice(combinedVnd)}
+                      </span>
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#00552B]/12 dark:bg-[#C6A667]/20 text-[#00552B] dark:text-[#F3D79B]">
+                        -{formatPrice(saveVnd)}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addToCart({
+                        productId: product.id,
+                        slug: product.slug,
+                        sku: effectiveSku,
+                        nameVi: product.name_vi,
+                        nameEn: product.name_en,
+                        variantLabel: activeVariant.label,
+                        unitPriceVnd: effectiveUnitVnd,
+                        unitPriceUsd: effectiveUnitUsd,
+                        category: product.category,
+                        quantity: 1,
+                        imageKey: effectiveImageKey,
+                      });
+                      addToCart({
+                        productId: pairingMatch.id,
+                        slug: pairingMatch.slug,
+                        sku: pairVar.sku || pairingMatch.sku,
+                        nameVi: pairingMatch.name_vi,
+                        nameEn: pairingMatch.name_en,
+                        variantLabel: pairVar.label,
+                        unitPriceVnd: pairVar.priceVnd,
+                        unitPriceUsd: pairVar.priceUsd,
+                        category: pairingMatch.category,
+                        quantity: 1,
+                        imageKey: pairVar.imageKey || pairingMatch.image_key,
+                      });
+                      setPendingVoucherCode('ROARCOMBO10');
+                      showToast(
+                        t(
+                          'Đã thêm cả cặp vào giỏ & tự động áp mã ROARCOMBO10 (-10%)!',
+                          'Added both paired items & applied ROARCOMBO10 (-10%)!'
+                        )
+                      );
+                    }}
+                    className="px-3 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-[11px] font-bold shrink-0 cursor-pointer transition-colors"
+                  >
+                    {t('Thêm cả cặp', 'Add Pair')}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Technical / Spec Details */}
           <div className="pt-4 border-t border-[#202020]/10 dark:border-white/10 space-y-2.5 text-xs">
-            {product.barcode && (
-              <div className="flex justify-between gap-4">
-                <span className="text-[#202020]/60 dark:text-[#F1EFEA]/60">{t('Mã vạch (Barcode EAN-13)', 'Barcode (EAN-13)')}</span>
-                <span className="font-mono font-semibold text-right text-[#00552B] dark:text-[#C6A667]">{product.barcode}</span>
+            {effectiveBarcode && (
+              <div className="p-3 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#00552B] dark:text-[#C6A667]">
+                    <ScanBarcode className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('Mã vạch chuẩn GS1 Việt Nam (EAN-13)', 'Official GS1 Vietnam Barcode (EAN-13)')}</span>
+                  </div>
+                  <p className="font-mono text-xs font-bold text-[#202020] dark:text-[#F1EFEA] tabular-nums">
+                    {effectiveBarcode} <span className="font-normal opacity-65">· {effectiveSku}</span>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await copyShareText(effectiveBarcode);
+                        setBarcodeCopied(true);
+                        showToast(t(`Đã chép mã GS1: ${effectiveBarcode}`, `Copied GS1 code: ${effectiveBarcode}`));
+                        window.setTimeout(() => setBarcodeCopied(false), 2000);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] hover:border-[#00552B] text-[11px] font-semibold cursor-pointer"
+                    >
+                      {barcodeCopied ? <Check className="w-3 h-3 text-[#00552B] dark:text-[#C6A667]" /> : <Copy className="w-3 h-3" />}
+                      <span>{barcodeCopied ? t('Đã chép', 'Copied') : t('Chép mã GS1', 'Copy GS1')}</span>
+                    </button>
+                    <Link
+                      to={localePath('/bo-suu-tap-linh-vat')}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>{t('Dùng mã gói khui Hộp Mù →', 'Redeem Pack in Blind-Box →')}</span>
+                    </Link>
+                  </div>
+                </div>
+                <Ean13BarcodeSvg
+                  code={effectiveBarcode}
+                  height={42}
+                  className="w-[178px] shrink-0 border border-[#202020]/12 shadow-xs"
+                />
               </div>
             )}
             <div className="flex justify-between gap-4">

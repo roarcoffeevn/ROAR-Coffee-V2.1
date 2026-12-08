@@ -290,7 +290,13 @@ export function resolveSpecialPromoRule(codeRaw: string): {
     ROARBOOST100: { dtype: 'fixed', val: 100000, min: 350000, max: 100000, vi: 'Mở Khóa Rương Quà 3/3 · Giảm 100.000₫', en: 'Co-op Chest 3/3 · 100,000 VND OFF' },
     ROARGROUP10: { dtype: 'percent', val: 10, min: 300000, max: 250000, vi: 'Đặt Đơn Nhóm / Mua Chung · Giảm 10%', en: 'Office Group Order · 10% OFF' },
     ROARGROUP15: { dtype: 'percent', val: 15, min: 600000, max: 450000, vi: 'Đặt Đơn Nhóm / Mua Chung · Giảm 15%', en: 'Office Group Order · 15% OFF' },
+    ROARCOMBO10: { dtype: 'percent', val: 10, min: 180000, max: 120000, vi: 'Combo Ghép Cặp Cà Phê × Hạt · Giảm 10%', en: 'Coffee × Nuts Pairing Combo · 10% OFF' },
     ROARCOMBO12: { dtype: 'percent', val: 12, min: 250000, max: 180000, vi: 'Ưu Đãi Bộ Combo ROAR · Giảm 12%', en: 'ROAR Curated Combo · 12% OFF' },
+    ROARDROP10: { dtype: 'percent', val: 10, min: 150000, max: 120000, vi: 'Live Roast Drop Mốc 10 Người · Giảm 10%', en: 'Live Roast Drop Tier 1 · 10% OFF' },
+    ROARDROP18: { dtype: 'percent', val: 18, min: 180000, max: 220000, vi: 'Live Roast Drop Mốc 25 Người · Giảm 18%', en: 'Live Roast Drop Tier 2 · 18% OFF' },
+    ROARDROP25: { dtype: 'percent', val: 25, min: 200000, max: 300000, vi: 'Live Roast Drop Mốc 50 Người · Giảm 25%', en: 'Live Roast Drop Max Tier · 25% OFF' },
+    ROARBLIND4: { dtype: 'percent', val: 10, min: 150000, max: 100000, vi: 'Mốc 4/8 Linh Vật Blind-Box · Giảm 10%', en: '4/8 Mascot Blind-Box Milestone · 10% OFF' },
+    ROARFULL8: { dtype: 'fixed', val: 150000, min: 350000, max: 150000, vi: 'Full Bộ 8 Linh Vật Blind-Box · Giảm 150.000₫', en: 'Full 8/8 Mascot Set · 150,000 VND OFF' },
     ROARTAROT15: { dtype: 'percent', val: 15, min: 149000, max: 80000, vi: 'Quẻ Cà Phê Hôm Nay · Giảm 15%', en: 'Daily Coffee Tarot · 15% OFF' },
     ROARPASS10: { dtype: 'percent', val: 10, min: 149000, max: 60000, vi: 'Hộ Chiếu Cà Phê (3/8) · Giảm 10%', en: 'Coffee Passport (3/8) · 10% OFF' },
     ROARPASS50K: { dtype: 'fixed', val: 50000, min: 299000, max: 50000, vi: 'Hộ Chiếu Cà Phê (6/8) · Giảm 50.000₫', en: 'Coffee Passport (6/8) · 50,000 VND OFF' },
@@ -300,7 +306,7 @@ export function resolveSpecialPromoRule(codeRaw: string): {
     ROARLOC10: { dtype: 'percent', val: 10, min: 149000, max: 60000, vi: 'Bao Lì Xì Chia Lộc · Giảm 10%', en: 'ROAR Lucky Envelope · 10% OFF' },
     ROARLOCSHIP: { dtype: 'free_shipping', val: 35000, min: 120000, max: 35000, vi: 'Bao Lì Xì Chia Lộc · Freeship Toàn Quốc', en: 'ROAR Lucky Envelope · Free Shipping' },
     ROARRECIPE15: { dtype: 'percent', val: 15, min: 199000, max: 75000, vi: 'Cuộc Thi Công Thức Pha Chế · Giảm 15%', en: 'Brew Recipe Contest · 15% OFF' },
-    ROARMAP10: { dtype: 'percent', val: 10, min: 149000, max: 50000, vi: 'Check-in Bản Đồ Việt Nam ROAR · Giảm 10%', en: 'Vietnam Coffee Map Check-in · 10% OFF' },
+    ROARMAP10: { dtype: 'percent', val: 10, min: 150000, max: 100000, vi: 'Check-in Bản Đồ Việt Nam ROAR · Giảm 10%', en: 'Vietnam Coffee Map Check-in · 10% OFF' },
   };
   return map[code] || null;
 }

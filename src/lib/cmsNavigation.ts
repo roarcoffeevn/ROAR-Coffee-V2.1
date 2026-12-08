@@ -727,6 +727,16 @@ export const DEFAULT_CMS_MENUS: CmsMenuItem[] = [
 
       // Group 3: ROAR Coffee Lab
       {
+        id: 'm-disc-coffee-lab-pairing',
+        labelVi: 'Ghép Cặp Cà Phê × Hạt (-10%)',
+        labelEn: 'Coffee × Nuts Pairing (-10%)',
+        path: '/ghep-cap-ca-phe-hat',
+        groupVi: 'ROAR Coffee Lab',
+        groupEn: 'ROAR Coffee Lab',
+        highlight: true,
+        visible: true,
+      },
+      {
         id: 'm-disc-coffee-lab-quiz',
         labelVi: 'Tìm Gu 30s & Bánh Xe Hương Vị',
         labelEn: '30s Quiz & Flavor Wheel',
@@ -891,12 +901,32 @@ export const DEFAULT_CMS_MENUS: CmsMenuItem[] = [
         visible: true,
       },
       {
+        id: 'm-disc-roast-drop',
+        labelVi: 'Săn Mẻ Rang Mới (-25% Nhóm)',
+        labelEn: 'Live Roast Drop (-25% Group)',
+        path: '/san-me-rang-moi',
+        groupVi: 'Cộng đồng ROAR',
+        groupEn: 'ROAR Community',
+        highlight: true,
+        visible: true,
+      },
+      {
         id: 'm-disc-cupping',
-        labelVi: 'Phòng Thử Nếm Radar Cộng Đồng',
-        labelEn: 'Community Cupping Radar',
+        labelVi: 'Phòng Thử Nếm & Đấu Trường Q-Grader',
+        labelEn: 'Cupping Radar & Blind Q-Grader',
         path: '/phong-thu-nem',
         groupVi: 'Cộng đồng ROAR',
         groupEn: 'ROAR Community',
+        visible: true,
+      },
+      {
+        id: 'm-disc-wrapped',
+        labelVi: 'ROAR Wrapped — Poster Gu 9:16',
+        labelEn: 'ROAR Wrapped 9:16 Poster',
+        path: '/roar-wrapped',
+        groupVi: 'Cộng đồng ROAR',
+        groupEn: 'ROAR Community',
+        highlight: true,
         visible: true,
       },
       {

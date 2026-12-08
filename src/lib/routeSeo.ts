@@ -541,6 +541,42 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
     descVi: 'Gợi ý món cà phê ROAR phù hợp với tâm trạng và năng lượng trong ngày.',
     descEn: 'Find your ideal ROAR coffee match based on your current mood.',
   },
+  '/ghep-cap-ca-phe-hat': {
+    titleVi: 'Trạm Ghép Cặp Cà Phê × Hạt Dinh Dưỡng & Cacao (-10%) | ROAR Coffee Lab',
+    titleEn: 'Coffee × Highland Nuts & Cacao Pairing Lab (-10%) | ROAR Coffee Lab',
+    descVi: 'Ghép cặp chuẩn cảm quan & dinh dưỡng giữa cà phê rang mộc và 22 dòng hạt Tây Nguyên kèm chỉ số Caffeine, Kcal, Protein và mã giảm 10% ROARCOMBO10.',
+    descEn: 'Pair live ROAR coffees with 22 Central Highlands nuts & cacao SKUs with Caffeine, Kcal, Protein metrics and 10% off ROARCOMBO10 combos.',
+  },
+  '/coffee-pairing': {
+    titleVi: 'Ghép Cặp Cà Phê × Hạt Dinh Dưỡng | ROAR Coffee Lab',
+    titleEn: 'Coffee × Highland Nuts & Cacao Pairing Lab | ROAR Coffee Lab',
+    descVi: 'Gợi ý combo Cà Phê + Hạt Dinh Dưỡng Tây Nguyên theo gu pha và mục tiêu năng lượng.',
+    descEn: 'Discover tailored Coffee + Highland Nut pairings with instant 10% combo savings.',
+  },
+  '/san-me-rang-moi': {
+    titleVi: 'Phiên Săn Mẻ Rang Mới (Live Roast Drop -25%) | ROAR COFFEE®',
+    titleEn: 'Live Roast Drop — Weekly Fresh Micro-Lots Up To 25% Off | ROAR COFFEE®',
+    descVi: 'Gom người chung mẻ rang tươi giới hạn hàng tuần tại xưởng ROAR — đạt mốc 10/25/50 người giảm sâu tới 25%.',
+    descEn: 'Join weekly small-batch ROAR fresh-roast drops and unlock group tiers up to 25% off.',
+  },
+  '/live-roast-drop': {
+    titleVi: 'Săn Mẻ Rang Mới Live Roast Drop | ROAR COFFEE®',
+    titleEn: 'Live Roast Drop — Weekly Fresh Micro-Lots | ROAR COFFEE®',
+    descVi: 'Gom lô rang tươi hàng tuần giới hạn túi kèm đếm ngược và ưu đãi nhóm lên tới -25%.',
+    descEn: 'Weekly limited fresh micro-lot group drops with countdown timers and tiered discounts.',
+  },
+  '/roar-wrapped': {
+    titleVi: 'ROAR Wrapped — Tổng Kết Gu Cà Phê Cá Nhân & Poster 9:16 | ROAR COFFEE®',
+    titleEn: 'ROAR Wrapped — Personal Coffee Recap & 9:16 Poster | ROAR COFFEE®',
+    descVi: 'Xem tổng số ly ROAR/năm, tiền tiết kiệm so với quán ngoài, hệ Linh Vật đại diện và tải Poster 9:16 PNG sắc nét.',
+    descEn: 'Review your annual ROAR coffee stats, savings vs cafés, mascot archetype, and download a 1080×1920 9:16 PNG poster.',
+  },
+  '/tong-ket-gu-ca-phe': {
+    titleVi: 'Tổng Kết Gu Cà Phê ROAR Wrapped 9:16 | ROAR COFFEE®',
+    titleEn: 'ROAR Wrapped Coffee Recap | ROAR COFFEE®',
+    descVi: 'Tạo thẻ tổng kết gu cà phê cá nhân ROAR Wrapped và tải Poster 9:16 khoe lên Story.',
+    descEn: 'Generate your personal ROAR Wrapped coffee recap and 9:16 Story PNG.',
+  },
   '/lich-nhac-giong-noi': {
     titleVi: 'Lịch Nhắc Pha Cà Phê & Trợ Lý Giọng Nói Thông Minh | ROAR COFFEE®',
     titleEn: 'Smart Coffee Schedule & Voice Reminder Assistant | ROAR COFFEE®',

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Scale, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react';
+import { Award, Scale, ScanBarcode, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { useCompareProducts } from '../lib/compareStore';
@@ -544,6 +544,28 @@ export const CoffeeCompareDock: React.FC = () => {
                               {lang === 'vi' ? p.tasting_notes_vi || 'Socola đen, caramel' : p.tasting_notes_en || 'Dark chocolate, caramel'}
                             </dd>
                           </div>
+                          {(p.variants?.[0]?.barcode || p.barcode) && (
+                            <div className="flex justify-between gap-2 items-center">
+                              <dt className="opacity-60 inline-flex items-center gap-1">
+                                <ScanBarcode className="w-3 h-3" />
+                                <span>GS1 EAN-13</span>
+                              </dt>
+                              <dd className="font-mono font-semibold text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                                {p.variants?.[0]?.barcode || p.barcode}
+                              </dd>
+                            </div>
+                          )}
+                          {p.pricing_tiers && p.pricing_tiers.length > 0 && (() => {
+                            const lowest = p.pricing_tiers[p.pricing_tiers.length - 1];
+                            return (
+                              <div className="flex justify-between gap-2 items-center">
+                                <dt className="opacity-60">{t('Giá sỉ 5 bậc', '5-Tier Wholesale')}</dt>
+                                <dd className="font-mono font-bold text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                                  {t('Từ', 'From')} {formatPrice(lowest.priceVnd, lowest.priceUsd)}
+                                </dd>
+                              </div>
+                            );
+                          })()}
                           {p.brewing_methods && p.brewing_methods.length > 0 && (
                             <div>
                               <dt className="opacity-60 mb-0.5">{t('Cách pha hợp nhất', 'Best Brewing')}</dt>
@@ -553,21 +575,30 @@ export const CoffeeCompareDock: React.FC = () => {
                         </dl>
                       </div>
 
-                      <div className="flex items-center gap-2 pt-2 border-t border-[#202020]/10 dark:border-white/10">
-                        <button
-                          type="button"
-                          onClick={() => handleQuickAdd(p)}
-                          className="flex-1 py-2 px-3 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-                        >
-                          <ShoppingBag className="w-3.5 h-3.5" />
-                          <span>{t('Thêm vào giỏ', 'Add to Cart')}</span>
-                        </button>
+                      <div className="space-y-2 pt-2 border-t border-[#202020]/10 dark:border-white/10">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleQuickAdd(p)}
+                            className="flex-1 py-2 px-3 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                          >
+                            <ShoppingBag className="w-3.5 h-3.5" />
+                            <span>{t('Thêm vào giỏ', 'Add to Cart')}</span>
+                          </button>
+                          <Link
+                            to={localePath(`/product/${p.slug}`)}
+                            onClick={() => setModalOpen(false)}
+                            className="py-2 px-3 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-semibold hover:bg-white dark:hover:bg-white/10 whitespace-nowrap"
+                          >
+                            {t('Chi tiết', 'Details')}
+                          </Link>
+                        </div>
                         <Link
-                          to={localePath(`/product/${p.slug}`)}
+                          to={localePath('/ghep-cap-ca-phe-hat')}
                           onClick={() => setModalOpen(false)}
-                          className="py-2 px-3 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-semibold hover:bg-white dark:hover:bg-white/10 whitespace-nowrap"
+                          className="block text-center text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
                         >
-                          {t('Chi tiết', 'Details')}
+                          {t('Ghép cặp Hạt & Cacao (-10% ROARCOMBO10) →', 'Pair with Nuts & Cacao (-10% ROARCOMBO10) →')}
                         </Link>
                       </div>
                     </div>

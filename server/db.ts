@@ -2131,6 +2131,107 @@ function seedInitialData(): void {
     1
   );
 
+  // Interactive Hub Vouchers (Live Roast Drop, Blind-Box Milestones, Vietnam Check-in Map)
+  const interactivePromoSeeds: Array<[string, string, string, string, string, string, string, number, number, number, string, string]> = [
+    [
+      'ROARDROP10',
+      'Live Roast Drop Mốc 10 Người — Giảm 10%',
+      'Live Roast Drop Tier 1 — 10% Off',
+      'Ưu đãi gom mẻ rang tươi đạt mốc 10 người tham gia (tối đa 120.000đ).',
+      'Fresh micro-lot group drop tier 1 discount (up to 120,000 VND).',
+      'flash',
+      'percent',
+      10,
+      120000,
+      150000,
+      'Áp dụng cho sản phẩm mẻ rang tươi Live Roast Drop từ 150.000đ.',
+      'Valid for Live Roast Drop orders from 150,000 VND.',
+    ],
+    [
+      'ROARDROP18',
+      'Live Roast Drop Mốc 25 Người — Giảm 18%',
+      'Live Roast Drop Tier 2 — 18% Off',
+      'Ưu đãi gom mẻ rang tươi đạt mốc 25 người tham gia (tối đa 220.000đ).',
+      'Fresh micro-lot group drop tier 2 discount (up to 220,000 VND).',
+      'flash',
+      'percent',
+      18,
+      220000,
+      180000,
+      'Áp dụng cho sản phẩm mẻ rang tươi Live Roast Drop từ 180.000đ.',
+      'Valid for Live Roast Drop orders from 180,000 VND.',
+    ],
+    [
+      'ROARDROP25',
+      'Live Roast Drop Mốc 50 Người — Giảm 25%',
+      'Live Roast Drop Tier 3 — 25% Off',
+      'Ưu đãi gom mẻ rang tươi đạt mốc tối đa 50 người (tối đa 300.000đ).',
+      'Fresh micro-lot group drop max tier discount (up to 300,000 VND).',
+      'flash',
+      'percent',
+      25,
+      300000,
+      200000,
+      'Áp dụng cho sản phẩm mẻ rang tươi Live Roast Drop từ 200.000đ.',
+      'Valid for Live Roast Drop orders from 200,000 VND.',
+    ],
+    [
+      'ROARBLIND4',
+      'Mốc 4/8 Linh Vật Blind-Box — Giảm 10%',
+      '4/8 Mascot Blind-Box Milestone — 10% Off',
+      'Phần thưởng sưu tập đủ 4/8 Linh Vật ROAR (giảm 10%, tối đa 100.000đ).',
+      'Reward for collecting 4/8 ROAR Mascot cards (10% off up to 100,000 VND).',
+      'voucher',
+      'percent',
+      10,
+      100000,
+      150000,
+      'Áp dụng cho đơn hàng lẻ từ 150.000đ khi mở khóa mốc 4/8 Blind-Box.',
+      'Valid on retail orders from 150,000 VND after reaching 4/8 Blind-Box milestone.',
+    ],
+    [
+      'ROARFULL8',
+      'Full Bộ 8 Linh Vật Blind-Box — Giảm 150.000đ',
+      'Full 8/8 Mascot Blind-Box Set — 150,000 VND Off',
+      'Phần thưởng hoàn thành trọn bộ 8 Linh Vật ROAR (giảm thẳng 150.000đ cho đơn từ 350.000đ).',
+      'Grand reward for collecting all 8 ROAR Mascots (150,000 VND off orders from 350,000 VND).',
+      'voucher',
+      'fixed',
+      150000,
+      150000,
+      350000,
+      'Áp dụng cho đơn hàng từ 350.000đ sau khi hoàn thành bộ 8 Linh Vật.',
+      'Valid on orders from 350,000 VND upon completing all 8 Mascots.',
+    ],
+    [
+      'ROARMAP10',
+      'Check-in Bản Đồ Việt Nam ROAR — Giảm 10%',
+      'Vietnam Coffee Map Check-in — 10% Off',
+      'Quà tặng Thổ Địa Cà Phê khi check-in tỉnh thành trên Bản Đồ ROAR (giảm 10%, tối đa 100.000đ).',
+      'Check-in gift on the ROAR Vietnam Map (10% off up to 100,000 VND).',
+      'voucher',
+      'percent',
+      10,
+      100000,
+      150000,
+      'Áp dụng cho đơn hàng từ 150.000đ sau khi check-in trên Bản Đồ ROAR.',
+      'Valid on orders from 150,000 VND after checking in on the ROAR Map.',
+    ],
+  ];
+
+  const insertInteractivePromo = db.prepare(`
+    INSERT OR IGNORE INTO promotions (
+      code, title_vi, title_en, description_vi, description_en,
+      promo_type, discount_type, discount_value, max_discount, min_order_value,
+      eligible_category, start_date, end_date, usage_limit, used_count,
+      per_customer_limit, combinable, member_only, min_tier, terms_vi, terms_en, active
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'all', '2026-01-01', '2027-12-31', 10000, 0, 20, 0, 0, '', ?, ?, 1)
+  `);
+
+  for (const row of interactivePromoSeeds) {
+    insertInteractivePromo.run(...row);
+  }
+
   const journalCount = (db.prepare('SELECT COUNT(*) as c FROM journal_articles').get() as { c: number }).c;
   if (journalCount === 0) {
     const insertArticle = db.prepare(`

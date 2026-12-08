@@ -1,11 +1,38 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Check, Copy, Gift, PackageOpen, Share2, Sparkles, Trophy } from 'lucide-react';
+import { Camera, Check, Copy, Gift, PackageOpen, ScanBarcode, Share2, Sparkles, Ticket, Trophy } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { copyShareText } from '../lib/socialShare';
+import { isRoarGs1Ean13 } from '../lib/pricing';
 import type { MascotCardSpec } from '../lib/viralEngagementCatalog';
+import { BarcodeScannerModal } from './BarcodeScannerModal';
 import { gameSound } from './games/RoarGamesSound';
+
+const BARCODE_REDEEMED_KEY = 'roar_blindbox_barcodes_v1';
+const LOCAL_BONUS_CARDS_KEY = 'roar_blindbox_bonus_cards_v1';
+
+function loadRedeemedBarcodes(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(BARCODE_REDEEMED_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadLocalBonusCards(): Record<string, number> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LOCAL_BONUS_CARDS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
 
 interface BlindBoxState {
   cards: MascotCardSpec[];
@@ -32,10 +59,17 @@ export const MascotBlindBoxAlbum: React.FC = () => {
   const [data, setData] = useState<BlindBoxState | null>(null);
   const [loading, setLoading] = useState(true);
   const [opening, setOpening] = useState(false);
-  const [pulledCard, setPulledCard] = useState<{ card: MascotCardSpec; isNew: boolean } | null>(null);
+  const [pulledCard, setPulledCard] = useState<{ card: MascotCardSpec; isNew: boolean; source?: string } | null>(null);
   const [giftingId, setGiftingId] = useState<string | null>(null);
   const [recentGiftLink, setRecentGiftLink] = useState<{ url: string; cardName: string } | null>(null);
   const [redeeming, setRedeeming] = useState(false);
+
+  // GS1 EAN-13 Pack Barcode Redemption State
+  const [barcodeInput, setBarcodeInput] = useState('');
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [redeemedBarcodes, setRedeemedBarcodes] = useState<string[]>(() => loadRedeemedBarcodes());
+  const [localBonusCards, setLocalBonusCards] = useState<Record<string, number>>(() => loadLocalBonusCards());
+  const [halfSetClaimed, setHalfSetClaimed] = useState(false);
 
   const giftTokenParam = searchParams.get('cardGift') || '';
 
@@ -82,6 +116,85 @@ export const MascotBlindBoxAlbum: React.FC = () => {
     } catch {
       setOpening(false);
     }
+  };
+
+  const handleRedeemGs1Barcode = (rawCode?: string) => {
+    if (!data) return;
+    const cleaned = (rawCode ?? barcodeInput).replace(/\D/g, '');
+    if (!isRoarGs1Ean13(cleaned)) {
+      showToast(
+        t(
+          'Mã vạch chưa đúng chuẩn GS1 ROAR (13 số bắt đầu bằng 893531280..., VD: 8935312800012).',
+          'Please enter a valid 13-digit ROAR GS1 EAN-13 barcode (starts with 893531280..., e.g. 8935312800012).'
+        )
+      );
+      return;
+    }
+    if (redeemedBarcodes.includes(cleaned)) {
+      showToast(
+        t(
+          `Mã gói ${cleaned} đã được quét khui hộp trước đó! Hãy thử mã vạch gói ROAR khác nhé.`,
+          `Pack barcode ${cleaned} was already redeemed! Scan another ROAR SKU barcode.`
+        )
+      );
+      return;
+    }
+
+    setOpening(true);
+    setPulledCard(null);
+    gameSound.tarotShuffle();
+
+    // Weighted pick with slight boost toward unowned cards from GS1 real pack
+    const unowned = data.cards.filter(
+      (c) => (data.inventory[c.id] || 0) + (localBonusCards[c.id] || 0) === 0
+    );
+    const pool = unowned.length > 0 && Math.random() < 0.72 ? unowned : data.cards;
+    const picked = pool[Math.floor(Math.random() * pool.length)] || data.cards[0];
+    const prevCount = (data.inventory[picked.id] || 0) + (localBonusCards[picked.id] || 0);
+
+    const nextBarcodes = [cleaned, ...redeemedBarcodes].slice(0, 60);
+    const nextLocalCards = {
+      ...localBonusCards,
+      [picked.id]: (localBonusCards[picked.id] || 0) + 1,
+    };
+
+    window.setTimeout(() => {
+      setRedeemedBarcodes(nextBarcodes);
+      setLocalBonusCards(nextLocalCards);
+      setBarcodeInput('');
+      setPulledCard({
+        card: picked,
+        isNew: prevCount === 0,
+        source: `GS1 ${cleaned}`,
+      });
+      try {
+        window.localStorage.setItem(BARCODE_REDEEMED_KEY, JSON.stringify(nextBarcodes));
+        window.localStorage.setItem(LOCAL_BONUS_CARDS_KEY, JSON.stringify(nextLocalCards));
+      } catch {
+        // ignore storage quota errors
+      }
+      if (picked.rarity === 'legendary') gameSound.victoryFanfare();
+      else gameSound.playCorrect();
+      showToast(
+        t(
+          `Xác thực gói ROAR ${cleaned} thành công! Bạn vừa khui trúng ${picked.nameVi}!`,
+          `Verified ROAR pack ${cleaned}! You unboxed ${picked.nameEn}!`
+        )
+      );
+      setOpening(false);
+    }, 520);
+  };
+
+  const handleClaimHalfSet = () => {
+    setPendingVoucherCode('ROARBLIND4');
+    setHalfSetClaimed(true);
+    gameSound.playCorrect();
+    showToast(
+      t(
+        'Đã lưu mã mốc 4/8 Linh Vật: ROARBLIND4 (-10% đơn hàng) vào giỏ hàng!',
+        'Saved 4/8 Half-Set Milestone code ROARBLIND4 (10% OFF) to your cart!'
+      )
+    );
   };
 
   const handleGiftDuplicate = async (card: MascotCardSpec) => {
@@ -144,7 +257,17 @@ export const MascotBlindBoxAlbum: React.FC = () => {
   };
 
   const handleRedeemFullSet = async () => {
-    if (!user) return;
+    if (!user) {
+      setPendingVoucherCode('ROARFULL8');
+      gameSound.victoryFanfare();
+      showToast(
+        t(
+          'Đã lưu mã Full Bộ 8 Linh Vật ROARFULL8 (-150.000₫) vào giỏ hàng! Đăng nhập để đồng bộ thêm +200 điểm.',
+          'Saved Full 8-Mascot code ROARFULL8 (-150K VND)! Sign in to also sync +200 ROAR pts.'
+        )
+      );
+      return;
+    }
     setRedeeming(true);
     try {
       const res = await apiFetch('/api/viral/blindbox/redeem-set', {
@@ -153,7 +276,7 @@ export const MascotBlindBoxAlbum: React.FC = () => {
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showToast(d.error || t('Chưa đủ 8 thẻ Linh Vật.', 'Collect all 8 unique mascots first.'));
+        showToast(d.error || t('Chưa đủ 8 thẻ Linh Vật trên tài khoản.', 'Collect all 8 unique mascots on your account first.'));
         return;
       }
       gameSound.victoryFanfare();
@@ -179,8 +302,14 @@ export const MascotBlindBoxAlbum: React.FC = () => {
   }
   if (!data) return null;
 
-  const uniqueOwned = data.cards.filter((c) => (data.inventory[c.id] || 0) >= 1).length;
+  const effectiveInventory: Record<string, number> = {};
+  data.cards.forEach((c) => {
+    effectiveInventory[c.id] = (data.inventory[c.id] || 0) + (localBonusCards[c.id] || 0);
+  });
+  const uniqueOwned = data.cards.filter((c) => (effectiveInventory[c.id] || 0) >= 1).length;
+  const canClaimHalfSet = uniqueOwned >= 4;
   const canRedeemSet = uniqueOwned >= data.cards.length;
+  const progressPct = Math.min(100, Math.round((uniqueOwned / Math.max(1, data.cards.length)) * 100));
 
   return (
     <div className="space-y-5">
@@ -241,6 +370,56 @@ export const MascotBlindBoxAlbum: React.FC = () => {
           </div>
         </div>
 
+        {/* 4/8 & 8/8 Milestone Progress Bar */}
+        <div className="rounded-xl bg-black/25 border border-white/10 p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-white/85">
+              {t('Lộ trình mở khoá quà bộ sưu tập', 'Collection Reward Milestones')}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!canClaimHalfSet}
+                onClick={handleClaimHalfSet}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                  canClaimHalfSet
+                    ? 'bg-[#C6A667] hover:bg-[#D8B978] text-[#071A12] cursor-pointer'
+                    : 'bg-white/10 text-white/45 cursor-not-allowed'
+                }`}
+              >
+                <Ticket className="w-3.5 h-3.5" />
+                <span>
+                  {halfSetClaimed
+                    ? t('Đã nhận 4/8 (ROARBLIND4)', 'Claimed 4/8 (ROARBLIND4)')
+                    : t('Mốc 4/8: Mã -10%', '4/8 Milestone: -10% Code')}
+                </span>
+              </button>
+              <span className="text-[11px] text-[#FDE047] font-mono tabular-nums">
+                {progressPct}%
+              </span>
+            </div>
+          </div>
+          <div className="relative h-2.5 rounded-full bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#C6A667] via-[#E8CA86] to-emerald-400 transition-all duration-500"
+              style={{ width: `${progressPct}%` }}
+            />
+            <span
+              className="absolute top-0 bottom-0 left-1/2 w-0.5 bg-white/50"
+              title={t('Mốc 4/8 Linh Vật', '4/8 Milestone')}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[10.5px] text-white/60">
+            <span>0/8</span>
+            <span className={canClaimHalfSet ? 'text-[#FDE047] font-bold' : ''}>
+              4/8 · {t('Mã ROARBLIND4 (-10%)', 'Code ROARBLIND4 (-10%)')}
+            </span>
+            <span className={canRedeemSet ? 'text-emerald-300 font-bold' : ''}>
+              8/8 · {t('Voucher 150K + 200đ', '150K Voucher + 200 pts')}
+            </span>
+          </div>
+        </div>
+
         {/* Interactive Unbox CTA & Reveal */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center rounded-xl bg-black/25 border border-white/10 p-4">
           <div className="md:col-span-7 flex flex-wrap items-center gap-3">
@@ -295,6 +474,7 @@ export const MascotBlindBoxAlbum: React.FC = () => {
                     <Sparkles className="w-3 h-3" />
                     <span>
                       {pulledCard.isNew ? t('THẺ MỚI!', 'NEW CARD!') : t('THẺ TRÙNG (CÓ THỂ TẶNG)', 'DUPLICATE (GIFTABLE)')}
+                      {pulledCard.source ? ` · ${pulledCard.source}` : ''}
                     </span>
                   </div>
                   <p className="text-sm font-black text-white truncate">
@@ -314,6 +494,68 @@ export const MascotBlindBoxAlbum: React.FC = () => {
               </p>
             )}
           </div>
+        </div>
+
+        {/* GS1 EAN-13 Pack Barcode Redemption Strip */}
+        <div className="rounded-xl bg-white/6 border border-[#C6A667]/30 p-3.5 sm:p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#FDE047]">
+              <ScanBarcode className="w-4 h-4 shrink-0" />
+              <span>
+                {t(
+                  'Quét hoặc nhập mã vạch GS1 trên gói ROAR (893531280xxxx) → Khui thêm Hộp Mù Miễn Phí',
+                  'Scan or enter your ROAR pack GS1 barcode (893531280xxxx) → Bonus Free Blind-Box'
+                )}
+              </span>
+            </div>
+            {redeemedBarcodes.length > 0 && (
+              <span className="text-[11px] font-mono text-emerald-300 tabular-nums">
+                {t(`Đã xác thực ${redeemedBarcodes.length} gói`, `${redeemedBarcodes.length} packs verified`)}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={13}
+              value={barcodeInput}
+              onChange={(e) => setBarcodeInput(e.target.value.replace(/[^\d]/g, ''))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleRedeemGs1Barcode();
+                }
+              }}
+              placeholder={t('Nhập mã EAN-13 trên bao bì (VD: 8935312800012)', 'Enter 13-digit pack barcode (e.g. 8935312800012)')}
+              className="flex-1 px-3.5 py-2 rounded-lg bg-black/35 border border-white/15 text-xs sm:text-sm font-mono text-white placeholder:text-white/40 focus:outline-none focus:border-[#C6A667]"
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={opening || barcodeInput.length < 13}
+                onClick={() => handleRedeemGs1Barcode()}
+                className="px-4 py-2 rounded-lg bg-[#C6A667] hover:bg-[#D8B978] text-[#071A12] text-xs font-black cursor-pointer disabled:opacity-50 whitespace-nowrap transition"
+              >
+                {t('Khui Từ Mã Gói', 'Redeem Pack')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                className="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition"
+              >
+                <Camera className="w-3.5 h-3.5 text-[#E8CA86]" />
+                <span>{t('Quét Camera', 'Scan Camera')}</span>
+              </button>
+            </div>
+          </div>
+          <p className="text-[11px] text-white/55">
+            {t(
+              'Mỗi mã vạch sản phẩm ROAR COFFEE chuẩn GS1 Việt Nam (đầu số 893531280) được quy đổi 1 lần khui thẻ Linh Vật cộng thêm vào bộ sưu tập.',
+              'Each genuine Vietnam GS1 ROAR COFFEE barcode (prefix 893531280) unlocks 1 bonus Blind-Box reveal.'
+            )}
+          </p>
         </div>
 
         {recentGiftLink && (
@@ -340,7 +582,8 @@ export const MascotBlindBoxAlbum: React.FC = () => {
       {/* 8-Card Collection Binder Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {data.cards.map((card) => {
-          const qty = data.inventory[card.id] || 0;
+          const qty = effectiveInventory[card.id] || 0;
+          const serverQty = data.inventory[card.id] || 0;
           const owned = qty > 0;
           const rarityLabel =
             card.rarity === 'legendary'
@@ -392,7 +635,7 @@ export const MascotBlindBoxAlbum: React.FC = () => {
                 </p>
               </div>
 
-              {qty >= 2 ? (
+              {serverQty >= 2 ? (
                 <button
                   type="button"
                   disabled={giftingId === card.id}
@@ -417,6 +660,16 @@ export const MascotBlindBoxAlbum: React.FC = () => {
           );
         })}
       </div>
+
+      <BarcodeScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={(code) => {
+          setScannerOpen(false);
+          setBarcodeInput(code);
+          handleRedeemGs1Barcode(code);
+        }}
+      />
     </div>
   );
 };
