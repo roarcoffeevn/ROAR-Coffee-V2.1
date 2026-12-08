@@ -48,6 +48,12 @@ interface ArenaScore {
 }
 
 const ARENA_GAMES = [
+  { key: 'roarcybervolley', labelVi: 'ROAR Cyber Volley — Bóng Chuyền Plasma 1v1', labelEn: 'ROAR Cyber Volley Neon 1v1', badge: 'HOT' },
+  { key: 'roarholeio', labelVi: 'ROAR Espresso Vortex — Hố Đen Thành Phố 360°', labelEn: 'ROAR Espresso Vortex 360°', badge: 'HOT' },
+  { key: 'roargravitydash', labelVi: 'ROAR Gravity Dash — Đảo Trọng Lực Ánh Sáng', labelEn: 'ROAR Gravity Dash Neon', badge: 'HOT' },
+  { key: 'roarblockcrush', labelVi: 'ROAR Plasma Ballz — Phá Gạch Nảy Chuỗi 40+ Bi', labelEn: 'ROAR Plasma Ballz Chain', badge: 'HOT' },
+  { key: 'roarrhythmbeat', labelVi: 'ROAR Cyber Taiko — Trống Hội Tây Nguyên 3 BPM', labelEn: 'ROAR Cyber Taiko Rhythm', badge: 'BPM' },
+  { key: 'roarlasercore', labelVi: 'ROAR Laser Prism — Quang Học Pha Lê 6 Màn', labelEn: 'ROAR Laser Prism Optics', badge: 'IQ' },
   { key: 'roarroasterytycoon', labelVi: 'ROAR Empire — Đế Chế Xưởng Rang 30 Ngày (FULL)', labelEn: 'ROAR Empire Roastery Tycoon (FULL)', badge: 'FULL' },
   { key: 'roarroguedeck', labelVi: 'ROAR Highlands — Chiến Thần Thẻ Bài Roguelike (FULL)', labelEn: 'ROAR Roguelike Deckbuilder (FULL)', badge: 'FULL' },
   { key: 'roardungeonrpg', labelVi: 'ROAR Chronicles — Hầm Ngục Đại Ngàn Action RPG (FULL)', labelEn: 'ROAR Dungeon Action RPG (FULL)', badge: 'FULL' },

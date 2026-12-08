@@ -43,6 +43,36 @@ interface SearchShortcut {
 
 const BREW_AND_FEATURE_SHORTCUTS: SearchShortcut[] = [
   {
+    id: 'live-roast-drop',
+    group: 'feature',
+    titleVi: 'Săn Mẻ Rang Mới · Live Roast Drop (-10% đến -25%)',
+    titleEn: 'Live Micro-Lot Roast Drops (Save 10%–25%)',
+    subtitleVi: 'Gom chung mẻ rang nóng từ Đắk Lắk & Cầu Đất · Mở khóa mã ROARDROP10 / ROARDROP18 / ROARDROP25',
+    subtitleEn: 'Reserve live small-batch roasts together and unlock ROARDROP10/18/25 group savings',
+    path: '/san-me-rang-moi',
+    keywords: 'san me rang moi live roast drop gom chung roardrop10 roardrop18 roardrop25 me rang nong',
+  },
+  {
+    id: 'coffee-nuts-pairing',
+    group: 'feature',
+    titleVi: 'Trạm Ghép Cặp Cà Phê × Hạt Dinh Dưỡng & Cacao (-10%)',
+    titleEn: 'Coffee × Highland Nuts & Cacao Pairing Lab (-10%)',
+    subtitleVi: 'Chấm điểm đồng điệu cảm quan giữa cà phê & 22 dòng hạt · 1 chạm áp mã ROARCOMBO10',
+    subtitleEn: 'Score sensory harmony between ROAR coffees & 22 highland nuts/cacao with 1-click ROARCOMBO10',
+    path: '/ghep-cap-ca-phe-hat',
+    keywords: 'ghep cap ca phe hat macca dieu cacao pairing lab roarcombo10 an kem',
+  },
+  {
+    id: 'roar-wrapped',
+    group: 'feature',
+    titleVi: 'ROAR Wrapped · Tổng Kết Gu & Xuất Poster Story 9:16',
+    titleEn: 'ROAR Wrapped · Personal Coffee Summary & 9:16 Poster',
+    subtitleVi: 'Tổng hợp kỷ lục Q-Grader, 8 Linh Vật GS1, bản đồ 12 tỉnh thành ảnh HD chia sẻ ngay',
+    subtitleEn: 'Compile your Q-Grader accuracy, GS1 Blind-Box badges & 12-province map into a 9:16 poster',
+    path: '/roar-wrapped',
+    keywords: 'roar wrapped tong ket gu poster story 9:16 chia se ky luc q-grader',
+  },
+  {
     id: 'combo-builder',
     group: 'feature',
     titleVi: 'Tự Chọn Combo Tiết Kiệm (Mix & Match -10% đến -15%)',
@@ -1003,12 +1033,26 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ open, onCl
 
     const scored = products
       .map((p) => {
+        const variantTokens = (p.variants || [])
+          .map((v) => `${v.sku || ''} ${v.barcode || ''} ${v.label || ''}`)
+          .join(' ');
         const hay = foldText(
-          `${p.name_vi} ${p.name_en} ${p.sku} ${p.category} ${p.sub_category || ''} ${p.coffee_type || ''} ${p.roast_profile_vi || ''} ${p.tasting_notes_vi || ''} ${p.subtitle_vi || ''} ${(p.brewing_methods || []).join(' ')}`
+          `${p.name_vi} ${p.name_en} ${p.sku} ${p.barcode || ''} ${variantTokens} ${p.category} ${p.sub_category || ''} ${p.coffee_type || ''} ${p.roast_profile_vi || ''} ${p.tasting_notes_vi || ''} ${p.subtitle_vi || ''} ${(p.brewing_methods || []).join(' ')}`
         );
         const effPrice = p.variants?.[0]?.priceVnd || p.price_vnd;
         let score = 0;
 
+        const cleanCode = query.trim().toLowerCase();
+        const exactBarcodeOrSku =
+          cleanCode.length >= 4 &&
+          (String(p.sku || '').toLowerCase() === cleanCode ||
+            String(p.barcode || '').toLowerCase() === cleanCode ||
+            (p.variants || []).some(
+              (v) =>
+                String(v.sku || '').toLowerCase() === cleanCode ||
+                String(v.barcode || '').toLowerCase() === cleanCode
+            ));
+        if (exactBarcodeOrSku) score += 260;
         if (hay.includes(normalizedQ)) score += 100;
         const tokens = normalizedQ.split(/\s+/).filter((tok) => tok.length >= 2);
         let tokenHits = 0;
@@ -1361,8 +1405,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ open, onCl
                               <p className="text-xs sm:text-sm font-semibold text-[#202020] dark:text-[#F1EFEA] truncate">
                                 {lang === 'vi' ? p.name_vi : p.name_en}
                               </p>
-                              <p className="text-[11px] text-[#202020]/60 dark:text-white/60 truncate">
-                                {p.sku} · {formatPrice(priceVnd, priceUsd)}
+                              <p className="text-[11px] text-[#202020]/60 dark:text-white/60 truncate font-mono">
+                                {p.sku}
+                                {(p.variants?.[0]?.barcode || p.barcode) ? ` · GS1: ${p.variants?.[0]?.barcode || p.barcode}` : ''}
+                                {' · '}
+                                {formatPrice(priceVnd, priceUsd)}
                               </p>
                             </div>
                           </button>

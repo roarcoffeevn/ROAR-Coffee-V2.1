@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Download, Share, Smartphone, WifiOff, X } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
+import { TOTAL_GAMES_COUNT } from '../lib/gamesCatalog';
 
 const PWA_BANNER_DISMISSED_KEY = 'roar_pwa_banner_dismissed';
 
@@ -216,7 +217,10 @@ export const PWAInstallBanner: React.FC = () => {
             {t('Cài App ROAR COFFEE', 'Install ROAR COFFEE App')}
           </p>
           <p className="text-[11px] text-[#F8F5EF]/75 truncate">
-            {t('Mở 1 chạm · Chơi 53 game & đặt hạt mượt hơn', '1-tap launch · Smoother shopping & 53 games')}
+            {t(
+              `Mở 1 chạm · Chơi ${TOTAL_GAMES_COUNT} game & đặt hạt mượt hơn`,
+              `1-tap launch · Smoother shopping & ${TOTAL_GAMES_COUNT} games`
+            )}
           </p>
         </div>
         <button

@@ -61,6 +61,7 @@ export default defineConfig(() => {
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           navigateFallbackDenylist: [
             /^\/api\//,
+            /^\/exports\//,
             /^\/roar-snapshot\.json$/,
             /^\/roar-market-snapshot\.json$/,
             /^\/robots\.txt$/,

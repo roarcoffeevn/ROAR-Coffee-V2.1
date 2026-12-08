@@ -313,6 +313,12 @@ const RoarRogueDeckGame = lazyNamedWithRetry(() => import('../components/games/R
 const RoarDungeonRpgGame = lazyNamedWithRetry(() => import('../components/games/RoarDungeonRpgGame'), 'RoarDungeonRpgGame');
 const RoarTacticsGridGame = lazyNamedWithRetry(() => import('../components/games/RoarTacticsGridGame'), 'RoarTacticsGridGame');
 const RoarMetroidRunGame = lazyNamedWithRetry(() => import('../components/games/RoarMetroidRunGame'), 'RoarMetroidRunGame');
+const RoarCyberVolleyGame = lazyNamedWithRetry(() => import('../components/games/RoarCyberVolleyGame'), 'RoarCyberVolleyGame');
+const RoarBlackHoleGame = lazyNamedWithRetry(() => import('../components/games/RoarBlackHoleGame'), 'RoarBlackHoleGame');
+const RoarGravityDashGame = lazyNamedWithRetry(() => import('../components/games/RoarGravityDashGame'), 'RoarGravityDashGame');
+const RoarPlasmaBallzGame = lazyNamedWithRetry(() => import('../components/games/RoarPlasmaBallzGame'), 'RoarPlasmaBallzGame');
+const RoarTaikoDrumGame = lazyNamedWithRetry(() => import('../components/games/RoarTaikoDrumGame'), 'RoarTaikoDrumGame');
+const RoarLaserPrismGame = lazyNamedWithRetry(() => import('../components/games/RoarLaserPrismGame'), 'RoarLaserPrismGame');
 
 interface RecentWinner {
   id: number;
@@ -327,6 +333,12 @@ interface RecentWinner {
 }
 
 const VALID_GAME_KEYS: GameKey[] = [
+  'roarcybervolley',
+  'roarholeio',
+  'roargravitydash',
+  'roarblockcrush',
+  'roarrhythmbeat',
+  'roarlasercore',
   'roarroasterytycoon',
   'roarroguedeck',
   'roardungeonrpg',
@@ -609,6 +621,12 @@ export const PlayGamesPage: React.FC = () => {
     roardungeonrpg: 2,
     roartacticsgrid: 2,
     roarmetroidrun: 2,
+    roarcybervolley: 2,
+    roarholeio: 2,
+    roargravitydash: 2,
+    roarblockcrush: 2,
+    roarrhythmbeat: 2,
+    roarlasercore: 2,
   });
   const [gameProgressMap, setGameProgressMap] = useState<
     Record<string, SavedGameProgressEntry>
@@ -1017,6 +1035,12 @@ export const PlayGamesPage: React.FC = () => {
     tagEn: string;
     isNew?: boolean;
   }> = [
+    { key: 'roarcybervolley', category: GAME_CATEGORY_MAP.roarcybervolley, icon: <Zap className="w-4 h-4" />, shortVi: 'ROAR Cyber Volley · Bóng Chuyền Plasma', shortEn: 'ROAR Cyber Volley Neon 1v1', tagVi: 'Bóng chuyền Neon 1v1 60fps: nạp Overdrive tung cú Đập Thiên Thạch sấm sét, đèn sân khấu & âm thanh cực cháy', tagEn: '60fps 1v1 neon plasma volleyball with Overdrive Meteor Spikes, lightning arcs & sweeping concert spotlights', isNew: true },
+    { key: 'roarholeio', category: GAME_CATEGORY_MAP.roarholeio, icon: <CircleDot className="w-4 h-4" />, shortVi: 'ROAR Espresso Vortex · Hố Đen 360°', shortEn: 'ROAR Espresso Vortex 360°', tagVi: 'Hole.io 360° nuốt chửng hạt cà phê, xe giao hàng, quầy café tới Tháp Rang & Hố Đen đối thủ · Combo x8', tagEn: 'Viral 360° Hole.io vortex absorber swallowing beans, scooters, cafes, towers & rival vortexes with x8 Fever', isNew: true },
+    { key: 'roargravitydash', category: GAME_CATEGORY_MAP.roargravitydash, icon: <Flame className="w-4 h-4" />, shortVi: 'ROAR Gravity Dash · Đảo Trọng Lực', shortEn: 'ROAR Gravity Dash Neon', tagVi: '1 chạm đảo trọng lực trần-sàn tốc độ ánh sáng, vệt sáng neon, né cổng laser đỏ & đập vỡ pha lê xanh', tagEn: '1-tap hyper-speed gravity-flip runner with luminous ribbon trails, laser gates & shatterable crystals', isNew: true },
+    { key: 'roarblockcrush', category: GAME_CATEGORY_MAP.roarblockcrush, icon: <Target className="w-4 h-4" />, shortVi: 'ROAR Plasma Ballz · Phá Gạch Chuỗi', shortEn: 'ROAR Plasma Ballz Chain', tagVi: 'Ngắm laser xả chuỗi 40+ bi Plasma nảy âm thanh bắt tai, kích nổ gạch Bom 3×3 & Tia Laser quét sạch hàng', tagEn: 'Aim the laser sight to fire 40+ ricocheting plasma orbs with musical synth pings, 3×3 bombs & row lasers', isNew: true },
+    { key: 'roarrhythmbeat', category: GAME_CATEGORY_MAP.roarrhythmbeat, icon: <Sparkles className="w-4 h-4" />, shortVi: 'ROAR Cyber Taiko · Trống Hội 3 BPM', shortEn: 'ROAR Cyber Taiko Rhythm', tagVi: 'Gõ trống DON & KA theo 3 nhịp BPM Tây Nguyên rực lửa, ánh sáng sân khấu Fever x2 & Trống Rồng Mega', tagEn: 'Highland festival Taiko rhythm stage across 3 BPM tracks with DON/KA pads, x2 Fever beams & Mega Dragon notes', isNew: true },
+    { key: 'roarlasercore', category: GAME_CATEGORY_MAP.roarlasercore, icon: <Crosshair className="w-4 h-4" />, shortVi: 'ROAR Laser Prism · Quang Học Pha Lê', shortEn: 'ROAR Laser Prism Optics', tagVi: 'Xoay Gương Hoàng Kim & Lăng Kính Tách Tia chiếu tia Laser 60fps thắp sáng Pha Lê Rang Xay qua 6 màn', tagEn: 'Real-time glowing raycasting optics puzzle: rotate Golden Mirrors & Splitters across 6 handcrafted crystal stages', isNew: true },
     { key: 'roarroasterytycoon', category: GAME_CATEGORY_MAP.roarroasterytycoon, icon: <Crown className="w-4 h-4" />, shortVi: 'ROAR Empire · Đế Chế Xưởng Rang (Full)', shortEn: 'ROAR Empire Tycoon (Full)', tagVi: 'Game kinh doanh chuyên sâu 30 ngày: sàn hạt nhân, rang mộc, nhân sự, 4 chi nhánh & sự kiện thị trường', tagEn: 'Full 30-day business tycoon: green bean trading, roasting, staff, 4 branches & live market events', isNew: true },
     { key: 'roarroguedeck', category: GAME_CATEGORY_MAP.roarroguedeck, icon: <Swords className="w-4 h-4" />, shortVi: 'ROAR Chiến Thần Thẻ Bài (Full)', shortEn: 'ROAR Roguelike Deckbuilder (Full)', tagVi: 'Roguelike Deckbuilder 6 tầng: 12+ lá bài chiến thuật, tuyển thẻ mới, lửa trại nâng cấp & Boss Hắc Sương', tagEn: '6-floor Slay-the-Spire deckbuilder: card drafting, campfires, burn/block combos & final boss', isNew: true },
     { key: 'roardungeonrpg', category: GAME_CATEGORY_MAP.roardungeonrpg, icon: <Flame className="w-4 h-4" />, shortVi: 'ROAR Hầm Ngục Đại Ngàn RPG (Full)', shortEn: 'ROAR Dungeon Action RPG (Full)', tagVi: 'Action RPG 60fps 5 tầng hầm ngục: lên cấp chọn kỹ năng, Dash né đạn, chiêu cuối ROAR Nova & Boss cuối', tagEn: '60fps top-down Action RPG across 5 floors with level-up perks, i-frame Dash, ROAR Nova & Boss', isNew: true },
@@ -1587,6 +1611,12 @@ export const PlayGamesPage: React.FC = () => {
   const STARTER_FRIENDLY_KEYS = useMemo<Set<GameKey>>(
     () =>
       new Set<GameKey>([
+        'roarcybervolley',
+        'roarholeio',
+        'roargravitydash',
+        'roarblockcrush',
+        'roarrhythmbeat',
+        'roarlasercore',
         'roarroasterytycoon',
         'roarroguedeck',
         'roardungeonrpg',
@@ -5407,6 +5437,138 @@ export const PlayGamesPage: React.FC = () => {
                   savedProgress={gameProgressMap.roarmetroidrun}
                   onSaveProgress={saveProgressHandlers.roarmetroidrun}
                   onPlayReal={(useExtra, score) => handlePlayReal('roarmetroidrun', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarcybervolley' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Cyber Volley...', 'Opening ROAR Cyber Volley...')}
+                  </div>
+                }
+              >
+                <RoarCyberVolleyGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarcybervolley ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarcybervolley}
+                  onSaveProgress={saveProgressHandlers.roarcybervolley}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarcybervolley', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarholeio' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Espresso Vortex...', 'Opening ROAR Espresso Vortex...')}
+                  </div>
+                }
+              >
+                <RoarBlackHoleGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarholeio ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarholeio}
+                  onSaveProgress={saveProgressHandlers.roarholeio}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarholeio', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roargravitydash' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Gravity Dash...', 'Opening ROAR Gravity Dash...')}
+                  </div>
+                }
+              >
+                <RoarGravityDashGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roargravitydash ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roargravitydash}
+                  onSaveProgress={saveProgressHandlers.roargravitydash}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roargravitydash', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarblockcrush' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Plasma Ballz...', 'Opening ROAR Plasma Ballz...')}
+                  </div>
+                }
+              >
+                <RoarPlasmaBallzGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarblockcrush ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarblockcrush}
+                  onSaveProgress={saveProgressHandlers.roarblockcrush}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarblockcrush', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarrhythmbeat' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Cyber Taiko...', 'Opening ROAR Cyber Taiko...')}
+                  </div>
+                }
+              >
+                <RoarTaikoDrumGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarrhythmbeat ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarrhythmbeat}
+                  onSaveProgress={saveProgressHandlers.roarrhythmbeat}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarrhythmbeat', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarlasercore' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Laser Prism...', 'Opening ROAR Laser Prism...')}
+                  </div>
+                }
+              >
+                <RoarLaserPrismGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarlasercore ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarlasercore}
+                  onSaveProgress={saveProgressHandlers.roarlasercore}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarlasercore', useExtra, score)}
                   onRequireLogin={() => navigate(localePath('/account'))}
                   onDemoResult={handleDemoResult}
                 />

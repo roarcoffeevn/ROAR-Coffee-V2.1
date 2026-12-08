@@ -125,6 +125,12 @@ const GAME_LABELS: Record<GameKey, string> = {
   roardungeonrpg: 'ROAR Chronicles · Hầm Ngục Đại Ngàn Action RPG (Full 60fps)',
   roartacticsgrid: 'ROAR Tactics · Chiến Thuật 8 Linh Vật 8×6 (Full 4 Chương)',
   roarmetroidrun: 'ROAR Cyber Express · Hành Động Platformer Đấu Boss (Full)',
+  roarcybervolley: 'ROAR Cyber Volley · Bóng Chuyền Plasma 1v1 (HOT)',
+  roarholeio: 'ROAR Espresso Vortex · Hố Đen Nuốt Thành Phố 360° (HOT)',
+  roargravitydash: 'ROAR Gravity Dash · Đảo Trọng Lực Ánh Sáng 1 Chạm (HOT)',
+  roarblockcrush: 'ROAR Plasma Ballz · Phá Gạch Nảy Chuỗi 40+ Bi (HOT)',
+  roarrhythmbeat: 'ROAR Cyber Taiko · Trống Hội Tây Nguyên 3 BPM (HOT)',
+  roarlasercore: 'ROAR Laser Prism · Quang Học Lăng Kính 6 Màn (HOT)',
 };
 
 const REWARD_TYPE_LABELS: Record<GameRewardType, string> = {

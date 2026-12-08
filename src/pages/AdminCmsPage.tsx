@@ -1799,6 +1799,13 @@ export const AdminCmsPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
+                      onClick={() => setSection('batch_labels')}
+                      className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold cursor-pointer"
+                    >
+                      {t('In tem GS1', 'Print GS1 Labels')}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setExportModalOpen(true)}
                       className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold cursor-pointer"
                     >
@@ -4002,7 +4009,7 @@ export const AdminCmsPage: React.FC = () => {
 
           {/* 15. BATCH LABEL & BRANDED QR PRINTER */}
           {resolvedSection === 'batch_labels' && hasAdminPermission(user, 'products') && (
-            <AdminBatchLabelPrinter />
+            <AdminBatchLabelPrinter preselectedProductIds={Array.from(selectedExportProductIds)} />
           )}
 
           {/* 16. ROASTERY P&L & INVENTORY FORECAST */}

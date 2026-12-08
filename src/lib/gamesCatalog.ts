@@ -87,7 +87,13 @@ export type GameKey =
   | 'roarroguedeck'
   | 'roardungeonrpg'
   | 'roartacticsgrid'
-  | 'roarmetroidrun';
+  | 'roarmetroidrun'
+  | 'roarcybervolley'
+  | 'roarholeio'
+  | 'roargravitydash'
+  | 'roarblockcrush'
+  | 'roarrhythmbeat'
+  | 'roarlasercore';
 
 export type GameCategoryKey =
   | 'all'
@@ -103,6 +109,12 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   // Hành động & Bắn súng (16)
   roardungeonrpg: 'action',
   roarmetroidrun: 'action',
+  roarcybervolley: 'arcade',
+  roarholeio: 'action',
+  roargravitydash: 'action',
+  roarblockcrush: 'arcade',
+  roarrhythmbeat: 'arcade',
+  roarlasercore: 'brain',
   roarcyberbeat: 'action',
   roargalaxy: 'action',
   roardrift: 'action',
@@ -294,6 +306,12 @@ export const GAME_URL_SLUGS: Record<GameKey, string> = {
   roardungeonrpg: 'roar-dungeon-rpg',
   roartacticsgrid: 'roar-tactics-grid',
   roarmetroidrun: 'roar-cyber-express',
+  roarcybervolley: 'roar-cyber-volley',
+  roarholeio: 'roar-espresso-vortex',
+  roargravitydash: 'roar-gravity-dash',
+  roarblockcrush: 'roar-plasma-ballz',
+  roarrhythmbeat: 'roar-cyber-taiko',
+  roarlasercore: 'roar-laser-prism',
 };
 
 export function resolveGameKeyFromParam(raw?: string | null): GameKey | null {
@@ -1463,6 +1481,72 @@ export const DEFAULT_GAME_CONFIGS: GameConfigRecord[] = [
     title_en: 'ROAR Cyber Express · Action Platformer & Boss Rush',
     subtitle_vi: 'Game hành động đi cảnh 60fps 3 màn đấu Boss cơ khí: nhảy kép trên bệ cao, nhặt pháo 3 tia Spread & chinh phục đỉnh Langbiang!',
     subtitle_en: '60fps side-scrolling run-and-gun platformer across 3 boss-rush stages with double-jump physics and 3X Spread Blaster upgrades!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 320,
+    active: 1,
+  },
+  {
+    game_key: 'roarcybervolley',
+    title_vi: 'ROAR Cyber Volley · Bóng Chuyền Plasma 1v1',
+    title_en: 'ROAR Cyber Volley · Neon Plasma 1v1',
+    subtitle_vi: 'Đấu bóng chuyền Neon 60fps chạm 7 điểm: nạp thanh Overdrive tung cú Đập Thiên Thạch sấm sét, ánh sáng sân khấu & âm thanh cực cháy!',
+    subtitle_en: '60fps 1v1 neon plasma volleyball first-to-7 with Overdrive Meteor Spikes, lightning arcs, sweeping spotlights & synth audio!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 350,
+    active: 1,
+  },
+  {
+    game_key: 'roarholeio',
+    title_vi: 'ROAR Espresso Vortex · Hố Đen Thành Phố 360°',
+    title_en: 'ROAR Espresso Vortex · 360° City Hole.io',
+    subtitle_vi: 'Lái Hố Đen Espresso nuốt chửng từ hạt cà phê, xe giao hàng, quầy café tới Tháp Rang & Hố Đen đối thủ trong 60 giây Combo x8!',
+    subtitle_en: 'Steer your growing 360° Espresso Vortex to swallow beans, scooters, kiosks, towers & rival holes in a 60s x8 fever rush!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 420,
+    active: 1,
+  },
+  {
+    game_key: 'roargravitydash',
+    title_vi: 'ROAR Gravity Dash · Đảo Trọng Lực Ánh Sáng',
+    title_en: 'ROAR Gravity Dash · Neon Light Runner',
+    subtitle_vi: '1 chạm đảo trọng lực tức thì giữa trần & sàn ở tốc độ ánh sáng, né laser đỏ, đâm vỡ tường pha lê xanh & nạp Khiên Espresso!',
+    subtitle_en: '1-tap neon gravity-flip runner with luminous ribbon trails, crimson laser gates, shatterable crystals & Espresso Shield!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 360,
+    active: 1,
+  },
+  {
+    game_key: 'roarblockcrush',
+    title_vi: 'ROAR Plasma Ballz · Phá Gạch Nảy Chuỗi',
+    title_en: 'ROAR Plasma Ballz · Chain Brick Breaker',
+    subtitle_vi: 'Ngắm tia Laser bắn hàng chục bi Plasma nảy liên hoàn siêu đã tai, kích nổ gạch Bom 3×3 & Tia Laser quét sạch hàng!',
+    subtitle_en: 'Aim the laser sight to unleash 40+ ricocheting plasma orbs with musical pitch pings, 3×3 bomb blasts & row lasers!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 350,
+    active: 1,
+  },
+  {
+    game_key: 'roarrhythmbeat',
+    title_vi: 'ROAR Cyber Taiko · Trống Hội Tây Nguyên',
+    title_en: 'ROAR Cyber Taiko · Highland Rhythm Stage',
+    subtitle_vi: 'Gõ trống DON & KA cực bắt tai theo 3 nhịp BPM lễ hội Tây Nguyên, bung ánh sáng sân khấu Fever x2 & Trống Rồng Mega!',
+    subtitle_en: 'Strike DON & KA glowing neon drum notes across 3 BPM highland festival tracks with x2 Fever spotlights & Mega Dragon hits!',
+    daily_free_plays: 2,
+    extra_play_cost_points: 20,
+    min_score_to_win: 420,
+    active: 1,
+  },
+  {
+    game_key: 'roarlasercore',
+    title_vi: 'ROAR Laser Prism · Quang Học Pha Lê',
+    title_en: 'ROAR Laser Prism · Crystal Optics Puzzle',
+    subtitle_vi: 'Xoay Gương Hoàng Kim & Lăng Kính Tách Tia chiếu tia Laser thực 60fps thắp sáng toàn bộ Pha Lê Rang Xay qua 6 màn thử thách!',
+    subtitle_en: 'Rotate Golden Mirrors & Beam Splitters in real-time 60fps glowing raycasting across 6 handcrafted optic crystal stages!',
     daily_free_plays: 2,
     extra_play_cost_points: 20,
     min_score_to_win: 320,
@@ -5381,6 +5465,12 @@ export const DEFAULT_GAME_REWARDS: Omit<GameRewardRecord, 'id'>[] = [
     'roardungeonrpg',
     'roartacticsgrid',
     'roarmetroidrun',
+    'roarcybervolley',
+    'roarholeio',
+    'roargravitydash',
+    'roarblockcrush',
+    'roarrhythmbeat',
+    'roarlasercore',
   ] as const).flatMap((gk) => [
     {
       game_key: gk,

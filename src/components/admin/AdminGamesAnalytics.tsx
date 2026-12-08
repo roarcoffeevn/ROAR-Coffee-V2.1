@@ -106,6 +106,12 @@ const SHORT_GAME_LABELS: Record<GameKey, string> = {
   roardungeonrpg: 'ROAR Hầm Ngục Đại Ngàn Action RPG (Full)',
   roartacticsgrid: 'ROAR Tactics · Chiến Thuật 8 Linh Vật (Full)',
   roarmetroidrun: 'ROAR Cyber Express · Boss Rush (Full)',
+  roarcybervolley: 'ROAR Cyber Volley · Bóng Chuyền Plasma',
+  roarholeio: 'ROAR Espresso Vortex · Hố Đen 360°',
+  roargravitydash: 'ROAR Gravity Dash · Đảo Trọng Lực Neon',
+  roarblockcrush: 'ROAR Plasma Ballz · Phá Gạch Nảy Chuỗi',
+  roarrhythmbeat: 'ROAR Cyber Taiko · Trống Hội Tây Nguyên',
+  roarlasercore: 'ROAR Laser Prism · Quang Học Pha Lê',
 };
 
 const REWARD_BAR_COLORS = ['#00552B', '#C6A667', '#16A34A', '#0284C7', '#9333EA'];

@@ -2714,6 +2714,71 @@ export const CheckoutPage: React.FC = () => {
             </div>
             {voucherMsg && <p className="text-xs text-[#00552B] dark:text-[#C6A667] font-medium">{voucherMsg}</p>}
 
+            {/* 1-Tap Unlocked Interactive Voucher Wallet (Roast Drop · Blind-Box · Map · Coffee × Nuts) */}
+            {(() => {
+              const unlockedInteractive: Array<{ code: string; labelVi: string; labelEn: string }> = [];
+              const seen = new Set<string>();
+              const push = (code: string, labelVi: string, labelEn: string) => {
+                if (seen.has(code)) return;
+                seen.add(code);
+                unlockedInteractive.push({ code, labelVi, labelEn });
+              };
+              const coffeeCats = new Set(['roasted', 'roasted_beans', 'drip_bag', 'instant']);
+              const hasCoffee = cart.some((c) => c.category && coffeeCats.has(c.category));
+              const hasNuts = cart.some((c) => c.category === 'nuts_snacks_cacao');
+              if (hasCoffee && hasNuts) {
+                push('ROARCOMBO10', 'Cặp Cà Phê × Hạt (-10%)', 'Coffee × Nuts Pair (-10%)');
+              }
+              try {
+                const drops = JSON.parse(localStorage.getItem('roar_live_roast_drops_v1') || '[]');
+                if (Array.isArray(drops) && drops.length > 0) {
+                  push('ROARDROP18', 'Gom Mẻ Rang Mới (-18%)', 'Live Roast Drop (-18%)');
+                  push('ROARDROP10', 'Mẻ Rang Mới (-10%)', 'Live Roast Drop (-10%)');
+                }
+              } catch { /* ignore */ }
+              try {
+                const packs = JSON.parse(localStorage.getItem('roar_blindbox_barcodes_v1') || '[]');
+                if (Array.isArray(packs) && packs.length >= 8) {
+                  push('ROARFULL8', 'Full 8 Linh Vật (-25%)', 'Full 8 Mascots (-25%)');
+                } else if (Array.isArray(packs) && packs.length >= 4) {
+                  push('ROARBLIND4', 'Mốc 4/8 Linh Vật (-12%)', '4/8 Blind-Box (-12%)');
+                }
+              } catch { /* ignore */ }
+              try {
+                const cities = JSON.parse(localStorage.getItem('roar_map_user_cities_v1') || '[]');
+                if (Array.isArray(cities) && cities.length >= 3) {
+                  push('ROARMAP10', 'Huy Hiệu Thổ Địa (-10%)', 'Map Explorer (-10%)');
+                }
+              } catch { /* ignore */ }
+              if (unlockedInteractive.length === 0) return null;
+              return (
+                <div className="space-y-1.5 pt-1">
+                  <p className="text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667]">
+                    {t('Ví mã ưu đãi tương tác đã mở khóa (bấm áp ngay):', 'Unlocked Interactive Vouchers (1-tap apply):')}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {unlockedInteractive.map((item) => {
+                      const active = voucherCode.trim().toUpperCase() === item.code;
+                      return (
+                        <button
+                          key={item.code}
+                          type="button"
+                          onClick={() => applyVoucher(item.code)}
+                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-[#00552B] text-white border-[#00552B]'
+                              : 'bg-[#F8F5EF] dark:bg-[#0E1512] border-[#C6A667]/50 text-[#003D25] dark:text-[#F3D79B] hover:border-[#00552B]'
+                          }`}
+                        >
+                          <span className="font-mono font-bold">{item.code}</span> · {lang === 'vi' ? item.labelVi : item.labelEn}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
             {appliedVoucherType === 'product_gift' && appliedPromoMeta && (
               <div className="rounded-xl border border-[#C6A667]/50 bg-[#C6A667]/12 dark:bg-[#C6A667]/15 p-3 flex items-center gap-3 text-xs">
                 {appliedPromoMeta.gift_image_key ? (

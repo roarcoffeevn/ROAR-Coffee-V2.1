@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Compass, Eye, Gamepad2, Gift, Heart, Layers, Printer, Scale, ScanBarcode, Search, Share2, Sparkles, Table2, Tag, Utensils, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Compass, Copy, Eye, Gamepad2, Gift, Heart, Layers, Printer, Scale, ScanBarcode, Search, Share2, Sparkles, Table2, Tag, Utensils, X } from 'lucide-react';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
+import { Ean13BarcodeSvg } from '../components/Ean13BarcodeSvg';
 import { GiftVoucherModal } from '../components/GiftVoucherModal';
+import { copyShareText } from '../lib/socialShare';
 import { MediaImage } from '../components/MediaImage';
 import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
 import { RoastedCatalogGuideSection } from '../components/RoastedCatalogGuideSection';
@@ -1446,6 +1448,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
         const unitVnd = retailDisc ? retailDisc.unitPriceVnd : baseVnd;
         const unitUsd = retailDisc ? retailDisc.unitPriceUsd : baseUsd;
         const activeSku = chosenVar?.sku || quickViewProduct.sku;
+        const activeBarcode = chosenVar?.barcode || quickViewProduct.barcode || '';
         const activeImg = chosenVar?.imageKey || quickViewProduct.image_key;
         const qvGallery = getProductGallery({ ...quickViewProduct, image_key: activeImg });
         const safeQvIdx = qvImageIdx < qvGallery.length ? qvImageIdx : 0;
@@ -1499,7 +1502,10 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-[11px] font-mono text-[#00552B] dark:text-[#C6A667] font-semibold">
-                      {activeSku} · {localizeCoffeeType(quickViewProduct.coffee_type, lang)}
+                      {activeSku}
+                      {activeBarcode ? ` · GS1: ${activeBarcode}` : ''}
+                      {' · '}
+                      {localizeCoffeeType(quickViewProduct.coffee_type, lang)}
                     </p>
                     <h3 className="text-lg font-bold text-[#202020] dark:text-[#F1EFEA] mt-0.5">
                       {lang === 'vi' ? quickViewProduct.name_vi : quickViewProduct.name_en}
@@ -1539,6 +1545,46 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                         </button>
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {activeBarcode && (
+                  <div className="p-2.5 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-[10.5px] font-mono font-bold text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                        GS1 EAN-13: {activeBarcode}
+                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await copyShareText(activeBarcode);
+                            showToast(t(`Đã chép mã GS1: ${activeBarcode}`, `Copied GS1: ${activeBarcode}`));
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] text-[10.5px] font-semibold cursor-pointer hover:border-[#00552B]"
+                        >
+                          <Copy className="w-3 h-3" />
+                          <span>{t('Chép GS1', 'Copy GS1')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const url = `${window.location.origin}${localePath(`/product/${quickViewProduct.slug}`)}`;
+                            await copyShareText(url);
+                            showToast(t('Đã chép link sản phẩm!', 'Product link copied!'));
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] text-[10.5px] font-semibold cursor-pointer hover:border-[#00552B]"
+                        >
+                          <Share2 className="w-3 h-3" />
+                          <span>{t('Chép link', 'Copy Link')}</span>
+                        </button>
+                      </div>
+                    </div>
+                    <Ean13BarcodeSvg
+                      code={activeBarcode}
+                      height={30}
+                      className="w-[140px] border border-[#202020]/10 shrink-0"
+                    />
                   </div>
                 )}
 

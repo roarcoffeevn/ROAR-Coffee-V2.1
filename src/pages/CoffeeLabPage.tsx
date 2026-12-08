@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BellRing, Check, Clock, Coffee, Compass, Flame, Gift, Nut, Share2, Sliders, Sparkles, Stethoscope, Timer } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
@@ -48,6 +48,7 @@ export const CoffeeLabPage: React.FC<{ defaultTab?: LabTab }> = ({ defaultTab = 
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const tabParam = searchParams.get('tab') as LabTab | null;
+  const activeTabBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const [activeTab, setActiveTab] = useState<LabTab>(() => {
     if (tabParam && VALID_LAB_TABS.includes(tabParam)) return tabParam;
@@ -62,6 +63,10 @@ export const CoffeeLabPage: React.FC<{ defaultTab?: LabTab }> = ({ defaultTab = 
       setActiveTab(defaultTab);
     }
   }, [tabParam, defaultTab]);
+
+  useEffect(() => {
+    activeTabBtnRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [activeTab]);
 
   const selectTab = (tab: LabTab) => {
     setActiveTab(tab);
@@ -87,24 +92,26 @@ export const CoffeeLabPage: React.FC<{ defaultTab?: LabTab }> = ({ defaultTab = 
     { key: 'timer', icon: Timer, labelVi: 'Đồng Hồ Pha Chế', labelEn: 'Live Brew Timer' },
   ];
 
+  const currentTabMeta = tabs.find((item) => item.key === activeTab) || tabs[0];
+
   return (
     <div className="bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020] dark:text-[#F1EFEA] min-h-[75vh]">
       <div className="bg-[#003D25] text-[#F8F5EF] border-b border-[#C6A667]/25">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-9 space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-3xl space-y-2">
-              <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#C6A667]">
-                ROAR COFFEE LAB · {t('TRẢI NGHIỆM CẢM QUAN & CÁ NHÂN HÓA', 'SENSORY LAB & PERSONALIZATION')}
-              </p>
-              <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-balance">
-                {t('ROAR Coffee Lab: Ghép Cặp Cà Phê × Hạt, Phòng Rang Ảo & Phối Gu 3D', 'ROAR Coffee Lab: Coffee × Nuts Pairing, Roast Lab & 3D Blend')}
+        <div className="max-w-[1280px] mx-auto px-3 sm:px-6 py-3 sm:py-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#C6A667] shrink-0">
+                  ROAR COFFEE LAB
+                </span>
+                <span className="hidden sm:inline text-[#F8F5EF]/35">·</span>
+                <span className="hidden sm:inline text-[11px] text-[#F8F5EF]/75 truncate">
+                  {t('11 công cụ cảm quan, ghép cặp & pha chế', '11 sensory, pairing & brewing tools')}
+                </span>
+              </div>
+              <h1 className="text-base sm:text-xl font-bold tracking-tight truncate">
+                {t(currentTabMeta.labelVi, currentTabMeta.labelEn)}
               </h1>
-              <p className="text-xs sm:text-sm text-[#F8F5EF]/80 leading-relaxed">
-                {t(
-                  '11 công cụ tương tác chuyên sâu: ghép cặp Cà Phê × 22 dòng Hạt Dinh Dưỡng & Cacao (-10% combo), lịch nhắc giọng nói, phòng rang ảo, chọn món theo tâm trạng, tự phối túi 3D, la bàn chiết xuất, lịch caffeine, bánh xe hương vị và đồng hồ pha chế.',
-                  '11 interactive craft tools each with a dedicated shareable URL: Coffee × 22 Highland Nuts & Cacao pairing lab (-10% combo), voice reminders, roast curve simulator, mood picker, 3D custom blend studio, extraction compass, caffeine planner, flavor wheel, and brew timer.'
-                )}
-              </p>
             </div>
 
             <button
@@ -120,33 +127,41 @@ export const CoffeeLabPage: React.FC<{ defaultTab?: LabTab }> = ({ defaultTab = 
                 );
                 window.setTimeout(() => setCopiedLink(false), 2200);
               }}
-              className="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              title={shareUrl}
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               {copiedLink ? <Check className="w-3.5 h-3.5 text-[#C6A667]" /> : <Share2 className="w-3.5 h-3.5 text-[#C6A667]" />}
               <span>
                 {copiedLink
-                  ? t('Đã chép link!', 'Copied!')
-                  : `${t('Chép link công cụ này', 'Share Tool URL')} (${LAB_CANONICAL_PATH[activeTab]})`}
+                  ? t('Đã chép!', 'Copied!')
+                  : t('Chép link', 'Share')}
               </span>
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div
+            role="tablist"
+            aria-label={t('Công cụ ROAR Coffee Lab', 'ROAR Coffee Lab tools')}
+            className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0 pb-0.5"
+          >
             {tabs.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.key;
               return (
                 <button
                   key={item.key}
+                  ref={active ? activeTabBtnRef : null}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   onClick={() => selectTab(item.key)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-[#C6A667] text-[#111111]'
                       : 'bg-white/10 text-[#F8F5EF] hover:bg-white/18'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{t(item.labelVi, item.labelEn)}</span>
                 </button>
               );
@@ -155,7 +170,7 @@ export const CoffeeLabPage: React.FC<{ defaultTab?: LabTab }> = ({ defaultTab = 
         </div>
       </div>
 
-      <div className="max-w-[1280px] mx-auto px-3 sm:px-6 py-5 sm:py-10">
+      <div className="max-w-[1280px] mx-auto px-3 sm:px-6 py-3.5 sm:py-6">
         <Suspense
           fallback={
             <div className="rounded-2xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 p-10 text-center space-y-2">

@@ -356,6 +356,7 @@ export function printOrderInvoice(
           <td style="padding:8px 10px;border-bottom:1px solid #e5e5e5;">
             <strong>${escapeHtml(name)}</strong>
             ${it.variant_label ? `<div style="font-size:11px;color:#555;">${escapeHtml(it.variant_label)}</div>` : ''}
+            ${it.sku ? `<div style="font-size:10px;font-family:monospace;color:#00552B;">SKU: ${escapeHtml(it.sku)}</div>` : ''}
           </td>
           <td style="padding:8px 10px;border-bottom:1px solid #e5e5e5;text-align:center;">${Number(it.quantity || 1)}</td>
           <td style="padding:8px 10px;border-bottom:1px solid #e5e5e5;text-align:right;">${escapeHtml(formatPrice(unitPrice))}</td>
@@ -519,11 +520,15 @@ export function printB2BQuoteSheet(opts: {
   const bodyRows = products
     .map((p, idx) => {
       const name = isVi ? p.name_vi : p.name_en;
+      const gs1Code = p.variants?.[0]?.barcode || p.barcode || '';
       if (mode === 'green_bean') {
         return `
           <tr>
             <td style="padding:7px 8px;border-bottom:1px solid #e5e5e5;">${idx + 1}</td>
-            <td style="padding:7px 8px;border-bottom:1px solid #e5e5e5;font-family:monospace;font-weight:700;color:#00552B;">${escapeHtml(p.sku)}</td>
+            <td style="padding:7px 8px;border-bottom:1px solid #e5e5e5;font-family:monospace;font-weight:700;color:#00552B;">
+              ${escapeHtml(p.sku)}
+              ${gs1Code ? `<div style="font-size:9.5px;font-weight:500;color:#555;margin-top:2px;">GS1: ${escapeHtml(gs1Code)}</div>` : ''}
+            </td>
             <td style="padding:7px 8px;border-bottom:1px solid #e5e5e5;"><strong>${escapeHtml(name)}</strong><div style="font-size:10.5px;color:#555;">${escapeHtml(p.origin_region)}</div></td>
             <td style="padding:7px 8px;border-bottom:1px solid #e5e5e5;">${escapeHtml(p.screen_size)} · ${escapeHtml(p.processing_method)}</td>
             <td style="padding:7px 8px;border-bottom:1px solid #e5e5e5;font-size:11px;">${escapeHtml(p.moisture_content)}</td>
@@ -544,7 +549,10 @@ export function printB2BQuoteSheet(opts: {
       return `
         <tr>
           <td style="padding:8px;border-bottom:1px solid #e5e5e5;">${idx + 1}</td>
-          <td style="padding:8px;border-bottom:1px solid #e5e5e5;font-family:monospace;font-weight:700;color:#00552B;">${escapeHtml(p.sku)}</td>
+          <td style="padding:8px;border-bottom:1px solid #e5e5e5;font-family:monospace;font-weight:700;color:#00552B;">
+            ${escapeHtml(p.sku)}
+            ${gs1Code ? `<div style="font-size:9.5px;font-weight:500;color:#555;margin-top:2px;">GS1: ${escapeHtml(gs1Code)}</div>` : ''}
+          </td>
           <td style="padding:8px;border-bottom:1px solid #e5e5e5;"><strong>${escapeHtml(name)}</strong><div style="font-size:10.5px;color:#555;">${escapeHtml(p.coffee_type)} · ${escapeHtml(p.screen_size)}</div></td>
           <td style="padding:8px;border-bottom:1px solid #e5e5e5;font-size:11.5px;">${tierSummary}</td>
         </tr>
@@ -920,10 +928,14 @@ export function printBrandCatalogue(opts: {
               ? p.variants.map((v) => v.label).slice(0, 3).join(' / ')
               : p.moq || (p.packaging_options || []).slice(0, 2).join(' / ') || 'Standard';
 
+          const gs1Code = p.variants?.[0]?.barcode || p.barcode || '';
           return `
             <tr>
               <td class="col-num">${idx + 1}</td>
-              <td class="col-sku">${escapeHtml(p.sku)}</td>
+              <td class="col-sku">
+                ${escapeHtml(p.sku)}
+                ${gs1Code ? `<div style="font-size:9px;color:#555;font-weight:500;margin-top:2px;">GS1: ${escapeHtml(gs1Code)}</div>` : ''}
+              </td>
               <td class="col-name">
                 <strong>${escapeHtml(name)}</strong>
                 ${originOrType ? `<div class="prod-meta">${escapeHtml(originOrType)}</div>` : ''}

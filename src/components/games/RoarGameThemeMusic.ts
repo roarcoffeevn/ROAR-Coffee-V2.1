@@ -162,6 +162,12 @@ const RAW_GAME_THEMES: RawThemeDef[] = [
   ['roardungeonrpg', 'Hầm Ngục Đại Ngàn RPG', 'Highland Dungeon Boss Theme', 'Action Orchestral Synth', 144, 56, 'phrygian', 'sawtooth', 'breakbeat', '#EF4444'],
   ['roartacticsgrid', 'Bản Giao Hưởng 8 Linh Vật', '8 Spirits Tactical March', 'Heroic Tactics', 124, 60, 'dorian', 'triangle', 'march', '#10B981'],
   ['roarmetroidrun', 'Tốc Hành Cao Nguyên Cyber', 'Cyber Express Boss Rush', 'Turbo Synthwave', 150, 58, 'minor', 'sawtooth', 'four_floor', '#F97316'],
+  ['roarcybervolley', 'Sân Đấu Bóng Chuyền Plasma', 'Neon Plasma Volley Arena', 'Hyper Electro Pop', 142, 62, 'major', 'sawtooth', 'four_floor', '#34D399'],
+  ['roarholeio', 'Cơn Lốc Hố Đen Espresso', 'Espresso Vortex Rush', 'Bass House Turbo', 136, 55, 'dorian', 'square', 'four_floor', '#FACC15'],
+  ['roargravitydash', 'Đường Hầm Ánh Sáng 148', 'Gravity Dash Light Tunnel', 'Eurobeat Synthwave', 148, 60, 'minor', 'sawtooth', 'breakbeat', '#38BDF8'],
+  ['roarblockcrush', 'Chuỗi Bi Plasma Cộng Hưởng', 'Plasma Ballz Arcade Pulse', 'Neon Chiptune Funk', 128, 64, 'pentatonic', 'triangle', 'four_floor', '#F472B6'],
+  ['roarrhythmbeat', 'Trống Hội Đại Ngàn Cyber', 'Highland Cyber Taiko Beat', 'Festival Taiko EDM', 138, 62, 'pentatonic', 'sawtooth', 'march', '#F59E0B'],
+  ['roarlasercore', 'Khúc Xạ Pha Lê Hoàng Kim', 'Golden Prism Optics Lab', 'Ambient Synth Chimes', 110, 64, 'lydian', 'sine', 'chill', '#22D3EE'],
 ];
 
 export const GAME_THEME_CATALOG: Record<GameKey, GameThemeSpec> = RAW_GAME_THEMES.reduce(

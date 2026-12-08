@@ -56,6 +56,12 @@ export const WEEKLY_FEATURED_GAMES: Array<{
   titleEn: string;
   bonusMultiplier: number;
 }> = [
+  { gameKey: 'roarcybervolley', titleVi: 'ROAR Cyber Volley · Bóng Chuyền Plasma', titleEn: 'ROAR Cyber Volley Neon', bonusMultiplier: 2.5 },
+  { gameKey: 'roarholeio', titleVi: 'ROAR Espresso Vortex · Hố Đen 360°', titleEn: 'ROAR Espresso Vortex 360°', bonusMultiplier: 2.5 },
+  { gameKey: 'roargravitydash', titleVi: 'ROAR Gravity Dash · Đảo Trọng Lực', titleEn: 'ROAR Gravity Dash Neon', bonusMultiplier: 2.5 },
+  { gameKey: 'roarblockcrush', titleVi: 'ROAR Plasma Ballz · Phá Gạch Chuỗi', titleEn: 'ROAR Plasma Ballz', bonusMultiplier: 2.5 },
+  { gameKey: 'roarrhythmbeat', titleVi: 'ROAR Cyber Taiko · Trống Hội BPM', titleEn: 'ROAR Cyber Taiko Rhythm', bonusMultiplier: 2.5 },
+  { gameKey: 'roarlasercore', titleVi: 'ROAR Laser Prism · Quang Học Pha Lê', titleEn: 'ROAR Laser Prism Optics', bonusMultiplier: 2.5 },
   { gameKey: 'roarroasterytycoon', titleVi: 'ROAR Empire · Đế Chế Xưởng Rang (Full)', titleEn: 'ROAR Empire Tycoon (Full)', bonusMultiplier: 2.5 },
   { gameKey: 'roarroguedeck', titleVi: 'ROAR Chiến Thần Thẻ Bài (Full)', titleEn: 'ROAR Roguelike Deckbuilder (Full)', bonusMultiplier: 2.5 },
   { gameKey: 'roardungeonrpg', titleVi: 'ROAR Hầm Ngục Đại Ngàn RPG (Full)', titleEn: 'ROAR Dungeon Action RPG (Full)', bonusMultiplier: 2.5 },

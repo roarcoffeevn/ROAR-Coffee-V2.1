@@ -196,6 +196,114 @@ const HOME_GAMES_SHOWCASE: HomeGameShowcaseItem[] = [
     icon: <Zap className="w-5 h-5" />,
   },
   {
+    key: 'roarcybervolley',
+    titleVi: 'ROAR Cyber Volley · Bóng Chuyền Plasma 1v1',
+    titleEn: 'ROAR Cyber Volley · Neon Plasma 1v1',
+    shortVi: 'Cyber Volley',
+    shortEn: 'Cyber Volley',
+    badgeVi: 'HOT MỚI · NEON PLASMA 60FPS',
+    badgeEn: 'NEW HIT · NEON 60FPS',
+    descVi: 'Đấu bóng chuyền ánh sáng 1v1 chạm 7 điểm: nạp thanh Overdrive tung cú Đập Thiên Thạch sấm sét, ánh sáng sân khấu quét ngang & âm thanh cực cháy.',
+    descEn: '60fps 1v1 neon plasma volleyball first-to-7 with Overdrive Meteor Spikes, forked lightning & sweeping concert beams.',
+    highlightVi: 'Đập Meteor Spike sấm sét · Đèn sân khấu & AI leo cấp',
+    highlightEn: 'Lightning Meteor Spike · Stage spotlights & escalating AI',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Hạt Rang Đặc Sản',
+    rewardEn: 'Points + 20% OFF Voucher + Specialty Coffee',
+    accentGradient: 'from-[#07261C] via-[#0B1E17] to-[#261B0A]',
+    iconBg: 'bg-emerald-400/20 text-emerald-200 border-emerald-300/40',
+    icon: <Zap className="w-5 h-5" />,
+  },
+  {
+    key: 'roarholeio',
+    titleVi: 'ROAR Espresso Vortex · Hố Đen Thành Phố 360°',
+    titleEn: 'ROAR Espresso Vortex · 360° Hole.io Arena',
+    shortVi: 'Espresso Vortex',
+    shortEn: 'Espresso Vortex',
+    badgeVi: 'SIÊU HOT · HOLE.IO 360°',
+    badgeEn: 'VIRAL HIT · 360° VORTEX',
+    descVi: 'Lái Hố Đen Espresso nuốt chửng từ hạt cà phê, xe giao hàng, quầy café tới Tháp Rang & Hố Đen đối thủ trong 60 giây Fever x8 cực đã.',
+    descEn: 'Steer a growing 360° Espresso Vortex swallowing beans, scooters, cafes, towers & rival holes in a 60s x8 Fever showdown.',
+    highlightVi: 'Zoom bản đồ mượt 60fps · Nuốt đối thủ & Combo x8',
+    highlightEn: 'Smooth 60fps zoom · Rival hole absorb & x8 Fever',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Quà Tặng ROAR',
+    rewardEn: 'Points + 20% OFF Voucher + ROAR Gifts',
+    accentGradient: 'from-[#1C1606] via-[#0F1B15] to-[#081A24]',
+    iconBg: 'bg-amber-400/20 text-amber-200 border-amber-300/40',
+    icon: <Flame className="w-5 h-5" />,
+  },
+  {
+    key: 'roargravitydash',
+    titleVi: 'ROAR Gravity Dash · Đảo Trọng Lực Ánh Sáng',
+    titleEn: 'ROAR Gravity Dash · Neon Light Runner',
+    shortVi: 'Gravity Dash',
+    shortEn: 'Gravity Dash',
+    badgeVi: 'HOT MỚI · 1 CHẠM SIÊU TỐC',
+    badgeEn: 'NEW HIT · 1-TAP SPEED',
+    descVi: '1 chạm đảo trọng lực trần-sàn tốc độ ánh sáng với dải lụa Neon rực lửa, né cổng laser đỏ và đâm vỡ tường pha lê bằng Khiên Espresso.',
+    descEn: '1-tap neon gravity-flip runner with luminous ribbon trails, laser barriers & shatterable crystal walls.',
+    highlightVi: 'Đổi sắc ánh sáng 4 vùng tốc độ · Khiên phá rào +120',
+    highlightEn: '4 neon speed zones · Shield crystal shatter +120',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Quà Cà Phê',
+    rewardEn: 'Points + 20% OFF Voucher + Coffee Gifts',
+    accentGradient: 'from-[#071D2E] via-[#0B1424] to-[#1E0C24]',
+    iconBg: 'bg-sky-400/20 text-sky-200 border-sky-300/40',
+    icon: <Sparkles className="w-5 h-5" />,
+  },
+  {
+    key: 'roarblockcrush',
+    titleVi: 'ROAR Plasma Ballz · Phá Gạch Nảy Chuỗi',
+    titleEn: 'ROAR Plasma Ballz · Chain Brick Breaker',
+    shortVi: 'Plasma Ballz',
+    shortEn: 'Plasma Ballz',
+    badgeVi: 'SIÊU CUỐN · 40+ BI PLASMA',
+    badgeEn: 'ADDICTIVE · 40+ ORBS',
+    descVi: 'Kéo ngắm tia Laser bắn hàng chục bi Plasma nảy liên hoàn âm thanh bắt tai, kích nổ gạch Bom 3×3 & Tia Laser quét sạch hàng.',
+    descEn: 'Aim the laser line to fire 40+ ricocheting plasma orbs with pitch-rising chimes, 3×3 bombs & row lasers.',
+    highlightVi: 'Chuỗi va chạm siêu đã tai · Bom nổ 3×3 & Laser hàng',
+    highlightEn: 'Pitch-rising cascade audio · 3×3 bombs & row lasers',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Quà Cà Phê',
+    rewardEn: 'Points + 20% OFF Voucher + Coffee Gifts',
+    accentGradient: 'from-[#2A1024] via-[#141122] to-[#08221A]',
+    iconBg: 'bg-pink-400/20 text-pink-200 border-pink-300/40',
+    icon: <Zap className="w-5 h-5" />,
+  },
+  {
+    key: 'roarrhythmbeat',
+    titleVi: 'ROAR Cyber Taiko · Trống Hội Tây Nguyên',
+    titleEn: 'ROAR Cyber Taiko · Highland Rhythm',
+    shortVi: 'Cyber Taiko',
+    shortEn: 'Cyber Taiko',
+    badgeVi: 'ÂM NHẠC · 3 NHỊP BPM',
+    badgeEn: 'RHYTHM · 3 BPM TRACKS',
+    descVi: 'Gõ trống DON vàng & KA xanh theo 3 bản nhạc nhịp lễ hội Tây Nguyên, bung đèn sân khấu Fever x2 & Trống Rồng Mega cực phấn khích.',
+    descEn: 'Hit GOLD DON & CYAN KA glowing drum notes across 3 festival BPM tracks with x2 Fever spotlights & Mega hits.',
+    highlightVi: '3 tốc độ 118–148 BPM · Phím D/F/J/K & Pad cảm ứng lớn',
+    highlightEn: '3 speeds 118–148 BPM · D/F/J/K keys & big touch pads',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Quà Cà Phê',
+    rewardEn: 'Points + 20% OFF Voucher + Coffee Gifts',
+    accentGradient: 'from-[#2A1806] via-[#1C1108] to-[#071D15]',
+    iconBg: 'bg-amber-400/20 text-amber-200 border-amber-300/40',
+    icon: <Flame className="w-5 h-5" />,
+  },
+  {
+    key: 'roarlasercore',
+    titleVi: 'ROAR Laser Prism · Quang Học Pha Lê',
+    titleEn: 'ROAR Laser Prism · Crystal Optics',
+    shortVi: 'Laser Prism',
+    shortEn: 'Laser Prism',
+    badgeVi: 'TRÍ TUỆ · TIA LASER 60FPS',
+    badgeEn: 'PUZZLE · LIVE RAYCAST',
+    descVi: 'Xoay Gương Hoàng Kim & Lăng Kính Tách Tia chiếu chùm Laser 60fps rực rỡ thắp sáng toàn bộ Pha Lê Rang Xay qua 6 màn thử thách.',
+    descEn: 'Rotate Golden Mirrors & Beam Splitters in glowing 60fps raycasting across 6 handcrafted optic crystal stages.',
+    highlightVi: 'Khúc xạ thời gian thực · 6 màn lăng kính & âm pha lê',
+    highlightEn: 'Live raycasting beams · 6 prism stages & crystal chimes',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Quà Cà Phê',
+    rewardEn: 'Points + 20% OFF Voucher + Coffee Gifts',
+    accentGradient: 'from-[#072128] via-[#091A22] to-[#082218]',
+    iconBg: 'bg-cyan-400/20 text-cyan-200 border-cyan-300/40',
+    icon: <Sparkles className="w-5 h-5" />,
+  },
+  {
     key: 'roarmahjong',
     titleVi: 'ROAR Mạt Chược Chill · Mahjong Solitaire',
     titleEn: 'ROAR Mahjong Chill · Zen Bamboo Solitaire',
@@ -3462,66 +3570,71 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* 12 & 13. MEMBER BENEFITS & ACTIVE PROMOTIONS */}
-      <section className="bg-white dark:bg-[#131D18] border-y border-[#202020]/10 dark:border-white/10 py-5 sm:py-6">
-        <div className="max-w-[1280px] mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <ScrollReveal variant="header" className="lg:col-span-5 space-y-4">
-            <Award className="w-6 h-6 text-[#00552B] dark:text-[#C6A667]" />
-            <h2 className="text-3xl font-bold text-[#202020] dark:text-[#F1EFEA]">
-              {t('Thành viên ROAR COFFEE & Điểm Thưởng', 'ROAR COFFEE Members & Rewards')}
-            </h2>
-            <p className="text-sm text-[#202020]/75 dark:text-[#F1EFEA]/75 leading-relaxed">
-              {t(
-                'Tích điểm trên mỗi đơn hàng hợp lệ (cấu hình tham chiếu 1 điểm / 10.000đ · 1 điểm = 100đ) và thăng hạng qua 4 cấp bậc: Thành viên, Bạc, Vàng và Reserve.',
-                'Earn points across eligible purchases under configurable rules and unlock four membership tiers: ROAR Member, ROAR Silver, ROAR Gold, and ROAR Reserve.'
-              )}
-            </p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <Link to={localePath('/account')} className="px-5 py-2.5 bg-[#00552B] text-white text-sm font-medium rounded hover:bg-[#003D25]">
-                {t('Đăng ký / Đăng nhập', 'Join ROAR Members')}
+      <section className="bg-white dark:bg-[#131D18] border-y border-[#202020]/10 dark:border-white/10 py-4 sm:py-5">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-3.5">
+          <ScrollReveal variant="header" className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="space-y-1 max-w-2xl">
+              <div className="flex items-center gap-2">
+                <Award className="w-5 h-5 text-[#00552B] dark:text-[#C6A667] shrink-0" />
+                <h2 className="text-lg sm:text-2xl font-bold text-[#202020] dark:text-[#F1EFEA] tracking-tight">
+                  {t('Thành viên ROAR COFFEE & Điểm Thưởng', 'ROAR COFFEE Members & Rewards')}
+                </h2>
+              </div>
+              <p className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-snug">
+                {t(
+                  'Tích 1 điểm / 10.000đ (1 điểm = 100đ) · 4 hạng Thành viên, Bạc, Vàng & Reserve.',
+                  'Earn 1 pt / 10,000₫ (1 pt = 100₫) across 4 tiers: Member, Silver, Gold & Reserve.'
+                )}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link to={localePath('/account')} className="px-3.5 py-2 bg-[#00552B] text-white text-xs font-semibold rounded-lg hover:bg-[#003D25] transition-colors">
+                {t('Đăng ký / Đăng nhập', 'Join Members')}
               </Link>
-              <Link to={localePath('/play')} className="px-5 py-2.5 bg-[#C6A667] text-[#111111] text-sm font-semibold rounded hover:bg-[#b59454]">
-                {t('Chơi Mini-Game Nhận Quà →', 'Play & Win Gifts →')}
+              <Link to={localePath('/play')} className="px-3.5 py-2 bg-[#C6A667] text-[#111111] text-xs font-bold rounded-lg hover:bg-[#b59454] transition-colors">
+                {t('Chơi Mini-Game →', 'Play & Win →')}
               </Link>
-              <Link to={localePath('/promotions')} className="px-5 py-2.5 border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667] text-sm font-medium rounded hover:bg-[#00552B]/5">
-                {t('Xem tất cả ưu đãi', 'All Active Offers')}
+              <Link to={localePath('/promotions')} className="px-3.5 py-2 border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667] text-xs font-semibold rounded-lg hover:bg-[#00552B]/5 transition-colors">
+                {t('Tất cả ưu đãi', 'All Offers')}
               </Link>
             </div>
           </ScrollReveal>
 
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
             {promotions.map((promo, idx) => (
-              <ScrollReveal key={promo.id} variant="card" staggerIndex={idx} columns={2} className="h-full">
-                <div className="h-full bg-[#F8F5EF] dark:bg-[#1A2820] rounded-xl border border-[#202020]/10 dark:border-white/10 overflow-hidden flex flex-col justify-between">
+              <ScrollReveal key={promo.id} variant="card" staggerIndex={idx} columns={4} className="h-full">
+                <div className="h-full bg-[#F8F5EF] dark:bg-[#1A2820] rounded-xl border border-[#202020]/10 dark:border-white/10 overflow-hidden flex flex-col justify-between hover:border-[#C6A667]/60 transition-colors">
                   <div>
-                    <div className="relative aspect-[16/10] bg-[#0B120E] overflow-hidden">
+                    <div className="relative aspect-[16/8] bg-[#0B120E] overflow-hidden">
                       <MediaImage
                         imageKey={getPromoVoucherImage(promo)}
                         alt={lang === 'vi' ? promo.title_vi : promo.title_en}
                         className="w-full h-full object-cover"
                       />
-                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded bg-[#111111]/85 text-[#C6A667] font-mono text-[11px] font-bold tracking-wider">
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-[#111111]/85 text-[#C6A667] font-mono text-[10px] font-bold tracking-wider">
                         {promo.code}
                       </span>
-                      <span className="absolute bottom-2 right-2.5 px-2 py-0.5 rounded bg-black/70 text-white/90 font-mono text-[10px] tabular-nums">
-                        {t('Hạn:', 'Valid until')} {promo.end_date}
+                      <span className="hidden sm:inline-block absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded bg-black/70 text-white/90 font-mono text-[9px] tabular-nums">
+                        {promo.end_date}
                       </span>
                     </div>
-                    <div className="p-4 space-y-1.5">
-                      <h3 className="text-base font-bold text-[#202020] dark:text-[#F1EFEA]">
+                    <div className="p-2.5 sm:p-3 space-y-1">
+                      <h3 className="text-xs sm:text-sm font-bold text-[#202020] dark:text-[#F1EFEA] line-clamp-2 leading-snug">
                         {lang === 'vi' ? promo.title_vi : promo.title_en}
                       </h3>
-                      <p className="text-xs text-[#202020]/75 dark:text-[#F1EFEA]/75 leading-relaxed line-clamp-2">
+                      <p className="hidden sm:block text-[11px] text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-snug line-clamp-2">
                         {lang === 'vi' ? promo.description_vi : promo.description_en}
                       </p>
                     </div>
                   </div>
-                  <div className="px-4 pb-4">
+                  <div className="px-2.5 sm:px-3 pb-2.5">
                     <Link
                       to={localePath('/shop')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
+                      className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
                     >
                       <span>{t('Mua sắm ngay', 'Shop Now')}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-3 h-3" />
                     </Link>
                   </div>
                 </div>
