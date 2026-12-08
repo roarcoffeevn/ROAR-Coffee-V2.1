@@ -296,6 +296,49 @@ export const OfficeBillSplitterTool: React.FC = () => {
             </div>
           </div>
 
+          {/* 1-Tap ROAR Quick-Add Menu Presets */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-[#003D25] dark:text-[#C6A667]">
+              <span>Chọn nhanh menu ROAR văn phòng (1 chạm điền món &amp; giá)</span>
+              <span className="opacity-65 hidden sm:inline">Nếu đã gõ tên đồng nghiệp sẽ tự thêm luôn</span>
+            </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {[
+                { drink: 'Cà Phê Sữa Đá ROAR', price: 36000 },
+                { drink: 'Cà Phê Kem Muối', price: 39000 },
+                { drink: 'Cold Brew Cam Sả', price: 45000 },
+                { drink: 'Bạc Xỉu Signature', price: 38000 },
+                { drink: 'Hạt Điều Rang Củi 200g', price: 95000 },
+                { drink: 'Hộp 10 Phin Giấy ROAR', price: 125000 },
+              ].map((preset) => (
+                <button
+                  key={preset.drink}
+                  type="button"
+                  onClick={() => {
+                    if (newName.trim()) {
+                      const item: OfficeOrderPerson = {
+                        id: `p-${Date.now()}`,
+                        name: newName.trim(),
+                        drink: preset.drink,
+                        price: preset.price,
+                        paid: false,
+                      };
+                      setMembers((prev) => [...prev, item]);
+                      setSelectedQrId(item.id);
+                      setNewName('');
+                    } else {
+                      setNewDrink(preset.drink);
+                      setNewPrice(preset.price);
+                    }
+                  }}
+                  className="shrink-0 px-2.5 py-1.5 rounded-lg border border-[#00552B]/20 dark:border-[#C6A667]/25 bg-[#F8F5EF] dark:bg-[#0E1512] hover:bg-[#00552B] hover:text-white dark:hover:bg-[#C6A667] dark:hover:text-[#111111] text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {preset.drink} · <span className="font-mono">{Math.round(preset.price / 1000)}k</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Add Member Form */}
           <form onSubmit={handleAddMember} className="grid grid-cols-2 sm:grid-cols-12 gap-2 text-xs">
             <input

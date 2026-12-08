@@ -43,6 +43,26 @@ interface SearchShortcut {
 
 const BREW_AND_FEATURE_SHORTCUTS: SearchShortcut[] = [
   {
+    id: 'gs1-authentic-verifier',
+    group: 'feature',
+    titleVi: 'Xác Thực Hàng Chính Hãng GS1 (893531280xxxx)',
+    titleEn: 'GS1 Authentic Product & Barcode Verifier (893531280xxxx)',
+    subtitleVi: 'Kiểm tra mã vạch GS1 chuẩn Việt Nam, truy xuất vùng nguyên liệu & hướng dẫn pha chuẩn gu ROAR',
+    subtitleEn: 'Verify official GS1 EAN-13 barcode, origin traceability, roast profile & 1-tap reorder',
+    path: '/xac-thuc-gs1',
+    keywords: 'xac thuc gs1 chinh hang barcode ma vach 893531280 sku kiem tra hang that truy xuat',
+  },
+  {
+    id: 'brew-ratio-grind-studio',
+    group: 'feature',
+    titleVi: 'Thước Cỡ Xay 1:1 & Tính Tỷ Lệ Pha / Chi Phí Thực Tế Mỗi Ly',
+    titleEn: '1:1 Grind Size Visual Ruler & Brew Ratio / Cost-per-Cup Studio',
+    subtitleVi: 'Đo cỡ bột 220–1200µm, quy đổi nấc Click cối xay & so sánh chi phí tự pha tại nhà vs mua quán',
+    subtitleEn: 'Compare 220–1200µm grind particle sizes, grinder clicks & real home-brew cost vs café prices',
+    path: '/thuoc-co-xay-ty-le-pha',
+    keywords: 'thuoc co xay 1:1 micron click timemore comandante ty le pha brew ratio chi phi moi ly tiet kiem',
+  },
+  {
     id: 'live-roast-drop',
     group: 'feature',
     titleVi: 'Săn Mẻ Rang Mới · Live Roast Drop (-10% đến -25%)',

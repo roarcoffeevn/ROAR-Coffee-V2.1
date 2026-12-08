@@ -1,5 +1,6 @@
 // Shared cinema-grade 60fps Canvas VFX & Chill Highland Atmosphere engine
-// Powers bokeh ambience, forked lightning arcs, bomb shockwaves, trauma screen shake, and praise callouts.
+// Powers bokeh ambience, forked lightning arcs, multi-stage bomb fireballs, trauma screen shake, and praise callouts.
+import { gameSound } from './RoarGamesSound';
 
 export interface ChillBokeh {
   x: number;
@@ -127,12 +128,13 @@ export function triggerLightning(
       );
     }
   }
-  juice.bolts.push({ points: main, branches, color, life: 1, width: 3.4 });
+  juice.bolts.push({ points: main, branches, color, life: 1, width: 3.8 });
   if (withFlash) {
-    juice.flashAlpha = Math.max(juice.flashAlpha, 0.34);
+    juice.flashAlpha = Math.max(juice.flashAlpha, 0.38);
     juice.flashColor = color === '#FEF08A' ? '#FEF08A' : '#E0F2FE';
+    gameSound.emitVfx('lightning', 1.25, color);
   }
-  juice.shakeTrauma = Math.min(18, juice.shakeTrauma + 7);
+  juice.shakeTrauma = Math.min(22, juice.shakeTrauma + 9);
 }
 
 export function triggerBombExplosion(
@@ -144,31 +146,35 @@ export function triggerBombExplosion(
 ) {
   const isMega = intensity === 'mega';
   juice.shockwaves.push(
-    { x, y, radius: 10, maxRadius: isMega ? 165 : 105, color: '#FEF08A', lineWidth: isMega ? 9 : 6, life: 1 },
-    { x, y, radius: 4, maxRadius: isMega ? 115 : 72, color: '#FB923C', lineWidth: isMega ? 5 : 3.5, life: 1 }
+    { x, y, radius: 12, maxRadius: isMega ? 195 : 120, color: '#FEF08A', lineWidth: isMega ? 10 : 6.5, life: 1 },
+    { x, y, radius: 6, maxRadius: isMega ? 135 : 82, color: '#FB923C', lineWidth: isMega ? 6 : 4, life: 1 },
+    { x, y, radius: 2, maxRadius: isMega ? 78 : 48, color: '#FFFFFF', lineWidth: isMega ? 4.5 : 3, life: 0.92 }
   );
 
-  const count = isMega ? 38 : 20;
-  const palette = ['#FFFFFF', '#FEF08A', accentColor, '#F97316', '#EF4444'];
+  const count = isMega ? 48 : 26;
+  const palette = ['#FFFFFF', '#FEF08A', accentColor, '#F97316', '#EF4444', '#38BDF8'];
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
-    const spd = (isMega ? 2.4 : 1.5) + Math.random() * (isMega ? 6.8 : 4.2);
+    const spd = (isMega ? 2.8 : 1.8) + Math.random() * (isMega ? 7.8 : 4.8);
     const isSmoke = i % 5 === 0;
     juice.embers.push({
-      x: x + (Math.random() - 0.5) * 10,
-      y: y + (Math.random() - 0.5) * 10,
+      x: x + (Math.random() - 0.5) * 12,
+      y: y + (Math.random() - 0.5) * 12,
       vx: Math.cos(a) * (isSmoke ? spd * 0.35 : spd),
-      vy: Math.sin(a) * (isSmoke ? spd * 0.35 : spd) - (isSmoke ? 1.2 : 1.8),
-      size: isSmoke ? 9 + Math.random() * 10 : 2.8 + Math.random() * 4.5,
-      color: isSmoke ? 'rgba(255,237,213,0.45)' : palette[i % palette.length],
+      vy: Math.sin(a) * (isSmoke ? spd * 0.35 : spd) - (isSmoke ? 1.4 : 2.1),
+      size: isSmoke ? 11 + Math.random() * 12 : 3.2 + Math.random() * 5,
+      color: isSmoke ? 'rgba(255,237,213,0.48)' : palette[i % palette.length],
       life: 1,
-      decay: isSmoke ? 0.022 : 0.026 + Math.random() * 0.016,
-      kind: isSmoke ? 'smoke' : i % 4 === 0 ? 'star' : 'spark',
+      decay: isSmoke ? 0.02 : 0.024 + Math.random() * 0.016,
+      kind: isSmoke ? 'smoke' : i % 3 === 0 ? 'star' : 'spark',
     });
   }
-  juice.flashAlpha = Math.max(juice.flashAlpha, isMega ? 0.42 : 0.24);
+  juice.flashAlpha = Math.max(juice.flashAlpha, isMega ? 0.46 : 0.26);
   juice.flashColor = '#FEF08A';
-  juice.shakeTrauma = Math.min(20, juice.shakeTrauma + (isMega ? 14 : 8));
+  juice.shakeTrauma = Math.min(24, juice.shakeTrauma + (isMega ? 17 : 10));
+  if (isMega) {
+    gameSound.emitVfx('explosion', 1.45, accentColor);
+  }
 }
 
 export function triggerPraise(

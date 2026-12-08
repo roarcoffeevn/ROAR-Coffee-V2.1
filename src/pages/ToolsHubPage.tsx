@@ -43,6 +43,30 @@ const PINNED_STORAGE_KEY = 'roar_pinned_tools_v1';
 const TOOLS_DIRECTORY: ToolDirectoryItem[] = [
   // 1. Người thưởng thức (Drinkers)
   {
+    id: 'gs1-authentic-verifier',
+    role: 'drinker',
+    titleVi: 'Xác Thực Chính Hãng GS1 (Mã 893531280xxxx)',
+    titleEn: 'GS1 Authentic Product & Barcode Verifier',
+    descVi: 'Kiểm tra checksum mã vạch EAN-13 chuẩn GS1 Việt Nam, đối chiếu SKU, vùng nguyên liệu, công thức pha & mua lại 1 chạm.',
+    descEn: 'Verify official ROAR GS1 EAN-13 barcodes, check origin & roast profiles, and reorder in 1 tap.',
+    to: '/xac-thuc-gs1',
+    categoryVi: 'Xác thực GS1',
+    categoryEn: 'GS1 Verification',
+    keywords: 'xac thuc gs1 chinh hang barcode ma vach 893531280 sku kiem tra hang that truy xuat',
+  },
+  {
+    id: 'brew-ratio-grind-studio',
+    role: 'barista',
+    titleVi: 'Thước Cỡ Xay 1:1 & Tính Tỷ Lệ Pha / Chi Phí Mỗi Ly',
+    titleEn: '1:1 Grind Size Ruler & Brew Ratio / Cost-per-Cup Studio',
+    descVi: 'Trực quan hạt bột 220–1200µm, quy đổi nấc Click máy xay (Timemore, Comandante, 1Zpresso, Mazzer) & tính chi phí tự pha vs mua quán.',
+    descEn: 'Interactive 220–1200µm grind particle canvas, grinder click converter & real cost-per-cup savings calculator.',
+    to: '/thuoc-co-xay-ty-le-pha',
+    categoryVi: 'Cỡ xay & Tỷ lệ pha',
+    categoryEn: 'Grind & Brew Ratio',
+    keywords: 'thuoc co xay 1:1 micron click timemore comandante 1zpresso ty le pha brew ratio chi phi moi ly',
+  },
+  {
     id: 'combo-builder',
     role: 'drinker',
     titleVi: 'Tự Chọn Combo Tiết Kiệm (Mix & Match -10% đến -15%)',
@@ -934,32 +958,40 @@ export const ToolsHubPage: React.FC<{ initialRole?: ToolRole }> = ({ initialRole
   const headerCopy = ROLE_HEADER_COPY[role] ?? ROLE_HEADER_COPY.all;
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
-      <div className="space-y-3 max-w-2xl">
-        <p className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667]">
-          {t(headerCopy.badgeVi, headerCopy.badgeEn)}
-        </p>
-        <h1 className="text-2xl sm:text-4xl font-bold text-[#202020] dark:text-[#F1EFEA] tracking-tight text-balance">
-          {t(headerCopy.titleVi, headerCopy.titleEn)}
-        </h1>
-        <p className="text-sm text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-relaxed">
-          {t(headerCopy.descVi, headerCopy.descEn)}
-        </p>
-      </div>
+    <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-4 sm:py-7 space-y-5">
+      <div className="rounded-2xl bg-[#003D25] text-[#F8F5EF] p-4 sm:p-5 border border-[#C6A667]/25 space-y-3.5 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#C6A667]">
+                {t(headerCopy.badgeVi, headerCopy.badgeEn)}
+              </span>
+              <span className="text-[#F8F5EF]/30">·</span>
+              <span className="text-[11px] font-semibold text-[#F8F5EF]/80">
+                {visibleTools.length} {t('công cụ', 'tools')}
+              </span>
+            </div>
+            <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-balance leading-snug">
+              {t(headerCopy.titleVi, headerCopy.titleEn)}
+            </h1>
+            <p className="hidden sm:block text-xs text-[#F8F5EF]/75 leading-relaxed max-w-2xl">
+              {t(headerCopy.descVi, headerCopy.descEn)}
+            </p>
+          </div>
 
-      <div className="space-y-3.5 sm:space-y-4">
-        <div className="relative max-w-lg">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#202020]/45 dark:text-[#F1EFEA]/45" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('Tìm công cụ: nước pha, cost ly, bảng giá sỉ, COA, lô rang...', 'Search tools: water lab, margin, wholesale, COA, roast batch...')}
-            className="w-full min-h-[44px] pl-10 pr-4 py-2.5 text-sm rounded-xl bg-white dark:bg-[#16221C] border border-[#202020]/12 dark:border-white/12 text-[#202020] dark:text-[#F1EFEA] focus:outline-none focus:border-[#00552B] dark:focus:border-[#C6A667]"
-          />
+          <div className="relative w-full md:w-80 shrink-0">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#F8F5EF]/55" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('Tìm công cụ: GS1, cỡ xay, chia tiền, cost ly...', 'Search: GS1, grind ruler, bill split, cost...')}
+              className="w-full min-h-[38px] pl-9 pr-3.5 py-2 text-xs sm:text-sm rounded-xl bg-white/10 border border-white/18 text-white placeholder:text-[#F8F5EF]/55 focus:outline-none focus:border-[#C6A667] focus:bg-white/15 transition-colors"
+            />
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x -mx-4 px-4 sm:mx-0 sm:px-1 sm:flex-wrap sm:w-fit sm:p-1 sm:bg-[#202020]/5 sm:dark:bg-white/5 sm:rounded-xl">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x -mx-4 px-4 sm:mx-0 sm:px-0 pt-0.5">
           {roleTabs.map((tab) => {
             const Icon = tab.icon;
             const active = role === tab.id;
@@ -968,10 +1000,10 @@ export const ToolsHubPage: React.FC<{ initialRole?: ToolRole }> = ({ initialRole
                 key={tab.id}
                 type="button"
                 onClick={() => handleSelectRole(tab.id)}
-                className={`snap-start shrink-0 min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`snap-start shrink-0 min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#00552B] text-white shadow-xs'
-                    : 'bg-white sm:bg-transparent dark:bg-[#16221C] sm:dark:bg-transparent border border-[#202020]/10 sm:border-0 dark:border-white/10 text-[#202020]/75 dark:text-[#F1EFEA]/75 hover:text-[#202020] dark:hover:text-white'
+                    ? 'bg-[#C6A667] text-[#111111] shadow-xs'
+                    : 'bg-white/10 text-[#F8F5EF] hover:bg-white/18'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />

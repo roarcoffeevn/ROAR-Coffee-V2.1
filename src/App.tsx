@@ -466,6 +466,10 @@ function renderPublicRoutes() {
     <Route path="bang-xep-hang-thanh-vien" element={<CommunityViralPage defaultTab="members" />} />
     <Route path="members" element={<CommunityViralPage defaultTab="members" />} />
     <Route path="coffee-lab" element={<CoffeeLabPage defaultTab="quiz" />} />
+    <Route path="xac-thuc-gs1" element={<CoffeeLabPage defaultTab="gs1" />} />
+    <Route path="verify-gs1" element={<CoffeeLabPage defaultTab="gs1" />} />
+    <Route path="thuoc-co-xay-ty-le-pha" element={<CoffeeLabPage defaultTab="grind_ratio" />} />
+    <Route path="grind-ratio-studio" element={<CoffeeLabPage defaultTab="grind_ratio" />} />
     <Route path="lich-nhac-giong-noi" element={<CoffeeLabPage defaultTab="reminders" />} />
     <Route path="voice-reminders" element={<CoffeeLabPage defaultTab="reminders" />} />
     <Route path="phong-rang-ao" element={<CoffeeLabPage defaultTab="roast" />} />

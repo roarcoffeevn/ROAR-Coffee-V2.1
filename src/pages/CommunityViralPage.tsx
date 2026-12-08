@@ -424,11 +424,11 @@ export const CommunityViralPage: React.FC<{ defaultTab?: CommunityHubTab }> = ({
           </div>
         </div>
 
-        <div className="space-y-1.5 max-w-3xl">
-          <h1 className="text-2xl sm:text-4xl font-bold text-[#202020] dark:text-[#F1EFEA] text-balance">
-            {t('Cộng Đồng Yêu Cà Phê & Trải Nghiệm Tương Tác ROAR', 'ROAR Coffee Community & Interactive Ritual Hub')}
+        <div className="space-y-1 max-w-3xl">
+          <h1 className="text-lg sm:text-2xl font-bold text-[#202020] dark:text-[#F1EFEA] text-balance leading-snug">
+            {t('Cộng Đồng Yêu Cà Phê & Trải Nghiệm ROAR', 'ROAR Coffee Community & Ritual Hub')}
           </h1>
-          <p className="text-sm text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-relaxed">
+          <p className="hidden sm:block text-xs sm:text-sm text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-relaxed">
             {t(
               'Khoe ly cà phê sáng mua nhanh đúng công thức, hỏi đáp trực tiếp cùng Chuyên gia Rang, đăng ký sự kiện Cupping lấy vé QR và theo dõi các Barista nổi bật.',
               'Share shoppable morning brews, ask ROAR Head Roasters directly, RSVP for cupping events with QR passes, and follow inspiring home baristas.'

@@ -35,6 +35,16 @@ interface StageShockwave {
   color: string;
   life: number;
   width: number;
+  shape?: 'circle' | 'hex';
+}
+
+interface FireballPlume {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  color: string;
+  life: number;
 }
 
 interface StageBolt {
@@ -142,6 +152,7 @@ export const RoarStageVfxOverlay: React.FC<RoarStageVfxOverlayProps> = ({
 
     const sparks: SparkParticle[] = [];
     const waves: StageShockwave[] = [];
+    const fireballs: FireballPlume[] = [];
     const bolts: StageBolt[] = [];
     const motes: AmbientMote[] = [];
     const cometTrail: CometPoint[] = [];
@@ -154,6 +165,7 @@ export const RoarStageVfxOverlay: React.FC<RoarStageVfxOverlayProps> = ({
     let sunburstAlpha = 0;
     let sunburstAngle = 0;
     let sunburstColor = '#FDE047';
+    let stageTick = 0;
 
     // Seed gentle edge-framed aurora fireflies for Ultra HD+ mode
     const motePalette = ['rgba(253,224,71,0.58)', 'rgba(52,211,153,0.5)', 'rgba(198,166,103,0.58)', 'rgba(56,189,248,0.46)'];
@@ -215,63 +227,85 @@ export const RoarStageVfxOverlay: React.FC<RoarStageVfxOverlayProps> = ({
 
       if (evt.type === 'victory') {
         const spots = [
-          [width * 0.2, height * 0.24],
-          [width * 0.8, height * 0.22],
-          [width * 0.5, height * 0.32],
+          [width * 0.18, height * 0.24],
+          [width * 0.82, height * 0.22],
+          [width * 0.5, height * 0.28],
+          [width * 0.34, height * 0.42],
+          [width * 0.66, height * 0.42],
         ];
         spots.forEach(([sx, sy], idx) => {
           waves.push({
             x: sx,
             y: sy,
             r: 8,
-            maxR: 145 * intensity,
+            maxR: 165 * intensity,
             color: VICTORY_COLORS[idx % VICTORY_COLORS.length],
             life: 1,
-            width: 5.8,
+            width: 6.2,
+            shape: idx % 2 === 0 ? 'circle' : 'hex',
           });
-          spawnBurst(sx, sy, isUltra ? 38 : 22, VICTORY_COLORS, 1.25, true);
+          fireballs.push({
+            x: sx,
+            y: sy,
+            r: 8,
+            maxR: 62 * intensity,
+            color: VICTORY_COLORS[idx % VICTORY_COLORS.length],
+            life: 0.9,
+          });
+          spawnBurst(sx, sy, isUltra ? 36 : 20, VICTORY_COLORS, 1.35, true);
         });
-        sunburstAlpha = Math.max(sunburstAlpha, 0.34);
+        sunburstAlpha = Math.max(sunburstAlpha, 0.42);
         sunburstColor = '#FDE047';
-        shakePower = Math.max(shakePower, isUltra ? 6.5 : 3.5);
-        flashAlpha = Math.max(flashAlpha, 0.22);
+        shakePower = Math.max(shakePower, isUltra ? 8.5 : 4.5);
+        flashAlpha = Math.max(flashAlpha, 0.28);
         flashColor = '#FDE047';
-        spawnCallout(evt.label || 'STAGE CLEAR!', width * 0.5, height * 0.36, '#FDE047', 1.22);
+        spawnCallout(evt.label || 'STAGE CLEAR!', width * 0.5, height * 0.36, '#FDE047', 1.28);
         return;
       }
 
       if (evt.type === 'lightning') {
-        bolts.push(buildPlasmaBolt(width * 0.04, height * 0.14, width * 0.96, height * 0.24, c));
+        bolts.push(buildPlasmaBolt(width * 0.04, height * 0.14, width * 0.96, height * 0.26, c));
         if (isUltra) {
-          bolts.push(buildPlasmaBolt(width * 0.95, height * 0.72, width * 0.08, height * 0.84, '#FDE047'));
+          bolts.push(buildPlasmaBolt(width * 0.95, height * 0.72, width * 0.06, height * 0.84, '#FDE047'));
+          waves.push({ x: width * 0.5, y: height * 0.24, r: 10, maxR: 135 * intensity, color: c, life: 0.95, width: 4.5, shape: 'hex' });
         }
-        spawnBurst(width * 0.5, height * 0.22, isUltra ? 26 : 14, ['#FFFFFF', c, '#FDE047'], 1.2);
-        shakePower = Math.max(shakePower, isUltra ? 5.5 * intensity : 3);
-        flashAlpha = Math.max(flashAlpha, 0.17);
+        spawnBurst(width * 0.5, height * 0.22, isUltra ? 32 : 16, ['#FFFFFF', c, '#FDE047'], 1.3);
+        shakePower = Math.max(shakePower, isUltra ? 7.2 * intensity : 3.8);
+        flashAlpha = Math.max(flashAlpha, 0.22);
         flashColor = c;
         if (evt.label) {
-          spawnCallout(evt.label, width * 0.5, height * 0.28, c, 1.08);
+          spawnCallout(evt.label, width * 0.5, height * 0.28, c, 1.12);
         }
         return;
       }
 
       if (evt.type === 'explosion' || evt.type === 'boss') {
-        const cx = width * (0.35 + Math.random() * 0.3);
-        const cy = height * (0.35 + Math.random() * 0.3);
-        waves.push(
-          { x: cx, y: cy, r: 10, maxR: 165 * intensity, color: c, life: 1, width: 7 },
-          { x: cx, y: cy, r: 4, maxR: 110 * intensity, color: '#FEF08A', life: 0.92, width: 3.8 }
+        const cx = width * (0.3 + Math.random() * 0.4);
+        const cy = height * (0.3 + Math.random() * 0.35);
+        // Volumetric 3-stage bomb fireball blast + triple shockwaves + radiating lightning
+        fireballs.push(
+          { x: cx, y: cy, r: 12, maxR: 112 * intensity, color: '#F97316', life: 1 },
+          { x: cx + (Math.random() - 0.5) * 34, y: cy + (Math.random() - 0.5) * 28, r: 8, maxR: 78 * intensity, color: '#FEF08A', life: 0.94 }
         );
-        spawnBurst(cx, cy, isUltra ? 34 : 18, ['#FFFFFF', '#FEF08A', c, '#EF4444'], 1.3);
-        shakePower = Math.max(shakePower, isUltra ? 8.5 * intensity : 4.5);
-        if (evt.type === 'boss') {
-          sunburstAlpha = Math.max(sunburstAlpha, 0.26);
-          sunburstColor = '#EF4444';
-          spawnCallout(evt.label || 'BOSS WAVE!', width * 0.5, height * 0.3, '#FCA5A5', 1.24);
-        } else if (evt.label) {
-          spawnCallout(evt.label, cx, cy - 18, c, 1.05);
+        waves.push(
+          { x: cx, y: cy, r: 12, maxR: 215 * intensity, color: c, life: 1, width: 8.5, shape: 'circle' },
+          { x: cx, y: cy, r: 6, maxR: 155 * intensity, color: '#FEF08A', life: 0.96, width: 5, shape: 'hex' },
+          { x: cx, y: cy, r: 4, maxR: 96 * intensity, color: '#FFFFFF', life: 0.9, width: 3.4, shape: 'circle' }
+        );
+        if (isUltra) {
+          const ang = Math.random() * Math.PI * 2;
+          bolts.push(buildPlasmaBolt(cx, cy, cx + Math.cos(ang) * 150, cy + Math.sin(ang) * 120, '#FEF08A'));
         }
-        flashAlpha = Math.max(flashAlpha, evt.type === 'boss' ? 0.2 : 0.15);
+        spawnBurst(cx, cy, isUltra ? 48 : 24, ['#FFFFFF', '#FEF08A', c, '#F97316', '#EF4444'], 1.48, true);
+        shakePower = Math.max(shakePower, isUltra ? 12.5 * intensity : 6.2);
+        sunburstAlpha = Math.max(sunburstAlpha, evt.type === 'boss' ? 0.34 : 0.18);
+        sunburstColor = evt.type === 'boss' ? '#EF4444' : '#F97316';
+        if (evt.type === 'boss') {
+          spawnCallout(evt.label || 'BOSS WAVE!', width * 0.5, height * 0.3, '#FCA5A5', 1.28);
+        } else if (evt.label) {
+          spawnCallout(evt.label, cx, cy - 20, c, 1.12);
+        }
+        flashAlpha = Math.max(flashAlpha, evt.type === 'boss' ? 0.28 : 0.2);
         flashColor = c;
         return;
       }
@@ -279,13 +313,22 @@ export const RoarStageVfxOverlay: React.FC<RoarStageVfxOverlayProps> = ({
       // combo / impact
       const cx = width * (0.25 + Math.random() * 0.5);
       const cy = height * (0.24 + Math.random() * 0.42);
-      waves.push({ x: cx, y: cy, r: 8, maxR: 94 * intensity, color: c, life: 0.92, width: 4 });
-      spawnBurst(cx, cy, isUltra ? 18 : 10, ['#FFFFFF', c, '#FDE047'], 1.0);
-      if (intensity >= 1.05) {
-        shakePower = Math.max(shakePower, isUltra ? 3.5 : 2);
+      waves.push({
+        x: cx,
+        y: cy,
+        r: 8,
+        maxR: 112 * intensity,
+        color: c,
+        life: 0.95,
+        width: 4.5,
+        shape: intensity >= 1.15 ? 'hex' : 'circle',
+      });
+      spawnBurst(cx, cy, isUltra ? 24 : 12, ['#FFFFFF', c, '#FDE047', '#34D399'], 1.12);
+      if (intensity >= 1.0) {
+        shakePower = Math.max(shakePower, isUltra ? 5.2 * intensity : 2.6);
       }
       if (evt.label) {
-        spawnCallout(evt.label, cx, cy - 14, c, 0.96);
+        spawnCallout(evt.label, cx, cy - 14, c, 1.02);
       }
     };
 
@@ -322,14 +365,16 @@ export const RoarStageVfxOverlay: React.FC<RoarStageVfxOverlayProps> = ({
     let raf = 0;
     const render = () => {
       ctx.clearRect(0, 0, width, height);
+      stageTick += 1;
 
-      // Apply GPU-accelerated screen shake to stage container on heavy impacts/Boss/Victory
+      // Apply GPU-accelerated rotational + translational screen shake on heavy explosions/Boss/Victory
       if (hostEl) {
         if (shakePower > 0.25) {
-          const dx = (Math.random() - 0.5) * shakePower * 2;
-          const dy = (Math.random() - 0.5) * shakePower * 2;
-          hostEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
-          shakePower *= 0.82;
+          const dx = (Math.random() - 0.5) * shakePower * 2.1;
+          const dy = (Math.random() - 0.5) * shakePower * 2.1;
+          const rot = (Math.random() - 0.5) * Math.min(1.6, shakePower * 0.14);
+          hostEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg)`;
+          shakePower *= 0.83;
         } else if (shakePower > 0) {
           shakePower = 0;
           hostEl.style.transform = '';
@@ -339,7 +384,32 @@ export const RoarStageVfxOverlay: React.FC<RoarStageVfxOverlayProps> = ({
       const isUltra = qualityRef.current === 'ultra';
       const isBoss = bossModeRef.current;
       const energy = gameSound.getAudioEnergy();
-      smoothedBass += (energy.bass - smoothedBass) * 0.22;
+      smoothedBass += (energy.bass - smoothedBass) * 0.24;
+
+      // 0a. Dual Sweeping Concert Laser Spotlights synced to bass energy in Ultra HD+ mode
+      if (isUltra) {
+        const beamOpacity = (musicActiveRef.current ? 0.075 + smoothedBass * 0.14 : 0.04) + (isBoss ? 0.05 : 0);
+        for (let bIdx = 0; bIdx < 2; bIdx++) {
+          const originX = bIdx === 0 ? width * 0.12 : width * 0.88;
+          const sweepAngle = Math.sin(stageTick * 0.015 + bIdx * Math.PI) * 0.42 + (bIdx === 0 ? 0.25 : -0.25);
+          ctx.save();
+          ctx.translate(originX, -8);
+          ctx.rotate(sweepAngle);
+          const coneGrad = ctx.createLinearGradient(0, 0, 0, height * 0.95);
+          const col = isBoss ? '239,68,68' : bIdx === 0 ? '198,166,103' : '52,211,153';
+          coneGrad.addColorStop(0, `rgba(${col},${beamOpacity.toFixed(3)})`);
+          coneGrad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = coneGrad;
+          ctx.beginPath();
+          ctx.moveTo(-14, 0);
+          ctx.lineTo(14, 0);
+          ctx.lineTo(95, height * 0.95);
+          ctx.lineTo(-95, height * 0.95);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
 
       // 0. Rotating God-Ray Sunburst (Victory / Boss Alert)
       if (sunburstAlpha > 0.01) {
@@ -457,7 +527,30 @@ export const RoarStageVfxOverlay: React.FC<RoarStageVfxOverlayProps> = ({
         if (cometTrail[i].life <= 0.02) cometTrail.splice(i, 1);
       }
 
-      // 2. Shockwaves
+      // 2a. Volumetric Bomb Fireball Cores
+      for (let i = fireballs.length - 1; i >= 0; i--) {
+        const fb = fireballs[i];
+        fb.r += (fb.maxR - fb.r) * 0.24;
+        fb.life -= 0.052;
+        if (fb.life <= 0.02) {
+          fireballs.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = fb.life * 0.72;
+        const g = ctx.createRadialGradient(fb.x, fb.y, fb.r * 0.1, fb.x, fb.y, fb.r);
+        g.addColorStop(0, '#FFFFFF');
+        g.addColorStop(0.32, '#FEF08A');
+        g.addColorStop(0.7, fb.color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(fb.x, fb.y, fb.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 2b. Circular & Hexagonal Neon Shockwaves
       for (let i = waves.length - 1; i >= 0; i--) {
         const wv = waves[i];
         wv.r += (wv.maxR - wv.r) * 0.19;
@@ -470,10 +563,21 @@ export const RoarStageVfxOverlay: React.FC<RoarStageVfxOverlayProps> = ({
         ctx.globalAlpha = wv.life;
         ctx.strokeStyle = wv.color;
         ctx.shadowColor = wv.color;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = 16;
         ctx.lineWidth = Math.max(1, wv.width * wv.life);
         ctx.beginPath();
-        ctx.arc(wv.x, wv.y, wv.r, 0, Math.PI * 2);
+        if (wv.shape === 'hex') {
+          for (let side = 0; side < 6; side++) {
+            const a = (side / 6) * Math.PI * 2 + stageTick * 0.02;
+            const hx = wv.x + Math.cos(a) * wv.r;
+            const hy = wv.y + Math.sin(a) * wv.r;
+            if (side === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
+        } else {
+          ctx.arc(wv.x, wv.y, wv.r, 0, Math.PI * 2);
+        }
         ctx.stroke();
         ctx.restore();
       }

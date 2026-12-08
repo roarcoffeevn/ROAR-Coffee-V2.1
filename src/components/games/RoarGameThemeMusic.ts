@@ -368,6 +368,48 @@ class RoarGameThemeMusicEngine {
     this.timerId = window.setInterval(() => this.playStep(), stepMs);
   }
 
+  private noiseBuffer: AudioBuffer | null = null;
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const len = Math.floor(ctx.sampleRate * 0.6);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buf;
+    return buf;
+  }
+
+  private playNoisePerc(
+    ctx: AudioContext,
+    now: number,
+    duration: number,
+    filterType: BiquadFilterType,
+    freq: number,
+    gainPeak: number,
+    q = 1.1
+  ): void {
+    if (!this.masterGain) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(freq, now);
+    filter.Q.setValueAtTime(q, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(Math.max(0.001, gainPeak), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    src.start(now);
+    src.stop(now + duration + 0.01);
+  }
+
   private playStep(): void {
     if (!this.running || this.paused || this.muted || !this.activeGameKey) return;
     const ctx = this.ensureContext();
@@ -377,83 +419,124 @@ class RoarGameThemeMusicEngine {
     const intervals = SCALE_INTERVALS[spec.scale];
     const now = ctx.currentTime + 0.012;
     const stepInBar = this.step % 16;
+    const stepInPhrase = this.step % 64;
     const sectionB = Math.floor(this.step / 32) % 2 === 1;
+    const isFillZone = stepInPhrase >= 60;
     const melody = sectionB ? spec.melodyB : spec.melodyA;
     const deg = melody[stepInBar];
     const bassDeg = spec.bass[stepInBar];
 
-    // 1. Lead melody synth (2-part A/B)
+    // 1. Fat Dual-Oscillator Chorus Lead Synth with dynamic Lowpass Filter Sweep
     if (deg >= 0) {
       const midi = spec.rootMidi + intervals[deg % intervals.length] + (sectionB && stepInBar % 8 === 0 ? 12 : 0);
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = spec.leadWave;
-      osc.frequency.setValueAtTime(midiToFreq(midi), now);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.24, now + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      osc.connect(gain);
-      gain.connect(this.masterGain);
-      osc.start(now);
-      osc.stop(now + 0.24);
-    }
+      const baseFreq = midiToFreq(midi);
+      const leadFilter = ctx.createBiquadFilter();
+      leadFilter.type = 'lowpass';
+      leadFilter.frequency.setValueAtTime(this.intensity.bossMode ? 3600 : 2600, now);
+      leadFilter.frequency.exponentialRampToValueAtTime(920, now + 0.22);
+      leadFilter.Q.setValueAtTime(2.2, now);
 
-    // 2. Bassline synth
-    if (bassDeg >= 0) {
-      const bassMidi = spec.rootMidi - 24 + intervals[bassDeg % intervals.length];
-      const osc = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(midiToFreq(bassMidi), now);
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(this.intensity.bossMode ? 520 : 340, now);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.32, now + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.masterGain);
-      osc.start(now);
-      osc.stop(now + 0.28);
-    }
+      const leadGain = ctx.createGain();
+      leadGain.gain.setValueAtTime(0.001, now);
+      leadGain.gain.linearRampToValueAtTime(0.21, now + 0.012);
+      leadGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      leadFilter.connect(leadGain);
+      leadGain.connect(this.masterGain);
 
-    // 3. Chord pad stab on beat 1 of each bar
-    if (stepInBar === 0) {
-      const chordRoot = spec.chords[Math.floor(this.step / 16) % spec.chords.length];
-      [0, 2, 4].forEach((offset) => {
-        const midi = spec.rootMidi - 12 + intervals[(chordRoot + offset) % intervals.length];
+      [-5, 5].forEach((detuneCents, idx) => {
         const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(midiToFreq(midi), now);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.075, now + 0.04);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
-        osc.connect(gain);
-        gain.connect(this.masterGain!);
+        osc.type = idx === 0 ? spec.leadWave : 'triangle';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.detune.setValueAtTime(detuneCents, now);
+        osc.connect(leadFilter);
         osc.start(now);
-        osc.stop(now + 0.6);
+        osc.stop(now + 0.26);
       });
     }
 
-    // 4. High-intensity / Boss arpeggio shimmer layer
-    if ((this.intensity.bossMode || (this.intensity.difficultyBoost || 0) >= 0.05) && stepInBar % 2 === 1) {
+    // 2. Layered Sub-Bass + Punchy Filtered Saw Bassline
+    if (bassDeg >= 0) {
+      const bassMidi = spec.rootMidi - 24 + intervals[bassDeg % intervals.length];
+      const bassFreq = midiToFreq(bassMidi);
+
+      const saw = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      saw.type = 'sawtooth';
+      saw.frequency.setValueAtTime(bassFreq, now);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(this.intensity.bossMode ? 760 : 480, now);
+      filter.frequency.exponentialRampToValueAtTime(160, now + 0.24);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.28, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      saw.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      saw.start(now);
+      saw.stop(now + 0.28);
+
+      // Warm sub-sine punch
+      const sub = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(bassFreq, now);
+      subGain.gain.setValueAtTime(0.18, now);
+      subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      sub.connect(subGain);
+      subGain.connect(this.masterGain);
+      sub.start(now);
+      sub.stop(now + 0.24);
+    }
+
+    // 3. Lush 7th Chord Pad & Off-beat Groove Stabs
+    if (stepInBar === 0 || (sectionB && stepInBar === 6)) {
+      const chordRoot = spec.chords[Math.floor(this.step / 16) % spec.chords.length];
+      const isStab = stepInBar === 6;
+      const chordFilter = ctx.createBiquadFilter();
+      chordFilter.type = 'lowpass';
+      chordFilter.frequency.setValueAtTime(isStab ? 1900 : 1400, now);
+      chordFilter.connect(this.masterGain);
+
+      [0, 2, 4, 6].forEach((offset, idx) => {
+        const midi = spec.rootMidi - 12 + intervals[(chordRoot + offset) % intervals.length];
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(midiToFreq(midi), now);
+        osc.detune.setValueAtTime((idx - 1.5) * 4, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(isStab ? 0.06 : 0.068, now + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (isStab ? 0.22 : 0.62));
+        osc.connect(gain);
+        gain.connect(chordFilter);
+        osc.start(now);
+        osc.stop(now + (isStab ? 0.24 : 0.65));
+      });
+    }
+
+    // 4. Shimmering Counter-Arpeggio Layer (elevates Section B & Boss intensity)
+    if ((sectionB || this.intensity.bossMode || (this.intensity.difficultyBoost || 0) >= 0.05) && stepInBar % 2 === 1) {
       const arpNote = spec.rootMidi + 12 + intervals[(stepInBar + (this.intensity.bossMode ? 4 : 2)) % intervals.length];
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = this.intensity.bossMode ? 'sawtooth' : 'square';
+      osc.type = this.intensity.bossMode ? 'sawtooth' : 'triangle';
       osc.frequency.setValueAtTime(midiToFreq(arpNote), now);
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(this.intensity.bossMode ? 0.14 : 0.08, now + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      gain.gain.linearRampToValueAtTime(this.intensity.bossMode ? 0.13 : 0.075, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
       osc.connect(gain);
       gain.connect(this.masterGain);
       osc.start(now);
-      osc.stop(now + 0.11);
+      osc.stop(now + 0.12);
     }
 
-    // 5. Drum synthesis by style
+    // 5. Studio Drum Synthesis: Punchy 808 Kick, Real Noise Snare/Clap, Shimmering Hi-Hat, Bar-4 Fills & Crash
+    if (stepInPhrase === 0) {
+      // Shimmering crash cymbal on phrase downbeat
+      this.playNoisePerc(ctx, now, 0.48, 'highpass', 5400, 0.09, 0.7);
+    }
+
     const kickHit =
       spec.drumStyle === 'four_floor'
         ? stepInBar % 4 === 0
@@ -468,53 +551,55 @@ class RoarGameThemeMusicEngine {
         : stepInBar === 0 || stepInBar === 8;
 
     const snareHit =
-      spec.drumStyle === 'halftime'
+      isFillZone
+        ? true
+        : spec.drumStyle === 'halftime'
         ? stepInBar === 8
         : stepInBar === 4 || stepInBar === 12;
 
-    if (kickHit) {
+    if (kickHit && !isFillZone) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(this.intensity.bossMode ? 155 : 132, now);
-      osc.frequency.exponentialRampToValueAtTime(38, now + 0.12);
-      gain.gain.setValueAtTime(0.42, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.frequency.setValueAtTime(this.intensity.bossMode ? 168 : 145, now);
+      osc.frequency.exponentialRampToValueAtTime(36, now + 0.13);
+      gain.gain.setValueAtTime(0.46, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
       osc.connect(gain);
       gain.connect(this.masterGain);
       osc.start(now);
-      osc.stop(now + 0.15);
-      this.energy = Math.min(1, this.intensity.bossMode ? 0.96 : 0.78);
+      osc.stop(now + 0.17);
+      // Click transient for punchy kick attack
+      this.playNoisePerc(ctx, now, 0.018, 'bandpass', 2400, 0.08, 1.4);
+      this.energy = Math.min(1, this.intensity.bossMode ? 0.98 : 0.82);
       this.lastStepTime = performance.now();
-    } else if (snareHit) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(210, now);
-      osc.frequency.exponentialRampToValueAtTime(90, now + 0.09);
-      gain.gain.setValueAtTime(0.22, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-      osc.connect(gain);
-      gain.connect(this.masterGain);
-      osc.start(now);
-      osc.stop(now + 0.11);
-      this.energy = Math.max(this.energy, 0.56);
-      this.lastStepTime = performance.now();
-    } else if (stepInBar % 2 === 0) {
-      // Crisp hi-hat tick
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(6800 + (stepInBar % 4) * 420, now);
-      gain.gain.setValueAtTime(0.035, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
-      osc.connect(gain);
-      gain.connect(this.masterGain);
-      osc.start(now);
-      osc.stop(now + 0.035);
     }
 
-    this.step = (this.step + 1) % 64;
+    if (snareHit) {
+      const fillPitch = isFillZone ? 240 - (stepInPhrase - 60) * 28 : 210;
+      const body = ctx.createOscillator();
+      const bodyGain = ctx.createGain();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(fillPitch, now);
+      body.frequency.exponentialRampToValueAtTime(85, now + 0.085);
+      bodyGain.gain.setValueAtTime(isFillZone ? 0.2 : 0.24, now);
+      bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      body.connect(bodyGain);
+      bodyGain.connect(this.masterGain);
+      body.start(now);
+      body.stop(now + 0.11);
+
+      // Crisp filtered snare/clap noise snap
+      this.playNoisePerc(ctx, now, isFillZone ? 0.07 : 0.13, 'bandpass', 2200, isFillZone ? 0.14 : 0.18, 0.9);
+      this.energy = Math.max(this.energy, isFillZone ? 0.72 : 0.6);
+      this.lastStepTime = performance.now();
+    } else if (stepInBar % 2 === 0 || (this.intensity.bossMode && stepInBar % 2 === 1)) {
+      // Crisp studio noise hi-hat (closed / open accent)
+      const isOpen = stepInBar === 14;
+      this.playNoisePerc(ctx, now, isOpen ? 0.11 : 0.032, 'highpass', 7600, isOpen ? 0.075 : 0.042, 0.8);
+    }
+
+    this.step = (this.step + 1) % 256;
   }
 }
 
