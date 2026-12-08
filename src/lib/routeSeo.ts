@@ -237,20 +237,52 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
       'Dial-in brew ratios, grind guidance, and water temperatures for Vietnamese Phin, Espresso, Cold Brew, and Pour-Over.',
   },
   '/brewing-handbook': {
-    titleVi: 'Cẩm Nang Pha Chế Cà Phê (15 Bài Chuyên Sâu) | ROAR COFFEE®',
-    titleEn: '15-Chapter Coffee Brewing Handbook | ROAR COFFEE®',
+    titleVi: 'Cẩm Nang Pha Chế Cà Phê (50 Bài Chuyên Sâu, Ảnh Thật & Chuẩn SEO) | ROAR COFFEE®',
+    titleEn: '50-Chapter Coffee Brewing Handbook & Extraction Library | ROAR COFFEE®',
     descVi:
-      'Thư viện 15 bài hướng dẫn kỹ thuật chiết xuất Phin, Espresso, Moka, Pour-over, Cold Brew và quản lý chất lượng nước pha cà phê.',
+      'Thư viện 50 bài hướng dẫn pha chế cà phê thực chiến qua 8 danh mục: Phin Việt, Espresso 9 Bar, Pour-Over, Cold Brew, Sáng Tạo, Khoa Học Nước, Phin Giấy & Vận Hành Quán.',
     descEn:
-      'In-depth 15-chapter extraction library covering Phin, Espresso, Moka Pot, V60, Cold Brew and barista water chemistry.',
+      'In-depth 50-chapter coffee brewing library across 8 categories: Vietnamese Phin, Espresso, Pour-Over, Cold Brew, Signatures, Water Science, Drip Bag & Café Operations.',
   },
   '/cam-nang-pha-che': {
-    titleVi: 'Cẩm Nang Pha Chế Cà Phê (15 Bài Chuyên Sâu) | ROAR COFFEE®',
-    titleEn: '15-Chapter Coffee Brewing Handbook | ROAR COFFEE®',
+    titleVi: 'Cẩm Nang Pha Chế Cà Phê (50 Bài Chuyên Sâu, Ảnh Thật & Chuẩn SEO) | ROAR COFFEE®',
+    titleEn: '50-Chapter Coffee Brewing Handbook & Extraction Library | ROAR COFFEE®',
     descVi:
-      'Thư viện 15 bài hướng dẫn kỹ thuật chiết xuất Phin, Espresso, Moka, Pour-over, Cold Brew và quản lý chất lượng nước pha cà phê.',
+      'Thư viện 50 bài hướng dẫn pha chế cà phê thực chiến qua 8 danh mục: Phin Việt, Espresso 9 Bar, Pour-Over, Cold Brew, Sáng Tạo, Khoa Học Nước, Phin Giấy & Vận Hành Quán.',
     descEn:
-      'In-depth 15-chapter extraction library covering Phin, Espresso, Moka Pot, V60, Cold Brew and barista water chemistry.',
+      'In-depth 50-chapter coffee brewing library across 8 categories: Vietnamese Phin, Espresso, Pour-Over, Cold Brew, Signatures, Water Science, Drip Bag & Café Operations.',
+  },
+  '/farm-membership': {
+    titleVi: 'Phát Hành Thẻ ROAR Club, Thẻ Hàng Xóm & Trang Trại ROAR | ROAR COFFEE®',
+    titleEn: 'ROAR Club & Neighbor Pass Issuance · ROAR Highland Farm | ROAR COFFEE®',
+    descVi:
+      'Phát hành miễn phí Thẻ Thành Viên ROAR Club & Thẻ Hàng Xóm ROAR có mã QR định danh, đồng hành cây cà phê giáo dục Tây Nguyên và đặt lịch Cupping – tham quan nông trại.',
+    descEn:
+      'Activate your digital QR ROAR Club & Neighbor Pass, companion a highland coffee tree in Cau Dat or Dak Lak, and book partner farm visits & cupping sessions.',
+  },
+  '/the-thanh-vien': {
+    titleVi: 'Phát Hành Thẻ Thành Viên ROAR Club Điện Tử (Tích Điểm Đến 2.0x) | ROAR COFFEE®',
+    titleEn: 'Issue Digital ROAR Club Membership Card (Up to 2.0x Points) | ROAR COFFEE®',
+    descVi:
+      'Kích hoạt Thẻ Thành Viên ROAR Club miễn phí kèm mã QR tích điểm 1.0x–2.0x, lưu ảnh PNG về điện thoại và mở khóa đặc quyền Silver, Gold, Reserve.',
+    descEn:
+      'Activate your complimentary QR ROAR Club digital card for 1.0x–2.0x points, PNG wallet export, and Silver, Gold & Reserve privileges.',
+  },
+  '/the-hang-xom': {
+    titleVi: 'Phát Hành Thẻ Hàng Xóm ROAR — Giảm 12% Nội Khu & Freeship 0₫ | ROAR COFFEE®',
+    titleEn: 'ROAR Neighbor Pass — 12% Local Perks & Zero-Fee Delivery | ROAR COFFEE®',
+    descVi:
+      'Đặc quyền dành riêng cho cư dân & văn phòng lân cận ROAR COFFEE: giảm 12% nội khu, freeship 0₫, tặng ly thử hàng tháng và ưu tiên Cupping sáng Thứ 7.',
+    descEn:
+      'Exclusive local resident & office perks: 12% local discount, 0 VND delivery, monthly tasting cup, and Saturday morning cupping priority.',
+  },
+  '/trang-trai-roar': {
+    titleVi: 'Trang Trại ROAR & Cộng Đồng Thành Viên — Đồng Hành Cây Cà Phê Tây Nguyên | ROAR COFFEE®',
+    titleEn: 'ROAR Highland Farm & Member Community — Coffee Tree Companion | ROAR COFFEE®',
+    descVi:
+      'Khám phá 3 vùng nguyên liệu Cầu Đất, Đắk Lắk, Măng Đen, vòng đời 4 mùa cây cà phê, ghi danh đồng hành cây giáo dục và đăng ký tour nông trại đối tác.',
+    descEn:
+      'Explore Cau Dat, Dak Lak & Mang Den partner plots, the 4-season coffee lifecycle, educational tree companionship, and curated farm tours.',
   },
   '/journal': {
     titleVi: 'Tạp Chí Cà Phê & Kiến Thức Rang Xay | ROAR COFFEE®',
@@ -315,14 +347,6 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
       'Dịch vụ gia công rang xay OEM, đóng gói nhãn riêng và xuất khẩu cà phê Việt Nam theo điều kiện EXW / FOB / CIF.',
     descEn:
       'End-to-end OEM coffee roasting, private label packaging and international export under EXW, FOB and CIF terms.',
-  },
-  '/farm-membership': {
-    titleVi: 'Hợp Tác Nông Hộ & Nguồn Cung Bền Vững | ROAR COFFEE®',
-    titleEn: 'Farm Membership & Sustainable Sourcing Network | ROAR COFFEE®',
-    descVi:
-      'Chương trình đồng hành cùng nông hộ Tây Nguyên thu hái chín đỏ, sơ chế sạch và truy xuất nguồn gốc minh bạch.',
-    descEn:
-      'Partnering with Vietnamese highland growers for ripe cherry harvesting, clean processing and full traceability.',
   },
   '/gia-thi-truong': {
     titleVi: 'Giá Cà Phê Và Hồ Tiêu — Giá Thị Trường | ROAR COFFEE®',
@@ -1028,6 +1052,8 @@ export function applyRouteSeo(pathname: string, lang: Lang): void {
   if (
     cleanPath.startsWith('/product/') ||
     cleanPath.startsWith('/journal/') ||
+    cleanPath.startsWith('/brewing-handbook/') ||
+    cleanPath.startsWith('/cam-nang-pha-che/') ||
     cleanPath === '/about'
   ) {
     return;
@@ -1036,8 +1062,6 @@ export function applyRouteSeo(pathname: string, lang: Lang): void {
   let matched = STATIC_ROUTE_SEO[cleanPath];
   if (!matched && cleanPath.startsWith('/personalities/')) {
     matched = STATIC_ROUTE_SEO['/personalities'];
-  } else if (!matched && (cleanPath.startsWith('/brewing-handbook/') || cleanPath.startsWith('/cam-nang-pha-che/'))) {
-    matched = STATIC_ROUTE_SEO['/brewing-handbook'];
   } else if (!matched && cleanPath.startsWith('/admin')) {
     matched = {
       titleVi: 'Quản trị Hệ thống CMS | ROAR COFFEE®',

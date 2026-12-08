@@ -1,3 +1,5 @@
+import { EXTENDED_BREWING_HANDBOOK_ARTICLES } from './brewingHandbookExtended.ts';
+
 export interface BrewingArticleSpec {
   dose: string;
   water: string;
@@ -7,10 +9,40 @@ export interface BrewingArticleSpec {
   grindEn: string;
 }
 
+export interface BrewingGalleryImage {
+  imageKey: string;
+  captionVi: string;
+  captionEn: string;
+}
+
+export interface BrewingInterlink {
+  labelVi: string;
+  labelEn: string;
+  to: string;
+  kind?: 'handbook' | 'tool' | 'product';
+}
+
+export interface BrewingFaqItem {
+  qVi: string;
+  qEn: string;
+  aVi: string;
+  aEn: string;
+}
+
+export type BrewingHandbookTopic =
+  | 'phin'
+  | 'espresso'
+  | 'manual'
+  | 'coldbrew'
+  | 'fusion'
+  | 'science'
+  | 'instant'
+  | 'cafe_ops';
+
 export interface BrewingHandbookArticle {
   id: number;
   slug: string;
-  topic: 'phin' | 'espresso' | 'manual' | 'science' | 'instant';
+  topic: BrewingHandbookTopic;
   topicVi: string;
   topicEn: string;
   titleVi: string;
@@ -19,6 +51,7 @@ export interface BrewingHandbookArticle {
   excerptEn: string;
   readMinutes: number;
   coverImageKey: string;
+  galleryImages?: BrewingGalleryImage[];
   spec: BrewingArticleSpec;
   introVi: string[];
   introEn: string[];
@@ -32,22 +65,29 @@ export interface BrewingHandbookArticle {
   upsellHeadlineEn: string;
   upsellReasonVi: string;
   upsellReasonEn: string;
+  interlinks?: BrewingInterlink[];
+  faqs?: BrewingFaqItem[];
+  seoKeywordsVi?: string;
+  seoKeywordsEn?: string;
 }
 
 export const BREWING_HANDBOOK_TOPICS: Array<{
-  id: 'all' | BrewingHandbookArticle['topic'];
+  id: 'all' | BrewingHandbookTopic;
   vi: string;
   en: string;
 }> = [
   { id: 'all', vi: 'Tất cả cẩm nang', en: 'All Guides' },
   { id: 'phin', vi: 'Pha Phin & Gu Việt', en: 'Vietnamese Phin' },
   { id: 'espresso', vi: 'Espresso & Quầy Bar', en: 'Espresso & Bar' },
-  { id: 'manual', vi: 'Pour-Over & Pha Thủ Công', en: 'Manual & Cold Brew' },
-  { id: 'science', vi: 'Nước, Cỡ Xay & Bảo Quản', en: 'Water, Grind & Care' },
-  { id: 'instant', vi: 'Pha Nhanh & Tiện Lợi', en: 'Instant & Travel' },
+  { id: 'manual', vi: 'Pour-Over & Pha Thủ Công', en: 'Pour-Over & Manual' },
+  { id: 'coldbrew', vi: 'Cold Brew & Pha Lạnh', en: 'Cold Brew & Iced' },
+  { id: 'fusion', vi: 'Sáng Tạo & Đặc Sản Việt', en: 'Signature & Fusion' },
+  { id: 'science', vi: 'Khoa Học Chiết Xuất & Bảo Quản', en: 'Extraction & Science' },
+  { id: 'instant', vi: 'Phin Giấy, Hòa Tan & Du Lịch', en: 'Drip Bag & Instant' },
+  { id: 'cafe_ops', vi: 'Vận Hành Quán & Kinh Doanh', en: 'Café Operations & B2B' },
 ];
 
-export const BREWING_HANDBOOK_ARTICLES: BrewingHandbookArticle[] = [
+const BASE_BREWING_HANDBOOK_ARTICLES: BrewingHandbookArticle[] = [
   {
     id: 1,
     slug: 'bi-quyet-pha-phin-truyen-thong-dam-vi-khong-chat',
@@ -872,7 +912,7 @@ export const BREWING_HANDBOOK_ARTICLES: BrewingHandbookArticle[] = [
     excerptEn:
       'Layer 30ml condensed milk, 90ml unsweetened fresh milk, and 25ml aerated Phin concentrate for an iconic 3-tier Saigon Bạc Xỉu.',
     readMinutes: 4,
-    coverImageKey: 'journal_phin_ritual',
+    coverImageKey: 'journal_salted_egg_viet_drinks',
     spec: {
       dose: '25g bột (lấy 25ml cốt)',
       water: '30ml sữa đặc + 90ml sữa tươi',
@@ -927,7 +967,7 @@ export const BREWING_HANDBOOK_ARTICLES: BrewingHandbookArticle[] = [
     excerptEn:
       'Whip a glossy sea-salt cream cap balanced to the gram over bold Vietnamese Phin coffee for Hue’s beloved sweet-savory harmony.',
     readMinutes: 5,
-    coverImageKey: '/assets/roasted-ground/roar-dam-bold.jpg',
+    coverImageKey: 'instant_salted_coffee_chill',
     spec: {
       dose: '25g bột · 45ml kem muối',
       water: '85ml nước nóng + 20ml sữa đặc',
@@ -982,7 +1022,7 @@ export const BREWING_HANDBOOK_ARTICLES: BrewingHandbookArticle[] = [
     excerptEn:
       'Remove the chalaza cleanly, balance with raw honey and vanilla, and whip 6 minutes for tiramisu-like Hanoi egg foam over steaming Phin coffee.',
     readMinutes: 5,
-    coverImageKey: 'journal_phin_ritual',
+    coverImageKey: 'journal_egg_coffee_hanoi',
     spec: {
       dose: '25g bột · 2 lòng đỏ gà ta',
       water: '85ml nước 94°C + 25ml sữa đặc',
@@ -1202,7 +1242,7 @@ export const BREWING_HANDBOOK_ARTICLES: BrewingHandbookArticle[] = [
     excerptEn:
       'Use a disciplined 3-pour schedule (150ml bloom + 150ml + 120ml) on a 100g batch Phin to extract 220–240ml consistent concentrate.',
     readMinutes: 5,
-    coverImageKey: 'journal_phin_ritual',
+    coverImageKey: 'merch_roar_phin',
     spec: {
       dose: '100g bột cà phê Phin',
       water: '420ml tổng (chia 3 lần rót)',
@@ -1257,7 +1297,7 @@ export const BREWING_HANDBOOK_ARTICLES: BrewingHandbookArticle[] = [
     excerptEn:
       'Discover the theatrical precision of vacuum Syphon and thick-filter Chemex brewing for tea-like clarity and lifted floral sweetness.',
     readMinutes: 5,
-    coverImageKey: '/assets/journal/journal_degassing_bloom.jpg',
+    coverImageKey: 'journal_syphon_pourover',
     spec: {
       dose: '20g hạt Arabica rang vừa-nhạt',
       water: '300ml nước mềm (tỷ lệ 1:15)',
@@ -1414,4 +1454,10 @@ export const BREWING_HANDBOOK_ARTICLES: BrewingHandbookArticle[] = [
       'Every ROAR COFFEE order ships freshly roasted in one-way valve bags so stale beans never sabotage your brew.',
   },
 ];
+
+export const BREWING_HANDBOOK_ARTICLES: BrewingHandbookArticle[] = [
+  ...BASE_BREWING_HANDBOOK_ARTICLES,
+  ...EXTENDED_BREWING_HANDBOOK_ARTICLES,
+];
+
 

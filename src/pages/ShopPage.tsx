@@ -56,6 +56,182 @@ const NUTS_SUB_GROUP_OPTIONS = [
   { id: 'Cacao pha chế', vi: 'Cacao pha chế', en: 'Cacao Powder' },
 ];
 
+interface InlineCatalogBannerSpec {
+  eyebrowVi: string;
+  eyebrowEn: string;
+  titleVi: string;
+  titleEn: string;
+  descVi: string;
+  descEn: string;
+  ctaVi: string;
+  ctaEn: string;
+  to: string;
+  imageKey: string;
+  tone: 'emerald' | 'espresso' | 'gold';
+}
+
+function getInlineCategoryBanner(category: string, slotIdx: number): InlineCatalogBannerSpec {
+  const categoryPools: Record<string, InlineCatalogBannerSpec[]> = {
+    nuts_snacks_cacao: [
+      {
+        eyebrowVi: 'ROAR COFFEE LAB · GHÉP CẶP -10% COMBO',
+        eyebrowEn: 'ROAR COFFEE LAB · -10% PAIRING COMBO',
+        titleVi: 'Ghép Cặp Cà Phê Rang Mộc × 22 Dòng Hạt & Cacao Cao Nguyên',
+        titleEn: 'Pair Pure Roasted Coffee × 22 Highland Nuts & Pure Cacao',
+        descVi: 'Chọn hạt điều rang muối, mắc ca nứt vỏ hoặc cacao nguyên chất ghép cùng gu cà phê của bạn — nhận ngay ưu đãi combo và công thức thưởng thức chuẩn chuyên gia.',
+        descEn: 'Match salted cashews, cracked macadamia, or pure cacao with your coffee profile for instant pairing savings and tasting notes.',
+        ctaVi: 'Mở Xưởng Ghép Cặp (-10%)',
+        ctaEn: 'Open Pairing Studio (-10%)',
+        to: '/coffee-lab?tool=pairing',
+        imageKey: 'journal_caffeine_nut_pairing',
+        tone: 'emerald',
+      },
+      {
+        eyebrowVi: 'QUÀ TẶNG DOANH NGHIỆP & HỘP QUÀ SỨC KHỎE',
+        eyebrowEn: 'CORPORATE & WELLNESS GIFT BOXES',
+        titleVi: 'Tự Thiết Kế Hộp Quà Cà Phê & Hạt Dinh Dưỡng Theo Ngân Sách',
+        titleEn: 'Build Custom Coffee & Highland Nut Gift Boxes to Your Budget',
+        descVi: 'Cá nhân hóa hộp quà ROAR in logo doanh nghiệp, kèm thiệp chúc mừng và chiết khấu theo số lượng cho đối tác & sự kiện.',
+        descEn: 'Curate bespoke ROAR gift sets with corporate branding, custom cards, and tiered volume savings.',
+        ctaVi: 'Thiết kế hộp quà ngay',
+        ctaEn: 'Design Your Gift Box',
+        to: '/gift-boxes',
+        imageKey: 'roar_walnut_macadamia_overhead',
+        tone: 'espresso',
+      },
+    ],
+    roasted: [
+      {
+        eyebrowVi: 'CẨM NANG PHA CHẾ ROAR · 50 CHUYÊN ĐỀ',
+        eyebrowEn: 'ROAR BREWING HANDBOOK · 50 GUIDES',
+        titleVi: 'Pha Phin, Espresso & Pour-Over Chuẩn Barista Ngay Tại Nhà',
+        titleEn: 'Master Vietnamese Phin, Espresso & Pour-Over at Home',
+        descVi: 'Khám phá 50 hướng dẫn chi tiết từng gam bột, nhiệt độ nước và đồng hồ đếm nhịp pha trực tiếp cho từng dòng cà phê rang xay ROAR.',
+        descEn: 'Explore 50 step-by-step recipes with exact dose, temperature, grind size, and a live interactive brew timer.',
+        ctaVi: 'Xem 50 Cẩm Nang Pha Chế',
+        ctaEn: 'Explore 50 Brew Guides',
+        to: '/brewing-handbook',
+        imageKey: 'handbook_phin_honey_drip',
+        tone: 'emerald',
+      },
+      {
+        eyebrowVi: 'THƯỚC CỠ XAY & TỶ LỆ PHA CHUẨN XÁC',
+        eyebrowEn: 'GRIND SIZE & BREW RATIO STUDIO',
+        titleVi: 'Không Chắc Cỡ Xay Nào Hợp Dụng Cụ? Tra Cứu Trong 5 Giây',
+        titleEn: 'Unsure Which Grind Fits Your Brewer? Dial It In 5 Seconds',
+        descVi: 'Tính nhanh tỷ lệ cà phê/nước cho Phin, V60, Espresso, Cold Brew & AeroPress và nhận gợi ý dòng hạt ROAR chuẩn gu nhất.',
+        descEn: 'Calculate exact coffee-to-water ratios for Phin, V60, Espresso, and Cold Brew with matched ROAR roast recommendations.',
+        ctaVi: 'Mở Thước Cỡ Xay & Tỷ Lệ',
+        ctaEn: 'Open Ratio & Grind Studio',
+        to: '/thuoc-co-xay-ty-le-pha',
+        imageKey: 'journal_roast_mastery',
+        tone: 'gold',
+      },
+    ],
+    roasted_beans: [
+      {
+        eyebrowVi: 'GIÁ SỈ 5 BẬC TỰ ĐỘNG · CHUYÊN CHO QUÁN & VĂN PHÒNG',
+        eyebrowEn: '5-TIER WHOLESALE PRICING · CAFÉS & OFFICES',
+        titleVi: 'Rang Mẻ Mới Mỗi Tuần — Bảng Giá Sỉ Minh Bạch Từ 1kg Đến ≥100kg',
+        titleEn: 'Fresh Weekly Small-Batch Roasts — Transparent 5-Tier Kg Pricing',
+        descVi: 'Ổn định crema và hương vị từng lô rang cho Robusta S18, Culi S18 và Arabica Cầu Đất CBU. Hỗ trợ test mẫu và tư vấn setup quầy bar.',
+        descEn: 'Consistent crema and flavor across Robusta S18, Peaberry S18, and Cau Dat Arabica with sample support for cafés.',
+        ctaVi: 'Nhận Báo Giá Sỉ & Mẫu Thử',
+        ctaEn: 'Request B2B Quote & Sample',
+        to: '/wholesale',
+        imageKey: 'product_roasting_drum_clean',
+        tone: 'espresso',
+      },
+      {
+        eyebrowVi: 'CẨM NANG QUẦY BAR & ESPRESSO 9 BAR',
+        eyebrowEn: 'ESPRESSO BAR & EXTRACTION HANDBOOK',
+        titleVi: 'Tối Ưu Chiết Xuất 9 Bar, Microfoam 60°C & Kiểm Soát Cost COGS',
+        titleEn: 'Dial In 9-Bar Espresso, 60°C Microfoam & Café COGS',
+        descVi: 'Bộ tài liệu thực chiến dành cho chủ quán và barista giúp chuẩn hóa công thức, giảm hao hụt và nâng biên lợi nhuận mỗi ly.',
+        descEn: 'Practical café-bar protocols designed to standardize espresso shots, cut waste, and lift per-cup margin.',
+        ctaVi: 'Đọc Cẩm Nang Quầy Bar',
+        ctaEn: 'Read Barista Guides',
+        to: '/brewing-handbook',
+        imageKey: 'handbook_naked_portafilter_shot',
+        tone: 'emerald',
+      },
+    ],
+    green_bean: [
+      {
+        eyebrowVi: 'ROAR GREEN COFFEE EXPORT · TRỰC TIẾP VÙNG NGUYÊN LIỆU',
+        eyebrowEn: 'ROAR GREEN COFFEE EXPORT · DIRECT HIGHLAND ORIGIN',
+        titleVi: 'Cung Ứng Nhân Xanh Chuẩn S14–S18 · Natural, Honey & Washed',
+        titleEn: 'Export-Grade S14–S18 Green Coffee · Natural, Honey & Washed',
+        descVi: 'Kiểm soát độ ẩm ≤12.5%, tỷ lệ lỗi chặt chẽ, đầy đủ chứng từ COA/FOB/CIF cho xưởng rang nội địa và đối tác xuất khẩu.',
+        descEn: 'Moisture ≤12.5%, strict defect grading, and full COA/FOB/CIF documentation for roasteries and global buyers.',
+        ctaVi: 'Gửi Yêu Cầu Báo Giá Lô / Container',
+        ctaEn: 'Request Lot / Container Quote',
+        to: '/wholesale',
+        imageKey: 'product_green_coffee_beans',
+        tone: 'emerald',
+      },
+      {
+        eyebrowVi: 'HỒ SƠ VÙNG TRỒNG & TRUY XUẤT NGUỒN GỐC',
+        eyebrowEn: 'ORIGIN TRANSPARENCY & LOT TRACEABILITY',
+        titleVi: 'Khám Phá Hành Trình Hạt Cà Phê Từ Đắk Lắk Đến Cầu Đất 1.500m',
+        titleEn: 'Trace Every Lot From Dak Lak Highlands to 1,500m Cau Dat',
+        descVi: 'Đặt mẫu rang thử 1kg trực tiếp từ bảng ma trận 27 SKU hoặc liên hệ đội ngũ thu mua để kiểm định chất lượng đầu vụ.',
+        descEn: 'Order 1kg sample lots directly or connect with our sourcing team for current-harvest cupping specs.',
+        ctaVi: 'Khám Phá Câu Chuyện Vùng Trồng',
+        ctaEn: 'Explore Our Origin Story',
+        to: '/story',
+        imageKey: 'hero_highland_harvest_banner',
+        tone: 'espresso',
+      },
+    ],
+  };
+
+  const defaultPool: InlineCatalogBannerSpec[] = [
+    {
+      eyebrowVi: 'ƯU ĐÃI THÀNH VIÊN ROAR CLUB · ĐẶC QUYỀN ĐƠN HÀNG',
+      eyebrowEn: 'ROAR CLUB PRIVILEGES · ORDER REWARDS',
+      titleVi: 'Tích Điểm Đổi Quà, Freeship Toàn Quốc & Săn Voucher Đến 20%',
+      titleEn: 'Earn Loyalty Points, Nationwide Freeship & Up to 20% Vouchers',
+      descVi: 'Khám phá kho ưu đãi độc quyền và 95 Mini-Game săn cà phê miễn phí, mã giảm giá trực tiếp áp dụng ngay tại giỏ hàng.',
+      descEn: 'Unlock member-only deals and play 95 interactive Mini-Games to win complimentary coffee bags and instant checkout vouchers.',
+      ctaVi: 'Khám Phá Ưu Đãi & Mini-Game',
+      ctaEn: 'Explore Deals & Mini-Games',
+      to: '/promotions',
+      imageKey: 'hero_signature_reserve_banner',
+      tone: 'emerald',
+    },
+    {
+      eyebrowVi: 'CẨM NANG PHA CHẾ · 50 BÀI HƯỚNG DẪN CHUYÊN SÂU',
+      eyebrowEn: 'BREWING HANDBOOK · 50 IN-DEPTH GUIDES',
+      titleVi: 'Nâng Tầm Ly Cà Phê Mỗi Sáng Với Công Thức Chuẩn ROAR Barista',
+      titleEn: 'Elevate Every Morning Cup With ROAR Barista Protocols',
+      descVi: 'Từ Phin truyền thống, Bạc Xỉu 3 tầng, Cold Brew cam sả đến Phin Giấy tiện lợi — đầy đủ hình ảnh minh họa và gợi ý sản phẩm chuẩn gu.',
+      descEn: 'From traditional Phin and 3-layer Bac Xiu to Citrus Cold Brew and Drip Bags — illustrated step-by-step guides with ideal roast pairings.',
+      ctaVi: 'Đọc 50 Cẩm Nang Pha Chế',
+      ctaEn: 'Read 50 Brewing Guides',
+      to: '/brewing-handbook',
+      imageKey: 'handbook_drip_bag_pour',
+      tone: 'espresso',
+    },
+    {
+      eyebrowVi: 'ROAR COFFEE LAB · CÁ NHÂN HÓA GU THƯỞNG THỨC',
+      eyebrowEn: 'ROAR COFFEE LAB · PERSONALIZED TASTE STUDIO',
+      titleVi: 'Tìm Đúng Gu Cà Phê Trong 30 Giây & Ghép Cặp Hạt Cao Nguyên (-10%)',
+      titleEn: 'Discover Your Taste DNA in 30s & Pair Highland Nuts (-10%)',
+      descVi: 'Trải nghiệm 13 công cụ tương tác miễn phí: Trắc nghiệm gu cà phê, Phòng rang ảo, Lịch caffeine thông minh và Xưởng ghép cặp cà phê × hạt.',
+      descEn: 'Try 13 interactive tools: 30s Taste Quiz, Virtual Roastery, Smart Caffeine Planner, and Coffee × Highland Nut Pairing Studio.',
+      ctaVi: 'Vào ROAR Coffee Lab',
+      ctaEn: 'Enter ROAR Coffee Lab',
+      to: '/coffee-lab',
+      imageKey: 'handbook_coldbrew_tonic_citrus',
+      tone: 'gold',
+    },
+  ];
+
+  const pool = categoryPools[category] || defaultPool;
+  return pool[slotIdx % pool.length];
+}
+
 export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) => {
   const { lang, t, localePath } = useI18n();
   const { user, settings, formatPrice, currency, setCurrency, addToCart, wishlist, toggleWishlist, showToast, activeGameClaims, pendingVoucherCode, setPendingVoucherCode } = useStore();
@@ -826,8 +1002,21 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                       ? activeVar?.shellNoteEn || p.roast_profile_en
                       : activeVar?.shellNoteVi || p.roast_profile_vi)
                   : '';
+              const showInlineBannerAfter =
+                displayedProducts.length > 9 &&
+                (idx + 1) % 9 === 0 &&
+                idx < displayedProducts.length - 1;
+              const inlineBannerSlot = Math.floor((idx + 1) / 9) - 1;
+              const cmsInlineBanner = showInlineBannerAfter
+                ? matchingCategoryBanners[inlineBannerSlot + 1]
+                : undefined;
+              const editorialBanner = showInlineBannerAfter
+                ? getInlineCategoryBanner(category, inlineBannerSlot)
+                : null;
+
               return (
-                <ScrollReveal key={p.id} variant="card" staggerIndex={idx} columns={isAllGrid ? 5 : 3} className="h-full">
+                <React.Fragment key={p.id}>
+                <ScrollReveal variant="card" staggerIndex={idx} columns={isAllGrid ? 5 : 3} className="h-full">
                 <div
                   onMouseEnter={() => prefetchRoute(`/product/${p.slug}`)}
                   className="h-full bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/8 dark:border-white/10 overflow-hidden flex flex-col group hover:-translate-y-0.5 hover:shadow-lg hover:border-[#00552B]/25 dark:hover:border-[#C6A667]/30 transition-all duration-200"
@@ -1363,6 +1552,128 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                   )}
                 </div>
                 </ScrollReveal>
+
+                {showInlineBannerAfter && editorialBanner && (
+                  <div className="col-span-full my-1.5 sm:my-3">
+                    {cmsInlineBanner ? (
+                      <Link
+                        to={localePath(cmsInlineBanner.ctaPath || '/promotions')}
+                        className="group relative block rounded-2xl overflow-hidden border border-[#C6A667]/35 bg-[#003D25] shadow-md hover:shadow-xl transition-all"
+                      >
+                        <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
+                          <div className="md:col-span-7 p-5 sm:p-7 flex flex-col justify-center space-y-2.5 text-[#F8F5EF]">
+                            {(cmsInlineBanner.eyebrowVi || cmsInlineBanner.eyebrowEn) && (
+                              <span className="inline-flex items-center gap-1.5 text-[10.5px] font-mono font-bold uppercase tracking-[0.18em] text-[#C6A667]">
+                                <Sparkles className="w-3.5 h-3.5" />
+                                {lang === 'vi' ? cmsInlineBanner.eyebrowVi : cmsInlineBanner.eyebrowEn}
+                              </span>
+                            )}
+                            <h3 className="text-lg sm:text-2xl font-bold leading-tight text-balance">
+                              {lang === 'vi' ? cmsInlineBanner.titleVi : cmsInlineBanner.titleEn}
+                            </h3>
+                            {(cmsInlineBanner.subtitleVi || cmsInlineBanner.subtitleEn) && (
+                              <p className="text-xs sm:text-sm text-[#F8F5EF]/80 leading-relaxed line-clamp-2 max-w-xl">
+                                {lang === 'vi' ? cmsInlineBanner.subtitleVi : cmsInlineBanner.subtitleEn}
+                              </p>
+                            )}
+                            <div className="pt-1">
+                              <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#C6A667] text-[#111111] text-xs font-bold group-hover:bg-[#d8bb7f] transition-colors">
+                                <span>{lang === 'vi' ? cmsInlineBanner.ctaLabelVi || 'Khám phá ngay' : cmsInlineBanner.ctaLabelEn || 'Explore Now'}</span>
+                                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                              </span>
+                            </div>
+                          </div>
+                          <div className="md:col-span-5 relative min-h-[160px] sm:min-h-[200px] overflow-hidden bg-[#0E1512]">
+                            <MediaImage
+                              imageKey={cmsInlineBanner.imageUrl}
+                              alt={lang === 'vi' ? cmsInlineBanner.titleVi : cmsInlineBanner.titleEn}
+                              className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
+                            />
+                            <div className="hidden md:block absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-[#003D25] to-transparent pointer-events-none" />
+                          </div>
+                        </div>
+                      </Link>
+                    ) : (
+                      <div
+                        className={`relative rounded-2xl overflow-hidden border shadow-md transition-all ${
+                          editorialBanner.tone === 'espresso'
+                            ? 'bg-gradient-to-r from-[#1A1612] via-[#241E18] to-[#14110E] border-[#C6A667]/35 text-[#F8F5EF]'
+                            : editorialBanner.tone === 'gold'
+                              ? 'bg-gradient-to-r from-[#FAF6EC] via-[#F4EBDA] to-[#EFE2C8] dark:from-[#1B2620] dark:via-[#15201A] dark:to-[#101814] border-[#C6A667]/45 text-[#202020] dark:text-[#F8F5EF]'
+                              : 'bg-gradient-to-r from-[#003D25] via-[#004D2B] to-[#002D1B] border-[#C6A667]/35 text-[#F8F5EF]'
+                        }`}
+                      >
+                        <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
+                          <div className="md:col-span-7 p-5 sm:p-7 flex flex-col justify-center space-y-2.5">
+                            <span
+                              className={`inline-flex items-center gap-1.5 text-[10.5px] font-mono font-bold uppercase tracking-[0.18em] ${
+                                editorialBanner.tone === 'gold'
+                                  ? 'text-[#00552B] dark:text-[#C6A667]'
+                                  : 'text-[#C6A667]'
+                              }`}
+                            >
+                              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                              <span>{lang === 'vi' ? editorialBanner.eyebrowVi : editorialBanner.eyebrowEn}</span>
+                            </span>
+                            <h3 className="text-lg sm:text-2xl font-bold leading-snug text-balance">
+                              {lang === 'vi' ? editorialBanner.titleVi : editorialBanner.titleEn}
+                            </h3>
+                            <p
+                              className={`text-xs sm:text-sm leading-relaxed max-w-xl ${
+                                editorialBanner.tone === 'gold'
+                                  ? 'text-[#202020]/75 dark:text-[#F8F5EF]/80'
+                                  : 'text-[#F8F5EF]/82'
+                              }`}
+                            >
+                              {lang === 'vi' ? editorialBanner.descVi : editorialBanner.descEn}
+                            </p>
+                            <div className="pt-1.5 flex flex-wrap items-center gap-2.5">
+                              <Link
+                                to={localePath(editorialBanner.to)}
+                                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-colors ${
+                                  editorialBanner.tone === 'gold'
+                                    ? 'bg-[#00552B] text-white hover:bg-[#003D25]'
+                                    : 'bg-[#C6A667] text-[#111111] hover:bg-[#d8bb7f]'
+                                }`}
+                              >
+                                <span>{lang === 'vi' ? editorialBanner.ctaVi : editorialBanner.ctaEn}</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </Link>
+                              <span
+                                className={`text-[11px] font-mono opacity-70 ${
+                                  editorialBanner.tone === 'gold' ? 'text-[#202020] dark:text-[#F8F5EF]' : 'text-[#F8F5EF]'
+                                }`}
+                              >
+                                {t(
+                                  `Đang xem ${idx + 1}/${displayedProducts.length} sản phẩm · Tiếp tục khám phá bên dưới`,
+                                  `Showing ${idx + 1}/${displayedProducts.length} items · Continue browsing below`
+                                )}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="md:col-span-5 relative h-44 sm:h-52 md:h-auto overflow-hidden">
+                            <MediaImage
+                              imageKey={editorialBanner.imageKey}
+                              alt={lang === 'vi' ? editorialBanner.titleVi : editorialBanner.titleEn}
+                              className="w-full h-full object-cover"
+                            />
+                            <div
+                              className={`hidden md:block absolute inset-y-0 left-0 w-16 pointer-events-none ${
+                                editorialBanner.tone === 'espresso'
+                                  ? 'bg-gradient-to-r from-[#241E18] to-transparent'
+                                  : editorialBanner.tone === 'gold'
+                                    ? 'bg-gradient-to-r from-[#F4EBDA] dark:from-[#15201A] to-transparent'
+                                    : 'bg-gradient-to-r from-[#004D2B] to-transparent'
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+                </React.Fragment>
               );
             })}
           </div>

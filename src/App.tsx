@@ -57,7 +57,7 @@ const SubscriptionPage = lazyNamedWithRetry(() => import('./pages/SubscriptionPa
 const RoarCubePage = lazyNamedWithRetry(() => import('./pages/RoarCubePage'), 'RoarCubePage');
 const AboutPage = lazyNamedWithRetry(() => import('./pages/StoryPages'), 'AboutPage');
 const BrewingGuidePage = lazyNamedWithRetry(() => import('./pages/StoryPages'), 'BrewingGuidePage');
-const FarmMembershipPage = lazyNamedWithRetry(() => import('./pages/StoryPages'), 'FarmMembershipPage');
+const FarmMembershipPage = lazyNamedWithRetry(() => import('./pages/FarmMembershipPage'), 'FarmMembershipPage');
 const FarmToCupPage = lazyNamedWithRetry(() => import('./pages/StoryPages'), 'FarmToCupPage');
 const OriginsPage = lazyNamedWithRetry(() => import('./pages/StoryPages'), 'OriginsPage');
 const SignatureReservePage = lazyNamedWithRetry(() => import('./pages/StoryPages'), 'SignatureReservePage');
@@ -366,6 +366,9 @@ function renderPublicRoutes() {
     <Route path="about" element={<AboutPage />} />
     <Route path="signature-reserve" element={<SignatureReservePage />} />
     <Route path="farm-membership" element={<FarmMembershipPage />} />
+    <Route path="the-thanh-vien" element={<FarmMembershipPage initialTab="cards" initialCardType="roar_club" />} />
+    <Route path="the-hang-xom" element={<FarmMembershipPage initialTab="cards" initialCardType="roar_neighbor" />} />
+    <Route path="trang-trai-roar" element={<FarmMembershipPage initialTab="farm" />} />
     <Route path="promotions" element={<PromotionsPage />} />
     <Route path="voucher" element={<PromotionsPage />} />
     <Route path="san-voucher" element={<PromotionsPage />} />

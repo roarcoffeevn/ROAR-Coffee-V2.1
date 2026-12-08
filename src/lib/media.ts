@@ -171,6 +171,12 @@ import studioRoarPhin from '../assets/images/merch_roar_phin_1796201689602.jpg';
 import studioRoarMug from '../assets/images/merch_roar_mug_1796201688783.jpg';
 import studioRoarThermos from '../assets/images/merch_roar_thermos_1796201688672.jpg';
 import studioRoarTote from '../assets/images/merch_roar_tote_1796201691534.jpg';
+import handbookDripBagPour from '../assets/images/handbook_drip_bag_pour_1796750869313.jpg';
+import handbookCacaoMochaFusion from '../assets/images/handbook_cacao_mocha_fusion_1796750870513.jpg';
+import handbookOrigamiKalitaPour from '../assets/images/handbook_origami_kalita_pour_1796750870904.jpg';
+import handbookPhinHoneyDrip from '../assets/images/handbook_phin_honey_drip_1796750870706.jpg';
+import handbookNakedPortafilterShot from '../assets/images/handbook_naked_portafilter_shot_1796750871692.jpg';
+import handbookColdbrewTonicCitrus from '../assets/images/handbook_coldbrew_tonic_citrus_1796750873955.jpg';
 
 export const OFFICIAL_LOGOS = {
   horizontal: '/assets/aistudio/ROAR_COFFEE_Logo_Ngang_1_Mau_e2b7f050.png',
@@ -341,6 +347,12 @@ export const MEDIA_ASSETS: Record<string, string> = {
   roar_signature_reserve_pack: roarSignatureReservePack,
   instant_gold_collection: instantGoldCollection,
   instant_silver_collection: instantSilverCollection,
+  handbook_drip_bag_pour: handbookDripBagPour,
+  handbook_cacao_mocha_fusion: handbookCacaoMochaFusion,
+  handbook_origami_kalita_pour: handbookOrigamiKalitaPour,
+  handbook_phin_honey_drip: handbookPhinHoneyDrip,
+  handbook_naked_portafilter_shot: handbookNakedPortafilterShot,
+  handbook_coldbrew_tonic_citrus: handbookColdbrewTonicCitrus,
   studio_owl_roast: studioOwlRoast,
   studio_wolf_roast: studioWolfRoast,
   studio_dragon_roast: studioDragonRoast,

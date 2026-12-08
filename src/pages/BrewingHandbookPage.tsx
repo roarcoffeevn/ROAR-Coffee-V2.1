@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, Clock, Coffee, Droplets, Search, ShoppingBag, Sparkles, Thermometer } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Camera, Clock, Coffee, Compass, Droplets, HelpCircle, Search, ShoppingBag, Sparkles, Thermometer, Wrench } from 'lucide-react';
 import { ArticleAudioReader } from '../components/ArticleAudioReader';
 import { LiveBrewTimer } from '../components/LiveBrewTimer';
 import { MediaImage } from '../components/MediaImage';
@@ -9,11 +9,22 @@ import { EcosystemInterlinkHub } from '../components/EcosystemInterlinkHub';
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { fetchBrewingHandbookWithFallback, fetchProductsWithFallback } from '../lib/staticFallback';
+import { resolveMediaUrl } from '../lib/media';
 import {
   BREWING_HANDBOOK_ARTICLES,
   BREWING_HANDBOOK_TOPICS,
   type BrewingHandbookArticle,
 } from '../data/brewingHandbook';
+
+function upsertHandbookMeta(attr: 'name' | 'property', key: string, content: string) {
+  let el = document.head.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(attr, key);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', content);
+}
 
 export const BrewingHandbookPage: React.FC = () => {
   const { slug } = useParams<{ slug?: string }>();
@@ -50,14 +61,122 @@ export const BrewingHandbookPage: React.FC = () => {
   useEffect(() => {
     if (!selectedArticle) {
       setCustomBreadcrumb(null);
+      const oldScript = document.getElementById('roar-handbook-jsonld');
+      if (oldScript) oldScript.remove();
       return;
     }
     setCustomBreadcrumb([
       { labelVi: 'Cẩm nang pha chế', labelEn: 'Brewing Handbook', to: '/brewing-handbook' },
       { labelVi: selectedArticle.titleVi, labelEn: selectedArticle.titleEn },
     ]);
-    return () => setCustomBreadcrumb(null);
-  }, [selectedArticle, setCustomBreadcrumb]);
+
+    const titleText = lang === 'vi' ? selectedArticle.titleVi : selectedArticle.titleEn;
+    const descText = lang === 'vi' ? selectedArticle.excerptVi : selectedArticle.excerptEn;
+    const keywordsText =
+      lang === 'vi'
+        ? selectedArticle.seoKeywordsVi || `${selectedArticle.topicVi}, cách pha cà phê, ROAR COFFEE`
+        : selectedArticle.seoKeywordsEn || `${selectedArticle.topicEn}, coffee brewing guide, ROAR COFFEE`;
+    const fullTitle = `${titleText} | ROAR COFFEE®`;
+    const origin = window.location.origin;
+    const pageUrl = `${origin}${window.location.pathname}`;
+    const coverSrc = resolveMediaUrl(selectedArticle.coverImageKey);
+    const fullCoverUrl = coverSrc.startsWith('http') ? coverSrc : `${origin}${coverSrc.startsWith('/') ? '' : '/'}${coverSrc}`;
+
+    document.title = fullTitle;
+    upsertHandbookMeta('name', 'description', descText);
+    upsertHandbookMeta('name', 'keywords', keywordsText);
+    upsertHandbookMeta('property', 'og:type', 'article');
+    upsertHandbookMeta('property', 'og:title', fullTitle);
+    upsertHandbookMeta('property', 'og:description', descText);
+    upsertHandbookMeta('property', 'og:url', pageUrl);
+    upsertHandbookMeta('property', 'og:image', fullCoverUrl);
+    upsertHandbookMeta('name', 'twitter:card', 'summary_large_image');
+    upsertHandbookMeta('name', 'twitter:title', fullTitle);
+    upsertHandbookMeta('name', 'twitter:description', descText);
+    upsertHandbookMeta('name', 'twitter:image', fullCoverUrl);
+
+    const steps = lang === 'vi' ? selectedArticle.stepsVi : selectedArticle.stepsEn;
+    const allImages = [
+      fullCoverUrl,
+      ...(selectedArticle.galleryImages || []).map((g) => {
+        const s = resolveMediaUrl(g.imageKey);
+        return s.startsWith('http') ? s : `${origin}${s.startsWith('/') ? '' : '/'}${s}`;
+      }),
+    ];
+
+    const graph: Record<string, unknown>[] = [
+      {
+        '@type': 'Article',
+        headline: titleText,
+        description: descText,
+        image: allImages,
+        inLanguage: lang === 'vi' ? 'vi-VN' : 'en-US',
+        author: { '@type': 'Organization', name: 'ROAR COFFEE® Barista Lab', url: origin },
+        publisher: { '@type': 'Organization', name: 'ROAR COFFEE®', url: origin },
+        mainEntityOfPage: pageUrl,
+        keywords: keywordsText,
+      },
+      {
+        '@type': 'HowTo',
+        name: titleText,
+        description: descText,
+        image: allImages,
+        totalTime: `PT${Math.max(2, selectedArticle.readMinutes)}M`,
+        supply: [
+          { '@type': 'HowToSupply', name: `${lang === 'vi' ? 'Cà phê' : 'Coffee'}: ${selectedArticle.spec.dose}` },
+          { '@type': 'HowToSupply', name: `${lang === 'vi' ? 'Nước / Thành phẩm' : 'Water / Yield'}: ${selectedArticle.spec.water}` },
+        ],
+        step: steps.map((text, idx) => ({
+          '@type': 'HowToStep',
+          position: idx + 1,
+          name: lang === 'vi' ? `Bước ${idx + 1}` : `Step ${idx + 1}`,
+          text,
+        })),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: lang === 'vi' ? 'Trang chủ' : 'Home', item: origin },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: lang === 'vi' ? 'Cẩm nang pha chế' : 'Brewing Handbook',
+            item: `${origin}${localePath('/brewing-handbook')}`,
+          },
+          { '@type': 'ListItem', position: 3, name: titleText, item: pageUrl },
+        ],
+      },
+    ];
+
+    if (selectedArticle.faqs && selectedArticle.faqs.length > 0) {
+      graph.push({
+        '@type': 'FAQPage',
+        mainEntity: selectedArticle.faqs.map((faq) => ({
+          '@type': 'Question',
+          name: lang === 'vi' ? faq.qVi : faq.qEn,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: lang === 'vi' ? faq.aVi : faq.aEn,
+          },
+        })),
+      });
+    }
+
+    let script = document.getElementById('roar-handbook-jsonld') as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = 'roar-handbook-jsonld';
+      script.type = 'application/ld+json';
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph });
+
+    return () => {
+      setCustomBreadcrumb(null);
+      const existing = document.getElementById('roar-handbook-jsonld');
+      if (existing) existing.remove();
+    };
+  }, [selectedArticle, setCustomBreadcrumb, lang, localePath]);
 
   const filteredArticles = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -245,6 +364,29 @@ export const BrewingHandbookPage: React.FC = () => {
                 ))}
               </div>
 
+              {/* Inline Multi-Photo Editorial Illustrations */}
+              {selectedArticle.galleryImages && selectedArticle.galleryImages.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                  {selectedArticle.galleryImages.map((photo, idx) => (
+                    <figure
+                      key={photo.imageKey + idx}
+                      className="rounded-xl overflow-hidden border border-[#202020]/10 dark:border-white/10 bg-[#FAF8F3] dark:bg-[#0E1512]"
+                    >
+                      <div className="aspect-[4/3] overflow-hidden bg-[#EFECE4] dark:bg-[#121C17]">
+                        <MediaImage
+                          imageKey={photo.imageKey}
+                          alt={lang === 'vi' ? photo.captionVi : photo.captionEn}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <figcaption className="px-3.5 py-2.5 text-xs text-[#202020]/75 dark:text-[#F1EFEA]/75 leading-snug">
+                        {lang === 'vi' ? photo.captionVi : photo.captionEn}
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              )}
+
               <div className="pt-4 border-t border-[#202020]/10 dark:border-white/10 space-y-3">
                 <h2 className="text-lg font-bold text-[#202020] dark:text-[#F1EFEA]">
                   {t('Quy trình thực hiện từng bước', 'Step-by-Step Brewing Protocol')}
@@ -269,6 +411,62 @@ export const BrewingHandbookPage: React.FC = () => {
                   {lang === 'vi' ? selectedArticle.baristaTipVi : selectedArticle.baristaTipEn}
                 </p>
               </div>
+
+              {/* Contextual SEO Interlinks: Related Guides, Lab Tools & Products */}
+              {selectedArticle.interlinks && selectedArticle.interlinks.length > 0 && (
+                <div className="pt-4 border-t border-[#202020]/10 dark:border-white/10 space-y-3">
+                  <h2 className="text-base font-bold text-[#202020] dark:text-[#F1EFEA] flex items-center gap-2">
+                    <Compass className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                    <span>{t('Đọc thêm & Công cụ liên quan', 'Related Guides, Tools & Coffee')}</span>
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {selectedArticle.interlinks.map((link, idx) => {
+                      const KindIcon =
+                        link.kind === 'tool' ? Wrench : link.kind === 'product' ? ShoppingBag : BookOpen;
+                      return (
+                        <Link
+                          key={link.to + idx}
+                          to={localePath(link.to)}
+                          className="group flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border border-[#202020]/12 dark:border-white/12 bg-[#FAF8F3]/75 dark:bg-[#0E1512]/75 hover:border-[#00552B]/45 dark:hover:border-[#C6A667]/45 transition-colors"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <KindIcon className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667] shrink-0" />
+                            <span className="text-xs font-semibold text-[#202020] dark:text-[#F1EFEA] group-hover:text-[#00552B] dark:group-hover:text-[#C6A667] line-clamp-1">
+                              {lang === 'vi' ? link.labelVi : link.labelEn}
+                            </span>
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5 text-[#202020]/40 dark:text-[#F1EFEA]/40 group-hover:text-[#00552B] dark:group-hover:text-[#C6A667] shrink-0" />
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Structured FAQ Section (backed by FAQPage JSON-LD) */}
+              {selectedArticle.faqs && selectedArticle.faqs.length > 0 && (
+                <div className="pt-4 border-t border-[#202020]/10 dark:border-white/10 space-y-3">
+                  <h2 className="text-base font-bold text-[#202020] dark:text-[#F1EFEA] flex items-center gap-2">
+                    <HelpCircle className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                    <span>{t('Câu hỏi thường gặp khi pha chế', 'Frequently Asked Questions')}</span>
+                  </h2>
+                  <div className="space-y-2.5">
+                    {selectedArticle.faqs.map((faq, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-[#FAF8F3]/60 dark:bg-[#0E1512]/60 p-4 space-y-1.5"
+                      >
+                        <h3 className="text-sm font-bold text-[#202020] dark:text-[#F1EFEA]">
+                          {lang === 'vi' ? faq.qVi : faq.qEn}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-[#202020]/75 dark:text-[#F1EFEA]/75 leading-relaxed">
+                          {lang === 'vi' ? faq.aVi : faq.aEn}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Interactive Live Brew Timer matched to this guide */}
@@ -553,13 +751,19 @@ export const BrewingHandbookPage: React.FC = () => {
                 <div>
                   <Link
                     to={localePath(`/brewing-handbook/${article.slug}`)}
-                    className="block aspect-[4/3] bg-[#EFECE4] dark:bg-[#0E1512] overflow-hidden"
+                    className="relative block aspect-[4/3] bg-[#EFECE4] dark:bg-[#0E1512] overflow-hidden"
                   >
                     <MediaImage
                       imageKey={article.coverImageKey}
                       alt={lang === 'vi' ? article.titleVi : article.titleEn}
                       className="w-full h-full object-cover hover:scale-[1.03] transition-transform duration-200"
                     />
+                    {article.galleryImages && article.galleryImages.length > 0 && (
+                      <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-sm text-white text-[10.5px] font-mono font-semibold">
+                        <Camera className="w-3 h-3 text-[#C6A667]" />
+                        {1 + article.galleryImages.length} {t('ảnh', 'photos')}
+                      </span>
+                    )}
                   </Link>
 
                   <div className="p-5 space-y-2.5">

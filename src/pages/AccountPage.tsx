@@ -2969,13 +2969,29 @@ export const AccountPage: React.FC = () => {
               <div className="sm:text-right space-y-1">
                 <p className="text-xs text-[#C6A667] font-mono">{user.memberCode}</p>
                 <p className="text-sm font-semibold">{user.fullName}</p>
-                <Link
-                  to={localePath('/checkout')}
-                  className="inline-flex items-center gap-1.5 mt-2 px-3.5 py-2 rounded-lg bg-[#C6A667] hover:bg-[#b59454] text-[#111111] text-xs font-bold"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{t('Dùng Ví thanh toán ngay', 'Pay with Wallet')}</span>
-                </Link>
+                <div className="flex flex-wrap sm:justify-end gap-2 pt-2">
+                  <Link
+                    to={localePath('/checkout')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C6A667] hover:bg-[#b59454] text-[#111111] text-xs font-bold transition-colors"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{t('Dùng Ví thanh toán ngay', 'Pay with Wallet')}</span>
+                  </Link>
+                  <Link
+                    to={localePath('/the-thanh-vien')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold transition-colors"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-[#C6A667]" />
+                    <span>{t('Thẻ ROAR Club & Hàng Xóm', 'ROAR Club & Neighbor Pass')}</span>
+                  </Link>
+                  <Link
+                    to={localePath('/trang-trai-roar')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold transition-colors"
+                  >
+                    <Award className="w-3.5 h-3.5 text-[#C6A667]" />
+                    <span>{t('Trang Trại ROAR', 'ROAR Farm')}</span>
+                  </Link>
+                </div>
               </div>
             </div>
 

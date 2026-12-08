@@ -800,6 +800,84 @@ html.dark.roar-app-mode::before {
   animation: acShimmerSweep 2.4s ease-in-out infinite;
 }
 
+/* Mobile Bottom Nav Center "Ưu đãi" Glowing & Blinking Orb */
+@keyframes roarPromoOrbGlow {
+  0%, 100% {
+    box-shadow:
+      0 6px 16px rgba(0, 85, 43, 0.42),
+      0 0 12px rgba(198, 166, 103, 0.55),
+      inset 0 1px 2px rgba(255, 245, 214, 0.45);
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow:
+      0 8px 24px rgba(0, 118, 60, 0.58),
+      0 0 24px rgba(243, 212, 132, 0.92),
+      0 0 38px rgba(198, 166, 103, 0.48),
+      inset 0 1px 4px rgba(255, 250, 230, 0.85);
+    filter: brightness(1.16);
+  }
+}
+
+@keyframes roarPromoRipple {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.78;
+  }
+  70% {
+    transform: scale(1.36);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.36);
+    opacity: 0;
+  }
+}
+
+@keyframes roarPromoBlinkDot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 8px rgba(253, 224, 71, 0.95);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+    box-shadow: 0 0 2px rgba(253, 224, 71, 0.4);
+  }
+}
+
+@keyframes roarPromoIconGlint {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 4px rgba(247, 223, 158, 0.55));
+  }
+  45% {
+    transform: scale(1.08) rotate(-4deg);
+    filter: drop-shadow(0 0 10px rgba(255, 238, 173, 0.95));
+  }
+  60% {
+    transform: scale(1.05) rotate(4deg);
+    filter: drop-shadow(0 0 10px rgba(255, 238, 173, 0.95));
+  }
+}
+
+.roar-promo-orb-glow {
+  animation: roarPromoOrbGlow 1.9s ease-in-out infinite;
+}
+
+.roar-promo-orb-ripple {
+  animation: roarPromoRipple 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.roar-promo-blink-dot {
+  animation: roarPromoBlinkDot 1.15s ease-in-out infinite;
+}
+
+.roar-promo-icon-glint {
+  animation: roarPromoIconGlint 2.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

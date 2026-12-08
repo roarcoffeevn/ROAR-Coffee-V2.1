@@ -935,14 +935,49 @@ export async function fetchPromotionsWithFallback(): Promise<any[]> {
   );
 }
 
+function hydrateAndMergeHandbook(source: BrewingHandbookArticle[]): BrewingHandbookArticle[] {
+  const canonicalBySlug = new Map(BREWING_HANDBOOK_ARTICLES.map((a) => [a.slug, a]));
+  const result: BrewingHandbookArticle[] = [];
+  const seen = new Set<string>();
+
+  for (const raw of source) {
+    if (!raw?.slug || seen.has(raw.slug)) continue;
+    seen.add(raw.slug);
+    const canon = canonicalBySlug.get(raw.slug);
+    if (canon) {
+      result.push({
+        ...canon,
+        ...raw,
+        coverImageKey: canon.coverImageKey,
+        galleryImages: raw.galleryImages?.length ? raw.galleryImages : canon.galleryImages,
+        interlinks: raw.interlinks?.length ? raw.interlinks : canon.interlinks,
+        faqs: raw.faqs?.length ? raw.faqs : canon.faqs,
+        seoKeywordsVi: raw.seoKeywordsVi || canon.seoKeywordsVi,
+        seoKeywordsEn: raw.seoKeywordsEn || canon.seoKeywordsEn,
+      });
+    } else {
+      result.push(raw);
+    }
+  }
+
+  for (const canon of BREWING_HANDBOOK_ARTICLES) {
+    if (!seen.has(canon.slug)) {
+      seen.add(canon.slug);
+      result.push(canon);
+    }
+  }
+
+  return result.sort((a, b) => a.id - b.id);
+}
+
 export async function fetchBrewingHandbookWithFallback(): Promise<BrewingHandbookArticle[]> {
   const live = await fetchJsonSafe('/api/brewing-handbook');
   if (live && Array.isArray(live.articles) && live.articles.length > 0) {
-    return live.articles as BrewingHandbookArticle[];
+    return hydrateAndMergeHandbook(live.articles as BrewingHandbookArticle[]);
   }
   const snap = await loadStaticSnapshot();
   if (snap?.tables?.brewing_handbook_articles?.length) {
-    return snap.tables.brewing_handbook_articles
+    const mapped: BrewingHandbookArticle[] = snap.tables.brewing_handbook_articles
       .filter((r) => r.published === 1 || r.published === true)
       .map((r) => ({
         id: Number(r.id),
@@ -970,6 +1005,7 @@ export async function fetchBrewingHandbookWithFallback(): Promise<BrewingHandboo
         upsellReasonVi: String(r.upsell_reason_vi || ''),
         upsellReasonEn: String(r.upsell_reason_en || ''),
       }));
+    return hydrateAndMergeHandbook(mapped);
   }
   return BREWING_HANDBOOK_ARTICLES;
 }

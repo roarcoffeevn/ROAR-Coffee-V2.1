@@ -12509,6 +12509,268 @@ app.post('/api/notify', async (req, res) => {
   }
 });
 
+// ---------- ROAR CLUB & NEIGHBOR CARDS + HIGHLAND FARM COMMUNITY ----------
+function generateRoarCardSerial(cardType: 'roar_club' | 'roar_neighbor'): string {
+  const prefix = cardType === 'roar_neighbor' ? 'RN' : 'RC';
+  const year = new Date().getFullYear().toString().slice(-2);
+  const seg1 = Math.floor(1000 + Math.random() * 9000);
+  const seg2 = Math.floor(1000 + Math.random() * 9000);
+  return `${prefix}${year}-${seg1}-${seg2}`;
+}
+
+function generateFarmTreeCode(plotCode: string): string {
+  const prefix =
+    plotCode === 'cau-dat-arabica' ? 'CD-A15' : plotCode === 'mang-den-bourbon' ? 'MD-B12' : 'DL-R08';
+  const num = String(Math.floor(100 + Math.random() * 900));
+  return `${prefix}-${num}`;
+}
+
+app.get('/api/farm-membership/hub', (req: AuthedRequest, res) => {
+  const userId = req.authUser?.userId || null;
+  const lookupPhone = String(req.query.phone || '').replace(/\s+/g, '').slice(0, 20);
+
+  let myCards: any[] = [];
+  if (userId) {
+    myCards = db
+      .prepare('SELECT * FROM issued_member_cards WHERE user_id = ? ORDER BY issued_at DESC')
+      .all(userId);
+  } else if (lookupPhone.length >= 8) {
+    myCards = db
+      .prepare('SELECT * FROM issued_member_cards WHERE phone = ? ORDER BY issued_at DESC')
+      .all(lookupPhone);
+  }
+
+  const totalClubCards = (
+    db.prepare("SELECT COUNT(*) as c FROM issued_member_cards WHERE card_type = 'roar_club'").get() as { c: number }
+  ).c;
+  const totalNeighborCards = (
+    db.prepare("SELECT COUNT(*) as c FROM issued_member_cards WHERE card_type = 'roar_neighbor'").get() as { c: number }
+  ).c;
+  const totalTrees = (db.prepare('SELECT COUNT(*) as c FROM farm_tree_adoptions').get() as { c: number }).c;
+  const totalRsvps = (db.prepare('SELECT COUNT(*) as c FROM farm_experience_rsvps').get() as { c: number }).c;
+
+  const recentTrees = db
+    .prepare(
+      `SELECT id, user_id, member_name, tree_code, plot_code, tree_nickname, dedication_note, water_count, last_watered_at, created_at
+       FROM farm_tree_adoptions
+       ORDER BY created_at DESC, id DESC
+       LIMIT 18`
+    )
+    .all();
+
+  const myRsvps = userId
+    ? db
+        .prepare('SELECT * FROM farm_experience_rsvps WHERE user_id = ? ORDER BY created_at DESC LIMIT 10')
+        .all(userId)
+    : [];
+
+  res.json({
+    ok: true,
+    myCards,
+    myRsvps,
+    recentTrees,
+    stats: {
+      totalClubCards: totalClubCards + 428,
+      totalNeighborCards: totalNeighborCards + 196,
+      totalTrees: totalTrees + 142,
+      totalRsvps: totalRsvps + 84,
+    },
+  });
+});
+
+app.get('/api/farm-membership/cards/verify/:code', (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24);
+  if (!code) {
+    res.status(400).json({ error: 'Mã thẻ không hợp lệ.' });
+    return;
+  }
+  const card = db
+    .prepare(
+      `SELECT id, card_type, card_number, holder_name, tier_name, neighborhood_area, favorite_drink, status, issued_at
+       FROM issued_member_cards WHERE card_number = ?`
+    )
+    .get(code) as any;
+  if (!card) {
+    res.status(404).json({ ok: false, error: 'Không tìm thấy số thẻ trên hệ thống ROAR COFFEE®.' });
+    return;
+  }
+  res.json({ ok: true, card });
+});
+
+app.post('/api/farm-membership/cards/issue', (req: AuthedRequest, res) => {
+  const cardTypeRaw = String(req.body?.cardType || 'roar_club');
+  const cardType: 'roar_club' | 'roar_neighbor' =
+    cardTypeRaw === 'roar_neighbor' ? 'roar_neighbor' : 'roar_club';
+
+  const userId = req.authUser?.userId || null;
+  let dbUser: any = null;
+  if (userId) {
+    dbUser = db
+      .prepare('SELECT id, full_name, phone, email, membership_tier FROM users WHERE id = ?')
+      .get(userId);
+  }
+
+  const holderName = String(req.body?.holderName || dbUser?.full_name || '').trim().replace(/[<>]/g, '').slice(0, 60);
+  const phone = String(req.body?.phone || dbUser?.phone || '').trim().replace(/[^0-9+]/g, '').slice(0, 20);
+  const email = String(req.body?.email || dbUser?.email || '').trim().slice(0, 120);
+  const neighborhoodArea = String(req.body?.neighborhoodArea || '').trim().replace(/[<>]/g, '').slice(0, 80);
+  const favoriteDrink = String(req.body?.favoriteDrink || 'Phin Sữa Đá').trim().replace(/[<>]/g, '').slice(0, 48);
+
+  if (holderName.length < 2) {
+    res.status(400).json({ error: 'Vui lòng nhập họ tên chủ thẻ (tối thiểu 2 ký tự).' });
+    return;
+  }
+  if (phone.length < 8) {
+    res.status(400).json({ error: 'Vui lòng nhập số điện thoại hợp lệ để kích hoạt thẻ.' });
+    return;
+  }
+  if (cardType === 'roar_neighbor' && neighborhoodArea.length < 2) {
+    res.status(400).json({ error: 'Vui lòng nhập khu vực / tòa nhà / phường để phát hành Thẻ Hàng Xóm ROAR.' });
+    return;
+  }
+
+  // Check if user or phone already has an active card of this type
+  const existing = userId
+    ? (db
+        .prepare('SELECT * FROM issued_member_cards WHERE user_id = ? AND card_type = ? LIMIT 1')
+        .get(userId, cardType) as any)
+    : (db
+        .prepare('SELECT * FROM issued_member_cards WHERE phone = ? AND card_type = ? LIMIT 1')
+        .get(phone, cardType) as any);
+
+  if (existing) {
+    // Allow updating neighborhood / favorite drink on existing card smoothly
+    db.prepare(
+      `UPDATE issued_member_cards
+       SET holder_name = ?, neighborhood_area = COALESCE(NULLIF(?, ''), neighborhood_area), favorite_drink = ?
+       WHERE id = ?`
+    ).run(holderName, neighborhoodArea, favoriteDrink, existing.id);
+    const updated = db.prepare('SELECT * FROM issued_member_cards WHERE id = ?').get(existing.id);
+    res.json({ ok: true, alreadyIssued: true, bonusPoints: 0, card: updated });
+    return;
+  }
+
+  const tierName =
+    cardType === 'roar_neighbor'
+      ? 'Hàng Xóm Thân Thiết'
+      : String(dbUser?.membership_tier || 'ROAR Member');
+  const welcomeVoucher = cardType === 'roar_neighbor' ? 'ROARNEIGHBOR12' : 'ROARWELCOME10';
+
+  let cardNumber = generateRoarCardSerial(cardType);
+  for (let i = 0; i < 6; i++) {
+    const dup = db.prepare('SELECT id FROM issued_member_cards WHERE card_number = ?').get(cardNumber);
+    if (!dup) break;
+    cardNumber = generateRoarCardSerial(cardType);
+  }
+
+  const info = db
+    .prepare(
+      `INSERT INTO issued_member_cards (
+        user_id, card_type, card_number, holder_name, phone, email, tier_name, neighborhood_area, favorite_drink, welcome_voucher
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(userId, cardType, cardNumber, holderName, phone, email, tierName, neighborhoodArea, favoriteDrink, welcomeVoucher);
+
+  let bonusPoints = 0;
+  if (userId) {
+    bonusPoints = 25;
+    db.prepare('UPDATE users SET points = points + ? WHERE id = ?').run(bonusPoints, userId);
+  }
+
+  const card = db.prepare('SELECT * FROM issued_member_cards WHERE id = ?').get(info.lastInsertRowid);
+  res.json({ ok: true, alreadyIssued: false, bonusPoints, card });
+});
+
+app.post('/api/farm-membership/trees/adopt', (req: AuthedRequest, res) => {
+  const userId = req.authUser?.userId || null;
+  const dbUser = userId
+    ? (db.prepare('SELECT full_name FROM users WHERE id = ?').get(userId) as { full_name: string } | undefined)
+    : undefined;
+
+  const memberName = String(req.body?.memberName || dbUser?.full_name || '').trim().replace(/[<>]/g, '').slice(0, 50);
+  const rawPlot = String(req.body?.plotCode || 'cau-dat-arabica');
+  const plotCode = ['cau-dat-arabica', 'dak-lak-robusta', 'mang-den-bourbon'].includes(rawPlot)
+    ? rawPlot
+    : 'cau-dat-arabica';
+  const treeNickname = String(req.body?.treeNickname || '').trim().replace(/[<>]/g, '').slice(0, 48);
+  const dedicationNote = String(req.body?.dedicationNote || '').trim().replace(/[<>]/g, '').slice(0, 140);
+
+  if (memberName.length < 2) {
+    res.status(400).json({ error: 'Vui lòng nhập tên người đồng hành cây cà phê.' });
+    return;
+  }
+  if (treeNickname.length < 2) {
+    res.status(400).json({ error: 'Vui lòng đặt tên thân thương cho cây cà phê của bạn.' });
+    return;
+  }
+
+  let treeCode = generateFarmTreeCode(plotCode);
+  for (let i = 0; i < 6; i++) {
+    if (!db.prepare('SELECT id FROM farm_tree_adoptions WHERE tree_code = ?').get(treeCode)) break;
+    treeCode = generateFarmTreeCode(plotCode);
+  }
+
+  const info = db
+    .prepare(
+      `INSERT INTO farm_tree_adoptions (user_id, member_name, tree_code, plot_code, tree_nickname, dedication_note)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .run(userId, memberName, treeCode, plotCode, treeNickname, dedicationNote);
+
+  let bonusPoints = 0;
+  if (userId) {
+    bonusPoints = 15;
+    db.prepare('UPDATE users SET points = points + ? WHERE id = ?').run(bonusPoints, userId);
+  }
+
+  const tree = db.prepare('SELECT * FROM farm_tree_adoptions WHERE id = ?').get(info.lastInsertRowid);
+  res.json({ ok: true, bonusPoints, tree });
+});
+
+app.post('/api/farm-membership/trees/:id/care', (req: AuthedRequest, res) => {
+  const treeId = Number(req.params.id || 0);
+  if (!Number.isFinite(treeId) || treeId <= 0) {
+    res.status(400).json({ error: 'ID cây không hợp lệ.' });
+    return;
+  }
+  const tree = db.prepare('SELECT * FROM farm_tree_adoptions WHERE id = ?').get(treeId) as any;
+  if (!tree) {
+    res.status(404).json({ error: 'Không tìm thấy cây cà phê này.' });
+    return;
+  }
+  db.prepare(
+    "UPDATE farm_tree_adoptions SET water_count = water_count + 1, last_watered_at = datetime('now') WHERE id = ?"
+  ).run(treeId);
+  const updated = db.prepare('SELECT * FROM farm_tree_adoptions WHERE id = ?').get(treeId);
+  res.json({ ok: true, tree: updated });
+});
+
+app.post('/api/farm-membership/experiences/rsvp', (req: AuthedRequest, res) => {
+  const userId = req.authUser?.userId || null;
+  const experienceCode = String(req.body?.experienceCode || '').trim().slice(0, 48);
+  const fullName = String(req.body?.fullName || '').trim().replace(/[<>]/g, '').slice(0, 60);
+  const phone = String(req.body?.phone || '').trim().replace(/[^0-9+]/g, '').slice(0, 20);
+  const email = String(req.body?.email || '').trim().slice(0, 120);
+  const guestsCount = Math.max(1, Math.min(10, Math.floor(Number(req.body?.guestsCount || 1))));
+  const cardNumber = String(req.body?.cardNumber || '').trim().toUpperCase().slice(0, 24);
+  const note = String(req.body?.note || '').trim().replace(/[<>]/g, '').slice(0, 200);
+
+  if (!experienceCode || fullName.length < 2 || phone.length < 8) {
+    res.status(400).json({ error: 'Vui lòng điền đầy đủ họ tên, số điện thoại và chương trình trải nghiệm.' });
+    return;
+  }
+
+  const info = db
+    .prepare(
+      `INSERT INTO farm_experience_rsvps (user_id, experience_code, full_name, phone, email, guests_count, card_number, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(userId, experienceCode, fullName, phone, email, guestsCount, cardNumber, note);
+
+  const rsvp = db.prepare('SELECT * FROM farm_experience_rsvps WHERE id = ?').get(info.lastInsertRowid);
+  res.json({ ok: true, rsvp });
+});
+
 app.get('/api/health', (_req, res) => {
   res.status(200).json({ ok: true, env: IS_PROD ? 'production' : 'development' });
 });

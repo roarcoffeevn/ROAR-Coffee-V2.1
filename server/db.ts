@@ -11,6 +11,7 @@ import {
   DEFAULT_GAME_CONFIGS,
   DEFAULT_GAME_REWARDS,
 } from '../src/lib/gamesCatalog.ts';
+import { isLegacyBoilerplateRewardSet } from '../src/lib/diverseGameRewards.ts';
 import { JOURNAL_SEEDS_BATCH_A } from './journalSeedsBatchA.ts';
 import { JOURNAL_SEEDS_BATCH_B } from './journalSeedsBatchB.ts';
 import { JOURNAL_SEEDS_BATCH_C1 } from './journalSeedsBatchC1.ts';
@@ -622,6 +623,54 @@ export function initDatabase(): void {
     CREATE INDEX IF NOT EXISTS idx_game_rewards_key ON game_rewards(game_key, slot_order);
     CREATE INDEX IF NOT EXISTS idx_game_plays_user_date ON game_plays(user_id, game_key, play_date);
     CREATE INDEX IF NOT EXISTS idx_game_claims_user ON game_reward_claims(user_id, status);
+
+    CREATE TABLE IF NOT EXISTS issued_member_cards (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      card_type TEXT NOT NULL CHECK(card_type IN ('roar_club', 'roar_neighbor')),
+      card_number TEXT NOT NULL UNIQUE,
+      holder_name TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      tier_name TEXT NOT NULL DEFAULT 'ROAR Member',
+      neighborhood_area TEXT NOT NULL DEFAULT '',
+      favorite_drink TEXT NOT NULL DEFAULT 'Phin Sữa Đá',
+      welcome_voucher TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'suspended')),
+      issued_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS farm_tree_adoptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      member_name TEXT NOT NULL,
+      tree_code TEXT NOT NULL UNIQUE,
+      plot_code TEXT NOT NULL CHECK(plot_code IN ('cau-dat-arabica', 'dak-lak-robusta', 'mang-den-bourbon')),
+      tree_nickname TEXT NOT NULL,
+      dedication_note TEXT NOT NULL DEFAULT '',
+      water_count INTEGER NOT NULL DEFAULT 1,
+      last_watered_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS farm_experience_rsvps (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      experience_code TEXT NOT NULL,
+      full_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      email TEXT NOT NULL DEFAULT '',
+      guests_count INTEGER NOT NULL DEFAULT 1,
+      card_number TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'confirmed',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_issued_cards_user ON issued_member_cards(user_id, card_type);
+    CREATE INDEX IF NOT EXISTS idx_issued_cards_phone ON issued_member_cards(phone, card_type);
+    CREATE INDEX IF NOT EXISTS idx_farm_trees_plot ON farm_tree_adoptions(plot_code, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_farm_rsvp_exp ON farm_experience_rsvps(experience_code, created_at DESC);
 
     CREATE TABLE IF NOT EXISTS cubeaway_profiles (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -5350,6 +5399,97 @@ function runIncrementalMigrations(): void {
       rw.badge_en,
       rw.active
     );
+  }
+
+  // One-time upgrade for existing DBs that still have identical legacy boilerplate rewards on extended games
+  const diverseMigDone = db
+    .prepare("SELECT value FROM site_settings WHERE key = 'game_rewards_diverse_v2'")
+    .get() as { value: string } | undefined;
+  if (!diverseMigDone) {
+    const getRowsByKey = db.prepare('SELECT label_vi, reward_type, slot_order FROM game_rewards WHERE game_key = ?');
+    const deleteByKey = db.prepare('DELETE FROM game_rewards WHERE game_key = ?');
+    const groupedDefaults = new Map<string, typeof DEFAULT_GAME_REWARDS>();
+    for (const rw of DEFAULT_GAME_REWARDS) {
+      const list = groupedDefaults.get(rw.game_key) || [];
+      list.push(rw);
+      groupedDefaults.set(rw.game_key, list);
+    }
+
+    for (const [gKey, defRows] of groupedDefaults.entries()) {
+      const existingRows = getRowsByKey.all(gKey) as Array<{ label_vi: string; reward_type: string; slot_order: number }>;
+      if (isLegacyBoilerplateRewardSet(existingRows)) {
+        deleteByKey.run(gKey);
+        for (const rw of defRows) {
+          let resolvedProdId = rw.gift_product_id;
+          if (rw.gift_product_slug) {
+            const matchedProd = prodBySlug.get(rw.gift_product_slug) as { id: number } | undefined;
+            if (matchedProd) resolvedProdId = matchedProd.id;
+          }
+          insertReward.run(
+            rw.game_key,
+            rw.slot_order,
+            rw.label_vi,
+            rw.label_en,
+            rw.description_vi,
+            rw.description_en,
+            rw.reward_type,
+            rw.reward_value,
+            rw.min_order_value,
+            rw.max_discount,
+            resolvedProdId,
+            rw.gift_product_slug,
+            rw.gift_product_name_vi,
+            rw.gift_product_name_en,
+            rw.gift_product_variant,
+            rw.gift_image_key,
+            rw.weight,
+            rw.stock_total,
+            rw.stock_remaining,
+            rw.color_hex,
+            rw.badge_vi,
+            rw.badge_en,
+            rw.active
+          );
+        }
+      } else if (existingRows.length > 0 && existingRows.length < defRows.length) {
+        const existingSlots = new Set(existingRows.map((r) => Number(r.slot_order || 0)));
+        for (const rw of defRows) {
+          if (existingSlots.has(Number(rw.slot_order || 0))) continue;
+          let resolvedProdId = rw.gift_product_id;
+          if (rw.gift_product_slug) {
+            const matchedProd = prodBySlug.get(rw.gift_product_slug) as { id: number } | undefined;
+            if (matchedProd) resolvedProdId = matchedProd.id;
+          }
+          insertReward.run(
+            rw.game_key,
+            rw.slot_order,
+            rw.label_vi,
+            rw.label_en,
+            rw.description_vi,
+            rw.description_en,
+            rw.reward_type,
+            rw.reward_value,
+            rw.min_order_value,
+            rw.max_discount,
+            resolvedProdId,
+            rw.gift_product_slug,
+            rw.gift_product_name_vi,
+            rw.gift_product_name_en,
+            rw.gift_product_variant,
+            rw.gift_image_key,
+            rw.weight,
+            rw.stock_total,
+            rw.stock_remaining,
+            rw.color_hex,
+            rw.badge_vi,
+            rw.badge_en,
+            rw.active
+          );
+        }
+      }
+    }
+
+    db.prepare("INSERT OR REPLACE INTO site_settings (key, value) VALUES ('game_rewards_diverse_v2', '1')").run();
   }
 
   const checkinScheduleRow = db.prepare("SELECT key FROM site_settings WHERE key = 'checkin_schedule_json'").get();

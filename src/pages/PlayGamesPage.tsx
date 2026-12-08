@@ -91,6 +91,7 @@ import {
   type GameRewardClaimRecord,
   type GameRewardRecord,
 } from '../lib/gamesCatalog';
+import { isLegacyBoilerplateRewardSet } from '../lib/diverseGameRewards';
 import { MediaImage } from '../components/MediaImage';
 import { AdaptiveLogo } from '../components/AdaptiveLogo';
 import { EcosystemInterlinkHub } from '../components/EcosystemInterlinkHub';
@@ -701,13 +702,16 @@ export const PlayGamesPage: React.FC = () => {
           setConfigs(mergedConfigs);
         }
         if (Array.isArray(d.rewards) && d.rewards.length > 0) {
-          const mergedRewards: GameRewardRecord[] = [...(d.rewards as GameRewardRecord[])];
+          let mergedRewards: GameRewardRecord[] = [...(d.rewards as GameRewardRecord[])];
           let maxId = mergedRewards.reduce((m, r) => Math.max(m, Number(r.id || 0)), 0);
           for (const defCfg of DEFAULT_GAME_CONFIGS) {
             const key = defCfg.game_key;
             const existingForKey = mergedRewards.filter((r) => r.game_key === key && r.active);
             const defaultsForKey = DEFAULT_GAME_REWARDS.filter((r) => r.game_key === key);
-            if (existingForKey.length === 0) {
+            if (existingForKey.length === 0 || isLegacyBoilerplateRewardSet(existingForKey)) {
+              if (existingForKey.length > 0) {
+                mergedRewards = mergedRewards.filter((r) => r.game_key !== key);
+              }
               for (const rw of defaultsForKey) {
                 maxId += 1;
                 mergedRewards.push({ ...rw, id: maxId });
