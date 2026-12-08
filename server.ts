@@ -12788,8 +12788,17 @@ async function startServer() {
 
   if (useProdStatic) {
     app.use('/src/assets', express.static(path.resolve(process.cwd(), 'src/assets')));
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        setHeaders(res, filePath) {
+          if (/(?:index\.html|sw\.js|registerSW\.js|manifest\.webmanifest)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {

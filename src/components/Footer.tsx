@@ -13,6 +13,7 @@ import { PWAInstallButton } from './PWAInstallPrompt';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { recordAndFetchSiteTraffic } from '../lib/productionTrafficAnalytics';
+import { hardRefreshToHome } from '../lib/hardRefreshHome';
 
 interface VisitStatsState {
   onlineNow: number;
@@ -345,7 +346,18 @@ export const Footer: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Brand Summary */}
           <div className="lg:col-span-4 space-y-2">
-            <AdaptiveLogo variant="auto" surface="dark" size="sm" />
+            <a
+              href={localePath('/')}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                void hardRefreshToHome(localePath('/'));
+              }}
+              aria-label="ROAR COFFEE®"
+              className="inline-flex items-center cursor-pointer"
+            >
+              <AdaptiveLogo variant="auto" surface="dark" size="sm" />
+            </a>
             <p className="text-[11px] tracking-[0.14em] uppercase text-[#C6A667] font-medium">
               {lang === 'vi'
                 ? settings.tagline_vi || 'KHƠI BẢN LĨNH. ĐẬM CHẤT RIÊNG.'

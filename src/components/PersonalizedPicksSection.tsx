@@ -185,6 +185,10 @@ export const PersonalizedPicksSection: React.FC<PersonalizedPicksSectionProps> =
 
   const visibleItems = compact ? recommendations.slice(0, 3) : recommendations.slice(0, 6);
 
+  if (!loading && visibleItems.length === 0 && repurchaseItems.length === 0 && !showTuner) {
+    return null;
+  }
+
   return (
     <section className={compact ? 'space-y-3.5' : 'max-w-[1280px] mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-3.5'}>
       <ScrollReveal variant="header" className="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-[#202020]/10 dark:border-white/10 pb-3.5">

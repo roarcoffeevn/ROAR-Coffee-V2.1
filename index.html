@@ -22,6 +22,16 @@
     <script>
       (function () {
         try {
+          if (window.location.search && window.location.search.indexOf('_refresh=') !== -1) {
+            var params = new URLSearchParams(window.location.search);
+            params.delete('_refresh');
+            var nextQs = params.toString();
+            var cleanUrl = window.location.pathname + (nextQs ? '?' + nextQs : '') + (window.location.hash || '');
+            window.history.replaceState(null, '', cleanUrl);
+          }
+        } catch (e) {}
+
+        try {
           var mode = localStorage.getItem('roar_theme_mode');
           var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var isDark = mode === 'dark' || ((!mode || mode === 'system') && sysDark);

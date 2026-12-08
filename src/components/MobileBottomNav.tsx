@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Coffee, Gift, Home, ShoppingBag, User } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
+import { hardRefreshToHome } from '../lib/hardRefreshHome';
 
 export const MobileBottomNav: React.FC = () => {
   const { t, localePath, stripLocale } = useI18n();
@@ -27,6 +28,12 @@ export const MobileBottomNav: React.FC = () => {
       <div className="grid grid-cols-5 h-[60px] px-1">
         <Link
           to={localePath('/')}
+          onClick={(e) => {
+            if (!isActive('/')) return;
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            void hardRefreshToHome(localePath('/'));
+          }}
           className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[10.5px] font-semibold transition-colors ${
             isActive('/') ? 'text-[#00552B] dark:text-[#C6A667]' : 'text-[#202020]/58 dark:text-[#F1EFEA]/58'
           }`}
@@ -58,20 +65,20 @@ export const MobileBottomNav: React.FC = () => {
           aria-label={t('Ưu đãi ROAR COFFEE', 'ROAR COFFEE Offers')}
           className="relative flex flex-col items-center justify-end pb-1.5 min-h-[48px] text-[10.5px] font-bold transition-colors group"
         >
-          <div className="relative -mt-5 mb-0.5 flex items-center justify-center">
+          <div className="relative -mt-3 mb-0.5 flex items-center justify-center">
             {/* Expanding golden pulse ring */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#E6C77A] roar-promo-orb-ripple"
+              className="pointer-events-none absolute inset-0 rounded-full border border-[#E6C77A] roar-promo-orb-ripple"
             />
             {/* Ambient soft gold backlight */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -inset-1 rounded-full bg-gradient-to-tr from-[#00552B]/40 via-[#C6A667]/50 to-[#F7E19C]/55 blur-md opacity-85 animate-pulse"
+              className="pointer-events-none absolute -inset-0.5 rounded-full bg-gradient-to-tr from-[#00552B]/35 via-[#C6A667]/45 to-[#F7E19C]/50 blur-sm opacity-80 animate-pulse"
             />
-            {/* Raised emerald-gold glowing orb */}
+            {/* Compact raised emerald-gold glowing orb */}
             <span
-              className={`relative w-[46px] h-[46px] rounded-full flex items-center justify-center overflow-hidden border-2 transition-transform duration-200 group-active:scale-95 roar-promo-orb-glow ${
+              className={`relative w-[38px] h-[38px] rounded-full flex items-center justify-center overflow-hidden border-[1.5px] transition-transform duration-200 group-active:scale-95 roar-promo-orb-glow ${
                 isPromotionsActive
                   ? 'bg-gradient-to-br from-[#0A7A43] via-[#00552B] to-[#00331A] border-[#F6DC93]'
                   : 'bg-gradient-to-br from-[#006B37] via-[#004E27] to-[#002D17] border-[#D8B972]'
@@ -80,14 +87,14 @@ export const MobileBottomNav: React.FC = () => {
               {/* Metallic sheen sweep */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 -left-4 w-5 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-ac-shimmer"
+                className="pointer-events-none absolute inset-y-0 -left-4 w-4 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-ac-shimmer"
               />
-              <Gift className="relative z-10 w-[21px] h-[21px] text-[#F9E3A1] roar-promo-icon-glint" strokeWidth={2.2} />
+              <Gift className="relative z-10 w-[18px] h-[18px] text-[#F9E3A1] roar-promo-icon-glint" strokeWidth={2.2} />
             </span>
             {/* Blinking warm gold beacon dot */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#FFE27A] border border-[#003D25] roar-promo-blink-dot"
+              className="pointer-events-none absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#FFE27A] border border-[#003D25] roar-promo-blink-dot"
             />
           </div>
           <span

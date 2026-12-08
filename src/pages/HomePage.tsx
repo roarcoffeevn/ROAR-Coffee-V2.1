@@ -69,7 +69,6 @@ import { lazyNamedWithRetry } from '../lib/lazyWithRetry';
 const DailyChillRitualBar = lazyNamedWithRetry(() => import('../components/DailyChillRitualBar'), 'DailyChillRitualBar');
 const DailyCoffeePollCard = lazyNamedWithRetry(() => import('../components/DailyCoffeePollCard'), 'DailyCoffeePollCard');
 const FlashComboSection = lazyNamedWithRetry(() => import('../components/FlashComboSection'), 'FlashComboSection');
-const PersonalizedPicksSection = lazyNamedWithRetry(() => import('../components/PersonalizedPicksSection'), 'PersonalizedPicksSection');
 const RoarCubePromoSection = lazyNamedWithRetry(() => import('../components/roarcube/RoarCubePromoSection'), 'RoarCubePromoSection');
 const TasteFinderSection = lazyNamedWithRetry(() => import('../components/TasteFinderSection'), 'TasteFinderSection');
 const VietnamOriginMap = lazyNamedWithRetry(() => import('../components/VietnamOriginMap'), 'VietnamOriginMap');
@@ -2369,15 +2368,12 @@ export const HomePage: React.FC = () => {
         </ScrollReveal>
       </section>
 
-      {/* 2C. PERSONALIZED PICKS, 15-SECOND COFFEE TASTE FINDER & SEASONAL COMBOS */}
+      {/* 2C. UNIFIED PERSONALIZED TASTE STUDIO & SEASONAL COMBOS */}
       <div id="picks" className="scroll-mt-32">
-        <LazyViewportSection minHeight="240px">
-          <PersonalizedPicksSection />
+        <LazyViewportSection minHeight="220px">
+          <TasteFinderSection products={allCatalogProducts} />
         </LazyViewportSection>
       </div>
-      <LazyViewportSection minHeight="260px">
-        <TasteFinderSection products={allCatalogProducts} />
-      </LazyViewportSection>
       <div id="roar-cube-3d" className="scroll-mt-32">
         <LazyViewportSection minHeight="260px">
           <RoarCubePromoSection />

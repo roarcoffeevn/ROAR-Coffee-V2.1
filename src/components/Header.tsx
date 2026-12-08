@@ -33,6 +33,7 @@ import { stripLocalePrefix, useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { groupSubMenuItems, parseCmsMenus, type CmsMenuItem, type CmsSubMenuItem, type SubMenuGroup } from '../lib/cmsNavigation';
 import { TOTAL_GAMES_COUNT } from '../lib/gamesCatalog';
+import { hardRefreshToHome } from '../lib/hardRefreshHome';
 
 function isExternalHref(path: string): boolean {
   return /^https?:\/\//i.test(path);
@@ -505,9 +506,20 @@ export const Header: React.FC = () => {
       >
         {/* Desktop Header */}
         <div className="hidden lg:flex max-w-[1280px] mx-auto px-6 h-[64px] items-center justify-between gap-6">
-          <Link to={localePath('/')} onClick={closeAll} className="shrink-0 flex items-center">
+          <a
+            href={localePath('/')}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              closeAll();
+              void hardRefreshToHome(localePath('/'));
+            }}
+            aria-label="ROAR COFFEE®"
+            title={t('Tải lại trang chủ ROAR COFFEE', 'Refresh ROAR COFFEE Home')}
+            className="shrink-0 flex items-center cursor-pointer"
+          >
             <AdaptiveLogo variant="horizontal" surface={theme === 'dark' ? 'dark' : 'light'} size="sm" />
-          </Link>
+          </a>
 
           <nav aria-label="Primary navigation" className="flex items-center gap-7 text-sm font-medium text-[#202020] dark:text-[#F1EFEA]">
             {headerMenus.map((item) => {
@@ -758,11 +770,17 @@ export const Header: React.FC = () => {
           </div>
 
           {/* Center: Attached Vertical ROAR COFFEE® Logo */}
-          <Link
-            to={localePath('/')}
-            onClick={closeAll}
+          <a
+            href={localePath('/')}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              closeAll();
+              void hardRefreshToHome(localePath('/'));
+            }}
             aria-label="ROAR COFFEE®"
-            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center py-0.5"
+            title={t('Tải lại trang chủ ROAR COFFEE', 'Refresh ROAR COFFEE Home')}
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex items-center justify-center py-0.5 cursor-pointer"
           >
             <AdaptiveLogo
               variant="vertical"
@@ -770,7 +788,7 @@ export const Header: React.FC = () => {
               darkTone="gold"
               size="mobile"
             />
-          </Link>
+          </a>
 
           {/* Right Controls: Theme + Opposite-Language Toggle (EN/VI) + Cart */}
           <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 z-10">
@@ -1498,7 +1516,19 @@ export const Header: React.FC = () => {
           <div className="relative w-[86%] max-w-[340px] bg-[#F8F5EF] dark:bg-[#0E1512] h-full flex flex-col shadow-2xl overflow-y-auto pb-safe">
             <div className="sticky top-0 z-10 pt-safe bg-[#F8F5EF]/95 dark:bg-[#0E1512]/95 backdrop-blur-md border-b border-[#202020]/10 dark:border-white/10 shrink-0">
               <div className="flex items-center justify-between px-4 h-[68px]">
-                <AdaptiveLogo variant="horizontal" surface={theme === 'dark' ? 'dark' : 'light'} darkTone="gold" size="xs" />
+                <a
+                  href={localePath('/')}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    closeAll();
+                    void hardRefreshToHome(localePath('/'));
+                  }}
+                  aria-label="ROAR COFFEE®"
+                  className="inline-flex items-center cursor-pointer"
+                >
+                  <AdaptiveLogo variant="horizontal" surface={theme === 'dark' ? 'dark' : 'light'} darkTone="gold" size="xs" />
+                </a>
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
