@@ -31,6 +31,7 @@ export interface PosProductVariant {
   label: string;
   priceVnd: number;
   sku?: string;
+  barcode?: string;
   stock?: number;
 }
 
@@ -210,6 +211,7 @@ export const AdminMiniPosPanel: React.FC<{
       const matchVar = vars.some(
         (v) =>
           String(v?.sku || '').toLowerCase().includes(q) ||
+          String(v?.barcode || '').toLowerCase().includes(q) ||
           String(v?.label || '').toLowerCase().includes(q)
       );
       return (
@@ -364,17 +366,22 @@ export const AdminMiniPosPanel: React.FC<{
       return;
     }
 
+    const cleanNoSpace = clean.replace(/\s+/g, '');
     const upper = clean.toUpperCase();
     for (const p of activeProducts) {
       const vars = resolveProductVariants(p);
-      const exactVar = vars.find((v) => String(v?.sku || '').trim().toUpperCase() === upper);
+      const exactVar = vars.find(
+        (v) =>
+          String(v?.barcode || '').replace(/\s+/g, '') === cleanNoSpace ||
+          String(v?.sku || '').trim().toUpperCase() === upper
+      );
       if (exactVar) {
         addProductVariantToCart(p, exactVar);
         showToast(t(`Đã quét: ${p.name_vi} (${exactVar.label})`, `Scanned: ${p.name_en} (${exactVar.label})`));
         return;
       }
       if (
-        String(p.barcode || '').trim() === clean ||
+        String(p.barcode || '').replace(/\s+/g, '') === cleanNoSpace ||
         String(p.sku || '').trim().toUpperCase() === upper
       ) {
         addProductVariantToCart(p, vars[0] || null);

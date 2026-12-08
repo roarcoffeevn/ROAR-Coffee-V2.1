@@ -17,6 +17,7 @@ export interface ProductVariant {
   label: string;
   labelEn?: string;
   sku?: string;
+  barcode?: string;
   priceVnd: number;
   priceUsd: number;
   packCount?: number;

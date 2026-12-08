@@ -1023,7 +1023,7 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
                       type="text"
                       value={barcode}
                       onChange={(e) => setBarcode(e.target.value.replace(/\s+/g, ''))}
-                      placeholder="8938551000017"
+                      placeholder="8935312800012"
                       className="flex-1 border border-slate-200 dark:border-[#2C4238] bg-white dark:bg-[#23362E] rounded-lg px-3 py-1.5 font-mono tabular-nums dark:text-slate-50"
                     />
                     <button

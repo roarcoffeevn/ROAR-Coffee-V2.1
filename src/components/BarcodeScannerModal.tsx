@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
-import { type Product, useStore } from '../context/StoreContext';
+import { type Product, type ProductVariant, useStore } from '../context/StoreContext';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { MediaImage } from './MediaImage';
 import { loadLocalPassport, saveLocalPassport } from '../lib/growthCloudService';
@@ -51,6 +51,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, 
   const [catalog, setCatalog] = useState<Product[]>([]);
   const [codeInput, setCodeInput] = useState('');
   const [matchedProduct, setMatchedProduct] = useState<Product | null>(null);
+  const [matchedVariant, setMatchedVariant] = useState<ProductVariant | null>(null);
   const [matchedStampInfo, setMatchedStampInfo] = useState<{ labelVi: string; labelEn: string; recipeVi: string; recipeEn: string; newlyStamped: boolean; totalStamps: number } | null>(null);
   const [matchedBatchCode, setMatchedBatchCode] = useState<string>('');
   const [notFoundMsg, setNotFoundMsg] = useState('');
@@ -102,8 +103,10 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, 
     }
     setNotFoundMsg('');
     setMatchedProduct(null);
+    setMatchedVariant(null);
     setMatchedBatchCode('');
 
+    const cleanNoSpace = clean.replace(/\s+/g, '');
     const upper = clean.toUpperCase();
 
     // 1. Check Roast Batch URL or Code (e.g. RB-2026... or /lo-rang/...)
@@ -119,19 +122,53 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, 
     const prodUrlMatch = clean.match(/\/product\/([a-z0-9-]+)/i);
     const slugHint = prodUrlMatch ? prodUrlMatch[1].toLowerCase() : '';
 
-    const found = catalog.find((p) => {
-      const bc = String((p as any).barcode || '').replace(/\s+/g, '');
-      const sku = String(p.sku || '').toUpperCase();
-      return (
-        (bc && (bc === clean.replace(/\s+/g, '') || bc.endsWith(clean))) ||
-        sku === upper ||
-        p.slug.toLowerCase() === clean.toLowerCase() ||
-        (slugHint && p.slug.toLowerCase() === slugHint)
-      );
-    });
+    let found: Product | undefined;
+    let foundVar: ProductVariant | null = null;
+
+    // 2a. Prioritize exact variant barcode or variant SKU match
+    for (const p of catalog) {
+      const vars = Array.isArray(p.variants) ? p.variants : [];
+      const exactVar = vars.find((v) => {
+        const vBc = String(v?.barcode || '').replace(/\s+/g, '');
+        const vSku = String(v?.sku || '').trim().toUpperCase();
+        return (vBc && vBc === cleanNoSpace) || (vSku && vSku === upper);
+      });
+      if (exactVar) {
+        found = p;
+        foundVar = exactVar;
+        break;
+      }
+    }
+
+    // 2b. Fallback to parent barcode / SKU / slug / partial barcode suffix
+    if (!found) {
+      found = catalog.find((p) => {
+        const bc = String((p as any).barcode || '').replace(/\s+/g, '');
+        const sku = String(p.sku || '').toUpperCase();
+        const vars = Array.isArray(p.variants) ? p.variants : [];
+        const suffixVar = vars.find((v) => {
+          const vBc = String(v?.barcode || '').replace(/\s+/g, '');
+          return Boolean(vBc && cleanNoSpace.length >= 4 && vBc.endsWith(cleanNoSpace));
+        });
+        if (suffixVar) {
+          foundVar = suffixVar;
+          return true;
+        }
+        return (
+          (bc && (bc === cleanNoSpace || (cleanNoSpace.length >= 4 && bc.endsWith(cleanNoSpace)))) ||
+          sku === upper ||
+          p.slug.toLowerCase() === clean.toLowerCase() ||
+          (slugHint && p.slug.toLowerCase() === slugHint)
+        );
+      });
+      if (found && !foundVar && Array.isArray(found.variants) && found.variants.length > 0) {
+        foundVar = found.variants[0];
+      }
+    }
 
     if (found) {
       setMatchedProduct(found);
+      setMatchedVariant(foundVar);
       const stampInfo = resolveRegionStampFromProduct(found);
       const passport = loadLocalPassport();
       const alreadyHas = passport.stampedRegions.includes(stampInfo.id);
@@ -146,7 +183,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, 
             ...passport.tastingNotes,
             [stampInfo.id]: {
               rating: 5,
-              note: `Quét bao bì chính hãng ${found.name_vi} (${found.sku})`,
+              note: `Quét bao bì chính hãng ${found.name_vi} (${foundVar?.sku || found.sku})`,
               stampedAt: new Date().toISOString(),
             },
           },
@@ -170,8 +207,8 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, 
     } else {
       setNotFoundMsg(
         t(
-          `Không tìm thấy bao bì hoặc lô rang khớp mã "${clean}". Hãy thử mã EAN-13 (VD: 8938551001172) hoặc SKU.`,
-          `No product or roast batch matched "${clean}". Try an EAN-13 barcode (e.g. 8938551001172) or SKU.`
+          `Không tìm thấy bao bì hoặc lô rang khớp mã "${clean}". Hãy thử mã EAN-13 (VD: 8935312800012) hoặc SKU.`,
+          `No product or roast batch matched "${clean}". Try an EAN-13 barcode (e.g. 8935312800012) or SKU.`
         )
       );
     }
@@ -341,7 +378,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, 
                 type="text"
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value)}
-                placeholder={t('Nhập mã vạch (893855...), SKU hoặc mã lô rang...', 'Enter barcode (893855...), SKU, or batch code...')}
+                placeholder={t('Nhập mã vạch (8935312800012...), SKU hoặc mã lô rang...', 'Enter barcode (8935312800012...), SKU, or batch code...')}
                 className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs font-mono"
               />
             </div>
@@ -388,14 +425,26 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, 
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-[10.5px] font-mono text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{t('Chính hãng ROAR COFFEE®', 'Verified ROAR COFFEE® Pack')} · {matchedProduct.sku}</span>
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {t('Chính hãng ROAR COFFEE®', 'Verified ROAR COFFEE® Pack')} · {matchedVariant?.sku || matchedProduct.sku}
+                    </span>
                   </p>
                   <p className="text-sm font-bold text-[#202020] dark:text-[#F1EFEA] truncate">
                     {lang === 'vi' ? matchedProduct.name_vi : matchedProduct.name_en}
                   </p>
+                  <p className="text-[11px] text-[#202020]/70 dark:text-[#F1EFEA]/70 truncate">
+                    {(matchedVariant?.label || matchedProduct.variants?.[0]?.label) && (
+                      <span>{matchedVariant?.label || matchedProduct.variants?.[0]?.label}</span>
+                    )}
+                    {(matchedVariant?.barcode || matchedProduct.barcode) && (
+                      <span className="font-mono ml-1.5 text-[#00552B] dark:text-[#C6A667]">
+                        · EAN-13: {matchedVariant?.barcode || matchedProduct.barcode}
+                      </span>
+                    )}
+                  </p>
                   <p className="text-xs font-mono font-bold text-[#00552B] dark:text-[#C6A667]">
-                    {formatPrice(matchedProduct.variants?.[0]?.priceVnd || matchedProduct.price_vnd)}
+                    {formatPrice(matchedVariant?.priceVnd || matchedProduct.variants?.[0]?.priceVnd || matchedProduct.price_vnd)}
                   </p>
                 </div>
               </div>
@@ -427,16 +476,16 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, 
                 <button
                   type="button"
                   onClick={() => {
-                    const firstVar = matchedProduct.variants?.[0];
+                    const pickedVar = matchedVariant || matchedProduct.variants?.[0];
                     addToCart({
                       productId: matchedProduct.id,
                       slug: matchedProduct.slug,
-                      sku: matchedProduct.sku,
+                      sku: pickedVar?.sku || matchedProduct.sku,
                       nameVi: matchedProduct.name_vi,
                       nameEn: matchedProduct.name_en,
-                      variantLabel: firstVar?.label || '250g',
-                      unitPriceVnd: firstVar?.priceVnd || matchedProduct.price_vnd,
-                      unitPriceUsd: firstVar?.priceUsd || matchedProduct.price_usd,
+                      variantLabel: pickedVar?.label || '250g',
+                      unitPriceVnd: pickedVar?.priceVnd || matchedProduct.price_vnd,
+                      unitPriceUsd: pickedVar?.priceUsd || matchedProduct.price_usd,
                       quantity: 1,
                       imageKey: matchedProduct.image_key,
                     });

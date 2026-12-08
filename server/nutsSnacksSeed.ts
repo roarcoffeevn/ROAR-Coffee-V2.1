@@ -54,7 +54,8 @@ function toUsd(vnd: number): number {
 }
 
 function buildEan13(seq: number): string {
-  const base12 = `8938551${String(seq).padStart(5, '0')}`;
+  const mappedSeq = 300 + Math.max(1, Math.min(199, seq));
+  const base12 = `893531280${String(mappedSeq).padStart(3, '0')}`;
   let sum = 0;
   for (let i = 0; i < 12; i += 1) {
     const digit = Number(base12[i]);

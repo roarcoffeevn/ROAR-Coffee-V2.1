@@ -5,6 +5,7 @@ import path from 'node:path';
 import { ALL_ADMIN_PERMISSIONS, ADMIN_ROLE_PRESETS, hashPassword } from './auth.ts';
 import { restoreFromSnapshot, scheduleSnapshotSync } from './snapshot.ts';
 import { buildFiveTierPrices, generateEan13Barcode } from '../src/lib/pricing.ts';
+import { normalizeCatalogSkuAndBarcodes } from '../src/lib/catalogSkuBarcode.ts';
 import {
   DEFAULT_CHECKIN_SCHEDULE,
   DEFAULT_GAME_CONFIGS,
@@ -996,7 +997,51 @@ export function initDatabase(): void {
   seedInitialData();
   runIncrementalMigrations();
   runNutsSnacksCacaoMigration(db);
+  normalizeAllProductSkusAndBarcodesInDb();
   scheduleSnapshotSync(db);
+}
+
+export function normalizeAllProductSkusAndBarcodesInDb(): number {
+  const rows = db
+    .prepare(
+      'SELECT id, slug, sku, barcode, category, sub_category, name_vi, name_en, price_vnd, price_usd, inventory, status, origin_region, variants_json FROM products ORDER BY id ASC'
+    )
+    .all() as Array<{
+    id: number;
+    slug: string;
+    sku: string;
+    barcode: string;
+    category: string;
+    sub_category: string;
+    name_vi: string;
+    name_en: string;
+    price_vnd: number;
+    price_usd: number;
+    inventory: number;
+    status: string;
+    origin_region: string;
+    variants_json: string;
+  }>;
+
+  if (rows.length === 0) return 0;
+
+  const { normalizedProducts } = normalizeCatalogSkuAndBarcodes(rows);
+  const updateStmt = db.prepare('UPDATE products SET barcode = ?, variants_json = ? WHERE id = ?');
+  let changedCount = 0;
+
+  const tx = db.transaction(() => {
+    for (const np of normalizedProducts) {
+      const nextVariantsJson = JSON.stringify(np.variants);
+      const origBarcode = String(np.original.barcode || '');
+      const origVariantsJson = String(np.original.variants_json || '');
+      if (origBarcode !== np.barcode || origVariantsJson !== nextVariantsJson) {
+        updateStmt.run(np.barcode, nextVariantsJson, np.id);
+        changedCount += 1;
+      }
+    }
+  });
+  tx();
+  return changedCount;
 }
 
 function ensureProductsSchemaUpgraded(): void {

@@ -134,10 +134,13 @@ const PORT =
       : envPort || 3000;
 const UPLOADS_DIR = path.resolve(process.cwd(), 'public/uploads');
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+const EXPORTS_DIR = path.resolve(process.cwd(), 'public/exports');
+fs.mkdirSync(EXPORTS_DIR, { recursive: true });
 
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '10mb' }));
 app.use('/uploads', express.static(UPLOADS_DIR));
+app.use('/exports', express.static(EXPORTS_DIR));
 app.use(attachAuth);
 
 function isHttpsRequest(req: express.Request): boolean {

@@ -20,6 +20,7 @@ import {
   ExternalLink,
   Eye,
   FileEdit,
+  FileSpreadsheet,
   FileText,
   Fingerprint,
   Gamepad2,
@@ -80,6 +81,11 @@ import { DEFAULT_SHIPPING_RULES, parseShippingRules, type ShippingRuleTier } fro
 import { MediaLibrarySection } from '../components/admin/MediaLibrarySection';
 import { MediaPickerModal, type MediaAssetRecord } from '../components/admin/MediaPickerModal';
 import { ProductEditorModal } from '../components/admin/ProductEditorModal';
+import {
+  AdminCatalogExportModal,
+  triggerCatalogFileDownload,
+} from '../components/admin/AdminCatalogExportModal';
+import { normalizeCatalogSkuAndBarcodes } from '../lib/catalogSkuBarcode';
 import { JournalManagerSection, type JournalAdminArticle } from '../components/admin/JournalManagerSection';
 import { PagesManagerSection } from '../components/admin/PagesManagerSection';
 import { TeamRbacSection, type AdminTeamMember, type NonAdminCandidate } from '../components/admin/TeamRbacSection';
@@ -228,6 +234,9 @@ export const AdminCmsPage: React.FC = () => {
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
   const [confirmDeleteProdId, setConfirmDeleteProdId] = useState<number | null>(null);
   const [archiveOfferProdId, setArchiveOfferProdId] = useState<number | null>(null);
+  const [selectedExportProductIds, setSelectedExportProductIds] = useState<Set<number>>(() => new Set());
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [quickExportingSelected, setQuickExportingSelected] = useState(false);
 
   // Orders UI states (Shopee Seller Center)
   const [orderStatusFilter, setOrderStatusFilter] = useState('all');
@@ -554,18 +563,86 @@ export const AdminCmsPage: React.FC = () => {
     return products.filter((p) => {
       if (prodCatFilter !== 'all' && p.category !== prodCatFilter) return false;
       if (q) {
-        return (
+        const hitParent =
           (p.name_vi || '').toLowerCase().includes(q) ||
           (p.name_en || '').toLowerCase().includes(q) ||
           (p.sku || '').toLowerCase().includes(q) ||
           (p.barcode || '').toLowerCase().includes(q) ||
           (p.sub_category || '').toLowerCase().includes(q) ||
-          (p.grading_spec || '').toLowerCase().includes(q)
+          (p.grading_spec || '').toLowerCase().includes(q);
+        if (hitParent) return true;
+        const vars = Array.isArray(p.variants) ? p.variants : [];
+        return vars.some(
+          (v: any) =>
+            String(v?.sku || '').toLowerCase().includes(q) ||
+            String(v?.barcode || '').toLowerCase().includes(q) ||
+            String(v?.label || '').toLowerCase().includes(q)
         );
       }
       return true;
     });
   }, [products, prodCatFilter, prodSearch]);
+
+  const normalizedSkuCountByProductId = useMemo(() => {
+    const { normalizedProducts } = normalizeCatalogSkuAndBarcodes(products);
+    const map = new Map<number, number>();
+    for (const np of normalizedProducts) {
+      map.set(np.id, np.variants.length);
+    }
+    return map;
+  }, [products]);
+
+  const selectedExportSkuCount = useMemo(() => {
+    let total = 0;
+    selectedExportProductIds.forEach((id) => {
+      total += normalizedSkuCountByProductId.get(id) || 0;
+    });
+    return total;
+  }, [selectedExportProductIds, normalizedSkuCountByProductId]);
+
+  const allFilteredSelected =
+    filteredProducts.length > 0 && filteredProducts.every((p) => selectedExportProductIds.has(p.id));
+  const someFilteredSelected =
+    !allFilteredSelected && filteredProducts.some((p) => selectedExportProductIds.has(p.id));
+
+  const toggleProductExportSelect = (id: number) => {
+    setSelectedExportProductIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllFilteredProducts = () => {
+    setSelectedExportProductIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        for (const p of filteredProducts) next.delete(p.id);
+      } else {
+        for (const p of filteredProducts) next.add(p.id);
+      }
+      return next;
+    });
+  };
+
+  const handleQuickExportSelectedExcel = async () => {
+    if (selectedExportProductIds.size === 0) return;
+    setQuickExportingSelected(true);
+    try {
+      const res = await triggerCatalogFileDownload(products, selectedExportProductIds, 'xlsx');
+      showToast(
+        t(
+          `Đã xuất Excel ${res.totalProducts} SP (${res.totalSkus} SKU chuẩn GS1 893531280) → ${res.filename}`,
+          `Exported ${res.totalProducts} products (${res.totalSkus} GS1 SKUs) → ${res.filename}`
+        )
+      );
+    } catch {
+      showToast(t('Lỗi xuất file Excel, vui lòng thử lại.', 'Excel export failed, please retry.'));
+    } finally {
+      setQuickExportingSelected(false);
+    }
+  };
 
   const filteredOrders = useMemo(() => {
     const q = orderSearch.trim().toLowerCase();
@@ -1656,7 +1733,7 @@ export const AdminCmsPage: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <div className="relative flex-1 sm:flex-none">
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                     <input
@@ -1667,6 +1744,19 @@ export const AdminCmsPage: React.FC = () => {
                       className="pl-8 pr-3 py-1.5 text-xs border border-slate-200 dark:border-[#2C4238] rounded-lg w-full sm:w-56 dark:bg-[#23362E] dark:text-slate-50"
                     />
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setExportModalOpen(true)}
+                    className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-[#C6A667] hover:bg-[#b59454] text-[#111111] text-xs font-bold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    <span>{t('Xuất Excel SKU & Barcode', 'Export SKU & Barcode')}</span>
+                    {selectedExportProductIds.size > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#111111]/15 font-mono text-[10px]">
+                        {selectedExportProductIds.size}
+                      </span>
+                    )}
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -1680,6 +1770,50 @@ export const AdminCmsPage: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* Quick Selected Products Export Bar */}
+              {selectedExportProductIds.size > 0 && (
+                <div className="bg-[#003D25] text-white border border-[#C6A667]/50 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs shadow-sm">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileSpreadsheet className="w-4 h-4 text-[#F3D79B] shrink-0" />
+                    <span className="font-semibold">
+                      {t(
+                        `Đang chọn ${selectedExportProductIds.size} sản phẩm · ${selectedExportSkuCount} mã SKU biến thể (giữ nguyên Barcode 893531280 gốc)`,
+                        `Selected ${selectedExportProductIds.size} products · ${selectedExportSkuCount} variant SKUs (preserving canonical 893531280 barcodes)`
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={quickExportingSelected}
+                      onClick={() => void handleQuickExportSelectedExcel()}
+                      className="px-3 py-1.5 rounded-lg bg-[#C6A667] hover:bg-[#b59454] disabled:opacity-50 text-[#111111] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>
+                        {quickExportingSelected
+                          ? t('Đang xuất...', 'Exporting...')
+                          : t('Xuất Excel đã chọn ngay', 'Export Selected Excel Now')}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExportModalOpen(true)}
+                      className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold cursor-pointer"
+                    >
+                      {t('Chỉnh danh sách', 'Edit Selection')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedExportProductIds(new Set())}
+                      className="px-2.5 py-1.5 rounded-lg border border-white/25 hover:bg-white/10 text-white/90 font-semibold cursor-pointer"
+                    >
+                      {t('Bỏ chọn', 'Clear')}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Vietcombank Exchange Rate Sync Strip */}
               <div className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-700/60 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1709,9 +1843,42 @@ export const AdminCmsPage: React.FC = () => {
 
               {/* Mobile Compact Product Cards */}
               <div className="md:hidden bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] divide-y divide-slate-100 dark:divide-[#263A31] text-xs">
+                <div className="px-3 py-2 bg-slate-50 dark:bg-[#1D2D26] flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={allFilteredSelected}
+                      ref={(el) => {
+                        if (el) el.indeterminate = someFilteredSelected;
+                      }}
+                      onChange={toggleSelectAllFilteredProducts}
+                      className="h-4 w-4 rounded border-slate-300 accent-[#00552B] cursor-pointer"
+                    />
+                    <span>
+                      {t(`Chọn tất cả đang lọc (${filteredProducts.length})`, `Select all filtered (${filteredProducts.length})`)}
+                    </span>
+                  </label>
+                  {selectedExportProductIds.size > 0 && (
+                    <span className="font-mono text-[11px] font-bold text-[#00552B] dark:text-[#6EE7A8]">
+                      {selectedExportProductIds.size} SP · {selectedExportSkuCount} SKU
+                    </span>
+                  )}
+                </div>
                 {filteredProducts.map((p) => (
-                  <div key={p.id} className="p-3 space-y-2.5">
+                  <div
+                    key={p.id}
+                    className={`p-3 space-y-2.5 ${
+                      selectedExportProductIds.has(p.id) ? 'bg-emerald-50/50 dark:bg-emerald-950/25' : ''
+                    }`}
+                  >
                     <div className="flex items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={selectedExportProductIds.has(p.id)}
+                        onChange={() => toggleProductExportSelect(p.id)}
+                        aria-label={`Select ${p.name_vi}`}
+                        className="mt-1 h-4 w-4 rounded border-slate-300 accent-[#00552B] cursor-pointer shrink-0"
+                      />
                       <img
                         src={resolveMediaUrl(p.image_key)}
                         alt={p.name_vi}
@@ -1815,6 +1982,18 @@ export const AdminCmsPage: React.FC = () => {
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 dark:bg-[#1D2D26] border-b border-slate-200 dark:border-[#2C4238] text-slate-600 dark:text-slate-300">
                     <tr>
+                      <th className="p-3 w-10 text-center">
+                        <input
+                          type="checkbox"
+                          checked={allFilteredSelected}
+                          ref={(el) => {
+                            if (el) el.indeterminate = someFilteredSelected;
+                          }}
+                          onChange={toggleSelectAllFilteredProducts}
+                          aria-label={t('Chọn tất cả sản phẩm đang lọc', 'Select all filtered products')}
+                          className="h-4 w-4 rounded border-slate-300 accent-[#00552B] cursor-pointer"
+                        />
+                      </th>
                       <th className="p-3 text-left">{t('Sản phẩm & Mã SKU', 'Product & SKU')}</th>
                       <th className="p-3 text-left">{t('Danh mục & Loại hạt', 'Category')}</th>
                       <th className="p-3 text-right">{t('Giá bán (VND)', 'Price (VND)')}</th>
@@ -1825,7 +2004,23 @@ export const AdminCmsPage: React.FC = () => {
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-[#263A31]">
                     {filteredProducts.map((p) => (
-                      <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-[#1E2E27] dark:bg-[#1D2D26]/70">
+                      <tr
+                        key={p.id}
+                        className={`hover:bg-slate-50 dark:hover:bg-[#1E2E27] ${
+                          selectedExportProductIds.has(p.id)
+                            ? 'bg-emerald-50/55 dark:bg-emerald-950/30'
+                            : 'dark:bg-[#1D2D26]/70'
+                        }`}
+                      >
+                        <td className="p-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={selectedExportProductIds.has(p.id)}
+                            onChange={() => toggleProductExportSelect(p.id)}
+                            aria-label={`Select ${p.name_vi}`}
+                            className="h-4 w-4 rounded border-slate-300 accent-[#00552B] cursor-pointer"
+                          />
+                        </td>
                         <td className="p-3">
                           <div className="flex items-center gap-3">
                             <img
@@ -3912,6 +4107,17 @@ export const AdminCmsPage: React.FC = () => {
           setEditingProduct(null);
         }}
         onSaved={loadAll}
+      />
+
+      {/* GS1 SKU & Barcode Selective Excel / CSV Export Modal */}
+      <AdminCatalogExportModal
+        open={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        products={products}
+        tableFilteredProducts={filteredProducts}
+        selectedIds={selectedExportProductIds}
+        onChangeSelectedIds={setSelectedExportProductIds}
+        onNotify={(msg) => showToast(msg)}
       />
 
       {/* Media Picker for Brand Personalities */}

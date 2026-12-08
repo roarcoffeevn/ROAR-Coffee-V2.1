@@ -116,8 +116,20 @@ export function computeEan13CheckDigit(twelveDigits: string): string {
   return String(mod === 0 ? 0 : 10 - mod);
 }
 
+export const GS1_COMPANY_PREFIX = '893531280';
+
 /**
- * Generates a valid GS1 Vietnam (893 prefix) 13-digit EAN-13 barcode deterministically from a numeric seed or product key.
+ * Builds a valid 13-digit Vietnam GS1 EAN-13 barcode with prefix 893531280 + 3-digit sequence (001–999) + check digit.
+ */
+export function buildGs1Ean13(seq: number): string {
+  const safeSeq = Math.max(1, Math.min(999, Math.floor(Number(seq) || 1)));
+  const twelve = `${GS1_COMPANY_PREFIX}${String(safeSeq).padStart(3, '0')}`;
+  return `${twelve}${computeEan13CheckDigit(twelve)}`;
+}
+
+/**
+ * Generates a valid GS1 Vietnam (893531280 prefix) 13-digit EAN-13 barcode in the reserve range 801–999
+ * deterministically from a numeric seed or product key so newly created products never collide with catalog ranges 001–799.
  */
 export function generateEan13Barcode(seed: string | number): string {
   let numHash = 0;
@@ -129,15 +141,19 @@ export function generateEan13Barcode(seed: string | number): string {
       numHash = (numHash * 31 + str.charCodeAt(i)) % 1000000;
     }
   }
-  const itemPart = String(100000 + (numHash % 899999)).padStart(6, '0');
-  const twelve = `893855${itemPart}`;
-  return `${twelve}${computeEan13CheckDigit(twelve)}`;
+  const reserveSeq = 801 + (numHash % 199); // 801..999
+  return buildGs1Ean13(reserveSeq);
 }
 
 export function isValidEan13(code: string): boolean {
   const clean = String(code || '').trim();
   if (!/^\d{13}$/.test(clean)) return false;
   return computeEan13CheckDigit(clean.slice(0, 12)) === clean[12];
+}
+
+export function isRoarGs1Ean13(code: string): boolean {
+  const clean = String(code || '').trim();
+  return /^893531280\d{4}$/.test(clean) && isValidEan13(clean);
 }
 
 export interface ShippingRuleTier {
