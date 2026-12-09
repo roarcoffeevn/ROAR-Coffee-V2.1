@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Award,
+  Box,
   Briefcase,
   Building2,
   Check,
@@ -14,6 +15,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import { Product3DShowcaseModal } from '../components/Product3DShowcaseModal';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 
@@ -146,6 +148,7 @@ export const CorporateGiftingPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submittedQuote, setSubmittedQuote] = useState<QuoteResult | null>(null);
   const [copiedQuote, setCopiedQuote] = useState(false);
+  const [viewer3DOpen, setViewer3DOpen] = useState(false);
 
   const activePreset = useMemo(
     () => GIFT_PRESETS.find((p) => p.id === selectedPresetId) || GIFT_PRESETS[1],
@@ -250,6 +253,16 @@ export const CorporateGiftingPage: React.FC = () => {
                   'Foil-stamped company branding on boxes and glassware, custom greeting cards, tiered volume savings up to 22%, and full VAT invoicing.'
                 )}
               </p>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setViewer3DOpen(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#C6A667] hover:bg-[#d4b678] text-[#111111] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Box className="w-4 h-4" />
+                  <span>{t('Xoay Hộp Quà 3D 360° & Mở Nắp Nam Châm', 'Inspect 360° 3D Luxury Gift Box')}</span>
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-3 gap-2.5 text-center shrink-0">
               <div className="px-3.5 py-2.5 rounded-xl bg-white/8 border border-white/12">
@@ -655,6 +668,17 @@ export const CorporateGiftingPage: React.FC = () => {
           </div>
         </section>
       </div>
+      <Product3DShowcaseModal
+        isOpen={viewer3DOpen}
+        onClose={() => setViewer3DOpen(false)}
+        initialModel="gift_box"
+        productName={lang === 'vi' ? activePreset.nameVi : activePreset.nameEn}
+        productSubtitle={lang === 'vi' ? activePreset.tierVi : activePreset.tierEn}
+        sku={`ROAR-GIFT-${activePreset.id.toUpperCase()}`}
+        origin="Tây Nguyên · Việt Nam"
+        roastProfile="Bespoke Corporate Edition"
+        weightLabel={`${quantity} BOXES · ${customLogoEmboss ? 'LOGO FOIL' : 'STANDARD'}`}
+      />
     </div>
   );
 };

@@ -21,8 +21,11 @@ import { db, initDatabase, logAudit } from './server/db.ts';
 import { NUTS_SNACKS_PRIORITY_ORDER } from './server/nutsSnacksSeed.ts';
 import { standardizeCoffeeProductName } from './src/lib/coffeeProductNaming.ts';
 import { parseRawCategories, resolveProductCategories } from './src/lib/productCategories.ts';
+import { sanitizePackaging3DConfigForDb } from './src/lib/packaging3dConfig.ts';
 import { registerMarketPricesRoutes } from './server/marketPrices.ts';
 import { registerVisitAnalyticsRoutes } from './server/analyticsVisits.ts';
+import { registerBaristaLensRoutes } from './server/baristaLensRoutes.ts';
+import { registerRecoveryEngineRoutes } from './server/recoveryEngineRoutes.ts';
 import {
   buildLlmsTxt,
   buildRobotsTxt,
@@ -31,6 +34,7 @@ import {
   isPrivateNoIndexPath,
   resolvePublicBaseUrl,
 } from './server/seoEngine.ts';
+import { buildMerchantFeedCsv, buildMerchantFeedXml } from './server/merchantFeed.ts';
 import {
   getDailyShareBonusCount,
   recordWeeklyTournamentScore,
@@ -709,16 +713,48 @@ app.get('/sitemap.xml', (req, res) => {
   res.type('application/xml; charset=utf-8').send(xml);
 });
 
+app.get('/merchant-feed.xml', (req, res) => {
+  const baseUrl = resolvePublicBaseUrl(req);
+  const { xml } = buildMerchantFeedXml(db, baseUrl);
+  res.setHeader('Cache-Control', 'public, max-age=1800');
+  res.type('application/xml; charset=utf-8').send(xml);
+});
+
+app.get('/merchant-feed.csv', (req, res) => {
+  const baseUrl = resolvePublicBaseUrl(req);
+  const { csv } = buildMerchantFeedCsv(db, baseUrl);
+  res.setHeader('Cache-Control', 'public, max-age=1800');
+  res.setHeader('Content-Disposition', 'inline; filename="roar-coffee-merchant-feed.csv"');
+  res.type('text/csv; charset=utf-8').send(csv);
+});
+
 app.get('/api/seo/status', (req, res) => {
   const baseUrl = resolvePublicBaseUrl(req);
   const { stats } = buildSitemapXml(db, baseUrl);
+  const feedSummary = buildMerchantFeedXml(db, baseUrl);
+  let dbGscCode = '';
+  try {
+    const row = db
+      .prepare("SELECT value FROM site_settings WHERE key = 'google_site_verification' LIMIT 1")
+      .get() as { value?: string } | undefined;
+    dbGscCode = String(row?.value || '').trim();
+  } catch {
+    // ignore
+  }
   res.json({
     ok: true,
     baseUrl,
     sitemapUrl: `${baseUrl}/sitemap.xml`,
     robotsUrl: `${baseUrl}/robots.txt`,
     llmsUrl: `${baseUrl}/llms.txt`,
-    googleSearchConsoleConfigured: Boolean(String(process.env.GOOGLE_SITE_VERIFICATION || '').trim()),
+    merchantFeedXmlUrl: `${baseUrl}/merchant-feed.xml`,
+    merchantFeedCsvUrl: `${baseUrl}/merchant-feed.csv`,
+    googleHtmlVerificationUrl: `${baseUrl}/google6f90501de00f7a70.html`,
+    merchantFeedCount: feedSummary.count,
+    googleSearchConsoleConfigured: true,
+    googleMetaVerificationConfigured: Boolean(
+      String(process.env.GOOGLE_SITE_VERIFICATION || '').trim() || dbGscCode
+    ),
     ...stats,
   });
 });
@@ -5621,6 +5657,10 @@ app.post('/api/admin/products', requirePermission('products'), async (req: Authe
     }
   })();
 
+  const sanitizedPackaging3dJson = sanitizePackaging3DConfigForDb(
+    b.packaging_3d_json !== undefined ? b.packaging_3d_json : b.packaging_3d
+  );
+
   const result = db
     .prepare(`
       INSERT INTO products (
@@ -5630,8 +5670,8 @@ app.post('/api/admin/products', requirePermission('products'), async (req: Authe
         brewing_methods_json, variants_json, pricing_tiers_json, packaging_options_json,
         price_vnd, price_usd, inventory, moq, status, is_demo_data,
         mascot_slug, screen_size, processing_method, origin_region,
-        harvest_year, moisture_content, density, defect_info, grading_spec, image_key, gallery_images_json, rich_dossier_json, featured
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        harvest_year, moisture_content, density, defect_info, grading_spec, image_key, gallery_images_json, rich_dossier_json, packaging_3d_json, featured
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     .run(
       slug,
@@ -5676,6 +5716,7 @@ app.post('/api/admin/products', requirePermission('products'), async (req: Authe
       b.image_key || 'product_robusta_house',
       JSON.stringify(Array.isArray(b.gallery_images) ? b.gallery_images : []),
       sanitizedRichDossierJson,
+      sanitizedPackaging3dJson,
       b.featured ? 1 : 0
     );
 
@@ -5739,6 +5780,11 @@ app.patch('/api/admin/products/:id', requirePermission('products'), async (req: 
     }
   })();
 
+  const nextPackaging3dJson =
+    b.packaging_3d_json !== undefined || b.packaging_3d !== undefined
+      ? sanitizePackaging3DConfigForDb(b.packaging_3d_json !== undefined ? b.packaging_3d_json : b.packaging_3d)
+      : existing.packaging_3d_json || '';
+
   db.prepare(`
     UPDATE products SET
       sku = ?, barcode = ?, slug = ?, category = ?, categories_json = ?, sub_category = ?,
@@ -5751,7 +5797,7 @@ app.patch('/api/admin/products/:id', requirePermission('products'), async (req: 
       price_vnd = ?, price_usd = ?, inventory = ?, moq = ?, status = ?,
       mascot_slug = ?, screen_size = ?, processing_method = ?, origin_region = ?,
       harvest_year = ?, moisture_content = ?, density = ?, defect_info = ?,
-      grading_spec = ?, image_key = ?, gallery_images_json = ?, rich_dossier_json = ?, featured = ?
+      grading_spec = ?, image_key = ?, gallery_images_json = ?, rich_dossier_json = ?, packaging_3d_json = ?, featured = ?
     WHERE id = ?
   `).run(
     b.sku ?? existing.sku,
@@ -5795,6 +5841,7 @@ app.patch('/api/admin/products/:id', requirePermission('products'), async (req: 
     b.image_key ?? existing.image_key,
     b.gallery_images !== undefined ? JSON.stringify(b.gallery_images) : existing.gallery_images_json,
     nextRichDossierJson,
+    nextPackaging3dJson,
     b.featured !== undefined ? (b.featured ? 1 : 0) : existing.featured,
     id
   );
@@ -8877,6 +8924,28 @@ app.patch('/api/admin/settings', requirePermission('settings'), (req: AuthedRequ
       : rawBody
   ) as Record<string, unknown>;
   const urlKeys = new Set(['facebook_url', 'instagram_url', 'tiktok_url', 'youtube_url', 'zalo_url']);
+  const pixelPatterns: Record<string, { regex: RegExp; hint: string }> = {
+    tracking_ga4_id: {
+      regex: /^(G-[A-Z0-9]{6,16}|AW-[0-9]{6,14}|GT-[A-Z0-9]{6,16})$/i,
+      hint: 'Mã Google Analytics 4 không hợp lệ (ví dụ: G-XXXXXXXXXX)',
+    },
+    tracking_meta_pixel_id: {
+      regex: /^[0-9]{10,20}$/,
+      hint: 'Meta/Facebook Pixel ID chỉ gồm 10–20 chữ số',
+    },
+    tracking_tiktok_pixel_id: {
+      regex: /^[A-Z0-9]{10,28}$/i,
+      hint: 'TikTok Pixel ID không hợp lệ (10–28 ký tự chữ và số)',
+    },
+    tracking_zalo_pixel_id: {
+      regex: /^[A-Za-z0-9_-]{6,40}$/,
+      hint: 'Zalo Pixel ID không hợp lệ',
+    },
+    google_site_verification: {
+      regex: /^[A-Za-z0-9_-]{8,128}$/,
+      hint: 'Mã Google Search Console Meta Verification không hợp lệ',
+    },
+  };
   const upsert = db.prepare('INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
   for (const [k, rawVal] of Object.entries(updates)) {
     if (rawVal && typeof rawVal === 'object') continue;
@@ -8884,6 +8953,12 @@ app.patch('/api/admin/settings', requirePermission('settings'), (req: AuthedRequ
     if (urlKeys.has(k) && val) {
       if (!/^https?:\/\//i.test(val)) {
         res.status(400).json({ error: `Liên kết ${k} phải bắt đầu bằng https:// hoặc http://` });
+        return;
+      }
+    }
+    if (pixelPatterns[k] && val) {
+      if (!pixelPatterns[k].regex.test(val)) {
+        res.status(400).json({ error: pixelPatterns[k].hint });
         return;
       }
     }
@@ -12053,6 +12128,13 @@ app.get('/api/admin/gifts/unboxings', requirePermission('promotions'), (_req, re
 
 registerMarketPricesRoutes(app, db, { isProd: IS_PROD, requirePermission });
 registerVisitAnalyticsRoutes(app, db);
+registerBaristaLensRoutes(app, db);
+registerRecoveryEngineRoutes({
+  app,
+  db,
+  requireOrdersPermission: requirePermission('orders'),
+  logAudit,
+});
 registerViralEngagementRoutes(app, db, {
   requireAuth,
   getVietnamDateStr,

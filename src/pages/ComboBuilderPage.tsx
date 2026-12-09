@@ -20,6 +20,7 @@ import { MediaImage } from '../components/MediaImage';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { localizeVariantLabel } from '../lib/i18nHelpers';
 import { applyRetailPackDiscount } from '../lib/pricing';
+import { productHasCategory, resolveProductCategories } from '../lib/productCategories';
 
 interface BundleSlot {
   product: Product;
@@ -83,15 +84,17 @@ const COMBO_PRESETS: ComboPreset[] = [
 
 const CATEGORY_TABS: Array<{ id: string; vi: string; en: string }> = [
   { id: 'all', vi: 'Tất cả', en: 'All' },
-  { id: 'nuts_snacks_cacao', vi: 'Hạt, Đồ ăn nhẹ & Cacao', en: 'Nuts, Snacks & Cacao' },
   { id: 'roasted', vi: 'Cà phê Rang xay', en: 'Roasted Coffee' },
+  { id: 'roasted_beans', vi: 'Cà phê Hạt rang', en: 'Whole Beans' },
   { id: 'drip_bag', vi: 'Phin giấy', en: 'Drip Bag' },
   { id: 'instant', vi: 'Hòa tan', en: 'Instant' },
+  { id: 'nuts_snacks_cacao', vi: 'Hạt, Đồ ăn nhẹ & Cacao', en: 'Nuts, Snacks & Cacao' },
   { id: 'pepper', vi: 'Tiêu Tây Nguyên', en: 'Pepper' },
 ];
 
 const ELIGIBLE_CATEGORIES = new Set<Product['category']>([
   'roasted',
+  'roasted_beans',
   'drip_bag',
   'instant',
   'nuts_snacks_cacao',
@@ -120,7 +123,10 @@ export const ComboBuilderPage: React.FC = () => {
     fetchProductsWithFallback(new URLSearchParams())
       .then((list) => {
         const active = (list || []).filter(
-          (p) => p.status === 'active' && ELIGIBLE_CATEGORIES.has(p.category) && p.inventory > 0
+          (p) =>
+            p.status === 'active' &&
+            p.inventory > 0 &&
+            resolveProductCategories(p).some((c) => ELIGIBLE_CATEGORIES.has(c))
         );
         setCatalog(active);
       })
@@ -130,7 +136,7 @@ export const ComboBuilderPage: React.FC = () => {
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return catalog.filter((p) => {
-      if (activeCategory !== 'all' && p.category !== activeCategory) return false;
+      if (activeCategory !== 'all' && !productHasCategory(p, activeCategory)) return false;
       if (!q) return true;
       const hay = `${p.name_vi} ${p.name_en} ${p.sku} ${p.sub_category || ''}`.toLowerCase();
       return hay.includes(q);

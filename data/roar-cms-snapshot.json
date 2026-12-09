@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "exportedAt": "2026-12-09T09:14:07.273Z",
+  "exportedAt": "2026-12-09T13:14:43.118Z",
   "tables": {
     "products": [
       {
@@ -9399,7 +9399,7 @@
       },
       {
         "key": "vcb_usd_updated_at",
-        "value": "12/9/2026 3:49:50 PM"
+        "value": "12/9/2026 8:05:11 PM"
       },
       {
         "key": "wallet_approval_mode",

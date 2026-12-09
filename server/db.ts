@@ -126,6 +126,7 @@ export function initDatabase(): void {
       image_key TEXT NOT NULL DEFAULT 'product_robusta_house',
       gallery_images_json TEXT NOT NULL DEFAULT '[]',
       rich_dossier_json TEXT NOT NULL DEFAULT '',
+      packaging_3d_json TEXT NOT NULL DEFAULT '',
       featured INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
@@ -1282,6 +1283,9 @@ function ensureProductsSchemaUpgraded(): void {
     const postCols = (db.prepare('PRAGMA table_info(products)').all() as Array<{ name: string }>).map((c) => c.name);
     if (!postCols.includes('categories_json')) {
       db.exec("ALTER TABLE products ADD COLUMN categories_json TEXT NOT NULL DEFAULT '[]'");
+    }
+    if (!postCols.includes('packaging_3d_json')) {
+      db.exec("ALTER TABLE products ADD COLUMN packaging_3d_json TEXT NOT NULL DEFAULT ''");
     }
   }
 

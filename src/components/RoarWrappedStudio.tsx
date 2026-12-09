@@ -4,6 +4,7 @@ import {
   Check,
   Coffee,
   Download,
+  Film,
   Flame,
   PiggyBank,
   Share2,
@@ -14,6 +15,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { copyShareText } from '../lib/socialShare';
 import { gameSound } from './games/RoarGamesSound';
+import { exportAnimatedReelsVideo } from '../lib/reelsVideoExporter';
 
 interface ArchetypeOption {
   id: string;
@@ -105,6 +107,7 @@ export const RoarWrappedStudio: React.FC = () => {
   const [archetypeId, setArchetypeId] = useState('tiger');
   const [orderCount, setOrderCount] = useState(0);
   const [exporting, setExporting] = useState(false);
+  const [videoExportPct, setVideoExportPct] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
 
   const localStats = useMemo(() => readLocalStats(), []);
@@ -461,13 +464,67 @@ export const RoarWrappedStudio: React.FC = () => {
               type="button"
               disabled={exporting}
               onClick={handleDownloadPoster}
-              className="flex-1 min-w-[200px] py-3 px-5 rounded-xl bg-gradient-to-r from-[#C6A667] to-[#E8CA86] hover:brightness-105 text-[#071A12] text-sm font-black inline-flex items-center justify-center gap-2 shadow-md cursor-pointer transition"
+              className="flex-1 min-w-[180px] py-3 px-5 rounded-xl bg-gradient-to-r from-[#C6A667] to-[#E8CA86] hover:brightness-105 text-[#071A12] text-sm font-black inline-flex items-center justify-center gap-2 shadow-md cursor-pointer transition"
             >
               <Download className="w-4 h-4" />
               <span>
                 {exporting
                   ? t('Đang xuất ảnh...', 'Exporting PNG...')
-                  : t('Tải Poster 9:16 (PNG HD)', 'Download 9:16 PNG Poster')}
+                  : t('Tải Poster 9:16 (PNG)', 'Download 9:16 PNG')}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={videoExportPct !== null}
+              onClick={async () => {
+                setVideoExportPct(1);
+                try {
+                  const { ext } = await exportAnimatedReelsVideo({
+                    eyebrow: 'ROAR COFFEE® · WRAPPED 2026',
+                    headline: `${displayName}`,
+                    subtitle: `${t(archetype.nameVi, archetype.nameEn)} · ${t(archetype.roastVi, archetype.roastEn)}`,
+                    accentColor: archetype.accent,
+                    stats: [
+                      {
+                        label: t('Tổng số ly trong năm', 'Annual Cups Brewed'),
+                        value: `${metrics.annualCups.toLocaleString('vi-VN')} ${t('ly', 'cups')}`,
+                      },
+                      {
+                        label: t('Tiết kiệm khi pha tại nhà', 'Annual Savings vs Café'),
+                        value: `${metrics.annualSavedVnd.toLocaleString('vi-VN')} ₫`,
+                      },
+                      {
+                        label: t('Lượng hạt rang đã thưởng thức', 'Fresh Roasted Beans'),
+                        value: `${metrics.totalBeansKg} kg`,
+                      },
+                      {
+                        label: t('Thứ hạng Cộng đồng ROAR', 'ROAR Community Rank'),
+                        value: `Top ${metrics.topPercentile}%`,
+                      },
+                    ],
+                    fileName: `ROAR-Wrapped-2026-Reel-${archetype.id}`,
+                    onProgress: (pct) => setVideoExportPct(pct),
+                  });
+                  showToast(
+                    t(
+                      `Đã xuất Video Reels ROAR Wrapped (.${ext}) kèm nhạc nền!`,
+                      `Exported ROAR Wrapped 9:16 Reel (.${ext}) with ambient music!`
+                    )
+                  );
+                } catch (err: any) {
+                  showToast(err?.message || t('Trình duyệt chưa hỗ trợ xuất video.', 'Video export unavailable.'));
+                } finally {
+                  setVideoExportPct(null);
+                }
+              }}
+              className="py-3 px-4 rounded-xl bg-[#14201B] hover:bg-[#1E2F28] text-[#F4EFE6] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
+            >
+              <Film className="w-4 h-4 text-[#E8CA86]" />
+              <span>
+                {videoExportPct !== null
+                  ? t(`Đang dựng Video ${videoExportPct}%...`, `Rendering ${videoExportPct}%...`)
+                  : t('Xuất Video Reels / TikTok', 'Export Reels / TikTok Video')}
               </span>
             </button>
 

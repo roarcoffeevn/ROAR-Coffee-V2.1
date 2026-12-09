@@ -3373,6 +3373,87 @@ export const HomePage: React.FC = () => {
         </ScrollReveal>
       </section>
 
+      {/* 8B. ROAR DIGITAL ATELIER — AI BARISTA LENS & 360° 3D STUDIO */}
+      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 pb-8">
+        <div className="rounded-2xl bg-[#FAF8F4] dark:bg-[#131D18] border border-[#202020]/10 dark:border-white/10 p-5 sm:p-7">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[#202020]/10 dark:border-white/10">
+            <div>
+              <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#00552B] dark:text-[#C6A667] font-semibold">
+                {t('ROAR DIGITAL ATELIER', 'ROAR DIGITAL ATELIER')}
+              </p>
+              <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#141A17] dark:text-[#F5F2EB] mt-1">
+                {t('Công cụ Chuyên sâu dành cho Người yêu Cà phê & Chủ Quán', 'Interactive Studio for Coffee Lovers & Café Owners')}
+              </h3>
+            </div>
+            <p className="text-xs text-[#202020]/65 dark:text-[#F1EFEA]/65 max-w-md">
+              {t(
+                'Phân tích ảnh hạt & crema bằng AI, xoay 360° bao bì hộp quà 3D hoặc đặt bộ mẫu thử quán kèm báo giá sỉ tức thì.',
+                'Analyze beans & crema with AI Vision, inspect 360° 3D packaging, or request a bespoke café sample kit.'
+              )}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-5">
+            {[
+              {
+                tag: 'AI Vision',
+                titleVi: 'ROAR AI Barista Lens',
+                titleEn: 'ROAR AI Barista Lens',
+                descVi: 'Chụp ảnh tách Espresso hoặc hạt rang — AI chấm điểm crema & gợi ý chỉnh cỡ xay 3 bước.',
+                descEn: 'Upload espresso crema or roasted bean photos for instant scoring & 3-step dial-in advice.',
+                to: '/ai-barista-lens',
+              },
+              {
+                tag: '3D 360°',
+                titleVi: 'Studio Bao Bì & Hộp Quà 3D',
+                titleEn: '360° 3D Packaging Studio',
+                descVi: 'Xoay trực quan túi van 1 chiều, mở nắp hộp quà nam châm & đổi 4 phiên bản chất liệu.',
+                descEn: 'Rotate one-way valve pouches, open hinged luxury gift boxes, and preview 4 material finishes.',
+                to: '/3d-studio',
+              },
+              {
+                tag: 'B2B Café',
+                titleVi: 'Bộ Mẫu Thử Quán & Báo Giá',
+                titleEn: 'Café Sample Kit & Quote',
+                descVi: 'Nhận 3–5 dòng hạt rang mộc thử máy pha cùng bảng giá sỉ PDF & tư vấn công thức.',
+                descEn: 'Order 3–5 pure roast samples with instant PDF wholesale pricing for your coffee shop.',
+                to: '/mau-thu-quan-cafe',
+              },
+              {
+                tag: 'Farm to Cup',
+                titleVi: 'Hành Trình 8 Bước Tây Nguyên',
+                titleEn: '8-Stage Farm to Cup',
+                descVi: 'Minh bạch thông số từ thổ nhưỡng Bazan, sơ chế Natural/Honey/CBU đến tách pha chuẩn.',
+                descEn: 'Full transparency from volcanic basalt terroir and processing tracks to calibrated extraction.',
+                to: '/farm-to-cup',
+              },
+            ].map((item) => (
+              <Link
+                key={item.to}
+                to={localePath(item.to)}
+                className="group rounded-xl bg-white dark:bg-[#17241E] border border-[#202020]/10 dark:border-white/10 hover:border-[#00552B] dark:hover:border-[#C6A667] p-4 flex flex-col justify-between gap-3 transition-colors"
+              >
+                <div className="space-y-1.5">
+                  <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#00552B] dark:text-[#C6A667] font-semibold">
+                    {item.tag}
+                  </span>
+                  <h4 className="font-serif text-base font-bold text-[#141A17] dark:text-white group-hover:text-[#00552B] dark:group-hover:text-[#C6A667] transition-colors">
+                    {t(item.titleVi, item.titleEn)}
+                  </h4>
+                  <p className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-relaxed">
+                    {t(item.descVi, item.descEn)}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#00552B] dark:text-[#C6A667]">
+                  <span>{t('Mở trải nghiệm', 'Open now')}</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* 9. SIGNATURE RESERVE LUXURY SPOTLIGHT */}
       <section className="relative overflow-hidden bg-[#070807] text-[#F8F5EF] py-6 sm:py-8 border-y border-[#C6A667]/20">
         {/* Subtle atmospheric champagne & forest glow */}

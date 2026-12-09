@@ -40,6 +40,18 @@ const CANONICAL_ALIAS_MAP: Record<string, string> = {
   '/thanh-vien-nhanh': '/moi-ban',
   '/order-track': '/tra-cuu-don-hang',
   '/tai-khoan': '/account',
+  '/sample-kit': '/mau-thu-quan-cafe',
+  '/lo-rang': '/truy-xuat-me-rang',
+  '/trace': '/truy-xuat-me-rang',
+  '/roast-tracker': '/truy-xuat-me-rang',
+  '/mix-combo': '/combo-builder',
+  '/tu-chon-combo': '/combo-builder',
+  '/combo-tiet-kiem': '/combo-builder',
+  '/dat-dinh-ky': '/subscriptions',
+  '/giao-dinh-ky': '/subscriptions',
+  '/soi-hat-ca-phe': '/ai-barista-lens',
+  '/barista-lens': '/ai-barista-lens',
+  '/xem-3d': '/3d-studio',
 };
 
 function resolveCanonicalCleanPath(cleanPath: string): string {
@@ -386,6 +398,38 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
       'Giải pháp cung ứng cà phê hạt rang và nhân xanh B2B toàn quốc với hợp đồng dài hạn và báo giá theo sản lượng.',
     descEn:
       'Nationwide B2B coffee supply for cafes, distributors and corporate buyers with volume contract pricing.',
+  },
+  '/mau-thu-quan-cafe': {
+    titleVi: 'Nhận Bộ Mẫu Thử Quán Café & Báo Giá Sỉ Hạt Rang (PDF) | ROAR COFFEE®',
+    titleEn: 'Free Café Coffee Sample Kit & Instant Wholesale Quote (PDF) | ROAR COFFEE®',
+    descVi:
+      'Chọn mô hình quán và sản lượng mỗi ngày để nhận bộ 3 mẫu thử 200g rang mới 48h kèm giá vốn trên từng ly và bảng báo giá sỉ PDF chính thức.',
+    descEn:
+      'Choose your café model and daily volume for a freshly roasted 3×200g sample kit, cost-per-cup breakdown, and printable wholesale PDF quotation.',
+  },
+  '/ai-barista-lens': {
+    titleVi: 'ROAR AI Barista Lens — Soi Hạt Rang, Crema Espresso & Cỡ Xay Bằng AI | ROAR COFFEE®',
+    titleEn: 'ROAR AI Barista Lens — AI Espresso Crema, Roast & Grind Analyzer | ROAR COFFEE®',
+    descVi:
+      'Tải ảnh lớp crema Espresso, hạt cà phê rang hoặc bột xay để AI Barista phân tích độ chiết xuất, gợi ý 3 bước chỉnh máy pha và chọn dòng hạt ROAR phù hợp.',
+    descEn:
+      'Upload a photo of espresso crema, roasted beans, or coffee grounds for instant AI extraction scoring, 3-step dial-in advice, and ROAR bean recommendations.',
+  },
+  '/3d-studio': {
+    titleVi: 'Studio 3D 360° — Xoay Bao Bì Hạt Rang & Hộp Quà Doanh Nghiệp | ROAR COFFEE®',
+    titleEn: '360° 3D Packaging & Luxury Gift Box Studio | ROAR COFFEE®',
+    descVi:
+      'Xoay 360° mô hình túi cà phê van 1 chiều và hộp quà nam châm Signature Reserve với 4 phiên bản chất liệu Lục Bảo, Đen Huyền, Kraft và Vàng Champagne.',
+    descEn:
+      'Interactive 360° 3D showcase of ROAR one-way valve coffee pouches and magnetic collector gift boxes across four finishes.',
+  },
+  '/truy-xuat-me-rang': {
+    titleVi: 'Truy Xuất Mẻ Rang & Đường Cong Nhiệt Lô Cà Phê | ROAR COFFEE®',
+    titleEn: 'Roast Batch Traceability & Peak Freshness Window | ROAR COFFEE®',
+    descVi:
+      'Tra cứu minh bạch ngày rang, hồ sơ nhiệt RoR, điểm thử nếm SCA và khung ngày ngon nhất cho từng lô cà phê ROAR COFFEE®.',
+    descEn:
+      'Inspect roast date, RoR curve, SCA cupping notes, and optimal peak flavor window for every ROAR COFFEE® batch.',
   },
   '/oem-export': {
     titleVi: 'Gia Công OEM, Nhãn Riêng (Private Label) & Xuất Khẩu | ROAR COFFEE®',

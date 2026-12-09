@@ -15,6 +15,7 @@ import { SmartReminderDaemon } from './components/SmartReminderDaemon';
 import { OfflineIndicator, PWAInstallBanner } from './components/PWAInstallPrompt';
 import { UnfinishedOrderReminder } from './components/UnfinishedOrderReminder';
 import { InvisibleOnboardingDaemon } from './components/InvisibleOnboardingDaemon';
+import { TrackingPixelsManager } from './components/TrackingPixelsManager';
 import { StoreProvider } from './context/StoreContext';
 import { I18nProvider, stripLocalePrefix, useI18n } from './i18n/I18nContext';
 import { HomePage } from './pages/HomePage';
@@ -101,6 +102,9 @@ const UserCoffeeUtilitiesPage = lazyNamedWithRetry(
 const VisualQrOnboardingPage = lazyNamedWithRetry(() => import('./pages/VisualQrOnboardingPage'), 'VisualQrOnboardingPage');
 const StoreLocatorPage = lazyNamedWithRetry(() => import('./pages/StoreLocatorPage'), 'StoreLocatorPage');
 const CorporateGiftingPage = lazyNamedWithRetry(() => import('./pages/CorporateGiftingPage'), 'CorporateGiftingPage');
+const CafeSampleKitPage = lazyNamedWithRetry(() => import('./pages/CafeSampleKitPage'), 'CafeSampleKitPage');
+const BaristaLensPage = lazyNamedWithRetry(() => import('./pages/BaristaLensPage'), 'BaristaLensPage');
+const PackagingStudio3DPage = lazyNamedWithRetry(() => import('./pages/PackagingStudio3DPage'), 'PackagingStudio3DPage');
 
 function RouteLoadingFallback() {
   return (
@@ -328,6 +332,8 @@ function renderPublicRoutes() {
     <Route path="b2b" element={<PartnersPage />} />
     <Route path="combo-tiet-kiem" element={<ComboBuilderPage />} />
     <Route path="mix-match" element={<ComboBuilderPage />} />
+    <Route path="mix-combo" element={<ComboBuilderPage />} />
+    <Route path="tu-chon-combo" element={<ComboBuilderPage />} />
     <Route path="combo-builder" element={<ComboBuilderPage />} />
     <Route path="dinh-duong-7-ngay" element={<NutritionPlannerPage />} />
     <Route path="nutrition-planner" element={<NutritionPlannerPage />} />
@@ -400,8 +406,11 @@ function renderPublicRoutes() {
     <Route path="orders/track" element={<OrderTrackPage />} />
     <Route path="subscriptions" element={<SubscriptionPage />} />
     <Route path="giao-dinh-ky" element={<SubscriptionPage />} />
+    <Route path="dat-dinh-ky" element={<SubscriptionPage />} />
     <Route path="trace" element={<RoastBatchTrackerPage />} />
     <Route path="trace/:code" element={<RoastBatchTrackerPage />} />
+    <Route path="lo-rang" element={<RoastBatchTrackerPage />} />
+    <Route path="lo-rang/:code" element={<RoastBatchTrackerPage />} />
     <Route path="roast-tracker" element={<RoastBatchTrackerPage />} />
     <Route path="truy-xuat-me-rang" element={<RoastBatchTrackerPage />} />
     <Route path="gift" element={<RoarGiftHubPage section="home" />} />
@@ -523,7 +532,13 @@ function renderPublicRoutes() {
     <Route path="nuoc-pha-che" element={<BrewWaterLabPage />} />
     <Route path="water-chemistry" element={<BrewWaterLabPage />} />
     <Route path="mau-thu-b2b" element={<B2BSampleKitPage />} />
-    <Route path="sample-kit" element={<B2BSampleKitPage />} />
+    <Route path="mau-thu-quan-cafe" element={<CafeSampleKitPage />} />
+    <Route path="sample-kit" element={<CafeSampleKitPage />} />
+    <Route path="ai-barista-lens" element={<BaristaLensPage />} />
+    <Route path="soi-hat-ca-phe" element={<BaristaLensPage />} />
+    <Route path="barista-lens" element={<BaristaLensPage />} />
+    <Route path="3d-studio" element={<PackagingStudio3DPage />} />
+    <Route path="xem-3d" element={<PackagingStudio3DPage />} />
     <Route path="hop-dong-khoa-gia" element={<SupplyContractsPage />} />
     <Route path="supply-contracts" element={<SupplyContractsPage />} />
     <Route path="giao-nhan-pod" element={<DeliveryPodPage />} />
@@ -678,6 +693,7 @@ export default function App() {
         <GlobalReferralCapture />
         <I18nProvider>
           <StoreProvider>
+            <TrackingPixelsManager />
             <AppLayout />
           </StoreProvider>
         </I18nProvider>

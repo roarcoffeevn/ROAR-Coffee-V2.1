@@ -4,6 +4,7 @@ import { AdminWalletPointsPanel } from '../components/AdminWalletPointsPanel';
 import { AdminProductionVaultPanel } from '../components/admin/AdminProductionVaultPanel';
 import { lazyNamedWithRetry } from '../lib/lazyWithRetry';
 import { getProductCategoryLabel, productHasCategory, resolveProductCategories } from '../lib/productCategories';
+import { parsePackaging3DConfig } from '../lib/packaging3dConfig';
 import { AdminOrderReceiptModal, type PrintableOrder } from '../components/admin/AdminOrderReceiptModal';
 import {
   Archive,
@@ -26,6 +27,7 @@ import {
   Fingerprint,
   Gamepad2,
   Gift,
+  Globe,
   HeartHandshake,
   Image as ImageIcon,
   ImagePlus,
@@ -138,8 +140,10 @@ const RealtimeOpsDashboard = lazyNamedWithRetry(() => import('../components/admi
 const AdminRoarGiftCenter = lazyNamedWithRetry(() => import('../components/admin/AdminRoarGiftCenter'), 'AdminRoarGiftCenter');
 const SocialFlowHubPanel = lazyNamedWithRetry(() => import('../components/admin/SocialFlowHubPanel'), 'SocialFlowHubPanel');
 const AdminCardsFarmPanel = lazyNamedWithRetry(() => import('../components/admin/AdminCardsFarmPanel'), 'AdminCardsFarmPanel');
+const AdminSeoTrackingPanel = lazyNamedWithRetry(() => import('../components/admin/AdminSeoTrackingPanel'), 'AdminSeoTrackingPanel');
+const AdminRecoveryAutomationPanel = lazyNamedWithRetry(() => import('../components/admin/AdminRecoveryAutomationPanel'), 'AdminRecoveryAutomationPanel');
 
-type CmsSection = AdminPermission | 'ops_center' | 'mini_pos' | 'ops_automation' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'roar_gift' | 'socialflow' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact' | 'cards_farm';
+type CmsSection = AdminPermission | 'ops_center' | 'mini_pos' | 'ops_automation' | 'recovery_hub' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'roar_gift' | 'socialflow' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact' | 'cards_farm' | 'seo_tracking';
 
 const CATEGORY_LABELS_VI: Record<string, string> = {
   roasted: 'Cà phê Rang xay',
@@ -499,7 +503,7 @@ export const AdminCmsPage: React.FC = () => {
                     ? hasAdminPermission(user, 'customers')
                     : requestedSectionParam === 'b2b_credit' || requestedSectionParam === 'sample_pipeline' || requestedSectionParam === 'supply_contracts' || requestedSectionParam === 'partner_kit' || requestedSectionParam === 'esg_impact'
                       ? hasAdminPermission(user, 'b2b')
-                      : requestedSectionParam === 'delivery_pod' || requestedSectionParam === 'mini_pos'
+                      : requestedSectionParam === 'delivery_pod' || requestedSectionParam === 'mini_pos' || requestedSectionParam === 'recovery_hub'
                         ? hasAdminPermission(user, 'orders')
                         : requestedSectionParam === 'ops_automation'
                           ? hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'settings')
@@ -511,7 +515,9 @@ export const AdminCmsPage: React.FC = () => {
                             ? hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'products') || hasAdminPermission(user, 'customers')
                             : requestedSectionParam === 'cards_farm'
                               ? hasAdminPermission(user, 'customers') || hasAdminPermission(user, 'overview')
-                              : hasAdminPermission(user, requestedSectionParam))
+                              : requestedSectionParam === 'seo_tracking'
+                                ? hasAdminPermission(user, 'settings')
+                                : hasAdminPermission(user, requestedSectionParam))
     ) {
       setSection(requestedSectionParam);
     }
@@ -1140,6 +1146,7 @@ export const AdminCmsPage: React.FC = () => {
         { id: 'mini_pos', label: t('Mini POS Tại Quầy', 'Showroom Mini POS'), icon: <QrCode className="w-4 h-4" /> },
         { id: 'delivery_pod', label: t('Điều phối Giao & Ký nhận POD', 'Delivery Dispatch & POD'), icon: <Truck className="w-4 h-4" /> },
         { id: 'ops_automation', label: t('Đối soát VietQR & Cảnh báo', 'VietQR & Ops Alerts'), icon: <Webhook className="w-4 h-4" /> },
+        { id: 'recovery_hub', label: t('Khôi phục Giỏ hàng & VietQR', 'Cart & VietQR Recovery'), icon: <RefreshCw className="w-4 h-4" /> },
         { id: 'nps', label: t('Khảo sát Hài lòng & NPS', 'NPS & Satisfaction'), icon: <HeartHandshake className="w-4 h-4" /> },
       ],
     },
@@ -1233,6 +1240,7 @@ export const AdminCmsPage: React.FC = () => {
         { id: 'hero', label: t('Banner Danh mục & Hero', 'Category Banners & Hero'), icon: <ImageIcon className="w-4 h-4" /> },
         { id: 'menus', label: t('Menu & Danh mục', 'Menus & Categories'), icon: <Menu className="w-4 h-4" /> },
         { id: 'brand', label: t('Linh vật & Vùng trồng', 'Mascots & Origins'), icon: <Compass className="w-4 h-4" /> },
+        { id: 'seo_tracking', label: t('SEO & Tracking Pixels', 'SEO & Tracking Pixels'), icon: <Globe className="w-4 h-4" /> },
         { id: 'settings', label: t('Cài đặt Website', 'Site Settings'), icon: <Settings className="w-4 h-4" /> },
         {
           id: 'team',
@@ -1249,7 +1257,7 @@ export const AdminCmsPage: React.FC = () => {
     .map((grp) => ({
       ...grp,
       items: grp.items.filter((item) =>
-        item.id === 'menus' || item.id === 'hero' || item.id === 'short_links'
+        item.id === 'menus' || item.id === 'hero' || item.id === 'short_links' || item.id === 'seo_tracking'
           ? hasAdminPermission(user, 'settings')
           : item.id === 'distributors' || item.id === 'b2b_credit' || item.id === 'sample_pipeline' || item.id === 'supply_contracts' || item.id === 'partner_kit' || item.id === 'esg_impact'
             ? hasAdminPermission(user, 'b2b')
@@ -1261,7 +1269,7 @@ export const AdminCmsPage: React.FC = () => {
                   ? hasAdminPermission(user, 'products')
                   : item.id === 'notifications' || item.id === 'crm' || item.id === 'rma_support'
                     ? hasAdminPermission(user, 'customers')
-                    : item.id === 'nps' || item.id === 'delivery_pod' || item.id === 'mini_pos'
+                    : item.id === 'nps' || item.id === 'delivery_pod' || item.id === 'mini_pos' || item.id === 'recovery_hub'
                       ? hasAdminPermission(user, 'orders')
                       : item.id === 'ops_automation'
                         ? hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'settings')
@@ -1921,6 +1929,11 @@ export const AdminCmsPage: React.FC = () => {
                             EAN-13: {p.barcode}
                           </p>
                         )}
+                        {parsePackaging3DConfig(p.packaging_3d_json) && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-[#00552B]/10 dark:bg-[#C6A667]/20 text-[#00552B] dark:text-[#E8D5A8] text-[10px] font-mono font-semibold">
+                            3D 360° · {parsePackaging3DConfig(p.packaging_3d_json)?.model === 'gift_box' ? t('Hộp quà', 'Gift Box') : t('Túi hạt', 'Pouch')}
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {hasAdminPermission(user, 'promotions') && (
@@ -2066,6 +2079,9 @@ export const AdminCmsPage: React.FC = () => {
                                   ? `${p.pricing_tiers.length} ${t('mức giá kg', 'kg tiers')}`
                                   : `${Array.isArray(p.variants) ? p.variants.length : 0} ${t('biến thể', 'variants')}`}{' '}
                                 · {Array.isArray(p.gallery_images) ? p.gallery_images.length : 0} {t('ảnh phụ', 'gallery imgs')}
+                                {parsePackaging3DConfig(p.packaging_3d_json)
+                                  ? ` · 3D 360° (${parsePackaging3DConfig(p.packaging_3d_json)?.model === 'gift_box' ? t('Hộp quà', 'Gift Box') : t('Túi hạt', 'Pouch')})`
+                                  : ''}
                               </p>
                             </div>
                           </div>
@@ -3516,6 +3532,17 @@ export const AdminCmsPage: React.FC = () => {
             />
           )}
 
+          {/* 9c. SEO & TRACKING PIXEL COMMAND CENTER */}
+          {resolvedSection === 'seo_tracking' && hasAdminPermission(user, 'settings') && (
+            <Suspense fallback={<div className="p-6 text-xs text-slate-500">{t('Đang tải trung tâm SEO...', 'Loading SEO Command Center...')}</div>}>
+              <AdminSeoTrackingPanel
+                settings={siteSettings}
+                onSaved={(next) => setSiteSettings(next)}
+                products={products}
+              />
+            </Suspense>
+          )}
+
           {/* 10. SITE SETTINGS & GITHUB PORTABILITY SNAPSHOT */}
           {resolvedSection === 'settings' && hasAdminPermission(user, 'settings') && (
             <div className="space-y-4 sm:space-y-6 max-w-3xl text-xs">
@@ -4128,6 +4155,19 @@ export const AdminCmsPage: React.FC = () => {
                 onOpenCloudVault={() => selectSection('settings')}
                 onDataUpdated={loadAll}
               />
+            </Suspense>
+          )}
+
+          {/* 30. ABANDONED CART & UNPAID VIETQR RECOVERY ENGINE */}
+          {resolvedSection === 'recovery_hub' && hasAdminPermission(user, 'orders') && (
+            <Suspense
+              fallback={
+                <div className="bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-8 text-center text-xs text-slate-500">
+                  {t('Đang tải Trung tâm Khôi phục Giỏ hàng & VietQR...', 'Loading Cart & VietQR Recovery Engine...')}
+                </div>
+              }
+            >
+              <AdminRecoveryAutomationPanel />
             </Suspense>
           )}
         </main>

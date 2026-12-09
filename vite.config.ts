@@ -69,6 +69,10 @@ export default defineConfig(() => {
             /^\/roar-market-snapshot\.json$/,
             /^\/robots\.txt$/,
             /^\/sitemap\.xml$/,
+            /^\/merchant-feed\.xml$/,
+            /^\/merchant-feed\.csv$/,
+            /^\/llms\.txt$/,
+            /^\/google[a-f0-9]+\.html$/i,
           ],
           runtimeCaching: [
             {
@@ -110,15 +114,35 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),
     ],
     resolve: {
+      dedupe: ['react', 'react-dom', 'react-router-dom'],
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
       },
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'react-router-dom',
+        'lucide-react',
+        'qrcode',
+        'recharts',
+        'leaflet',
+        'three',
+        'xlsx',
+        'firebase/app',
+        'firebase/auth',
+        'firebase/firestore',
+      ],
     },
     server: {
       allowedHosts: true as const,

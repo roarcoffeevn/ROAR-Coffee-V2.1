@@ -78,6 +78,7 @@ export interface Product {
   image_key: string;
   gallery_images?: RawGalleryItem[];
   rich_dossier_json?: string | null;
+  packaging_3d_json?: string | null;
   featured: number;
 }
 
@@ -822,6 +823,41 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const cartCount = cart.reduce((acc, i) => acc + (i.unit === 'kg' ? 1 : i.quantity), 0);
   const cartSubtotalVnd = cart.reduce((acc, i) => acc + i.unitPriceVnd * i.quantity, 0);
+
+  // Debounced storefront abandoned-cart recovery heartbeat
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.location.pathname.startsWith('/admin')) return;
+    let sessionKey = safeGetStorage('roar_recovery_session_v1');
+    if (!sessionKey) {
+      sessionKey = `rs_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      safeSetStorage('roar_recovery_session_v1', sessionKey);
+    }
+    const timer = window.setTimeout(() => {
+      const payload = {
+        sessionKey,
+        customerName: user?.fullName || '',
+        customerEmail: user?.email || '',
+        customerPhone: user?.phone || '',
+        subtotalVnd: cartSubtotalVnd,
+        itemCount: cartCount,
+        items: cart.slice(0, 12).map((item) => ({
+          productId: item.productId,
+          slug: item.slug,
+          name: item.nameVi || item.nameEn,
+          variantLabel: item.variantLabel,
+          quantity: item.quantity,
+          unitPriceVnd: item.unitPriceVnd,
+        })),
+      };
+      apiFetch('/api/recovery/heartbeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [cart, cartCount, cartSubtotalVnd, user?.fullName, user?.email, user?.phone, apiFetch]);
 
   return (
     <StoreContext.Provider

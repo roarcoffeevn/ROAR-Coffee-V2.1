@@ -3,641 +3,544 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
-  BookOpen,
   CheckCircle2,
   Compass,
+  Droplets,
   Flame,
+  Gauge,
+  Leaf,
+  Mountain,
   QrCode,
   ShieldCheck,
-  TrendingUp,
+  Sliders,
+  Sparkles,
+  Thermometer,
 } from 'lucide-react';
 import { AdminPageEditLink } from './AdminPageEditBar';
+import { EcosystemInterlinkHub } from './EcosystemInterlinkHub';
 import { MediaImage } from './MediaImage';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 
-interface StageInterlink {
-  labelVi: string;
-  labelEn: string;
-  to: string;
-  kind: 'route' | 'journal';
-}
-
-interface StageMetadata {
+interface StageItem {
   step: string;
   phaseVi: string;
   phaseEn: string;
-  title_vi: string;
-  title_en: string;
-  body_vi: string;
-  body_en: string;
+  titleVi: string;
+  titleEn: string;
+  bodyVi: string;
+  bodyEn: string;
   imageKey: string;
-  captionVi: string;
-  captionEn: string;
+  icon: React.ReactNode;
   specs: Array<{ labelVi: string; labelEn: string; valueVi: string; valueEn: string }>;
   checkpointsVi: string[];
   checkpointsEn: string[];
-  links: StageInterlink[];
+  linkTo: string;
+  linkVi: string;
+  linkEn: string;
 }
 
-const STAGE_ENRICHMENTS: StageMetadata[] = [
+const STAGES: StageItem[] = [
   {
     step: '01',
-    phaseVi: 'Nông học & Địa lý',
-    phaseEn: 'Agronomy & Terroir',
-    title_vi: '01. Canh tác & Thổ nhưỡng Cao nguyên',
-    title_en: '01. Highland Cultivation & Terroir',
-    body_vi:
-      'Cây cà phê ROAR được chăm sóc theo mô hình nông lâm kết hợp dưới tán cây che bóng trên nền đất đỏ bazan giàu khoáng tại Đắk Lắk, Đắk Nông, Gia Lai và cao nguyên Cầu Đất 1.500m.',
-    body_en:
-      'ROAR coffee grows under shade-tree agroforestry on mineral-rich red basalt plateaus in Đắk Lắk, Đắk Nông, Gia Lai, and 1,500m Cầu Đất highlands.',
+    phaseVi: 'Nông trại & Thổ nhưỡng',
+    phaseEn: 'Farm & Terroir',
+    titleVi: '01. Canh tác & Thổ nhưỡng',
+    titleEn: '01. Cultivation & Terroir',
+    bodyVi:
+      'Chăm sóc cây cà phê dưới tán che sinh thái trên đất đỏ Bazan Đắk Lắk, Đắk Nông, Gia Lai (500–800m) và cao nguyên Cầu Đất – Lâm Đồng (1.450–1.550m). Biên độ nhiệt ngày–đêm rộng giúp quả tích tụ đường tự nhiên và hương thơm sắc nét.',
+    bodyEn:
+      'Shade-grown stewardship across volcanic red basalt in Đắk Lắk, Đắk Nông, Gia Lai (500–800m) and Cầu Đất – Lâm Đồng (1,450–1,550m). Cool highland nights slow cherry maturation and concentrate natural sugars.',
     imageKey: 'journal_sustainable_farm',
-    captionVi: 'Mô hình vườn cà phê nông lâm kết hợp giữ ẩm đất & làm chậm chín quả',
-    captionEn: 'Shade-grown agroforestry slowing cherry maturation for denser sugars',
+    icon: <Mountain className="w-4 h-4" />,
     specs: [
-      { labelVi: 'Độ cao', labelEn: 'Altitude', valueVi: '600–1.550 m', valueEn: '600–1,550 m' },
-      { labelVi: 'Thổ nhưỡng', labelEn: 'Soil', valueVi: 'Đất đỏ Bazan', valueEn: 'Volcanic Basalt' },
+      { labelVi: 'Độ cao', labelEn: 'Altitude', valueVi: '550 – 1.550m', valueEn: '550 – 1,550m' },
+      { labelVi: 'Thổ nhưỡng', labelEn: 'Soil', valueVi: 'Đất đỏ Bazan', valueEn: 'Red Basalt' },
       { labelVi: 'Giống chủ lực', labelEn: 'Varieties', valueVi: 'TR4 · TR9 · Catimor', valueEn: 'TR4 · TR9 · Catimor' },
     ],
     checkpointsVi: [
-      'Cắt tỉa cành định kỳ, bổ sung hữu cơ vi sinh giúp rễ khỏe và quả chắc nhân.',
-      'Chênh lệch nhiệt độ ngày–đêm trên cao nguyên tích tụ đường tự nhiên và axit hữu cơ tinh tế.',
+      'Liên kết trực tiếp 10 vùng trồng từ Tây Bắc đến Tây Nguyên',
+      'Canh tác bền vững, giảm hóa chất, bảo vệ độ tơi xốp đất bazan',
     ],
     checkpointsEn: [
-      'Organic composting and selective pruning build strong root systems and high-density beans.',
-      'Cool highland nights slow cherry ripening, concentrating natural sugars and aromatic precursors.',
+      'Direct sourcing across 10 Vietnamese coffee regions',
+      'Sustainable shade-tree stewardship preserving volcanic soil health',
     ],
-    links: [
-      { labelVi: 'Bản đồ 10 vùng nguyên liệu', labelEn: '10 Vietnam Coffee Regions Map', to: '/origins', kind: 'route' },
-      { labelVi: 'Thổ nhưỡng đất đỏ Bazan Đắk Lắk', labelEn: 'Dak Lak Basalt Soil Study', to: '/journal/tho-nhuong-dat-do-bazan-dak-lak-va-dak-nong', kind: 'journal' },
-      { labelVi: 'Hành trình Arabica Cầu Đất 1.500m', labelEn: 'Cau Dat 1,500m Arabica Story', to: '/journal/hanh-trinh-arabica-cau-dat-1500m', kind: 'journal' },
-    ],
+    linkTo: '/origins',
+    linkVi: 'Bản đồ 10 vùng nguyên liệu',
+    linkEn: '10-Region Origin Map',
   },
   {
     step: '02',
-    phaseVi: 'Mùa vụ & Thu hoạch',
-    phaseEn: 'Harvest Discipline',
-    title_vi: '02. Thu hái chín đỏ chọn lọc',
-    title_en: '02. Selective Ripe Cherry Harvesting',
-    body_vi:
-      'Thay vì tuốt cành ồ ạt, các lô cà phê chuẩn ROAR ưu tiên hái tay chọn lọc quả chín đỏ đạt độ đường Brix cao, loại bỏ ngay quả xanh, quả khô và dị vật ngay tại vườn.',
-    body_en:
-      'Instead of strip-picking, ROAR lots prioritize selective hand-harvesting of ripe red cherries at peak Brix sugar levels, removing unripe greens and defects at the farm.',
+    phaseVi: 'Thu hoạch chọn lọc',
+    phaseEn: 'Selective Harvest',
+    titleVi: '02. Thu hái chọn lọc',
+    titleEn: '02. Selective Harvesting',
+    bodyVi:
+      'Thu hoạch bằng tay nhiều đợt theo độ chín từng cành, ưu tiên tỷ lệ quả chín đỏ trên 95% đạt độ đường 18–22° Brix. Loại bỏ quả xanh, quả sâu khô ngay tại vườn và vận chuyển về xưởng sơ chế trong vòng 8 giờ.',
+    bodyEn:
+      'Multi-pass hand harvesting selects cherries above 95% red ripeness at 18–22° Brix. Unripe and defective fruit is sorted out on-farm and delivered to the mill within 8 hours.',
     imageKey: 'journal_farmer_harvest',
-    captionVi: 'Thu hái chọn lọc bằng tay theo nhiều đợt chín từ tháng 11 đến tháng 1',
-    captionEn: 'Multi-pass hand harvesting across the November–January highland season',
+    icon: <Leaf className="w-4 h-4" />,
     specs: [
-      { labelVi: 'Tỷ lệ quả chín', labelEn: 'Ripe Ratio', valueVi: '≥ 95% chín đỏ', valueEn: '≥ 95% ripe red' },
-      { labelVi: 'Độ đường Brix', labelEn: 'Brix Sugar', valueVi: '18 – 22° Bx', valueEn: '18 – 22° Bx' },
-      { labelVi: 'Thời gian vận chuyển', labelEn: 'Farm to Mill', valueVi: '< 8 giờ sau hái', valueEn: '< 8 hrs post-pick' },
+      { labelVi: 'Quả chín đỏ', labelEn: 'Ripe Ratio', valueVi: '≥ 95%', valueEn: '≥ 95%' },
+      { labelVi: 'Độ đường', labelEn: 'Sugar Brix', valueVi: '18 – 22° Bx', valueEn: '18 – 22° Bx' },
+      { labelVi: 'Đưa về xưởng', labelEn: 'To Mill', valueVi: '< 8 giờ', valueEn: '< 8 hours' },
     ],
     checkpointsVi: [
-      'Đưa quả tươi về xưởng sơ chế trong ngày để tránh lên men ngoại ý gây mùi mốc hoặc chát gắt.',
-      'Rửa phân loại tỷ trọng bằng bể nước giúp tách nổi quả lép, sâu đục quả trước khi sơ chế.',
+      'Rửa sạch, vớt trái nổi bằng bể nước tách tạp chất và quả lép',
+      'Ghi nhận mã nông hộ, ngày hái và độ ẩm lô ngay đầu vào',
     ],
     checkpointsEn: [
-      'Cherries reach the washing station the same day to prevent uncontrolled fermentation.',
-      'Water density flotation separates floaters, broca-damaged, and under-developed cherries.',
+      'Flotation washing removes floaters, twigs, and under-dense cherries',
+      'Lot ID, farm origin, and harvest date logged on intake',
     ],
-    links: [
-      { labelVi: 'Mùa vụ & Thu hoạch chọn lọc', labelEn: 'Selective Harvest Guide', to: '/journal/mua-vu-ca-phe-thu-hoach-chon-loc-va-chat-luong', kind: 'journal' },
-      { labelVi: 'Từ hoa đến hạt cà phê', labelEn: 'From Blossom to Bean', to: '/journal/tu-hoa-den-hat-hanh-trinh-hinh-thanh-chat-luong', kind: 'journal' },
-    ],
+    linkTo: '/journal/mua-vu-ca-phe-thu-hoach-chon-loc-va-chat-luong',
+    linkVi: 'Nhật ký mùa vụ Tây Nguyên',
+    linkEn: 'Highland Harvest Notes',
   },
   {
     step: '03',
-    phaseVi: 'Sơ chế & Lên men',
+    phaseVi: 'Sơ chế chuẩn hóa',
     phaseEn: 'Post-Harvest Craft',
-    title_vi: '03. Sơ chế chuẩn hóa Natural · Honey · CBU',
-    title_en: '03. Standardized Natural · Honey · CBU Processing',
-    body_vi:
-      'Ba phương pháp sơ chế được vận hành độc lập trên giàn phơi cao và nhà màng kiểm soát nhiệt–ẩm, định hình bản sắc vị từ dày ngọt (Natural), mật ong cân bằng (Honey) đến sạch trong chuẩn xuất khẩu (Washed CBU).',
-    body_en:
-      'Three distinct processing tracks on raised beds and solar drying houses sculpt flavor profiles from bold fruit sweetness (Natural), balanced caramel (Honey), to crisp export clarity (Washed CBU).',
+    titleVi: '03. Sơ chế sau thu hoạch',
+    titleEn: '03. Post-Harvest Processing',
+    bodyVi:
+      'Thực hiện bài bản theo 3 phương pháp chuẩn hóa: Natural (phơi nguyên trái), Honey (giữ lớp mật nhầy) và Washed / CBU (chế biến ướt đánh bóng sạch). Phơi giàn cao và nhà màng 12–21 ngày đến độ ẩm mục tiêu 11.5–12.5%.',
+    bodyEn:
+      'Disciplined execution across three standardized methods: Natural (whole-cherry dried), Honey (mucilage-retained), and Washed / CBU (clean washed & polished). Raised-bed solar drying for 12–21 days to 11.5–12.5% moisture.',
     imageKey: 'journal_coffee_processes',
-    captionVi: 'Kiểm soát độ dày lớp phơi và đảo hạt 2 giờ/lần suốt 12–21 ngày',
-    captionEn: 'Controlled bed depth with regular raking every 2 hours over 12–21 days',
+    icon: <Droplets className="w-4 h-4" />,
     specs: [
       { labelVi: 'Phương pháp', labelEn: 'Methods', valueVi: 'Natural · Honey · CBU', valueEn: 'Natural · Honey · CBU' },
-      { labelVi: 'Thời gian phơi', labelEn: 'Drying Window', valueVi: '10 – 21 ngày', valueEn: '10 – 21 days' },
-      { labelVi: 'Độ ẩm kết thúc', labelEn: 'Target Moisture', valueVi: '10.5 – 12.0%', valueEn: '10.5 – 12.0%' },
+      { labelVi: 'Thời gian phơi', labelEn: 'Drying', valueVi: '12 – 21 ngày', valueEn: '12 – 21 days' },
+      { labelVi: 'Độ ẩm chuẩn', labelEn: 'Moisture', valueVi: '11.5 – 12.5%', valueEn: '11.5 – 12.5%' },
     ],
     checkpointsVi: [
-      'CBU (Chế biến Ướt): lên men kiểm soát pH 18–36 giờ, rửa sạch hoàn toàn lớp nhớt tạo hậu vị cực sạch.',
-      'Theo dõi ẩm kế và nhiệt độ khối hạt mỗi ngày để ngăn nứt vỏ lụa hay quá nhiệt khi phơi nắng gắt.',
+      'Đảo đều hạt trên giàn cao thoáng gió, tránh lên men lỗi',
+      'Nghỉ thóc ổn định độ ẩm trước khi xát vỏ và phân sàng',
     ],
     checkpointsEn: [
-      'CBU Washed undergoes pH-monitored 18–36h fermentation and clean water washing for pristine clarity.',
-      'Daily moisture and ambient logging prevent case-hardening or mold during drying.',
+      'Continuous raised-bed turning prevents over-fermentation defects',
+      'Parchment resting stabilizes water activity prior to hulling',
     ],
-    links: [
-      { labelVi: 'Phân biệt Natural, Honey & CBU', labelEn: 'Natural vs Honey vs CBU', to: '/journal/phan-biet-natural-honey-va-cbu-washed', kind: 'journal' },
-      { labelVi: 'Ma trận 27 cấu hình Nhân xanh', labelEn: '27 Green Coffee Matrix', to: '/green-coffee', kind: 'route' },
-      { labelVi: 'Nhiệt độ & độ ẩm lên men', labelEn: 'Fermentation Science', to: '/journal/nhiet-do-va-do-am-len-men-hat-nhan-xanh', kind: 'journal' },
-    ],
+    linkTo: '/coffee/green-beans',
+    linkVi: 'Xem 27 mã nhân xanh',
+    linkEn: '27-SKU Green Matrix',
   },
   {
     step: '04',
-    phaseVi: 'Phân loại & QC Nhân xanh',
-    phaseEn: 'Grading & Green QC',
-    title_vi: '04. Phân sàng S14 · S16 · S18 & Kiểm định COA',
-    title_en: '04. Screen S14 · S16 · S18 Grading & COA Lab',
-    body_vi:
-      'Hạt nhân xanh nghỉ ổn định trong bao GrainPro kín ẩm, sau đó đi qua hệ thống tách đá, phân trọng lực, bắn màu quang học và phân sàng chuẩn hóa S14, S16, S18 cùng tách riêng hạt Culi (Peaberry).',
-    body_en:
-      'Rested green lots pass through destoners, gravity tables, color sorters, and calibrated S14, S16, and S18 sieves alongside morphological Culi (Peaberry) separation.',
-    imageKey: 'journal_defect_sorting',
-    captionVi: 'Kiểm tra cỡ sàng chuẩn, đo độ ẩm điện tử và phân tích lỗi nhân xanh theo lô',
-    captionEn: 'Precision screen sieving, electronic moisture metering, and lot defect grading',
+    phaseVi: 'Phân loại & Lưu kho',
+    phaseEn: 'Grading & Storage',
+    titleVi: '04. Tuyển chọn nhân xanh',
+    titleEn: '04. Green Bean Selection',
+    bodyVi:
+      'Phân sàng đồng nhất cỡ hạt S14, S16, S18 qua sàng trọng lực và máy bắn màu quang học tách sạch hạt đen, vỡ, tạp chất (≤ 0.1%). Bảo quản trong bao kín khí GrainPro trên pallet gỗ chuẩn xuất khẩu kèm phiếu COA theo lô.',
+    bodyEn:
+      'Screen-graded across S14, S16, and S18 via gravity tables and optical color sorters to eliminate defects and foreign matter (≤ 0.1%). Rested in hermetic GrainPro liners with lot-level COA verification.',
+    imageKey: 'journal_green_coffee_grading',
+    icon: <ShieldCheck className="w-4 h-4" />,
     specs: [
-      { labelVi: 'Cỡ sàng chuẩn', labelEn: 'Screen Sizes', valueVi: 'S14 · S16 · S18', valueEn: 'S14 · S16 · S18' },
-      { labelVi: 'Hoạt độ nước (Aw)', labelEn: 'Water Activity', valueVi: '0.52 – 0.60 Aw', valueEn: '0.52 – 0.60 Aw' },
-      { labelVi: 'Bao bì lưu kho', labelEn: 'Storage', valueVi: 'GrainPro + Đay 60kg', valueEn: 'GrainPro + 60kg Jute' },
+      { labelVi: 'Cỡ sàng', labelEn: 'Screens', valueVi: 'S14 · S16 · S18', valueEn: 'S14 · S16 · S18' },
+      { labelVi: 'Tạp chất', labelEn: 'Foreign', valueVi: '≤ 0.1%', valueEn: '≤ 0.1%' },
+      { labelVi: 'Lưu kho', labelEn: 'Storage', valueVi: 'GrainPro · 55–62% RH', valueEn: 'GrainPro · 55–62% RH' },
     ],
     checkpointsVi: [
-      'Loại bỏ hạt đen, hạt vỡ, hạt mốc và tạp chất bằng máy bắn màu + kiểm tay trước khi đóng lô.',
-      'Mỗi lô nhân xanh xuất xưởng đều có mã Lot truy xuất vùng trồng, ngày sơ chế và thông số COA.',
+      'Kiểm định độ ẩm, tỷ trọng (density) và tỷ lệ lỗi theo tiêu chuẩn TCVN 4193',
+      'Cấp chứng từ COA & truy xuất nguồn gốc cho khách rang & xuất khẩu B2B',
     ],
     checkpointsEn: [
-      'Optical color sorting plus hand-picking remove black, broken, and sour defects.',
-      'Every lot carries full traceability codes with origin, processing date, and COA metrics.',
+      'Moisture, density, and defect grading verified to export benchmarks',
+      'Lot-level COA & traceability sheets for roasters and B2B export',
     ],
-    links: [
-      { labelVi: 'Xem 27 mã Nhân xanh B2B', labelEn: 'Explore 27 Green SKUs', to: '/green-coffee', kind: 'route' },
-      { labelVi: 'Tiêu chuẩn sàng S14, S16, S18', labelEn: 'S14 / S16 / S18 Standards', to: '/journal/tieu-chuan-sang-s14-s16-s18-trong-thuong-mai', kind: 'journal' },
-      { labelVi: 'Giá Robusta London & Arabica NY', labelEn: 'Live London & NY Prices', to: '/gia-thi-truong', kind: 'route' },
-    ],
+    linkTo: '/oem-export',
+    linkVi: 'Tiêu chuẩn Nhân xanh & OEM',
+    linkEn: 'Green & OEM Standards',
   },
   {
     step: '05',
-    phaseVi: 'Kỹ nghệ Rang mộc',
-    phaseEn: 'Precision Drum Roasting',
-    title_vi: '05. Nghệ thuật Rang mộc 100% theo Biểu đồ Nhiệt',
-    title_en: '05. 100% Pure Roasting by Calibrated Thermal Curves',
-    body_vi:
-      'ROAR rang mộc hoàn toàn không bơ, không hương liệu trên máy rang hồi lưu khí nóng, ghi log đường cong nhiệt độ (RoR), điểm First Crack và tỷ lệ phát triển (DTR) cho từng dòng Phin, Espresso và Reserve.',
-    body_en:
-      'ROAR roasts 100% pure without butter or additives using real-time Rate-of-Rise (RoR) logging, First Crack timing, and tailored Development Time Ratios (DTR) for Phin, Espresso, and Reserve.',
+    phaseVi: 'Xưởng rang ROAR',
+    phaseEn: 'ROAR Roastery',
+    titleVi: '05. Nghệ thuật Rang',
+    titleEn: '05. Precision Roasting',
+    bodyVi:
+      '100% rang mộc — tuyệt đối không bơ, không đường cháy, không hương liệu phụ gia. Xây dựng biểu đồ nhiệt (RoR) riêng cho Robusta, Arabica, Culi và Signature Reserve trên trống gang, làm nguội nhanh dưới 3 phút và thử nếm Cupping từng mẻ.',
+    bodyEn:
+      '100% pure roasting — zero butter, caramel coloring, or flavoring. Individual Rate-of-Rise curves for Robusta, Arabica, Culi, and Signature Reserve in cast-iron drums, rapid <3 min cooling, and sensory cupping on every lot.',
     imageKey: 'product_roasting_drum_clean',
-    captionVi: 'Làm nguội nhanh dưới 4 phút bằng khay hút gió để khóa trọn hương thơm vừa phát triển',
-    captionEn: 'Rapid sub-4-minute cooling locks volatile aromatics right after drop',
+    icon: <Flame className="w-4 h-4" />,
     specs: [
-      { labelVi: 'Nhiệt độ xả hạt', labelEn: 'Drop Temp', valueVi: '196 – 214°C', valueEn: '196 – 214°C' },
-      { labelVi: 'Thời gian rang', labelEn: 'Roast Time', valueVi: '10 – 13 phút', valueEn: '10 – 13 min' },
-      { labelVi: 'Cam kết', labelEn: 'Purity', valueVi: '100% Rang mộc', valueEn: '100% Additive-Free' },
+      { labelVi: 'Độ tinh khiết', labelEn: 'Purity', valueVi: '100% Rang mộc', valueEn: '100% Pure Roast' },
+      { labelVi: 'Làm nguội', labelEn: 'Cooling', valueVi: '< 3 phút', valueEn: '< 3 minutes' },
+      { labelVi: 'Đóng gói', labelEn: 'Valve Bag', valueVi: 'Van 1 chiều + QR', valueEn: 'One-Way Valve + QR' },
     ],
     checkpointsVi: [
-      'Kiểm soát phản ứng Maillard (150–185°C) tạo nền ngọt caramel, sô-cô-la và hạt rang bùi béo.',
-      'So màu Agtron sau mỗi mẻ giúp đảm bảo ly cà phê của khách hàng và quán HORECA luôn đồng nhất.',
+      'Giám sát cảm biến nhiệt độ hạt (BT) & tốc độ tăng nhiệt (RoR) theo giây',
+      'Đóng gói túi cản sáng có van thoát khí 1 chiều & mã QR truy xuất mẻ rang',
     ],
     checkpointsEn: [
-      'Calibrated Maillard phase (150–185°C) builds sweet chocolate, caramel, and roasted nut depth.',
-      'Post-roast color verification guarantees repeatable flavor across retail and HORECA batches.',
+      'Real-time Bean Temp (BT) and Rate-of-Rise (RoR) logging per batch',
+      'Light-barrier one-way degassing valve bags stamped with Batch QR',
     ],
-    links: [
-      { labelVi: 'Mua Hạt Rang S18 Espresso', labelEn: 'Shop S18 Roasted Beans', to: '/coffee/roasted-beans', kind: 'route' },
-      { labelVi: 'Phản ứng Maillard & First Crack', labelEn: 'Maillard & First Crack', to: '/journal/phan-ung-maillard-va-first-crack-trong-rang-ca-phe', kind: 'journal' },
-      { labelVi: 'Truy xuất mẻ rang QR', labelEn: 'Roast Batch QR Tracker', to: '/trace', kind: 'route' },
-    ],
+    linkTo: '/trace',
+    linkVi: 'Tra cứu mẻ rang QR',
+    linkEn: 'Live QR Batch Lookup',
   },
   {
     step: '06',
-    phaseVi: 'Xả khí & Đóng gói',
-    phaseEn: 'Degassing & Grinding',
-    title_vi: '06. Ủ xả khí Degassing, Xay chuẩn cỡ & Van 1 chiều',
-    title_en: '06. Controlled Degassing, Precision Grinding & Valve Sealing',
-    body_vi:
-      'Hạt sau rang được xả khí CO₂ tự nhiên trước khi xay bằng đĩa thép công nghiệp theo từng cấu hình: Phin thô-vừa, Espresso siêu mịn, Phin giấy 10g hay Pour-over — rồi đóng kín trong túi van 1 chiều ngăn oxy hóa.',
-    body_en:
-      'Freshly roasted lots rest for controlled CO₂ degassing before precision steel-burr grinding tailored to Phin, Espresso, 10g Drip Bags, or Pour-over, sealed in one-way aroma-valve pouches.',
-    imageKey: 'journal_degassing_bloom',
-    captionVi: 'Kiểm soát cỡ hạt đồng đều (particle distribution) tránh bột siêu mịn gây đắng khét',
-    captionEn: 'Uniform grind particle distribution prevents over-extracted bitterness',
+    phaseVi: 'Chuẩn hóa cỡ xay',
+    phaseEn: 'Grind Calibration',
+    titleVi: '06. Xay theo phương pháp pha',
+    titleEn: '06. Precision Grinding',
+    bodyVi:
+      'Đồng nhất phân bố kích thước hạt bột cho từng dụng cụ: từ Espresso mịn (250–380µm), Pour-Over vừa (600–750µm), Phin Việt Nam vừa–thô (750–900µm) đến French Press và Cold Brew thô (1.000–1.200µm) để hạn chế bột mịn gây đắng chát.',
+    bodyEn:
+      'Uniform particle size distribution calibrated to every brewer: Fine Espresso (250–380µm), Medium Pour-Over (600–750µm), Medium-Coarse Phin (750–900µm), and Coarse French Press / Cold Brew (1,000–1,200µm) to minimize astringent fines.',
+    imageKey: 'journal_cupping_qc',
+    icon: <Sliders className="w-4 h-4" />,
     specs: [
-      { labelVi: 'Ủ Degassing', labelEn: 'Degassing', valueVi: '3 – 7 ngày tối ưu', valueEn: '3 – 7 days optimal' },
-      { labelVi: 'Cỡ xay Phin', labelEn: 'Phin Grind', valueVi: '750 – 900 µm', valueEn: '750 – 900 µm' },
-      { labelVi: 'Cỡ xay Espresso', labelEn: 'Espresso Grind', valueVi: '250 – 350 µm', valueEn: '250 – 350 µm' },
+      { labelVi: 'Espresso', labelEn: 'Espresso', valueVi: '250 – 380 µm', valueEn: '250 – 380 µm' },
+      { labelVi: 'Phin Việt Nam', labelEn: 'VN Phin', valueVi: '750 – 900 µm', valueEn: '750 – 900 µm' },
+      { labelVi: 'Cold Brew', labelEn: 'Cold Brew', valueVi: '1.000 – 1.200 µm', valueEn: '1,000 – 1,200 µm' },
     ],
     checkpointsVi: [
-      'Van 1 chiều nhập khẩu thoát khí CO₂ tự nhiên nhưng khóa chặt oxy và hơi ẩm từ bên ngoài.',
-      'Dòng Phin giấy ROAR định lượng chính xác 10g/phin, hàn kín từng gói cho trải nghiệm pha nhanh 2 phút.',
+      'Khuyến nghị xay tươi ngay trước khi pha hoặc chọn đúng cỡ xay khi đặt hàng',
+      'Kiểm soát nhiệt lưỡi xay phẳng (flat burr) không làm cháy hương thơm',
     ],
     checkpointsEn: [
-      'Imported one-way degassing valves vent CO₂ while blocking oxygen and moisture ingress.',
-      'ROAR Drip Bags pack calibrated 10g single servings sealed individually for peak aroma.',
+      'Fresh-ground to order or matched to your exact brewer at checkout',
+      'Low-heat flat-burr milling protects volatile aromatics',
     ],
-    links: [
-      { labelVi: 'Cà phê Rang xay 8 Linh Vật', labelEn: '8-Personality Ground Coffee', to: '/coffee/roasted', kind: 'route' },
-      { labelVi: 'Cà phê Phin giấy tiện lợi', labelEn: 'Single-Serve Drip Bags', to: '/coffee/ca-phe-phin-giay', kind: 'route' },
-      { labelVi: 'Hiểu về Degassing & Bloom CO₂', labelEn: 'CO₂ Degassing Guide', to: '/journal/ca-phe-sau-khi-rang-degassing-co2-va-thoi-diem-pha', kind: 'journal' },
-    ],
+    linkTo: '/coffee/roasted',
+    linkVi: 'Chọn cà phê theo cỡ xay',
+    linkEn: 'Shop by Grind Size',
   },
   {
     step: '07',
-    phaseVi: 'Chiết xuất Chuẩn mực',
-    phaseEn: 'Calibrated Extraction',
-    title_vi: '07. Chiết xuất & Nghệ thuật Pha chế Đa phương pháp',
-    title_en: '07. Multi-Method Brewing & Precision Extraction',
-    body_vi:
-      'Một hạt cà phê tốt chỉ thực sự tỏa sáng khi được chiết xuất đúng nhiệt độ nước (90–94°C), đúng tỷ lệ bột/nước và thời gian ủ nở Bloom — dù là ly Phin đồng sữa đá truyền thống hay shot Espresso 9 bar dày crema.',
-    body_en:
-      'Great beans shine through disciplined water temperature (90–94°C), brew ratio, and bloom timing—whether in a traditional brass Phin or a tiger-striped 9-bar Espresso shot.',
-    imageKey: 'product_brewing_ritual',
-    captionVi: 'Từng giọt chiết xuất cân bằng độ đậm (Body), vị ngọt tự nhiên và hậu vị sạch',
-    captionEn: 'Every drop calibrated for balanced body, natural sweetness, and clean finish',
+    phaseVi: 'Thông số pha chế',
+    phaseEn: 'Extraction Science',
+    titleVi: '07. Chiết xuất & Pha chế',
+    titleEn: '07. Brewing & Extraction',
+    bodyVi:
+      'Kiểm soát nước lọc chuẩn TDS 70–150 ppm, nhiệt độ chiết xuất ổn định 90–94°C, thời gian ủ nở (bloom 30 giây) và tỷ lệ bột/nước chính xác cho Phin (1:4), Espresso (1:2) hay V60 (1:15) nhằm đạt vùng chiết xuất cân bằng 18–22%.',
+    bodyEn:
+      'Controlled water chemistry (70–150 ppm TDS), stable 90–94°C temperature, 30-second bloom, and calibrated brew ratios for Phin (1:4), Espresso (1:2), and V60 (1:15) targeting a balanced 18–22% extraction yield.',
+    imageKey: 'journal_espresso_crema',
+    icon: <Thermometer className="w-4 h-4" />,
     specs: [
       { labelVi: 'Nhiệt độ nước', labelEn: 'Water Temp', valueVi: '90 – 94°C', valueEn: '90 – 94°C' },
-      { labelVi: 'Phin Việt Nam', labelEn: 'Phin Recipe', valueVi: '20g · 85ml · 4–5p', valueEn: '20g · 85ml · 4–5m' },
-      { labelVi: 'Espresso 9 Bar', labelEn: 'Espresso', valueVi: '18g → 36g · 28s', valueEn: '18g → 36g · 28s' },
+      { labelVi: 'Độ cứng TDS', labelEn: 'Water TDS', valueVi: '70 – 150 ppm', valueEn: '70 – 150 ppm' },
+      { labelVi: 'Tỷ lệ chuẩn', labelEn: 'Brew Ratio', valueVi: '1:2 · 1:4 · 1:15', valueEn: '1:2 · 1:4 · 1:15' },
     ],
     checkpointsVi: [
-      'Nước pha chuẩn độ cứng trung tính (TDS 75–120 ppm) giúp mở trọn hương thơm mà không làm chát ly.',
-      'Sử dụng máy tính tỷ lệ pha trực tuyến của ROAR để quy đổi tức thì theo số lượng ly.',
+      'Đồng hồ bấm giờ pha chế & công cụ xử lý lỗi chiết xuất miễn phí trên web',
+      'Hỗ trợ đào tạo SOP & cân chỉnh máy pha trực tiếp cho quán đối tác',
     ],
     checkpointsEn: [
-      'Balanced mineral water (75–120 ppm TDS) unlocks floral and chocolate aromatics cleanly.',
-      'Use ROAR’s interactive Brewing Calculator to scale any recipe by serving count.',
+      'Built-in interactive brew timer & extraction troubleshooter online',
+      'Dedicated SOP calibration and machine dial-in for café partners',
     ],
-    links: [
-      { labelVi: 'Mở Máy tính Pha chế ROAR', labelEn: 'Interactive Brewing Calculator', to: '/brewing', kind: 'route' },
-      { labelVi: 'Cẩm nang pha chế chuyên sâu', labelEn: 'Brewing Handbook', to: '/cam-nang-pha-che', kind: 'route' },
-      { labelVi: 'Nghệ thuật pha Phin chuẩn ROAR', labelEn: 'Vietnamese Phin Ritual', to: '/journal/nghe-thuat-pha-phin-viet-nam-chuan-roar', kind: 'journal' },
-    ],
+    linkTo: '/brewing',
+    linkVi: 'Mở cẩm nang & đồng hồ pha chế',
+    linkEn: 'Brewing Guide & Timer',
   },
   {
     step: '08',
-    phaseVi: 'Cảm quan & Bản sắc',
-    phaseEn: 'Sensory & Identity',
-    title_vi: '08. Thử nếm Cupping & Thưởng thức Bản lĩnh Riêng',
-    title_en: '08. Q-Standard Cupping & Defining Your Character',
-    body_vi:
-      'Trước khi tới tay bạn, mỗi lô đều trải qua phiên thử nếm mù (Blind Cupping) trên 4 trục cảm quan: Độ đậm, Hương thơm, Độ chua thanh và Hậu ngọt — gắn liền với 8 Linh Vật Bản Sắc ROAR để bạn tìm đúng tách cà phê của chính mình.',
-    body_en:
-      'Before release, every lot undergoes blind cupping across four sensory axes—Body, Aroma, Acidity, and Sweet Finish—mapped to ROAR’s 8 Brand Personalities so every drinker finds their signature cup.',
-    imageKey: 'journal_cupping_lab',
-    captionVi: 'Phòng Lab thử nếm mù kiểm định độ sạch, cân bằng và hậu vị trước khi phát hành',
-    captionEn: 'Blind sensory lab cupping validates cleanliness, balance, and aftertaste',
+    phaseVi: 'Trải nghiệm trọn vẹn',
+    phaseEn: 'Sensory Ritual',
+    titleVi: '08. Thưởng thức bản lĩnh',
+    titleEn: '08. Sensory Enjoyment',
+    bodyVi:
+      'Trải nghiệm trọn vẹn hương vị nguyên bản và dấu ấn cá tính trong từng tách cà phê — từ ly cà phê sữa đá đậm đà buổi sáng, tách Espresso sánh mịn lớp crema đến bình Pour-Over thanh tao, minh bạch nguồn gốc ngay trên mỗi túi hạt.',
+    bodyEn:
+      'Experience authentic Vietnamese coffee character in every ritual — from bold morning iced milk coffee and velvety crema Espresso to aromatic Pour-Over, backed by full lot transparency on every pack.',
+    imageKey: 'product_signature_reserve',
+    icon: <Award className="w-4 h-4" />,
     specs: [
-      { labelVi: 'Thử nếm mù', labelEn: 'Lab Protocol', valueVi: '100% lô rang mới', valueEn: '100% of roast lots' },
-      { labelVi: 'Hệ quy chiếu', labelEn: 'Identity System', valueVi: '8 Linh Vật ROAR', valueEn: '8 ROAR Personalities' },
-      { labelVi: 'Đỉnh cao', labelEn: 'Flagship', valueVi: 'Báo Đen & Rồng', valueEn: 'Panther & Dragon' },
+      { labelVi: 'Thời điểm ngon nhất', labelEn: 'Peak Window', valueVi: 'Ngày 7 – 45 sau rang', valueEn: 'Days 7 – 45 post-roast' },
+      { labelVi: 'Bảo quản tại nhà', labelEn: 'Home Care', valueVi: 'Khô ráo · Kín sáng', valueEn: 'Cool · Sealed Valve' },
+      { labelVi: 'Định vị gu vị', labelEn: 'Flavor Match', valueVi: '7 cá tính ROAR', valueEn: '7 ROAR Profiles' },
     ],
     checkpointsVi: [
-      'Đánh giá tách cà phê ở cả 3 dải nhiệt độ: Nóng (hương bùng nổ), Ấm (vị ngọt mở) và Nguội (kiểm chứng độ sạch).',
-      'Khám phá bài trắc nghiệm 30 giây hoặc 8 Linh Vật để chọn đúng gu từ Hổ đậm mạnh đến Báo Đen & Rồng Thăng Long.',
+      'Đa dạng 7 dòng bản sắc từ Robusta mạnh mẽ đến Signature Reserve Báo Đen',
+      'Hỗ trợ soi hạt & crema trực tuyến bằng ROAR AI Barista Lens',
     ],
     checkpointsEn: [
-      'Cupped across hot, warm, and cool stages to prove zero harsh astringency even as it cools.',
-      'Explore the 8 Brand Personalities to match your palate from bold Tiger Phin to Black Panther & Imperial Dragon.',
+      'Seven signature profiles from bold Robusta to Black Panther Reserve',
+      'Instant bean & crema diagnostics with ROAR AI Barista Lens',
     ],
-    links: [
-      { labelVi: 'Khám phá 8 Linh Vật Bản Sắc', labelEn: 'Explore 8 Personalities', to: '/personalities', kind: 'route' },
-      { labelVi: 'ROAR Signature Reserve (Báo Đen)', labelEn: 'Signature Reserve Edition', to: '/signature-reserve', kind: 'route' },
-      { labelVi: 'Cupping — Cách chuyên gia chấm điểm', labelEn: 'How Experts Cup Coffee', to: '/journal/cupping-cach-chuyen-gia-danh-gia-chat-luong-ca-phe', kind: 'journal' },
-    ],
+    linkTo: '/shop',
+    linkVi: 'Khám phá toàn bộ bộ sưu tập',
+    linkEn: 'Explore Full Collection',
   },
 ];
 
-const PROCESS_CARDS = [
+const PROCESSING_SIGNATURES = [
   {
     code: 'NATURAL',
-    nameVi: 'Chế biến Khô (Natural)',
-    nameEn: 'Natural Process',
+    titleVi: 'Sơ chế Khô (Natural)',
+    titleEn: 'Natural Process',
     imageKey: 'journal_coffee_processes',
-    durationVi: '16 – 21 ngày phơi nguyên quả',
-    durationEn: '16 – 21 days whole-cherry drying',
-    summaryVi:
-      'Quả chín đỏ phơi nguyên trái trên giàn lưới thoáng khí, đảo đều liên tục để đường từ thịt quả thẩm thấu sâu vào nhân hạt.',
-    summaryEn:
-      'Ripe red cherries dry intact on raised mesh beds with constant turning, infusing natural fruit sugars deep into the seed.',
-    body: 92,
-    sweetness: 88,
-    clarity: 68,
-    notesVi: 'Sô-cô-la đen · Trái cây chín · Thể chất dày',
-    notesEn: 'Dark chocolate · Ripe berry · Syrupy heavy body',
-    bestForVi: 'Phin truyền thống · Cà phê sữa đá · Espresso đậm',
-    bestForEn: 'Traditional Phin · Iced milk coffee · Bold Espresso',
+    dryingVi: '18 – 21 ngày phơi nguyên trái',
+    dryingEn: '18 – 21 days whole-cherry drying',
+    moistureVi: '11.5 – 12.5%',
+    bodyVi: 'Rất dày · Kem sánh',
+    bodyEn: 'Full · Syrupy',
+    notesVi: 'Sô-cô-la đen, caramel đậm, hạt rang, trái chín khô',
+    notesEn: 'Dark chocolate, deep caramel, roasted nuts, dried fruit',
+    descVi:
+      'Phơi nguyên trái chín đỏ trên giàn cao giúp lớp thịt quả thẩm thấu đường tự nhiên vào nhân hạt, tạo độ ngọt sâu và thể chất dày đặc trưng.',
+    descEn:
+      'Whole ripe cherries slow-dry on raised beds so natural fruit sugars infuse into the bean, building deep sweetness and full body.',
+    bestForVi: 'Phin truyền thống · Cà phê sữa đá · Espresso gu đậm',
+    bestForEn: 'Vietnamese Phin · Iced Milk Coffee · Bold Espresso',
   },
   {
     code: 'HONEY',
-    nameVi: 'Chế biến Mật ong (Honey)',
-    nameEn: 'Honey Process',
-    imageKey: 'journal_anaerobic_ferment',
-    durationVi: '12 – 16 ngày giữ lớp mật nhớt',
-    durationEn: '12 – 16 days with mucilage intact',
-    summaryVi:
-      'Xát vỏ quả chín nhưng giữ lại 60–100% lớp nhớt giàu pectin khi phơi nhà màng, mang đến vị ngọt mật ong và độ cân bằng êm mượt.',
-    summaryEn:
-      'Depulped cherries dry with 60–100% sweet pectin mucilage intact inside solar houses, yielding caramelized honey balance.',
-    body: 82,
-    sweetness: 92,
-    clarity: 82,
-    notesVi: 'Mật ong hoa cà phê · Caramel · Hậu ngọt kéo dài',
-    notesEn: 'Blossom honey · Caramel · Lingering sweet finish',
-    bestForVi: 'Espresso hiện đại · Phin tinh tế · Cold Brew',
-    bestForEn: 'Modern Espresso · Refined Phin · Cold Brew',
+    titleVi: 'Sơ chế Mật Ong (Honey)',
+    titleEn: 'Honey Process',
+    imageKey: 'journal_farmer_harvest',
+    dryingVi: '14 – 18 ngày giữ lớp mật nhầy',
+    dryingEn: '14 – 18 days mucilage-intact drying',
+    moistureVi: '11.5 – 12.2%',
+    bodyVi: 'Tròn đầy · Mượt mà',
+    bodyEn: 'Rounded · Velvety',
+    notesVi: 'Mật ong rừng, đường nâu, ca cao sữa, hậu ngọt kéo dài',
+    notesEn: 'Wild honey, brown sugar, milk cocoa, lingering sweet finish',
+    descVi:
+      'Xát vỏ giữ lại một phần lớp nhầy giàu đường tự nhiên rồi phơi kiểm soát ánh nắng, cân bằng tuyệt vời giữa độ ngọt dịu và hương thơm tinh tế.',
+    descEn:
+      'Depulped with golden mucilage left intact during controlled sun drying, harmonizing caramel sweetness with clean aromatic clarity.',
+    bestForVi: 'Espresso cân bằng · Latte / Cappuccino · Phin dịu ngọt',
+    bestForEn: 'Balanced Espresso · Milk Drinks · Smooth Phin',
   },
   {
-    code: 'CBU WASHED',
-    nameVi: 'Chế biến Ướt (CBU)',
-    nameEn: 'Washed Process (CBU)',
-    imageKey: 'journal_cbu_washed',
-    durationVi: '10 – 13 ngày sau lên men & rửa sạch',
-    durationEn: '10 – 13 days post-ferment washing',
-    summaryVi:
-      'Ký hiệu chuẩn riêng của ROAR COFFEE cho chế biến ướt: lên men kiểm soát, rửa sạch hoàn toàn lớp nhớt cho hạt sáng xanh, vị sạch và thanh thoát.',
-    summaryEn:
-      'ROAR COFFEE’s official Washed designation: controlled fermentation and crystal-clean washing for luminous green beans and crisp clarity.',
-    body: 74,
-    sweetness: 84,
-    clarity: 96,
-    notesVi: 'Hương hoa trắng · Cam chanh dịu · Cực kỳ sạch vị',
-    notesEn: 'White floral · Gentle citrus · Crystal-clean finish',
-    bestForVi: 'Signature Reserve · Pour-over V60 · Xuất khẩu đặc sản',
-    bestForEn: 'Signature Reserve · V60 Pour-over · Export Specialty',
+    code: 'WASHED · CBU',
+    titleVi: 'Chế biến Ướt (Washed CBU)',
+    titleEn: 'Washed (CBU) Process',
+    imageKey: 'journal_green_coffee_grading',
+    dryingVi: '12 – 15 ngày rửa sạch & đánh bóng',
+    dryingEn: '12 – 15 days washed & polished',
+    moistureVi: '11.5 – 12.0%',
+    bodyVi: 'Thanh sạch · Sắc nét',
+    bodyEn: 'Crisp · Transparent',
+    notesVi: 'Hoa trắng, cam chanh nhẹ, caramel thanh, hậu vị cực sạch',
+    notesEn: 'White blossom, gentle citrus, clean caramel, crisp finish',
+    descVi:
+      'Loại bỏ hoàn toàn lớp nhớt bằng nước nguồn cao nguyên và đánh bóng nhân xanh chuẩn xuất khẩu (CBU), giữ trọn hương thơm tinh khiết.',
+    descEn:
+      'Mucilage is fully washed away with highland spring water and polished to export CBU standard for maximum clarity and bright aromatics.',
+    bestForVi: 'Pour-Over V60 · Espresso hiện đại · Signature Reserve',
+    bestForEn: 'Pour-Over V60 · Modern Espresso · Signature Reserve',
   },
 ];
 
-const DEEP_TOPICS = [
+const QC_PILLARS = [
   {
-    id: 'natural',
-    vi: 'Chế biến Khô (Natural)',
-    en: 'Natural Process',
-    imageKey: 'journal_coffee_processes',
-    metricVi: '16–21 ngày · Độ ẩm 11.5%',
-    metricEn: '16–21 days · 11.5% Moisture',
-    bodyVi:
-      'Quả cà phê chín đỏ trên 95% được rửa sạch, tách quả nổi rồi rải mỏng trên giàn phơi cách mặt đất. Quá trình đảo đều mỗi 2 giờ giúp hạt khô đồng tâm, giữ trọn thể chất dày dặn, hậu vị sô-cô-la và hương trái cây chín đặc trưng cho gu Phin đậm Việt Nam.',
-    bodyEn:
-      'Over 95% ripe cherries are washed, floated to remove defects, and spread thinly on raised drying beds. Turning every 2 hours creates even drying, deep chocolate body, and ripe fruit sweetness prized for Vietnamese Phin.',
-    bulletsVi: [
-      'Tiết kiệm tối đa nguồn nước sạch tại vùng cao nguyên mùa khô.',
-      'Đòi hỏi kiểm soát độ dày lớp phơi nghiêm ngặt tránh lên men quá mức.',
+    icon: <ShieldCheck className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />,
+    titleVi: 'Chuẩn Nhân Xanh TCVN & Xuất Khẩu',
+    titleEn: 'Export-Grade Green Bean Spec',
+    itemsVi: [
+      'Cỡ sàng chuẩn S14, S16, S18 đồng nhất kích thước',
+      'Độ ẩm nhân xanh kiểm soát 11.5% – 12.5%',
+      'Tạp chất ≤ 0.1% qua sàng trọng lực & bắn màu quang học',
+      'Lưu kho bao kín khí GrainPro trên pallet khô thoáng',
     ],
-    bulletsEn: [
-      'Minimal freshwater footprint during the dry highland harvest season.',
-      'Strict bed-depth discipline prevents over-fermentation or mold.',
+    itemsEn: [
+      'Uniform screen sizing across S14, S16, and S18',
+      'Controlled green moisture strictly within 11.5% – 12.5%',
+      'Foreign matter ≤ 0.1% via gravity & optical color sorting',
+      'Hermetic GrainPro warehouse storage on elevated pallets',
     ],
-    linkTo: '/journal/phan-biet-natural-honey-va-cbu-washed',
-    linkVi: 'Đọc chuyên đề so sánh 3 phương pháp sơ chế',
-    linkEn: 'Read the 3-method processing guide',
   },
   {
-    id: 'honey',
-    vi: 'Chế biến Honey',
-    en: 'Honey Process',
-    imageKey: 'journal_anaerobic_ferment',
-    metricVi: '12–16 ngày · Giữ 80% lớp nhớt',
-    metricEn: '12–16 days · 80% Mucilage',
-    bodyVi:
-      'Sau khi xát vỏ ngoài, hạt thóc còn nguyên lớp chất nhầy tự nhiên (mucilage) giàu đường đơn được phơi trong nhà màng có mái che UV. Kết quả là tách cà phê có độ ngọt mật ong rõ nét, chua dịu dễ chịu và lớp crema sánh mịn khi pha máy.',
-    bodyEn:
-      'After depulping, parchment beans keep their sugar-rich mucilage while drying inside UV-filtered solar houses—creating honey sweetness, rounded acidity, and velvety espresso crema.',
-    bulletsVi: [
-      'Gồm các cấp độ Yellow, Red và Black Honey tùy tỷ lệ lớp nhớt giữ lại.',
-      'Là cầu nối hoàn hảo giữa độ đậm của Natural và độ sạch của Washed CBU.',
+    icon: <Flame className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />,
+    titleVi: 'Cam Kết 100% Rang Mộc & Cupping',
+    titleEn: '100% Pure Roast & Cupping QC',
+    itemsVi: [
+      'Không bơ, không đường cháy, không hương liệu hay phụ gia độn',
+      'Biểu đồ nhiệt độ (RoR) ghi nhận tự động theo từng mẻ rang',
+      'Thử nếm cảm quan (Cupping) đánh giá cân bằng trước khi đóng gói',
+      'Túi van thoát khí 1 chiều cản sáng & mã QR truy xuất từng mẻ',
     ],
-    bulletsEn: [
-      'Ranges across Yellow, Red, and Black Honey depending on retained mucilage.',
-      'Bridges the full body of Natural with the clarity of Washed CBU.',
+    itemsEn: [
+      'Zero butter, caramel coloring, artificial flavors, or fillers',
+      'Automated Rate-of-Rise thermal profile logged per batch',
+      'Sensory cupping check for balance & cleanliness before packing',
+      'Light-barrier one-way valve bags with scannable Batch QR',
     ],
-    linkTo: '/green-coffee',
-    linkVi: 'Xem các mã Nhân xanh Honey S16 & S18',
-    linkEn: 'Explore Honey S16 & S18 Green SKUs',
   },
   {
-    id: 'cbu',
-    vi: 'Chế biến Ướt (CBU)',
-    en: 'Washed Process (CBU)',
-    imageKey: 'journal_cbu_washed',
-    metricVi: 'Lên men 18–36h · Độ sạch 96%',
-    metricEn: '18–36h Ferment · 96% Clarity',
-    bodyVi:
-      'CBU là ký hiệu chính thức của ROAR COFFEE cho dòng Chế biến Ướt tiêu chuẩn cao: quả chín được xát vỏ, lên men kiểm soát nhiệt độ và pH, sau đó rửa sạch hoàn toàn lớp nhớt trước khi phơi giàn. Hạt nhân CBU có màu xanh ngọc đồng nhất, ít lỗi và chiết xuất cực sạch.',
-    bodyEn:
-      'CBU is ROAR COFFEE’s flagship Washed designation: ripe cherries undergo temperature- and pH-monitored fermentation and thorough washing before raised-bed drying, producing emerald-tinted, ultra-clean export lots.',
-    bulletsVi: [
-      'Nền tảng cốt lõi trong công thức ROAR Signature Reserve (Báo Đen).',
-      'Đáp ứng tiêu chuẩn khắt khe cho cả quán Espresso cao cấp lẫn xuất khẩu container.',
+    icon: <Gauge className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />,
+    titleVi: 'Chuẩn Hóa Chiết Xuất & Đồng Hành',
+    titleEn: 'Extraction & Barista Support',
+    itemsVi: [
+      '5 dải cỡ xay hiệu chỉnh riêng: Phin, Espresso, V60, French Press, Cold Brew',
+      'Công thức nhiệt độ 90–94°C & tỷ lệ nước chuẩn hóa cho từng dòng hạt',
+      'Cung cấp bộ mẫu thử 3–5 dòng hạt & báo giá B2B cho chủ quán',
+      'Hỗ trợ soi crema & điều chỉnh cỡ xay trực tiếp với Barista ROAR',
     ],
-    bulletsEn: [
-      'Forms the architectural backbone of ROAR Signature Reserve (Black Panther).',
-      'Meets strict QC benchmarks for specialty espresso bars and container exports.',
+    itemsEn: [
+      '5 calibrated grind profiles: Phin, Espresso, V60, Press, Cold Brew',
+      '90–94°C thermal & brew-ratio sheets tailored to each SKU',
+      'Curated 3–5 bean sample kits & B2B quotations for cafés',
+      'Ongoing dial-in calibration & crema troubleshooting support',
     ],
-    linkTo: '/signature-reserve',
-    linkVi: 'Khám phá ROAR Signature Reserve dùng nhân CBU',
-    linkEn: 'Explore Signature Reserve crafted with CBU',
+  },
+];
+
+const KEY_REGIONS = [
+  {
+    nameVi: 'Buôn Ma Thuột · Đắk Lắk',
+    nameEn: 'Buôn Ma Thuột · Đắk Lắk',
+    alt: '500 – 800m',
+    beanVi: 'Robusta S18 · Culi tuyển chọn',
+    beanEn: 'Robusta S18 · Selected Peaberry',
+    noteVi: 'Thủ phủ đất đỏ bazan — thể chất dày, hương ca cao & sô-cô-la đậm.',
+    noteEn: 'Volcanic basalt heartland — full body, bold cocoa & dark chocolate.',
   },
   {
-    id: 'selection',
-    vi: 'Tuyển chọn Nhân xanh',
-    en: 'Green Selection',
-    imageKey: 'product_green_coffee_beans',
-    metricVi: '27 cấu hình · S14 / S16 / S18',
-    metricEn: '27 SKUs · S14 / S16 / S18',
-    bodyVi:
-      'Hệ thống Ma trận 27 cấu hình của ROAR chuẩn hóa 3 dòng hạt (Robusta, Arabica, Culi Peaberry) × 3 cỡ sàng (S14, S16, S18) × 3 sơ chế (Natural, Honey, CBU). Hạt đồng đều kích thước giúp truyền nhiệt đồng nhất trong trống rang, hạn chế cháy cạnh.',
-    bodyEn:
-      'ROAR’s 27-SKU Matrix standardizes 3 bean lines (Robusta, Arabica, Culi Peaberry) × 3 screen sizes (S14, S16, S18) × 3 processes (Natural, Honey, CBU) so every bean conducts heat evenly inside the roaster.',
-    bulletsVi: [
-      'Sàng S18 (≥7.1mm) cho hạt lớn đẹp mắt, tối ưu quán Espresso & rang trưng bày.',
-      'Hạt Culi (Peaberry) tròn đơn hội tụ toàn bộ dưỡng chất của quả, hương thơm đậm đặc.',
-    ],
-    bulletsEn: [
-      'Screen 18 (≥7.1mm) delivers striking visual uniformity for specialty bars.',
-      'Single-seed Culi (Peaberry) concentrates aromatics and caffeine density.',
-    ],
-    linkTo: '/journal/tieu-chuan-sang-s14-s16-s18-trong-thuong-mai',
-    linkVi: 'Tìm hiểu tiêu chuẩn sàng S14, S16, S18',
-    linkEn: 'Read Screen S14, S16, S18 standards',
+    nameVi: 'Cầu Đất · Lâm Đồng',
+    nameEn: 'Cầu Đất · Lâm Đồng',
+    alt: '1.450 – 1.550m',
+    beanVi: 'Arabica Catimor · Bourbon',
+    beanEn: 'Arabica Catimor · Bourbon',
+    noteVi: 'Sương mù quanh năm — hương hoa quả thanh tao, vị chua dịu sáng.',
+    noteEn: 'High-altitude mist — floral fragrance, crisp refined acidity.',
   },
   {
-    id: 'roasting',
-    vi: 'Khoa học Rang',
-    en: 'Roasting Science',
-    imageKey: 'journal_roast_degrees',
-    metricVi: 'Light · Medium · Medium-Dark',
-    metricEn: 'Light · Medium · Medium-Dark',
-    bodyVi:
-      'Trong 10–13 phút rang, hạt cà phê trải qua 3 pha quyết định: Sấy khô (Drying), Hóa nâu Maillard (hình thành trên 800 hợp chất hương) và Phát triển sau First Crack. ROAR thiết kế riêng đường cong nhiệt cho Robusta dày lực và Arabica thanh tao.',
-    bodyEn:
-      'Across 10–13 minutes, beans move through Drying, Maillard browning (creating 800+ aromatic compounds), and Post-First-Crack development—each calibrated separately for dense Robusta and delicate Arabica.',
-    bulletsVi: [
-      'Không cháy dầu khét mặt hạt, giữ vị đắng dịu sô-cô-la và hậu ngọt sâu.',
-      'Hỗ trợ rang gia công OEM theo profile vị riêng cho chuỗi quán & doanh nghiệp.',
-    ],
-    bulletsEn: [
-      'Zero scorched surface oil; preserves silky cocoa bitterness and lingering sweetness.',
-      'Custom OEM roast profiling available for café chains and hospitality groups.',
-    ],
-    linkTo: '/journal/light-medium-dark-roast-ba-cap-do-rang-khac-nhau-the-nao',
-    linkVi: 'So sánh 3 cấp độ rang Light · Medium · Dark',
-    linkEn: 'Compare Light, Medium & Dark roasts',
+    nameVi: 'Pleiku · Gia Lai',
+    nameEn: 'Pleiku · Gia Lai',
+    alt: '700 – 850m',
+    beanVi: 'Robusta Honey · Natural',
+    beanEn: 'Robusta Honey · Natural',
+    noteVi: 'Đất bazan cổ — vị ngọt mật ong tròn đầy, hậu sạch cân bằng.',
+    noteEn: 'Ancient basalt plateau — rounded honey sweetness, clean finish.',
   },
   {
-    id: 'cupping',
-    vi: 'Thử nếm (Cupping)',
-    en: 'Sensory Cupping',
-    imageKey: 'journal_cupping_lab',
-    metricVi: 'Chấm điểm mù 4 trục cảm quan',
-    metricEn: '4-Axis Blind Sensory Protocol',
-    bodyVi:
-      'Phòng Lab ROAR thực hiện thử nếm mù định kỳ với tỷ lệ chuẩn 8.25g cà phê / 150ml nước 93°C. Đánh giá độc lập hương khô (Fragrance), hương ướt (Aroma), độ sạch (Clean Cup), thể chất (Body) và hậu vị (Aftertaste) trước khi duyệt xuất kho.',
-    bodyEn:
-      'ROAR’s cupping lab evaluates blind bowls at 8.25g per 150ml (93°C), scoring dry fragrance, wet aroma, clean cup, body, and aftertaste prior to batch release.',
-    bulletsVi: [
-      'Phát hiện tức thì mọi sai lệch nhỏ nhất về mùi ẩm, rang sống hay khét.',
-      'Dữ liệu cảm quan từng sản phẩm được công khai minh bạch trên từng trang chi tiết.',
-    ],
-    bulletsEn: [
-      'Catches subtle moisture, under-roast, or baked defects before packaging.',
-      'Every catalog SKU publishes its full 4-axis sensory chart transparently.',
-    ],
-    linkTo: '/journal/cupping-cach-chuyen-gia-danh-gia-chat-luong-ca-phe',
-    linkVi: 'Xem quy trình Cupping chuyên gia',
-    linkEn: 'Read the Q-Grader Cupping protocol',
-  },
-  {
-    id: 'storage',
-    vi: 'Bảo quản & Kho vận',
-    en: 'Storage & Logistics',
-    imageKey: 'journal_green_warehouse',
-    metricVi: 'Kho mát 18–24°C · Độ ẩm <60%',
-    metricEn: '18–24°C Warehouse · <60% RH',
-    bodyVi:
-      'Nhân xanh lưu kho trên pallet cách sàn trong bao lót kín khí GrainPro ngăn hút ẩm ngược. Cà phê rang thành phẩm đóng túi màng nhôm 3 lớp tích hợp van 1 chiều xả khí CO₂, giúp giữ hương tươi mới 12 tháng mà không cần chất bảo quản.',
-    bodyEn:
-      'Green beans rest off-floor in hermetic GrainPro liners to lock water activity; roasted lots ship in triple-layer foil pouches with one-way valves preserving peak freshness for 12 months without preservatives.',
-    bulletsVi: [
-      'Khuyến nghị bảo quản hộp kín nơi khô ráo, tránh ánh nắng trực tiếp và không cất tủ lạnh.',
-      'Mỗi gói đều in ngày rang (Roast Date) rõ ràng và mã QR truy xuất lô sản xuất.',
-    ],
-    bulletsEn: [
-      'Store sealed in a cool, dark cupboard—never refrigerate opened coffee bags.',
-      'Every pouch prints its exact Roast Date and QR lot traceability code.',
-    ],
-    linkTo: '/trace',
-    linkVi: 'Tra cứu mã mẻ rang QR trực tuyến',
-    linkEn: 'Open QR Roast Batch Tracker',
+    nameVi: 'Đắk Mil · Đắk Nông',
+    nameEn: 'Đắk Mil · Đắk Nông',
+    alt: '650 – 900m',
+    beanVi: 'Fine Robusta · Washed CBU',
+    beanEn: 'Fine Robusta · Washed CBU',
+    noteVi: 'Khí hậu ôn hòa — hạt chắc tỷ trọng cao, lý tưởng cho Espresso.',
+    noteEn: 'Temperate highland climate — dense beans ideal for Espresso crema.',
   },
 ];
 
 export const FarmToCupExperience: React.FC = () => {
   const { lang, t, localePath } = useI18n();
   const { cmsPages } = useStore();
-  const [activeTopic, setActiveTopic] = useState(0);
+  const [selectedStep, setSelectedStep] = useState<string>('all');
   const page = cmsPages['farm-to-cup'];
 
   const eyebrow =
     (lang === 'vi' ? page?.eyebrow_vi : page?.eyebrow_en) ||
     t('Từ Nông Trại Đến Tách Cà Phê', 'From Farm to Cup');
-  const title =
+  const headline =
     (lang === 'vi' ? page?.title_vi : page?.title_en) ||
-    t('Hành Trình 8 Giai Đoạn Kiến Tạo Chuẩn Mực ROAR COFFEE', 'Eight Disciplined Stages of ROAR COFFEE Craft');
-  const body =
+    t('8 Giai Đoạn Tạo Nên Chuẩn Mực ROAR COFFEE', 'Eight Stages of Coffee Craftsmanship');
+  const intro =
     (lang === 'vi' ? page?.body_vi : page?.body_en) ||
     t(
-      'Minh bạch từng mắt xích từ vùng đất đỏ bazan Tây Nguyên, thu hái chín đỏ trên 95%, sơ chế chuẩn hóa Natural · Honey · CBU, phân sàng S14–S18 đến mẻ rang mộc 100% và tách cà phê đậm bản lĩnh mỗi ngày.',
-      'Full chain transparency from volcanic highland farms and ≥95% ripe hand-harvesting through Natural, Honey, and CBU processing, S14–S18 grading, 100% pure roasting, and calibrated daily extraction.'
+      'Hành trình minh bạch từ vùng trồng Tây Nguyên, qua 3 phương pháp sơ chế Natural, Honey, CBU, rang mộc 100% đến tách cà phê hoàn chỉnh.',
+      'A transparent craft journey from Vietnam’s volcanic highlands through Natural, Honey, and Washed (CBU) processing and 100% pure roasting to the final cup.'
     );
 
-  // Merge any CMS-edited stage text cleanly with our enriched photography, specs, and interlinks
-  const stages = STAGE_ENRICHMENTS.map((meta, idx) => {
+  const stages = STAGES.map((item, idx) => {
     const cmsSec = page?.sections?.[idx];
     return {
-      ...meta,
-      title_vi: cmsSec?.title_vi || meta.title_vi,
-      title_en: cmsSec?.title_en || meta.title_en,
-      body_vi: cmsSec?.body_vi || meta.body_vi,
-      body_en: cmsSec?.body_en || meta.body_en,
+      ...item,
+      titleVi: cmsSec?.title_vi || item.titleVi,
+      titleEn: cmsSec?.title_en || item.titleEn,
+      bodyVi: cmsSec?.body_vi || item.bodyVi,
+      bodyEn: cmsSec?.body_en || item.bodyEn,
     };
   });
 
-  const currentTopic = DEEP_TOPICS[activeTopic];
+  const visibleStages = selectedStep === 'all' ? stages : stages.filter((s) => s.step === selectedStep);
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-12 sm:space-y-16">
-      {/* 1. EDITORIAL HERO SECTION */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#092116] text-[#F8F5EF] border border-[#C6A667]/25 shadow-xl">
-        <div className="absolute inset-0">
+    <div className="bg-[#FAF8F4] dark:bg-[#0D1411] text-[#1A1A1A] dark:text-[#F1EFEA]">
+      {/* 1. COMPACT FLAGSHIP HERO */}
+      <section className="relative overflow-hidden bg-[#0B2218] text-white border-b border-[#C6A667]/20">
+        <div className="absolute inset-0 opacity-28">
           <MediaImage
-            imageKey={page?.hero_image_key || 'hero_highland_harvest_banner'}
-            alt={t('Thu hoạch cà phê vùng cao nguyên Tây Nguyên', 'Vietnamese highland coffee harvest')}
-            className="w-full h-full object-cover opacity-35"
+            imageKey={page?.hero_image_key || 'origin_central_highlands'}
+            alt={t('Cao nguyên cà phê Tây Nguyên ROAR COFFEE', 'ROAR COFFEE Vietnamese Highlands')}
+            className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#061810] via-[#082016]/90 to-[#082016]/55" />
         </div>
+        <div className="absolute inset-0 bg-gradient-to-r from-[#091D14]/95 via-[#0B2218]/85 to-[#0B2218]/65" />
 
-        <div className="relative z-10 p-6 sm:p-10 lg:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-7 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="w-7 h-px bg-[#C6A667]" />
-                <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-[#C6A667]">
+        <div className="relative max-w-[1240px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#C6A667]">
                   {eyebrow}
                 </p>
+                <AdminPageEditLink slug="farm-to-cup" />
               </div>
-              <AdminPageEditLink slug="farm-to-cup" />
-            </div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold leading-[1.12] tracking-tight text-white">
-              {title}
-            </h1>
-
-            <p className="text-sm sm:text-base text-[#F8F5EF]/80 leading-relaxed max-w-2xl">
-              {body}
-            </p>
-
-            {/* Direct Ecosystem Action Links */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                to={localePath('/green-coffee')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C6A667] hover:bg-[#D6B778] text-[#111111] font-bold text-xs sm:text-sm transition"
+              <h1
+                className="font-serif text-2xl sm:text-4xl lg:text-[42px] font-bold leading-[1.15] text-white"
+                style={{ textWrap: 'balance' }}
               >
-                <span>{t('Ma trận 27 mã Nhân xanh', '27 Green Coffee Matrix')}</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                to={localePath('/origins')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/16 border border-white/20 text-white font-semibold text-xs sm:text-sm transition"
-              >
-                <Compass className="w-4 h-4 text-[#C6A667]" />
-                <span>{t('Bản đồ 10 vùng trồng', '10 Regions Map')}</span>
-              </Link>
-              <Link
-                to={localePath('/trace')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/16 border border-white/20 text-white font-semibold text-xs sm:text-sm transition"
-              >
-                <QrCode className="w-4 h-4 text-emerald-300" />
-                <span>{t('Truy xuất mẻ rang QR', 'Trace Roast Batch')}</span>
-              </Link>
-            </div>
-          </div>
+                {headline}
+              </h1>
 
-          {/* Right Framed Secondary Visual + Verified Quality Metrics */}
-          <div className="lg:col-span-5 space-y-4">
-            <div className="aspect-[16/10] rounded-2xl overflow-hidden border border-[#C6A667]/35 shadow-2xl">
-              <MediaImage
-                imageKey="origin_central_highlands"
-                alt={t('Vùng nguyên liệu Tây Nguyên ROAR COFFEE', 'Central Highlands ROAR COFFEE terroir')}
-                className="w-full h-full object-cover"
-                brandMark="bottom-right"
-              />
-            </div>
+              <p className="text-sm sm:text-[15px] text-white/80 leading-relaxed max-w-2xl">
+                {intro}
+              </p>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 pt-1">
-              {[
-                { k: '10', lVi: 'Vùng trồng Việt Nam', lEn: 'Vietnam Origins' },
-                { k: '≥95%', lVi: 'Tỷ lệ quả chín đỏ', lEn: 'Ripe Red Cherries' },
-                { k: '27 SKU', lVi: 'Chuẩn S14 · S16 · S18', lEn: 'S14 · S16 · S18 Matrix' },
-                { k: '100%', lVi: 'Rang mộc không phụ gia', lEn: 'Pure Additive-Free' },
-              ].map((stat) => (
-                <div
-                  key={stat.k}
-                  className="rounded-xl bg-white/6 border border-white/10 px-3.5 py-2.5 backdrop-blur-xs"
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link
+                  to={localePath(page?.cta_url || '/coffee/roasted')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#C6A667] hover:bg-[#d4b678] text-[#111111] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
                 >
-                  <div className="font-mono text-lg font-extrabold text-[#FDE68A] tabular-nums">{stat.k}</div>
-                  <div className="text-[11px] text-[#F8F5EF]/75">{t(stat.lVi, stat.lEn)}</div>
+                  <span>
+                    {(lang === 'vi' ? page?.cta_label_vi : page?.cta_label_en) ||
+                      t('Khám phá Cửa hàng Rang xay', 'Explore Roasted Shop')}
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link
+                  to={localePath('/trace')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-white/25 hover:border-[#C6A667] text-white text-xs sm:text-sm font-medium transition-colors whitespace-nowrap"
+                >
+                  <QrCode className="w-4 h-4 text-[#C6A667]" />
+                  <span>{t('Truy xuất mẻ rang QR', 'QR Batch Traceability')}</span>
+                </Link>
+                <Link
+                  to={localePath('/origins')}
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs sm:text-sm font-medium text-white/80 hover:text-[#C6A667] transition-colors whitespace-nowrap"
+                >
+                  <Compass className="w-4 h-4" />
+                  <span>{t('Bản đồ 10 vùng trồng', '10-Region Map')}</span>
+                </Link>
+              </div>
+            </div>
+
+            {/* Compact Key Standards Panel */}
+            <div className="lg:col-span-5 grid grid-cols-2 gap-3">
+              {[
+                { val: '10', unit: t('Vùng trồng', 'Regions'), sub: t('Tây Bắc đến Tây Nguyên', 'Northwest to Highlands') },
+                { val: '≥ 95%', unit: t('Quả chín đỏ', 'Ripe Cherries'), sub: t('Thu hái tay chọn lọc', 'Selective hand-picking') },
+                { val: '3', unit: t('Sơ chế chuẩn', 'Processes'), sub: 'Natural · Honey · Washed CBU' },
+                { val: '100%', unit: t('Rang mộc', 'Pure Roast'), sub: t('0% bơ · 0% hương liệu', 'Zero butter · Zero additives') },
+              ].map((m) => (
+                <div
+                  key={m.val + m.unit}
+                  className="rounded-xl bg-white/[0.06] border border-white/12 px-4 py-3.5"
+                >
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-mono text-xl sm:text-2xl font-bold text-[#C6A667] tabular-nums">
+                      {m.val}
+                    </span>
+                    <span className="text-xs font-semibold text-white">{m.unit}</span>
+                  </div>
+                  <p className="text-[11px] text-white/65 mt-1">{m.sub}</p>
                 </div>
               ))}
             </div>
@@ -645,413 +548,332 @@ export const FarmToCupExperience: React.FC = () => {
         </div>
       </section>
 
-      {/* 2. QUICK-JUMP 8-STAGE NAVIGATOR BAR */}
-      <nav aria-label={t('Điều hướng 8 giai đoạn', '8-Stage Navigation')} className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#00552B] dark:text-[#C6A667]">
-              {t('Chuỗi giá trị khép kín', 'Closed-Loop Value Chain')}
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#202020] dark:text-[#F1EFEA]">
-              {t('Chi Tiết 8 Bước Từ Vườn Đồi Đến Tách Cà Phê', '8 Illustrated Stages From Farm To Cup')}
-            </h2>
+      <div className="max-w-[1240px] mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-12 sm:space-y-16">
+        {/* 2. FULL 8-STAGE JOURNEY (ALL VISIBLE + QUICK FILTER) */}
+        <section className="space-y-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-[#1A1A1A]/10 dark:border-white/10">
+            <div className="space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#00552B] dark:text-[#C6A667]">
+                {t('Quy trình khép kín 8 bước', 'Complete 8-Stage Chain')}
+              </p>
+              <h2 className="font-serif text-xl sm:text-3xl font-bold text-[#141A17] dark:text-[#F5F2EB]">
+                {t('Toàn cảnh hành trình từ Nông trại đến Tách cà phê', 'Complete Farm-to-Cup Craft Workflow')}
+              </h2>
+            </div>
+
+            {/* Clean Step Filter Bar */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              <button
+                type="button"
+                onClick={() => setSelectedStep('all')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  selectedStep === 'all'
+                    ? 'bg-[#00552B] text-white'
+                    : 'bg-white dark:bg-[#16221D] border border-[#1A1A1A]/12 dark:border-white/10 text-[#1A1A1A]/75 dark:text-[#F1EFEA]/75 hover:border-[#00552B]'
+                }`}
+              >
+                {t('Tất cả 8 bước', 'All 8 Stages')}
+              </button>
+              {stages.map((s) => (
+                <button
+                  key={s.step}
+                  type="button"
+                  onClick={() => setSelectedStep(s.step)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    selectedStep === s.step
+                      ? 'bg-[#00552B] text-white'
+                      : 'bg-white dark:bg-[#16221D] border border-[#1A1A1A]/12 dark:border-white/10 text-[#1A1A1A]/70 dark:text-[#F1EFEA]/70 hover:border-[#00552B]'
+                  }`}
+                >
+                  {s.step}
+                </button>
+              ))}
+            </div>
           </div>
-          <Link
-            to={localePath('/brewing')}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
-          >
-            <span>{t('Đi thẳng tới Công thức Pha chế', 'Jump to Brewing Recipes')}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-          {stages.map((s) => (
-            <a
-              key={s.step}
-              href={`#stage-${s.step}`}
-              className="group rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#16221C] px-3 py-2.5 hover:border-[#00552B] dark:hover:border-[#C6A667] transition flex flex-col justify-between"
-            >
-              <span className="font-mono text-xs font-extrabold text-[#00552B] dark:text-[#C6A667] tabular-nums">
-                {s.step}
-              </span>
-              <span className="mt-1 text-xs font-semibold text-[#202020] dark:text-[#F1EFEA] line-clamp-2 group-hover:text-[#00552B] dark:group-hover:text-[#FDE68A]">
-                {lang === 'vi' ? s.phaseVi : s.phaseEn}
-              </span>
-            </a>
-          ))}
-        </div>
-      </nav>
-
-      {/* 3. ILLUSTRATED ALTERNATING 8-STAGE STORYLINE */}
-      <div className="space-y-6 sm:space-y-8">
-        {stages.map((s, idx) => {
-          const reverse = idx % 2 === 1;
-          return (
-            <article
-              key={s.step}
-              id={`stage-${s.step}`}
-              className="scroll-mt-24 rounded-2xl overflow-hidden bg-white dark:bg-[#14201A] border border-[#202020]/10 dark:border-white/10 shadow-sm hover:shadow-md transition-shadow"
-            >
-              <div className="grid grid-cols-1 lg:grid-cols-12">
-                {/* Editorial Photo Side */}
-                <div
-                  className={`lg:col-span-5 relative min-h-[240px] sm:min-h-[290px] bg-[#0B2117] ${
-                    reverse ? 'lg:order-2' : 'lg:order-1'
-                  }`}
-                >
-                  <MediaImage
-                    imageKey={s.imageKey}
-                    alt={lang === 'vi' ? s.title_vi : s.title_en}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-                  <div className="absolute top-4 left-4 flex items-center gap-2">
-                    <span className="font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-[#092116]/90 text-[#FDE68A] border border-[#C6A667]/45 tabular-nums">
-                      {s.step} / 08
-                    </span>
-                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-black/55 text-white/90 backdrop-blur-xs">
-                      {t(s.phaseVi, s.phaseEn)}
-                    </span>
+          {/* Structured 2-Column Compact Stage Cards (All 8 Shown by Default) */}
+          <div className={`grid grid-cols-1 ${selectedStep === 'all' ? 'lg:grid-cols-2' : 'max-w-3xl mx-auto'} gap-5`}>
+            {visibleStages.map((stage) => (
+              <article
+                key={stage.step}
+                className="group rounded-xl bg-white dark:bg-[#15201B] border border-[#1A1A1A]/10 dark:border-white/10 overflow-hidden flex flex-col hover:border-[#00552B]/40 dark:hover:border-[#C6A667]/40 transition-colors"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-12">
+                  {/* Compact Photo */}
+                  <div className="sm:col-span-4 relative aspect-[16/10] sm:aspect-auto sm:min-h-[190px] bg-[#102018] overflow-hidden">
+                    <MediaImage
+                      imageKey={stage.imageKey}
+                      alt={lang === 'vi' ? stage.titleVi : stage.titleEn}
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                    />
+                    <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#091D14]/85 text-[#C6A667] font-mono text-xs font-bold">
+                      {stage.step}
+                    </div>
                   </div>
-                  <p className="absolute bottom-3.5 inset-x-4 text-xs text-white/90 leading-snug">
-                    {t(s.captionVi, s.captionEn)}
-                  </p>
-                </div>
 
-                {/* Rich Technical & Interlinked Narrative Side */}
-                <div
-                  className={`lg:col-span-7 p-6 sm:p-7 flex flex-col justify-between space-y-5 ${
-                    reverse ? 'lg:order-1' : 'lg:order-2'
-                  }`}
-                >
-                  <div className="space-y-4">
-                    <div className="space-y-1.5">
-                      <h3 className="text-xl sm:text-2xl font-bold text-[#003D25] dark:text-[#FDE68A] tracking-tight">
-                        {lang === 'vi' ? s.title_vi : s.title_en}
+                  {/* Compact Complete Info */}
+                  <div className="sm:col-span-8 p-4 sm:p-5 flex flex-col justify-between gap-3">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-[#00552B] dark:text-[#C6A667]">
+                        {stage.icon}
+                        <span>{t(stage.phaseVi, stage.phaseEn)}</span>
+                      </div>
+                      <h3 className="font-serif text-base sm:text-lg font-bold text-[#141A17] dark:text-white leading-snug">
+                        {lang === 'vi' ? stage.titleVi : stage.titleEn}
                       </h3>
-                      <p className="text-sm text-[#202020]/80 dark:text-[#F1EFEA]/80 leading-relaxed">
-                        {lang === 'vi' ? s.body_vi : s.body_en}
+                      <p className="text-xs sm:text-[13px] text-[#1A1A1A]/75 dark:text-[#F1EFEA]/75 leading-relaxed">
+                        {lang === 'vi' ? stage.bodyVi : stage.bodyEn}
                       </p>
                     </div>
 
-                    {/* 3 Technical Control Parameters */}
-                    <div className="grid grid-cols-3 gap-2.5 py-3 border-y border-[#202020]/10 dark:border-white/10">
-                      {s.specs.map((sp) => (
-                        <div key={sp.labelEn}>
-                          <div className="text-[10px] sm:text-[11px] uppercase tracking-wider text-[#202020]/55 dark:text-[#F1EFEA]/55">
-                            {t(sp.labelVi, sp.labelEn)}
-                          </div>
-                          <div className="text-xs sm:text-sm font-bold text-[#202020] dark:text-white mt-0.5 tabular-nums">
-                            {t(sp.valueVi, sp.valueEn)}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Quality Checkpoints */}
-                    <ul className="space-y-1.5">
-                      {(lang === 'vi' ? s.checkpointsVi : s.checkpointsEn).map((cp, cpIdx) => (
+                    {/* Checkpoints */}
+                    <ul className="space-y-1 pt-1">
+                      {(lang === 'vi' ? stage.checkpointsVi : stage.checkpointsEn).map((cp) => (
                         <li
-                          key={cpIdx}
-                          className="flex items-start gap-2 text-xs sm:text-sm text-[#202020]/80 dark:text-[#F1EFEA]/80 leading-relaxed"
+                          key={cp}
+                          className="flex items-start gap-1.5 text-[11.5px] text-[#1A1A1A]/70 dark:text-[#F1EFEA]/70"
                         >
-                          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#00552B] dark:text-emerald-400 mt-0.5" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667] shrink-0 mt-0.5" />
                           <span>{cp}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
-
-                  {/* Contextual Interlinks */}
-                  <div className="pt-3 border-t border-[#202020]/8 dark:border-white/10 flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#202020]/50 dark:text-[#F1EFEA]/50 mr-1">
-                      {t('Tìm hiểu thêm:', 'Explore deeper:')}
-                    </span>
-                    {s.links.map((lnk) => (
-                      <Link
-                        key={lnk.to}
-                        to={localePath(lnk.to)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                          lnk.kind === 'route'
-                            ? 'bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#FDE68A] hover:bg-[#00552B] hover:text-white dark:hover:bg-[#C6A667] dark:hover:text-[#111111]'
-                            : 'bg-[#F8F5EF] dark:bg-white/6 text-[#202020]/85 dark:text-[#F1EFEA]/85 border border-[#202020]/10 dark:border-white/10 hover:border-[#00552B] dark:hover:border-[#C6A667]'
-                        }`}
-                      >
-                        {lnk.kind === 'journal' ? (
-                          <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                        ) : (
-                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                        )}
-                        <span>{t(lnk.labelVi, lnk.labelEn)}</span>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-
-      {/* 4. VISUAL 3-METHOD COMPARISON: NATURAL vs HONEY vs WASHED (CBU) */}
-      <section className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#00552B] dark:text-[#C6A667]">
-              {t('So sánh trực quan 3 phương pháp sơ chế', 'Visual Post-Harvest Comparison')}
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#202020] dark:text-[#F1EFEA] mt-1">
-              {t('Natural · Honey · Washed (CBU) Khác Nhau Thế Nào Trong Ly Cà Phê?', 'How Natural, Honey & Washed (CBU) Shape Your Cup')}
-            </h2>
-          </div>
-          <Link
-            to={localePath('/green-coffee')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
-          >
-            <span>{t('Mở Ma trận 27 mã Nhân xanh', 'Open 27-SKU Green Matrix')}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {PROCESS_CARDS.map((p) => (
-            <div
-              key={p.code}
-              className="rounded-2xl overflow-hidden bg-white dark:bg-[#14201A] border border-[#202020]/10 dark:border-white/10 flex flex-col justify-between shadow-sm"
-            >
-              <div>
-                <div className="relative aspect-[16/10] bg-[#0B2117]">
-                  <MediaImage
-                    imageKey={p.imageKey}
-                    alt={t(p.nameVi, p.nameEn)}
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
-                  <span className="absolute top-3 left-3 font-mono text-[11px] font-extrabold px-2.5 py-1 rounded-md bg-[#092116]/90 text-[#FDE68A] border border-[#C6A667]/40">
-                    {p.code}
-                  </span>
-                  <div className="absolute bottom-3 left-3 right-3 text-xs font-medium text-white/90">
-                    {t(p.durationVi, p.durationEn)}
-                  </div>
                 </div>
 
-                <div className="p-5 space-y-4">
-                  <div>
-                    <h3 className="text-lg font-bold text-[#003D25] dark:text-[#FDE68A]">
-                      {t(p.nameVi, p.nameEn)}
-                    </h3>
-                    <p className="mt-1.5 text-xs sm:text-sm text-[#202020]/78 dark:text-[#F1EFEA]/78 leading-relaxed">
-                      {t(p.summaryVi, p.summaryEn)}
-                    </p>
-                  </div>
-
-                  {/* Sensory Profile Bars */}
-                  <div className="space-y-2 pt-1">
-                    {[
-                      { lVi: 'Thể chất (Body)', lEn: 'Body', v: p.body },
-                      { lVi: 'Độ ngọt (Sweetness)', lEn: 'Sweetness', v: p.sweetness },
-                      { lVi: 'Độ sạch (Clarity)', lEn: 'Clarity', v: p.clarity },
-                    ].map((bar) => (
-                      <div key={bar.lEn} className="space-y-1">
-                        <div className="flex justify-between text-[11px] font-semibold text-[#202020]/75 dark:text-[#F1EFEA]/75">
-                          <span>{t(bar.lVi, bar.lEn)}</span>
-                          <span className="font-mono tabular-nums">{bar.v}%</span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-[#202020]/10 dark:bg-white/10 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#00552B] to-[#C6A667]"
-                            style={{ width: `${bar.v}%` }}
-                          />
-                        </div>
+                {/* Tight Technical Spec Footer */}
+                <div className="px-4 sm:px-5 py-3 bg-[#FAF8F4]/80 dark:bg-[#0F1814] border-t border-[#1A1A1A]/8 dark:border-white/8 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                    {stage.specs.map((sp) => (
+                      <div key={sp.labelEn} className="text-[11px]">
+                        <span className="text-[#1A1A1A]/50 dark:text-[#F1EFEA]/50">
+                          {t(sp.labelVi, sp.labelEn)}:{' '}
+                        </span>
+                        <span className="font-semibold text-[#141A17] dark:text-white tabular-nums">
+                          {t(sp.valueVi, sp.valueEn)}
+                        </span>
                       </div>
                     ))}
                   </div>
+                  <Link
+                    to={localePath(stage.linkTo)}
+                    className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline whitespace-nowrap shrink-0"
+                  >
+                    <span>{t(stage.linkVi, stage.linkEn)}</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
                 </div>
-              </div>
-
-              <div className="px-5 py-3.5 bg-[#F8F5EF] dark:bg-black/25 border-t border-[#202020]/8 dark:border-white/10 space-y-1">
-                <div className="text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667]">
-                  {t(p.notesVi, p.notesEn)}
-                </div>
-                <div className="text-[11px] text-[#202020]/70 dark:text-[#F1EFEA]/70">
-                  {t('Phù hợp:', 'Best for:')} {t(p.bestForVi, p.bestForEn)}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 5. INTERACTIVE ILLUSTRATED TECHNICAL DEEP-DIVE LAB */}
-      <section className="rounded-3xl bg-white dark:bg-[#14201A] border border-[#202020]/10 dark:border-white/10 p-6 sm:p-8 space-y-6 shadow-sm">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#00552B] dark:text-[#C6A667]">
-              {t('Thư viện kỹ thuật ROAR', 'ROAR Technical Library')}
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#202020] dark:text-[#F1EFEA] mt-1">
-              {t('Chuyên Đề Sơ Chế, Rang Xay, Cupping & Bảo Quản', 'Processing, Roasting, Cupping & Storage Deep Dive')}
-            </h2>
+              </article>
+            ))}
           </div>
-          <Link
-            to={localePath('/journal')}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>{t('Xem trọn bộ Tạp chí Cà phê', 'Browse Full Coffee Journal')}</span>
-          </Link>
-        </div>
+        </section>
 
-        <div className="flex flex-wrap gap-2">
-          {DEEP_TOPICS.map((tp, idx) => (
-            <button
-              key={tp.id}
-              type="button"
-              onClick={() => setActiveTopic(idx)}
-              className={`px-3.5 py-2 text-xs font-semibold rounded-xl cursor-pointer transition-colors ${
-                activeTopic === idx
-                  ? 'bg-[#00552B] text-white shadow-sm'
-                  : 'bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020]/80 dark:text-[#F1EFEA]/80 hover:text-[#00552B] dark:hover:text-[#FDE68A]'
-              }`}
-            >
-              {t(tp.vi, tp.en)}
-            </button>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 rounded-2xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/8 dark:border-white/10 overflow-hidden">
-          <div className="lg:col-span-5 relative min-h-[220px] bg-[#0B2117]">
-            <MediaImage
-              imageKey={currentTopic.imageKey}
-              alt={t(currentTopic.vi, currentTopic.en)}
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute bottom-3 left-3 px-3 py-1 rounded-lg bg-[#092116]/90 border border-[#C6A667]/40 text-xs font-mono font-bold text-[#FDE68A]">
-              {t(currentTopic.metricVi, currentTopic.metricEn)}
-            </div>
-          </div>
-
-          <div className="lg:col-span-7 p-6 flex flex-col justify-between space-y-4">
-            <div className="space-y-3">
-              <h3 className="text-xl font-bold text-[#003D25] dark:text-[#FDE68A]">
-                {t(currentTopic.vi, currentTopic.en)}
-              </h3>
-              <p className="text-sm text-[#202020]/85 dark:text-[#F1EFEA]/85 leading-relaxed">
-                {t(currentTopic.bodyVi, currentTopic.bodyEn)}
+        {/* 3. THREE PROCESSING SIGNATURES (COMPACT COMPARISON CARDS) */}
+        <section className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-[#1A1A1A]/10 dark:border-white/10">
+            <div className="space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#00552B] dark:text-[#C6A667]">
+                {t('Ba phương pháp sơ chế chuẩn hóa', 'Three Standardized Processing Tracks')}
               </p>
-              <ul className="space-y-2 pt-1">
-                {(lang === 'vi' ? currentTopic.bulletsVi : currentTopic.bulletsEn).map((b, i) => (
-                  <li key={i} className="flex items-start gap-2 text-xs sm:text-sm text-[#202020]/80 dark:text-[#F1EFEA]/80">
-                    <ShieldCheck className="w-4 h-4 shrink-0 text-[#00552B] dark:text-emerald-400 mt-0.5" />
-                    <span>{b}</span>
-                  </li>
-                ))}
-              </ul>
+              <h2 className="font-serif text-xl sm:text-3xl font-bold text-[#141A17] dark:text-[#F5F2EB]">
+                {t('Natural · Honey · Washed (CBU)', 'Natural · Honey · Washed (CBU)')}
+              </h2>
             </div>
-
-            <div className="pt-2">
-              <Link
-                to={localePath(currentTopic.linkTo)}
-                className="inline-flex items-center gap-2 text-sm font-bold text-[#00552B] dark:text-[#C6A667] hover:underline"
-              >
-                <span>{t(currentTopic.linkVi, currentTopic.linkEn)}</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
+            <Link
+              to={localePath('/coffee/green-beans')}
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline whitespace-nowrap"
+            >
+              <span>{t('Xem ma trận 27 mã nhân xanh B2B', 'Inspect 27-SKU Green Matrix')}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
-        </div>
-      </section>
 
-      {/* 6. CONNECTED ROAR ECOSYSTEM INTERLINK HUB */}
-      <section className="space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#00552B] dark:text-[#C6A667]">
-              {t('Tiếp nối hành trình cùng ROAR COFFEE', 'Continue Your ROAR Journey')}
-            </p>
-            <h2 className="text-2xl font-bold text-[#202020] dark:text-[#F1EFEA] mt-0.5">
-              {t('Khám Phá Hệ Sinh Thái Dữ Liệu, Sản Phẩm & Đối Tác', 'Explore Origins, Market Data, Traceability & B2B')}
-            </h2>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            {
-              to: '/origins',
-              icon: Compass,
-              img: 'origin_central_highlands',
-              titleVi: 'Bản đồ 10 Vùng Trồng',
-              titleEn: '10 Vietnam Coffee Regions',
-              descVi: 'Xem vệ tinh & đặc tính hương vị từ Sơn La, Khe Sanh đến Đắk Lắk, Cầu Đất.',
-              descEn: 'Interactive satellite & flavor map from Sơn La to Đắk Lắk and Cầu Đất.',
-            },
-            {
-              to: '/gia-thi-truong',
-              icon: TrendingUp,
-              img: 'journal_commodity_exchange',
-              titleVi: 'Giá Thị Trường London & NY',
-              titleEn: 'Live London & NY Prices',
-              descVi: 'Theo dõi trực tiếp biểu đồ sàn Robusta London, Arabica New York & giá Tây Nguyên.',
-              descEn: 'Track live Robusta London, Arabica New York & Vietnam farmgate pricing.',
-            },
-            {
-              to: '/brewing',
-              icon: Flame,
-              img: 'journal_espresso_crema',
-              titleVi: 'Máy Tính & Cẩm Nang Pha',
-              titleEn: 'Brewing Guide & Calculator',
-              descVi: 'Tự tính gam bột, lượng nước, nhiệt độ cho Phin, Espresso, V60 & Cold Brew.',
-              descEn: 'Dial exact grams, water & temperature for Phin, Espresso, V60 & Cold Brew.',
-            },
-            {
-              to: '/oem-export',
-              icon: Award,
-              img: 'journal_traceability_lot',
-              titleVi: 'Gia Công OEM & Xuất Khẩu',
-              titleEn: 'OEM Roasting & Export B2B',
-              descVi: 'Cung ứng nhân xanh 30kg–1.000kg, rang gia công thương hiệu riêng & chuẩn COA.',
-              descEn: '30kg–1,000kg green lots, private-label OEM roasting & export COA support.',
-            },
-          ].map((card) => {
-            const Icon = card.icon;
-            return (
-              <Link
-                key={card.to}
-                to={localePath(card.to)}
-                className="group rounded-2xl overflow-hidden bg-white dark:bg-[#14201A] border border-[#202020]/10 dark:border-white/10 hover:border-[#00552B] dark:hover:border-[#C6A667] transition flex flex-col justify-between shadow-sm"
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {PROCESSING_SIGNATURES.map((proc) => (
+              <div
+                key={proc.code}
+                className="rounded-xl bg-white dark:bg-[#15201B] border border-[#1A1A1A]/10 dark:border-white/10 overflow-hidden flex flex-col"
               >
-                <div>
-                  <div className="relative aspect-[16/10] overflow-hidden bg-[#0B2117]">
-                    <MediaImage
-                      imageKey={card.img}
-                      alt={t(card.titleVi, card.titleEn)}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                    <span className="absolute bottom-2.5 left-3 w-8 h-8 rounded-lg bg-[#092116]/90 border border-[#C6A667]/40 text-[#FDE68A] flex items-center justify-center">
-                      <Icon className="w-4 h-4" />
-                    </span>
-                  </div>
-                  <div className="p-4 space-y-1.5">
-                    <h3 className="text-base font-bold text-[#202020] dark:text-[#F1EFEA] group-hover:text-[#00552B] dark:group-hover:text-[#FDE68A] transition-colors">
-                      {t(card.titleVi, card.titleEn)}
+                <div className="aspect-[16/9] bg-[#102018] relative overflow-hidden">
+                  <MediaImage
+                    imageKey={proc.imageKey}
+                    alt={t(proc.titleVi, proc.titleEn)}
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded bg-[#091D14]/85 text-[#C6A667] font-mono text-[11px] font-semibold tracking-wider">
+                    {proc.code}
+                  </span>
+                </div>
+
+                <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
+                    <h3 className="font-serif text-lg font-bold text-[#141A17] dark:text-white">
+                      {t(proc.titleVi, proc.titleEn)}
                     </h3>
-                    <p className="text-xs text-[#202020]/75 dark:text-[#F1EFEA]/75 leading-relaxed">
-                      {t(card.descVi, card.descEn)}
+                    <p className="text-xs sm:text-[13px] text-[#1A1A1A]/75 dark:text-[#F1EFEA]/75 leading-relaxed">
+                      {t(proc.descVi, proc.descEn)}
                     </p>
                   </div>
+
+                  <dl className="space-y-1.5 pt-3 border-t border-[#1A1A1A]/8 dark:border-white/8 text-xs">
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#1A1A1A]/55 dark:text-[#F1EFEA]/55">{t('Phơi sấy', 'Drying')}</dt>
+                      <dd className="font-medium text-right">{t(proc.dryingVi, proc.dryingEn)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#1A1A1A]/55 dark:text-[#F1EFEA]/55">{t('Độ ẩm chuẩn', 'Moisture')}</dt>
+                      <dd className="font-mono font-semibold text-[#00552B] dark:text-[#C6A667]">{proc.moistureVi}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#1A1A1A]/55 dark:text-[#F1EFEA]/55">{t('Thể chất', 'Body')}</dt>
+                      <dd className="font-medium text-right">{t(proc.bodyVi, proc.bodyEn)}</dd>
+                    </div>
+                    <div className="pt-1.5 border-t border-[#1A1A1A]/6 dark:border-white/6">
+                      <span className="text-[11px] text-[#1A1A1A]/55 dark:text-[#F1EFEA]/55 block">
+                        {t('Hương vị đặc trưng:', 'Tasting Notes:')}
+                      </span>
+                      <span className="text-[11.5px] font-medium text-[#141A17] dark:text-white">
+                        {t(proc.notesVi, proc.notesEn)}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#00552B] dark:text-[#C6A667] font-medium pt-0.5">
+                      {t(proc.bestForVi, proc.bestForEn)}
+                    </p>
+                  </dl>
                 </div>
-                <div className="px-4 pb-4 inline-flex items-center gap-1.5 text-xs font-bold text-[#00552B] dark:text-[#C6A667]">
-                  <span>{t('Khám phá ngay', 'Explore now')}</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 4. QUALITY ASSURANCE MATRIX & KEY HIGHLAND ORIGINS */}
+        <section className="space-y-5">
+          <div className="pb-4 border-b border-[#1A1A1A]/10 dark:border-white/10">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#00552B] dark:text-[#C6A667]">
+              {t('Chuẩn kiểm soát chất lượng ROAR QC', 'ROAR Quality Control Benchmarks')}
+            </p>
+            <h2 className="font-serif text-xl sm:text-3xl font-bold text-[#141A17] dark:text-[#F5F2EB] mt-1">
+              {t('Minh bạch thông số từ nhân xanh đến tách pha chế', 'Transparent Specifications from Green Bean to Cup')}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {QC_PILLARS.map((pillar) => (
+              <div
+                key={pillar.titleEn}
+                className="rounded-xl bg-white dark:bg-[#15201B] border border-[#1A1A1A]/10 dark:border-white/10 p-5 space-y-3"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#00552B]/10 dark:bg-[#C6A667]/15 flex items-center justify-center shrink-0">
+                    {pillar.icon}
+                  </div>
+                  <h3 className="font-serif text-base font-bold text-[#141A17] dark:text-white">
+                    {t(pillar.titleVi, pillar.titleEn)}
+                  </h3>
                 </div>
+                <ul className="space-y-2">
+                  {(lang === 'vi' ? pillar.itemsVi : pillar.itemsEn).map((item) => (
+                    <li
+                      key={item}
+                      className="flex items-start gap-2 text-xs text-[#1A1A1A]/75 dark:text-[#F1EFEA]/75 leading-relaxed"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667] shrink-0 mt-0.5" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          {/* Compact 4-Origin Terroir Strip */}
+          <div className="rounded-xl bg-white dark:bg-[#15201B] border border-[#1A1A1A]/10 dark:border-white/10 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Mountain className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                <h3 className="font-serif text-base sm:text-lg font-bold text-[#141A17] dark:text-white">
+                  {t('4 Vùng Nguyên Liệu Trọng Điểm', 'Four Signature Highland Terroirs')}
+                </h3>
+              </div>
+              <Link
+                to={localePath('/origins')}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
+              >
+                <span>{t('Xem bản đồ đầy đủ 10 vùng', 'Explore all 10 regions')}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </Link>
-            );
-          })}
-        </div>
-      </section>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {KEY_REGIONS.map((reg) => (
+                <div
+                  key={reg.nameEn}
+                  className="rounded-lg bg-[#FAF8F4] dark:bg-[#0F1814] border border-[#1A1A1A]/8 dark:border-white/8 p-3.5 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#141A17] dark:text-white">
+                      {t(reg.nameVi, reg.nameEn)}
+                    </span>
+                    <span className="font-mono text-[10.5px] text-[#00552B] dark:text-[#C6A667] shrink-0">
+                      {reg.alt}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667]">
+                    {t(reg.beanVi, reg.beanEn)}
+                  </p>
+                  <p className="text-[11.5px] text-[#1A1A1A]/70 dark:text-[#F1EFEA]/70 leading-relaxed">
+                    {t(reg.noteVi, reg.noteEn)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 5. COMPACT ACTION BANNER */}
+        <section className="rounded-2xl bg-[#0B2218] text-white px-6 sm:px-10 py-8 sm:py-10 border border-[#C6A667]/20 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#C6A667]">
+              ROAR COFFEE® Vietnam · Farm to Cup
+            </p>
+            <h2 className="font-serif text-xl sm:text-2xl font-bold text-white">
+              {t(
+                'Sẵn sàng trải nghiệm mẻ rang mới nhất hoặc nhận bộ mẫu thử cho quán café?',
+                'Ready to taste our freshest roast or request a café sample kit?'
+              )}
+            </h2>
+            <p className="text-xs sm:text-sm text-white/75">
+              {t(
+                'Đặt mua trực tiếp hạt rang mộc 100%, tra cứu biểu đồ rang QR hoặc dùng AI Barista Lens soi crema & hạt cà phê miễn phí.',
+                'Order 100% pure fresh roasts, inspect live QR roast logs, or analyze crema & beans with ROAR AI Barista Lens.'
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link
+              to={localePath('/coffee/roasted-beans')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#C6A667] hover:bg-[#d4b678] text-[#111111] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+            >
+              <span>{t('Chọn hạt rang mộc', 'Shop Whole Beans')}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              to={localePath('/mau-thu-quan-cafe')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-white/25 hover:border-[#C6A667] text-white text-xs sm:text-sm font-medium transition-colors whitespace-nowrap"
+            >
+              <span>{t('Mẫu thử quán & Báo giá', 'Café Sample Kit')}</span>
+            </Link>
+            <Link
+              to={localePath('/ai-barista-lens')}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-[#E8D5A8] text-xs sm:text-sm font-medium transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{t('AI Barista Lens', 'AI Barista Lens')}</span>
+            </Link>
+          </div>
+        </section>
+
+        <EcosystemInterlinkHub context="explore" currentId="farm-to-cup" />
+      </div>
     </div>
   );
 };

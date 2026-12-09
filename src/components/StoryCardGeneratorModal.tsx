@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, Share2, Sparkles, X } from 'lucide-react';
+import { Check, Copy, Download, Film, Share2, Sparkles, X } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { copyShareText } from '../lib/socialShare';
 import { OFFICIAL_LOGOS } from '../lib/media';
+import { exportAnimatedReelsVideo } from '../lib/reelsVideoExporter';
 
 export interface StoryArchetypePreset {
   slug: string;
@@ -354,6 +355,7 @@ export const StoryCardGenerator: React.FC<StoryCardGeneratorProps> = ({
   const [displayName, setDisplayName] = useState(user?.fullName || 'ROAR Coffee Lover');
   const [customQuote, setCustomQuote] = useState(initialAchievement);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [exportingVideoPct, setExportingVideoPct] = useState<number | null>(null);
 
   // Preload official ROAR COFFEE monochrome logos for authentic watermark & crest art
   useEffect(() => {
@@ -946,6 +948,56 @@ export const StoryCardGenerator: React.FC<StoryCardGeneratorProps> = ({
           >
             <Download className="w-4 h-4" />
             <span>{t(`Tải ảnh ${aspect} (.PNG)`, `Download ${aspect} PNG`)}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={exportingVideoPct !== null}
+            onClick={async () => {
+              setExportingVideoPct(1);
+              try {
+                const { ext } = await exportAnimatedReelsVideo({
+                  eyebrow: t('ROAR COFFEE® · THẺ GU BẢN SẮC', 'ROAR COFFEE® · COFFEE ARCHETYPE'),
+                  headline: lang === 'en' ? preset.nameEn : preset.nameVi,
+                  subtitle:
+                    customQuote.trim() ||
+                    (lang === 'en' ? preset.taglineEn : preset.taglineVi),
+                  stats: [
+                    { label: t('Chủ nhân thẻ gu', 'Member'), value: displayName || 'ROAR Member' },
+                    {
+                      label: t('Dòng cà phê đại diện', 'Signature Roast'),
+                      value: lang === 'en' ? preset.coffeeEn : preset.coffeeVi,
+                    },
+                    {
+                      label: t('Độ đậm / Hương thơm', 'Body / Aroma'),
+                      value: `${preset.metrics.body}% · ${preset.metrics.aroma}%`,
+                    },
+                    { label: t('Mã mời ưu đãi', 'Invite Code'), value: referralCode },
+                  ],
+                  footerNote: `roarcoffee.vn · ${referralCode}`,
+                  fileName: `ROAR-Reels-Gu-${preset.slug}`,
+                  onProgress: (pct) => setExportingVideoPct(pct),
+                });
+                showToast(
+                  t(
+                    `Đã xuất Video Reels 9:16 (.${ext}) kèm nhạc nền!`,
+                    `Exported 9:16 Reels video (.${ext}) with ambient audio!`
+                  )
+                );
+              } catch (err: any) {
+                showToast(err?.message || t('Trình duyệt chưa hỗ trợ xuất video.', 'Video export not supported in this browser.'));
+              } finally {
+                setExportingVideoPct(null);
+              }
+            }}
+            className="px-4 py-2.5 rounded-lg bg-[#14201B] hover:bg-[#1E2F28] text-[#F4EFE6] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap disabled:opacity-60"
+          >
+            <Film className="w-4 h-4 text-[#C6A667]" />
+            <span>
+              {exportingVideoPct !== null
+                ? t(`Đang dựng Reels ${exportingVideoPct}%...`, `Rendering ${exportingVideoPct}%...`)
+                : t('Xuất Video Reels 9:16', 'Export 9:16 Reels Video')}
+            </span>
           </button>
 
           <button

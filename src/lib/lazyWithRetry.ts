@@ -10,7 +10,9 @@ export function isDynamicImportError(error: unknown): boolean {
     /Importing a module script failed/i.test(msg) ||
     /ChunkLoadError/i.test(msg) ||
     /Loading chunk \d+ failed/i.test(msg) ||
-    /error loading dynamically imported module/i.test(msg)
+    /error loading dynamically imported module/i.test(msg) ||
+    /Cannot read properties of null \(reading '(?:useRef|useState|useContext|useEffect|useMemo)'\)/i.test(msg) ||
+    /Invalid hook call/i.test(msg)
   );
 }
 

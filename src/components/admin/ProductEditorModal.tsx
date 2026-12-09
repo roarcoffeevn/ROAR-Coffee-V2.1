@@ -3,6 +3,9 @@ import {
   ArrowLeft,
   ArrowRight,
   Barcode,
+  Box,
+  Eye,
+  Gift,
   ImagePlus,
   Languages,
   Plus,
@@ -42,6 +45,13 @@ import {
   resolveProductCategories,
   type ProductCategoryKey,
 } from '../../lib/productCategories';
+import {
+  PACKAGING_3D_FINISH_OPTIONS,
+  parsePackaging3DConfig,
+  type Packaging3DFinishKey,
+  type Packaging3DModelType,
+} from '../../lib/packaging3dConfig';
+import { Product3DShowcaseModal } from '../Product3DShowcaseModal';
 
 interface VariantItem {
   label: string;
@@ -108,7 +118,7 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
   const { lang, t } = useI18n();
   const { apiFetch, showToast, vcbRate, vcbRateInfo, refreshVcbRate } = useStore();
 
-  const [tab, setTab] = useState<'general' | 'pricing' | 'media' | 'specs' | 'dossier'>('general');
+  const [tab, setTab] = useState<'general' | 'pricing' | 'media' | 'specs' | 'dossier' | 'studio3d'>('general');
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -187,6 +197,18 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
   // Tab 5: Detailed 4-Tab Product Dossier & FAQs (saved to rich_dossier_json)
   const [customDossier, setCustomDossier] = useState<ProductRichDossier | null>(null);
   const [dossierCustomized, setDossierCustomized] = useState(false);
+
+  // Tab 6: Per-Product 360° 3D Packaging Studio (saved to packaging_3d_json; empty = hidden)
+  const [pkg3dEnabled, setPkg3dEnabled] = useState(false);
+  const [pkg3dModel, setPkg3dModel] = useState<Packaging3DModelType>('bag');
+  const [pkg3dFinish, setPkg3dFinish] = useState<Packaging3DFinishKey>('emerald');
+  const [pkg3dAllowSwitch, setPkg3dAllowSwitch] = useState(false);
+  const [pkg3dTitle, setPkg3dTitle] = useState('');
+  const [pkg3dSubtitle, setPkg3dSubtitle] = useState('');
+  const [pkg3dOrigin, setPkg3dOrigin] = useState('');
+  const [pkg3dRoast, setPkg3dRoast] = useState('');
+  const [pkg3dWeight, setPkg3dWeight] = useState('');
+  const [pkg3dPreviewOpen, setPkg3dPreviewOpen] = useState(false);
 
   // Media Picker target: 'main' | 'add_gallery' | number (replace slide index)
   const [pickerTarget, setPickerTarget] = useState<'main' | 'add_gallery' | number | null>(null);
@@ -278,6 +300,30 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
         setCustomDossier(null);
         setDossierCustomized(false);
       }
+      const parsed3d = parsePackaging3DConfig(product.packaging_3d_json);
+      if (parsed3d) {
+        setPkg3dEnabled(true);
+        setPkg3dModel(parsed3d.model);
+        setPkg3dFinish(parsed3d.finish);
+        setPkg3dAllowSwitch(Boolean(parsed3d.allowModelSwitch));
+        setPkg3dTitle(parsed3d.displayTitle || '');
+        setPkg3dSubtitle(parsed3d.displaySubtitle || '');
+        setPkg3dOrigin(parsed3d.originLabel || '');
+        setPkg3dRoast(parsed3d.roastLabel || '');
+        setPkg3dWeight(parsed3d.weightLabel || '');
+      } else {
+        setPkg3dEnabled(false);
+        setPkg3dModel(
+          product.category === 'gift_voucher' || (product.slug || '').includes('signature') ? 'gift_box' : 'bag'
+        );
+        setPkg3dFinish('emerald');
+        setPkg3dAllowSwitch(false);
+        setPkg3dTitle('');
+        setPkg3dSubtitle('');
+        setPkg3dOrigin('');
+        setPkg3dRoast('');
+        setPkg3dWeight('');
+      }
     } else {
       setSku('');
       setBarcode(generateEan13Barcode(Date.now()));
@@ -329,6 +375,15 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
       setBrewingMethods(['Vietnamese Phin']);
       setCustomDossier(null);
       setDossierCustomized(false);
+      setPkg3dEnabled(false);
+      setPkg3dModel('bag');
+      setPkg3dFinish('emerald');
+      setPkg3dAllowSwitch(false);
+      setPkg3dTitle('');
+      setPkg3dSubtitle('');
+      setPkg3dOrigin('');
+      setPkg3dRoast('');
+      setPkg3dWeight('');
     }
   }, [open, product]);
 
@@ -797,6 +852,19 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
         blend_public: blendPublic,
         brewing_methods: brewingMethods,
         rich_dossier_json: dossierCustomized && customDossier ? JSON.stringify(customDossier) : '',
+        packaging_3d_json: pkg3dEnabled
+          ? JSON.stringify({
+              enabled: true,
+              model: pkg3dModel,
+              finish: pkg3dFinish,
+              allowModelSwitch: pkg3dAllowSwitch,
+              displayTitle: pkg3dTitle.trim() || undefined,
+              displaySubtitle: pkg3dSubtitle.trim() || undefined,
+              originLabel: pkg3dOrigin.trim() || undefined,
+              roastLabel: pkg3dRoast.trim() || undefined,
+              weightLabel: pkg3dWeight.trim() || undefined,
+            })
+          : '',
       };
 
       const url = product ? `/api/admin/products/${product.id}` : '/api/admin/products';
@@ -896,6 +964,12 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
               { id: 'media', label: t('3. Ảnh chi tiết (4:5)', '3. Detail Images (4:5)') },
               { id: 'specs', label: t('4. Thông số & COA', '4. Specs & COA') },
               { id: 'dossier', label: t('5. Hồ sơ chi tiết & FAQ', '5. Detailed Dossier & FAQ') },
+              {
+                id: 'studio3d',
+                label: pkg3dEnabled
+                  ? t('6. Studio 3D 360° (Bật)', '6. 3D 360° Studio (On)')
+                  : t('6. Studio 3D 360°', '6. 3D 360° Studio'),
+              },
             ].map((tb) => (
               <button
                 key={tb.id}
@@ -2005,6 +2079,224 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
                 }}
               />
             )}
+
+            {/* TAB 6: PER-PRODUCT 360° 3D PACKAGING STUDIO CONFIG */}
+            {tab === 'studio3d' && (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-slate-200 dark:border-[#2C4238] bg-slate-50 dark:bg-[#1D2D26] p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1 max-w-xl">
+                    <div className="flex items-center gap-2">
+                      <Box className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {t('Cấu hình Studio Bao Bì & Hộp Quà 3D 360°', '360° 3D Packaging & Gift Box Studio')}
+                      </h4>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {t(
+                        'Chỉ những sản phẩm được BẬT cấu hình 3D tại đây mới hiển thị nút xoay 3D 360° trên trang chi tiết và trong trang /3d-studio. Nếu tắt, tính năng 3D sẽ ẩn hoàn toàn với sản phẩm này.',
+                        'Only products with 3D enabled here will display the 360° 3D button on their product page and inside /3d-studio. Leave off to hide 3D completely for this product.'
+                      )}
+                    </p>
+                  </div>
+
+                  <label className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#14201B] border border-slate-200 dark:border-[#2C4238] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={pkg3dEnabled}
+                      onChange={(e) => setPkg3dEnabled(e.target.checked)}
+                      className="w-4 h-4 accent-[#00552B] cursor-pointer"
+                    />
+                    <span className="text-xs font-bold text-slate-800 dark:text-white">
+                      {pkg3dEnabled
+                        ? t('Đang BẬT hiển thị 3D', '3D Enabled')
+                        : t('Đang TẮT (Không hiển thị 3D)', '3D Hidden')}
+                    </span>
+                  </label>
+                </div>
+
+                {pkg3dEnabled && (
+                  <div className="space-y-4">
+                    {/* Model Type & Material Finish */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="rounded-xl border border-slate-200 dark:border-[#2C4238] p-4 space-y-3 bg-white dark:bg-[#16221D]">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
+                          {t('Kiểu mô hình 3D mặc định', 'Default 3D Packaging Model')}
+                        </label>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => setPkg3dModel('bag')}
+                            className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                              pkg3dModel === 'bag'
+                                ? 'border-[#00552B] bg-[#00552B]/10 text-[#00552B] dark:border-[#C6A667] dark:bg-[#C6A667]/15 dark:text-[#E8D5A8]'
+                                : 'border-slate-200 dark:border-[#2C4238] text-slate-700 dark:text-slate-300'
+                            }`}
+                          >
+                            <Box className="w-4 h-4 mb-1.5" />
+                            <div className="font-bold text-xs">{t('Túi Cà Phê Đáy Đứng', 'Standing Coffee Pouch')}</div>
+                            <div className="text-[10.5px] opacity-75 mt-0.5">
+                              {t('Van 1 chiều + khóa kéo vàng', 'One-way valve + gold zip')}
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setPkg3dModel('gift_box')}
+                            className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                              pkg3dModel === 'gift_box'
+                                ? 'border-[#00552B] bg-[#00552B]/10 text-[#00552B] dark:border-[#C6A667] dark:bg-[#C6A667]/15 dark:text-[#E8D5A8]'
+                                : 'border-slate-200 dark:border-[#2C4238] text-slate-700 dark:text-slate-300'
+                            }`}
+                          >
+                            <Gift className="w-4 h-4 mb-1.5" />
+                            <div className="font-bold text-xs">{t('Hộp Quà Cứng Nam Châm', 'Luxury Gift Box')}</div>
+                            <div className="text-[10.5px] opacity-75 mt-0.5">
+                              {t('Mở nắp 3D + 2 lon Reserve', 'Hinged lid + 2 canisters')}
+                            </div>
+                          </button>
+                        </div>
+
+                        <label className="inline-flex items-center gap-2 pt-1 text-[11.5px] text-slate-600 dark:text-slate-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={pkg3dAllowSwitch}
+                            onChange={(e) => setPkg3dAllowSwitch(e.target.checked)}
+                            className="accent-[#00552B]"
+                          />
+                          <span>
+                            {t(
+                              'Cho phép khách chuyển đổi qua lại giữa Túi & Hộp quà trong trình xem',
+                              'Allow customers to toggle between Pouch & Gift Box inside the viewer'
+                            )}
+                          </span>
+                        </label>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 dark:border-[#2C4238] p-4 space-y-3 bg-white dark:bg-[#16221D]">
+                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
+                          {t('Chất liệu & Tông màu bao bì mặc định', 'Default Material Finish')}
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          {PACKAGING_3D_FINISH_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => setPkg3dFinish(opt.key)}
+                              className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                                pkg3dFinish === opt.key
+                                  ? 'border-[#00552B] bg-[#00552B]/10 dark:border-[#C6A667] dark:bg-[#C6A667]/15'
+                                  : 'border-slate-200 dark:border-[#2C4238]'
+                              }`}
+                            >
+                              <span
+                                className="w-6 h-6 rounded-full border border-black/15 shrink-0"
+                                style={{ backgroundColor: opt.swatch }}
+                              />
+                              <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                {lang === 'en' ? opt.labelEn : opt.labelVi}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Optional Custom Label Text Overrides */}
+                    <div className="rounded-xl border border-slate-200 dark:border-[#2C4238] p-4 space-y-3 bg-white dark:bg-[#16221D]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h5 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                            {t('Nội dung in trên nhãn 3D (tùy chọn)', '3D Packaging Label Overrides (Optional)')}
+                          </h5>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {t(
+                              'Để trống nếu muốn tự động lấy theo Tên, Phụ đề, Vùng trồng, Hồ sơ rang và Quy cách của sản phẩm.',
+                              'Leave blank to automatically inherit the product Name, Subtitle, Origin, Roast Profile, and Weight.'
+                            )}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPkg3dPreviewOpen(true)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>{t('Xem trước 3D trực tiếp', 'Live 3D Preview')}</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            {t('Tên in trên mặt trước 3D', 'Front Label Title')}
+                          </label>
+                          <input
+                            type="text"
+                            value={pkg3dTitle}
+                            onChange={(e) => setPkg3dTitle(e.target.value)}
+                            placeholder={nameVi || 'VD: ROAR ESPRESSO GOLD'}
+                            maxLength={72}
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#2C4238] bg-white dark:bg-[#121D18] text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            {t('Dòng phụ đề nhãn 3D', 'Front Label Subtitle')}
+                          </label>
+                          <input
+                            type="text"
+                            value={pkg3dSubtitle}
+                            onChange={(e) => setPkg3dSubtitle(e.target.value)}
+                            placeholder={subtitleVi || 'VD: Fine Robusta × Arabica Cầu Đất'}
+                            maxLength={96}
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#2C4238] bg-white dark:bg-[#121D18] text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            {t('Vùng nguyên liệu in trên tem', 'Origin Stamp')}
+                          </label>
+                          <input
+                            type="text"
+                            value={pkg3dOrigin}
+                            onChange={(e) => setPkg3dOrigin(e.target.value)}
+                            placeholder={originRegion || 'VD: Buôn Ma Thuột · Cầu Đất'}
+                            maxLength={64}
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#2C4238] bg-white dark:bg-[#121D18] text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            {t('Hồ sơ rang in trên tem', 'Roast Profile Stamp')}
+                          </label>
+                          <input
+                            type="text"
+                            value={pkg3dRoast}
+                            onChange={(e) => setPkg3dRoast(e.target.value)}
+                            placeholder={roastProfileVi || 'VD: Medium-Dark · 100% Rang Mộc'}
+                            maxLength={64}
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#2C4238] bg-white dark:bg-[#121D18] text-xs"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            {t('Khối lượng / Quy cách in trên đáy nhãn', 'Weight / Pack Stamp')}
+                          </label>
+                          <input
+                            type="text"
+                            value={pkg3dWeight}
+                            onChange={(e) => setPkg3dWeight(e.target.value)}
+                            placeholder={variants[0]?.label || 'VD: 500G NET WT · ONE-WAY VALVE'}
+                            maxLength={48}
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#2C4238] bg-white dark:bg-[#121D18] text-xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Sticky Footer */}
@@ -2069,6 +2361,22 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
           setPickerTarget(null);
         }}
       />
+
+      {pkg3dPreviewOpen && (
+        <Product3DShowcaseModal
+          isOpen={pkg3dPreviewOpen}
+          onClose={() => setPkg3dPreviewOpen(false)}
+          initialModel={pkg3dModel}
+          initialFinish={pkg3dFinish}
+          allowModelSwitch={pkg3dAllowSwitch}
+          productName={pkg3dTitle.trim() || nameVi || 'ROAR COFFEE'}
+          productSubtitle={pkg3dSubtitle.trim() || subtitleVi || '100% Pure Highland Roast'}
+          sku={sku || 'ROAR-SKU'}
+          origin={pkg3dOrigin.trim() || originRegion || 'Tây Nguyên · Việt Nam'}
+          roastProfile={pkg3dRoast.trim() || roastProfileVi || '100% Rang Mộc'}
+          weightLabel={pkg3dWeight.trim() || variants[0]?.label || '500G NET WT'}
+        />
+      )}
     </>
   );
 };

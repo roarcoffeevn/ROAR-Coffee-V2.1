@@ -164,8 +164,8 @@ export function restoreFromSnapshot(db: Database.Database, options: { force?: bo
           price_vnd, price_usd, inventory, low_stock_threshold, moq, status, is_demo_data,
           mascot_slug, screen_size, processing_method, origin_region,
           harvest_year, moisture_content, density, defect_info, grading_spec,
-          image_key, gallery_images_json, rich_dossier_json, featured, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          image_key, gallery_images_json, rich_dossier_json, packaging_3d_json, featured, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(slug) DO UPDATE SET
           sku = excluded.sku,
           barcode = excluded.barcode,
@@ -208,6 +208,7 @@ export function restoreFromSnapshot(db: Database.Database, options: { force?: bo
           image_key = excluded.image_key,
           gallery_images_json = excluded.gallery_images_json,
           rich_dossier_json = excluded.rich_dossier_json,
+          packaging_3d_json = excluded.packaging_3d_json,
           featured = excluded.featured
       `);
       for (const p of t.products) {
@@ -219,7 +220,7 @@ export function restoreFromSnapshot(db: Database.Database, options: { force?: bo
           p.price_vnd || 0, p.price_usd || 0, p.inventory || 0, p.low_stock_threshold ?? 15, p.moq || '1', p.status || 'active', p.is_demo_data ?? 1,
           p.mascot_slug || '', p.screen_size || '', p.processing_method || '', p.origin_region || '',
           p.harvest_year || '', p.moisture_content || '', p.density || '', p.defect_info || '', p.grading_spec || '',
-          p.image_key || 'product_robusta_house', p.gallery_images_json || '[]', p.rich_dossier_json || '', p.featured ?? 0, p.created_at || new Date().toISOString()
+          p.image_key || 'product_robusta_house', p.gallery_images_json || '[]', p.rich_dossier_json || '', p.packaging_3d_json || '', p.featured ?? 0, p.created_at || new Date().toISOString()
         );
       }
     }

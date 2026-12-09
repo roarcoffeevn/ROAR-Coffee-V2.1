@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Bell, BookOpen, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Expand, Flame, Gamepad2, Gift, Heart, HelpCircle, Link2, Nut, RefreshCw, ScanBarcode, Share2, ShieldAlert, ShoppingBag, Sparkles, Star, Tag, X } from 'lucide-react';
+import { ArrowLeft, Bell, BookOpen, Box, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Expand, Flame, Gamepad2, Gift, Heart, HelpCircle, Link2, Nut, RefreshCw, ScanBarcode, Share2, ShieldAlert, ShoppingBag, Sparkles, Star, Tag, X } from 'lucide-react';
 import { B2BInquiryModal } from '../components/B2BInquiryModal';
 import { CafeMarginCalculator } from '../components/CafeMarginCalculator';
 import { CoffeeCompareButton } from '../components/CoffeeCompareBar';
 import { Ean13BarcodeSvg } from '../components/Ean13BarcodeSvg';
 import { GiftVoucherModal } from '../components/GiftVoucherModal';
+import { Product3DShowcaseModal } from '../components/Product3DShowcaseModal';
 import { RecentlyViewedStrip, recordRecentlyViewed } from '../components/RecentlyViewedStrip';
 import { MediaImage } from '../components/MediaImage';
 import { ScrollReveal } from '../components/ScrollReveal';
@@ -31,6 +32,7 @@ import { getProductRichDossier } from '../lib/productRichDetails';
 import { matchVariantIndexByTasteDna, readTasteDna } from '../lib/memberPreferences';
 import { createWaxSealGiftCard } from '../lib/growthCloudService';
 import { getProductCategoryMeta, resolveProductCategories } from '../lib/productCategories';
+import { parsePackaging3DConfig } from '../lib/packaging3dConfig';
 
 export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -63,6 +65,7 @@ export const ProductDetailPage: React.FC = () => {
   const [autoMatchedGrind, setAutoMatchedGrind] = useState(false);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [viewer3DOpen, setViewer3DOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
 
@@ -762,14 +765,27 @@ export const ProductDetailPage: React.FC = () => {
                 >
                   <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setLightboxOpen(true)}
-                  aria-label="Expand gallery image"
-                  className="absolute top-2.5 right-2.5 w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-black/50 hover:bg-black/75 text-white flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <Expand className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                </button>
+                <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                  {parsePackaging3DConfig(product.packaging_3d_json) && (
+                    <button
+                      type="button"
+                      onClick={() => setViewer3DOpen(true)}
+                      aria-label={t('Xem mô hình bao bì 3D 360 độ', 'Inspect 360-degree 3D packaging')}
+                      className="h-8 sm:h-9 px-2.5 rounded-lg bg-[#091D14]/80 hover:bg-[#00552B] text-[#E8D5A8] hover:text-white border border-[#C6A667]/35 inline-flex items-center gap-1.5 text-[11px] font-semibold transition-colors cursor-pointer"
+                    >
+                      <Box className="w-3.5 h-3.5" />
+                      <span>3D 360°</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(true)}
+                    aria-label="Expand gallery image"
+                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-black/50 hover:bg-black/75 text-white flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <Expand className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </button>
+                </div>
               </div>
 
               {/* Multi-Angle Thumbnail Strip: shows Main + all 3+ additional shooting angles clearly */}
@@ -814,6 +830,27 @@ export const ProductDetailPage: React.FC = () => {
                       </button>
                     );
                   })}
+                </div>
+              )}
+
+              {/* Subtle 3D Studio (only when configured in CMS) & AI Barista Lens strip */}
+              {parsePackaging3DConfig(product.packaging_3d_json) && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#FAF8F4] dark:bg-[#141F1A] border border-[#202020]/10 dark:border-white/10 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setViewer3DOpen(true)}
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline cursor-pointer"
+                  >
+                    <Box className="w-3.5 h-3.5" />
+                    <span>{t('Xoay bao bì 3D 360°', 'Inspect 360° 3D Packaging')}</span>
+                  </button>
+                  <Link
+                    to={localePath('/ai-barista-lens')}
+                    className="inline-flex items-center gap-1 font-medium text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#00552B] dark:hover:text-[#C6A667]"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{t('Soi hạt / Crema AI', 'AI Barista Lens')}</span>
+                  </Link>
                 </div>
               )}
 
@@ -2667,6 +2704,28 @@ export const ProductDetailPage: React.FC = () => {
           </div>
         </div>
       )}
+      {(() => {
+        const cfg3d = parsePackaging3DConfig(product.packaging_3d_json);
+        if (!cfg3d) return null;
+        return (
+          <Product3DShowcaseModal
+            isOpen={viewer3DOpen}
+            onClose={() => setViewer3DOpen(false)}
+            initialModel={cfg3d.model}
+            initialFinish={cfg3d.finish}
+            allowModelSwitch={Boolean(cfg3d.allowModelSwitch)}
+            productName={cfg3d.displayTitle || (lang === 'vi' ? product.name_vi : product.name_en)}
+            productSubtitle={cfg3d.displaySubtitle || (lang === 'vi' ? product.subtitle_vi || '' : product.subtitle_en || '')}
+            sku={product.sku}
+            origin={cfg3d.originLabel || product.origin_region || 'Tây Nguyên · Việt Nam'}
+            roastProfile={
+              cfg3d.roastLabel ||
+              (lang === 'vi' ? product.roast_profile_vi || '100% Rang Mộc' : product.roast_profile_en || '100% Pure Roast')
+            }
+            weightLabel={cfg3d.weightLabel || activeVariant?.label || '500G NET WT'}
+          />
+        );
+      })()}
     </div>
   );
 };
