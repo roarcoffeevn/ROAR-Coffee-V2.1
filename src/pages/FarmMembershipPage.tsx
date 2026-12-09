@@ -327,6 +327,7 @@ export const FarmMembershipPage: React.FC<{ initialTab?: HubSectionTab; initialC
   const [myCards, setMyCards] = useState<IssuedMemberCardRecord[]>([]);
   const [recentTrees, setRecentTrees] = useState<FarmTreeRecord[]>(FALLBACK_STARTER_TREES);
   const [myRsvps, setMyRsvps] = useState<FarmRsvpRecord[]>([]);
+  const [liveDispatches, setLiveDispatches] = useState<any[]>([]);
   const [stats, setStats] = useState({
     totalClubCards: 428,
     totalNeighborCards: 196,
@@ -396,6 +397,9 @@ export const FarmMembershipPage: React.FC<{ initialTab?: HubSectionTab; initialC
         }
         if (Array.isArray(d.myRsvps)) {
           setMyRsvps(d.myRsvps);
+        }
+        if (Array.isArray(d.dispatches)) {
+          setLiveDispatches(d.dispatches);
         }
         if (d.stats) {
           setStats(d.stats);
@@ -801,6 +805,30 @@ export const FarmMembershipPage: React.FC<{ initialTab?: HubSectionTab; initialC
             </button>
           );
         })}
+      </div>
+
+      {/* Quick Utility Strip: Visual QR F1 Invite & Partner Café Locator */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 px-4 py-2.5 text-xs">
+        <span className="text-[#202020]/75 dark:text-[#F1EFEA]/75 font-medium">
+          {t(
+            'Mở rộng vòng kết nối ROAR: mời bạn qua 1 mã QR Zalo/Messenger (F1/F2) hoặc tìm quán đối tác quét Thẻ Hàng Xóm.',
+            'Grow your ROAR circle: invite friends via 1 Zalo/Messenger QR (F1/F2) or find Neighbor Pass partner cafés.'
+          )}
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to={localePath('/moi-ban')}
+            className="px-3 py-1.5 rounded-lg bg-[#00552B] text-white font-semibold hover:bg-[#003D25] transition-colors"
+          >
+            {t('Mời bạn bằng QR Zalo (F1) →', 'QR Viral Invite (F1) →')}
+          </Link>
+          <Link
+            to={localePath('/diem-ban')}
+            className="px-3 py-1.5 rounded-lg border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667] font-semibold hover:bg-[#00552B]/8 transition-colors"
+          >
+            {t('Bản đồ điểm quét Thẻ Hàng Xóm', 'Neighbor Pass Locations')}
+          </Link>
+        </div>
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════════
@@ -1420,7 +1448,21 @@ export const FarmMembershipPage: React.FC<{ initialTab?: HubSectionTab; initialC
               {t('Nhật Ký Mùa Vụ Thực Địa Từ Nông Trại Đối Tác', 'Seasonal Harvest Dispatches From Partner Farms')}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {SEASONAL_DISPATCHES.map((d) => (
+              {[
+                ...liveDispatches.map((ld) => ({
+                  id: `cms-${ld.id}`,
+                  imageKey: ld.image_key || 'hero_highland_harvest_banner',
+                  dateVi: ld.season_tag || String(ld.created_at || '').slice(0, 10),
+                  dateEn: ld.season_tag || String(ld.created_at || '').slice(0, 10),
+                  plotVi: ld.farm_plot || 'Trang Trại ROAR',
+                  plotEn: ld.farm_plot || 'ROAR Highland Farm',
+                  titleVi: ld.title_vi,
+                  titleEn: ld.title_en || ld.title_vi,
+                  bodyVi: ld.summary_vi,
+                  bodyEn: ld.summary_en || ld.summary_vi,
+                })),
+                ...SEASONAL_DISPATCHES,
+              ].map((d) => (
                 <article
                   key={d.id}
                   className="bg-white dark:bg-[#16221C] rounded-2xl border border-[#202020]/10 dark:border-white/10 overflow-hidden flex flex-col"

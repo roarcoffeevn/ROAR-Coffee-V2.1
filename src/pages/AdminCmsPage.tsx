@@ -136,8 +136,9 @@ const AdminOpsAutomationPanel = lazyNamedWithRetry(() => import('../components/a
 const RealtimeOpsDashboard = lazyNamedWithRetry(() => import('../components/admin/RealtimeOpsDashboard'), 'RealtimeOpsDashboard');
 const AdminRoarGiftCenter = lazyNamedWithRetry(() => import('../components/admin/AdminRoarGiftCenter'), 'AdminRoarGiftCenter');
 const SocialFlowHubPanel = lazyNamedWithRetry(() => import('../components/admin/SocialFlowHubPanel'), 'SocialFlowHubPanel');
+const AdminCardsFarmPanel = lazyNamedWithRetry(() => import('../components/admin/AdminCardsFarmPanel'), 'AdminCardsFarmPanel');
 
-type CmsSection = AdminPermission | 'ops_center' | 'mini_pos' | 'ops_automation' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'roar_gift' | 'socialflow' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact';
+type CmsSection = AdminPermission | 'ops_center' | 'mini_pos' | 'ops_automation' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'roar_gift' | 'socialflow' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact' | 'cards_farm';
 
 const CATEGORY_LABELS_VI: Record<string, string> = {
   roasted: 'Cà phê Rang xay',
@@ -1169,6 +1170,7 @@ export const AdminCmsPage: React.FC = () => {
           icon: <RefreshCw className="w-4 h-4" />,
         },
         { id: 'crm', label: t('CSKH Tự động (CRM)', 'CRM Automation'), icon: <HeartHandshake className="w-4 h-4" /> },
+        { id: 'cards_farm', label: t('Thẻ ROAR, Trang Trại & Quà B2B', 'ROAR Cards, Farm & B2B Quotes'), icon: <Gift className="w-4 h-4" /> },
         { id: 'notifications', label: t('Thông báo & Đẩy tin', 'Broadcast & Push Alerts'), icon: <Megaphone className="w-4 h-4" /> },
         { id: 'rma_support', label: t('Hỗ trợ RMA & Lịch Cupping', 'RMA Tickets & Cupping'), icon: <HeartHandshake className="w-4 h-4" /> },
       ],
@@ -4030,6 +4032,13 @@ export const AdminCmsPage: React.FC = () => {
           {/* 19. RMA TICKETS & CUPPING BOOKINGS */}
           {resolvedSection === 'rma_support' && hasAdminPermission(user, 'customers') && (
             <AdminRmaBookingsManager />
+          )}
+
+          {/* 19B. ROAR MEMBER CARDS, HIGHLAND FARM RSVPS, DISPATCHES & CORPORATE QUOTES */}
+          {resolvedSection === 'cards_farm' && hasAdminPermission(user, 'customers') && (
+            <React.Suspense fallback={<div className="py-12 text-center text-xs opacity-60">{t('Đang tải dữ liệu Thẻ & Trang Trại...', 'Loading Cards & Farm CMS...')}</div>}>
+              <AdminCardsFarmPanel />
+            </React.Suspense>
           )}
 
           {/* 20. ADMIN AUDIT LOG */}

@@ -1743,6 +1743,31 @@ export const AccountPage: React.FC = () => {
             </div>
           </div>
 
+          <div className="rounded-xl bg-gradient-to-r from-[#002919] to-[#00552B] p-4 text-white flex flex-wrap items-center justify-between gap-3 border border-[#C6A667]/35">
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-xs font-bold text-[#F3D79B]">
+                {t('Mời Bạn Bằng 1 Mã QR Zalo / Messenger · Tự Động Gắn F1/F2', 'Invite Friends via 1 Zalo/Messenger QR · Auto F1/F2')}
+              </p>
+              <p className="text-[11px] text-white/80">
+                {t('Tạo thẻ QR cá nhân, kết bạn Zalo/Messenger, tặng link ưu đãi -15% và nhận hoa hồng F1/F2 tự động.', 'Generate your personal QR invite card, connect on Zalo/Messenger, share -15% promo & earn F1/F2 rewards.')}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link
+                to={localePath('/moi-ban')}
+                className="px-3.5 py-2 rounded-lg bg-[#C6A667] text-[#002919] text-xs font-bold hover:bg-[#d6ba7d] transition-colors"
+              >
+                {t('Mở Studio QR Mời Bạn →', 'Open QR Invite Studio →')}
+              </Link>
+              <Link
+                to={localePath('/the-hang-xom')}
+                className="px-3 py-2 rounded-lg bg-white/12 hover:bg-white/20 text-white text-xs font-semibold transition-colors"
+              >
+                {t('Thẻ Hàng Xóm (-12%)', 'Neighbor Pass (-12%)')}
+              </Link>
+            </div>
+          </div>
+
           <LoyaltyTierProgressCard
             accumulatedPoints={Number(dash.points?.available || 0) + Number(dash.points?.redeemed || 0)}
             availablePoints={Number(dash.points?.available || 0)}

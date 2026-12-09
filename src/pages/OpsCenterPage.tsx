@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, ArrowLeft, LayoutDashboard, Lock, QrCode, Store } from 'lucide-react';
+import { Activity, ArrowLeft, CreditCard, LayoutDashboard, Lock, QrCode, Store } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { RealtimeOpsDashboard } from '../components/admin/RealtimeOpsDashboard';
 import { AdminMiniPosPanel, type PosProduct } from '../components/admin/AdminMiniPosPanel';
+import { PosMemberCardCheckinPanel } from '../components/admin/PosMemberCardCheckinPanel';
 
-export const OpsCenterPage: React.FC<{ initialTab?: 'ops' | 'pos' }> = ({ initialTab = 'ops' }) => {
+export const OpsCenterPage: React.FC<{ initialTab?: 'ops' | 'pos' | 'cards' }> = ({ initialTab = 'ops' }) => {
   const { t, localePath } = useI18n();
   const { user, apiFetch } = useStore();
-  const [activeTab, setActiveTab] = useState<'ops' | 'pos'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'ops' | 'pos' | 'cards'>(initialTab);
   const [posProducts, setPosProducts] = useState<PosProduct[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
 
@@ -88,11 +89,11 @@ export const OpsCenterPage: React.FC<{ initialTab?: 'ops' | 'pos' }> = ({ initia
             <span>{t('Admin CMS', 'Admin CMS')}</span>
           </Link>
 
-          <div className="inline-flex p-1 rounded-xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10">
+          <div className="inline-flex flex-wrap p-1 rounded-xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 gap-1">
             <button
               type="button"
               onClick={() => setActiveTab('ops')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'ops'
                   ? 'bg-[#00552B] text-white'
                   : 'text-[#202020]/75 dark:text-[#F1EFEA]/75 hover:text-[#00552B]'
@@ -104,7 +105,7 @@ export const OpsCenterPage: React.FC<{ initialTab?: 'ops' | 'pos' }> = ({ initia
             <button
               type="button"
               onClick={() => setActiveTab('pos')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'pos'
                   ? 'bg-[#00552B] text-white'
                   : 'text-[#202020]/75 dark:text-[#F1EFEA]/75 hover:text-[#00552B]'
@@ -112,6 +113,18 @@ export const OpsCenterPage: React.FC<{ initialTab?: 'ops' | 'pos' }> = ({ initia
             >
               <Store className="w-3.5 h-3.5" />
               <span>{t('Quầy Mini POS (Tất cả SP)', 'Showroom Mini POS')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('cards')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                activeTab === 'cards'
+                  ? 'bg-[#00552B] text-white'
+                  : 'text-[#202020]/75 dark:text-[#F1EFEA]/75 hover:text-[#00552B]'
+              }`}
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>{t('Quét Thẻ ROAR / Hàng Xóm', 'ROAR Card Check-in')}</span>
             </button>
           </div>
         </div>
@@ -136,6 +149,8 @@ export const OpsCenterPage: React.FC<{ initialTab?: 'ops' | 'pos' }> = ({ initia
 
       {activeTab === 'ops' ? (
         <RealtimeOpsDashboard />
+      ) : activeTab === 'cards' ? (
+        <PosMemberCardCheckinPanel />
       ) : loadingProducts && posProducts.length === 0 ? (
         <div className="py-16 text-center text-sm opacity-70">
           {t('Đang tải toàn bộ danh mục sản phẩm Mini POS...', 'Loading full Mini POS product catalog...')}

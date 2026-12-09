@@ -1611,6 +1611,7 @@ export const CheckoutPage: React.FC = () => {
   const [deliveryPlan, setDeliveryPlanState] = useState<DeliveryPlan>(() => readDeliveryPlan());
   const [confirmedDeliveryPlan, setConfirmedDeliveryPlan] = useState<DeliveryPlan>('once');
   const [confirmedSubDiscount, setConfirmedSubDiscount] = useState<number>(0);
+  const [hasNeighborPass, setHasNeighborPass] = useState<boolean>(false);
 
   const isDigitalVoucherCartItem = (c: any) => {
     const sku = String(c?.sku || '').toUpperCase();
@@ -1679,9 +1680,32 @@ export const CheckoutPage: React.FC = () => {
       .catch(() => {});
   }, [user, apiFetch]);
 
+  useEffect(() => {
+    try {
+      const localCards = JSON.parse(window.localStorage.getItem('roar_issued_cards_local_v1') || '[]');
+      const localNeighbor = Array.isArray(localCards)
+        && localCards.some((c: any) => (c?.cardType === 'roar_neighbor' || c?.card_type === 'roar_neighbor') && c?.status !== 'suspended');
+      if (localNeighbor) setHasNeighborPass(true);
+    } catch {
+      // ignore
+    }
+    if (user) {
+      apiFetch('/api/farm-membership/hub')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.hasNeighborCard) setHasNeighborPass(true);
+        })
+        .catch(() => {});
+    }
+  }, [user, apiFetch]);
+
   const availablePoints = user?.points?.available || 0;
   const shippingCalc = calculateShippingFee(cartSubtotalVnd, settings);
-  const shippingFee = isVoucherOnlyCart || appliedVoucherType === 'free_shipping' ? 0 : shippingCalc.feeVnd;
+  const neighborFreeshipActive =
+    hasNeighborPass ||
+    appliedPromoMeta?.code === 'ROARNEIGHBOR12' ||
+    voucherCode.trim().toUpperCase() === 'ROARNEIGHBOR12';
+  const shippingFee = isVoucherOnlyCart || appliedVoucherType === 'free_shipping' || neighborFreeshipActive ? 0 : shippingCalc.feeVnd;
   const effectiveVoucherDiscount =
     appliedVoucherType === 'free_shipping' || appliedVoucherType === 'product_gift' ? 0 : voucherDiscount;
   const subscriptionDiscount = deliveryPlan === 'once' ? 0 : Math.round(cartSubtotalVnd * 0.1);
@@ -2726,6 +2750,9 @@ export const CheckoutPage: React.FC = () => {
               const coffeeCats = new Set(['roasted', 'roasted_beans', 'drip_bag', 'instant']);
               const hasCoffee = cart.some((c) => c.category && coffeeCats.has(c.category));
               const hasNuts = cart.some((c) => c.category === 'nuts_snacks_cacao');
+              if (hasNeighborPass) {
+                push('ROARNEIGHBOR12', 'Thẻ Hàng Xóm ROAR (-12% + Freeship 0₫)', 'ROAR Neighbor Pass (-12% + Freeship 0₫)');
+              }
               if (hasCoffee && hasNuts) {
                 push('ROARCOMBO10', 'Cặp Cà Phê × Hạt (-10%)', 'Coffee × Nuts Pair (-10%)');
               }
@@ -2778,6 +2805,33 @@ export const CheckoutPage: React.FC = () => {
                 </div>
               );
             })()}
+
+            {hasNeighborPass && (
+              <div className="rounded-xl border border-[#C6A667]/50 bg-gradient-to-r from-[#003D25] to-[#00552B] p-3.5 text-white flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-bold text-[#F3D79B] inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('Thẻ Hàng Xóm ROAR đang hoạt động', 'ROAR Neighbor Pass Active')}</span>
+                  </p>
+                  <p className="text-[11px] text-white/85">
+                    {t('Đã tự động miễn phí giao hàng 0₫ · Nhấn để áp thêm ưu đãi -12% (ROARNEIGHBOR12).', '0₫ shipping automatically waived · Tap to stack -12% off (ROARNEIGHBOR12).')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => applyVoucher('ROARNEIGHBOR12')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors shrink-0 ${
+                    voucherCode.trim().toUpperCase() === 'ROARNEIGHBOR12'
+                      ? 'bg-[#C6A667] text-[#002919]'
+                      : 'bg-white text-[#003D25] hover:bg-[#F3D79B]'
+                  }`}
+                >
+                  {voucherCode.trim().toUpperCase() === 'ROARNEIGHBOR12'
+                    ? t('✓ Đã áp -12%', '✓ -12% Applied')
+                    : t('Áp mã Hàng Xóm -12%', 'Apply Neighbor -12%')}
+                </button>
+              </div>
+            )}
 
             {appliedVoucherType === 'product_gift' && appliedPromoMeta && (
               <div className="rounded-xl border border-[#C6A667]/50 bg-[#C6A667]/12 dark:bg-[#C6A667]/15 p-3 flex items-center gap-3 text-xs">

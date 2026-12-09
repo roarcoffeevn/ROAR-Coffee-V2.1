@@ -97,6 +97,9 @@ const UserCoffeeUtilitiesPage = lazyNamedWithRetry(
   () => import('./components/UserCoffeeUtilitiesSuite'),
   'UserCoffeeUtilitiesPage'
 );
+const VisualQrOnboardingPage = lazyNamedWithRetry(() => import('./pages/VisualQrOnboardingPage'), 'VisualQrOnboardingPage');
+const StoreLocatorPage = lazyNamedWithRetry(() => import('./pages/StoreLocatorPage'), 'StoreLocatorPage');
+const CorporateGiftingPage = lazyNamedWithRetry(() => import('./pages/CorporateGiftingPage'), 'CorporateGiftingPage');
 
 function RouteLoadingFallback() {
   return (
@@ -330,6 +333,11 @@ function renderPublicRoutes() {
     <Route path="category/green-coffee" element={<ShopPage defaultCategory="green_bean" />} />
     <Route path="ops" element={<OpsCenterPage />} />
     <Route path="ops/pos" element={<OpsCenterPage initialTab="pos" />} />
+    <Route path="ops/cards" element={<OpsCenterPage initialTab="cards" />} />
+    <Route path="stores" element={<StoreLocatorPage />} />
+    <Route path="diem-ban" element={<StoreLocatorPage />} />
+    <Route path="corporate-gifts" element={<CorporateGiftingPage />} />
+    <Route path="qua-tang-doanh-nghiep" element={<CorporateGiftingPage />} />
     <Route path="cafe-arena" element={<CafeArenaPage />} />
     <Route path="cafe-arena/:code" element={<CafeArenaPage />} />
     <Route path="phong-dau-quan" element={<CafeArenaPage />} />
@@ -441,7 +449,10 @@ function renderPublicRoutes() {
     <Route path="story-card" element={<CommunityViralPage defaultTab="story" />} />
     <Route path="roar-wrapped" element={<CommunityViralPage defaultTab="wrapped" />} />
     <Route path="tong-ket-gu-ca-phe" element={<CommunityViralPage defaultTab="wrapped" />} />
-    <Route path="moi-ban" element={<CommunityViralPage defaultTab="referral" />} />
+    <Route path="moi-ban" element={<VisualQrOnboardingPage />} />
+    <Route path="invite" element={<VisualQrOnboardingPage />} />
+    <Route path="invite/:code" element={<VisualQrOnboardingPage />} />
+    <Route path="ref/:code" element={<VisualQrOnboardingPage />} />
     <Route path="referral" element={<CommunityViralPage defaultTab="referral" />} />
     <Route path="tarot" element={<CommunityViralPage defaultTab="tarot" />} />
     <Route path="rut-que-ca-phe" element={<CommunityViralPage defaultTab="tarot" />} />
