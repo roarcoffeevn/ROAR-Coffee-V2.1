@@ -320,6 +320,12 @@ const RoarGravityDashGame = lazyNamedWithRetry(() => import('../components/games
 const RoarPlasmaBallzGame = lazyNamedWithRetry(() => import('../components/games/RoarPlasmaBallzGame'), 'RoarPlasmaBallzGame');
 const RoarTaikoDrumGame = lazyNamedWithRetry(() => import('../components/games/RoarTaikoDrumGame'), 'RoarTaikoDrumGame');
 const RoarLaserPrismGame = lazyNamedWithRetry(() => import('../components/games/RoarLaserPrismGame'), 'RoarLaserPrismGame');
+const RoarBlackjackGame = lazyNamedWithRetry(() => import('../components/games/RoarBlackjackGame'), 'RoarBlackjackGame');
+const RoarNonogramGame = lazyNamedWithRetry(() => import('../components/games/RoarNonogramGame'), 'RoarNonogramGame');
+const RoarPressureDialGame = lazyNamedWithRetry(() => import('../components/games/RoarPressureDialGame'), 'RoarPressureDialGame');
+const RoarLightsOutGame = lazyNamedWithRetry(() => import('../components/games/RoarLightsOutGame'), 'RoarLightsOutGame');
+const RoarFarmGuardGame = lazyNamedWithRetry(() => import('../components/games/RoarFarmGuardGame'), 'RoarFarmGuardGame');
+const RoarRoastCodeGame = lazyNamedWithRetry(() => import('../components/games/RoarRoastCodeGame'), 'RoarRoastCodeGame');
 
 interface RecentWinner {
   id: number;
@@ -334,6 +340,12 @@ interface RecentWinner {
 }
 
 const VALID_GAME_KEYS: GameKey[] = [
+  'roarblackjack',
+  'roarnonogram',
+  'roarpinpoint',
+  'roarflipcard',
+  'roarmole',
+  'roarvault',
   'roarcybervolley',
   'roarholeio',
   'roargravitydash',
@@ -628,6 +640,12 @@ export const PlayGamesPage: React.FC = () => {
     roarblockcrush: 2,
     roarrhythmbeat: 2,
     roarlasercore: 2,
+    roarblackjack: 3,
+    roarnonogram: 3,
+    roarpinpoint: 3,
+    roarflipcard: 3,
+    roarmole: 3,
+    roarvault: 3,
   });
   const [gameProgressMap, setGameProgressMap] = useState<
     Record<string, SavedGameProgressEntry>
@@ -1039,6 +1057,12 @@ export const PlayGamesPage: React.FC = () => {
     tagEn: string;
     isNew?: boolean;
   }> = [
+    { key: 'roarblackjack', category: GAME_CATEGORY_MAP.roarblackjack, icon: <Coins className="w-4 h-4" />, shortVi: 'ROAR Xì Dách Hoàng Gia · 21', shortEn: 'ROAR Royal Blackjack 21', tagVi: 'Đấu bài Xì Dách 21 với Dealer Barista trong 5 ván: Cược chip, Rút/Dằn/Gấp Đôi & săn Xì Bàn 21 ăn 3:2', tagEn: '5-round velvet-table Blackjack 21 vs Barista Dealer with Hit, Stand, Double Down & 3:2 Natural Blackjack', isNew: true },
+    { key: 'roarnonogram', category: GAME_CATEGORY_MAP.roarnonogram, icon: <Grid3X3 className="w-4 h-4" />, shortVi: 'ROAR Picross Hạt Vàng · 6×6', shortEn: 'ROAR Bean Picross 6×6', tagVi: 'Giải ô số logic Nonogram 6×6 vẽ nên Tách Espresso, Hạt Robusta, Phin Đồng & Vương Miện ROAR qua 5 màn', tagEn: 'Tactile 6×6 logic Nonogram across 5 coffee pixel artworks with Smart Mark (X), Hint & combo streaks', isNew: true },
+    { key: 'roarpinpoint', category: GAME_CATEGORY_MAP.roarpinpoint, icon: <Coffee className="w-4 h-4" />, shortVi: 'ROAR Săn Đỉnh Espresso · 9-Bar', shortEn: 'ROAR 9-Bar Espresso Dial', tagVi: 'Canh chuẩn kim áp suất máy pha Espresso 60fps rơi đúng vùng vàng Crema 9-Bar qua 8 shot tốc độ tăng dần', tagEn: 'Precision 60fps espresso pressure gauge timing challenge: nail the 9-Bar golden Crema sweet spot across 8 shots', isNew: true },
+    { key: 'roarflipcard', category: GAME_CATEGORY_MAP.roarflipcard, icon: <Sparkles className="w-4 h-4" />, shortVi: 'ROAR Đảo Đèn Pha Lê · 5×5', shortEn: 'ROAR Highland Lights Out', tagVi: 'Chạm đèn đảo trạng thái ô chữ thập (+) thắp sáng toàn bộ dàn đèn Pha Lê Quán Cà Phê qua 6 màn + Gợi ý', tagEn: 'Minimalist 5×5 tactile Lights Out puzzle: flip cross-neighbors to illuminate 6 roastery lantern stages with hints', isNew: true },
+    { key: 'roarmole', category: GAME_CATEGORY_MAP.roarmole, icon: <Sprout className="w-4 h-4" />, shortVi: 'ROAR Bảo Vệ Vườn Cà Phê · 40s', shortEn: 'ROAR Highland Farm Guard', tagVi: 'Phản xạ nhanh 40 giây xua bọ đục quả, săn Bọ Hạt Vàng x2 điểm & bảo vệ cây Cà Phê Tây Nguyên khỏi mất combo', tagEn: '40-second reflex rush defending the highland coffee farm: swat berry pests, catch Golden Beans & spare sprouts', isNew: true },
+    { key: 'roarvault', category: GAME_CATEGORY_MAP.roarvault, icon: <Lock className="w-4 h-4" />, shortVi: 'ROAR Giải Mã Két Rang · 4 Hạt', shortEn: 'ROAR Mastermind Roast Code', tagVi: 'Suy luận công thức phối trộn 4 dòng hạt bí mật trong 7 lượt đoán từ dấu hiệu Chuẩn Vị & Đúng Hạt', tagEn: 'Deduce the secret 4-bean artisan blend code within 7 attempts using Exact Spot & Right Bean tasting pegs', isNew: true },
     { key: 'roarcybervolley', category: GAME_CATEGORY_MAP.roarcybervolley, icon: <Zap className="w-4 h-4" />, shortVi: 'ROAR Cyber Volley · Bóng Chuyền Plasma', shortEn: 'ROAR Cyber Volley Neon 1v1', tagVi: 'Bóng chuyền Neon 1v1 60fps: nạp Overdrive tung cú Đập Thiên Thạch sấm sét, đèn sân khấu & âm thanh cực cháy', tagEn: '60fps 1v1 neon plasma volleyball with Overdrive Meteor Spikes, lightning arcs & sweeping concert spotlights', isNew: true },
     { key: 'roarholeio', category: GAME_CATEGORY_MAP.roarholeio, icon: <CircleDot className="w-4 h-4" />, shortVi: 'ROAR Espresso Vortex · Hố Đen 360°', shortEn: 'ROAR Espresso Vortex 360°', tagVi: 'Hole.io 360° nuốt chửng hạt cà phê, xe giao hàng, quầy café tới Tháp Rang & Hố Đen đối thủ · Combo x8', tagEn: 'Viral 360° Hole.io vortex absorber swallowing beans, scooters, cafes, towers & rival vortexes with x8 Fever', isNew: true },
     { key: 'roargravitydash', category: GAME_CATEGORY_MAP.roargravitydash, icon: <Flame className="w-4 h-4" />, shortVi: 'ROAR Gravity Dash · Đảo Trọng Lực', shortEn: 'ROAR Gravity Dash Neon', tagVi: '1 chạm đảo trọng lực trần-sàn tốc độ ánh sáng, vệt sáng neon, né cổng laser đỏ & đập vỡ pha lê xanh', tagEn: '1-tap hyper-speed gravity-flip runner with luminous ribbon trails, laser gates & shatterable crystals', isNew: true },
@@ -1615,6 +1639,12 @@ export const PlayGamesPage: React.FC = () => {
   const STARTER_FRIENDLY_KEYS = useMemo<Set<GameKey>>(
     () =>
       new Set<GameKey>([
+        'roarblackjack',
+        'roarnonogram',
+        'roarpinpoint',
+        'roarflipcard',
+        'roarmole',
+        'roarvault',
         'roarcybervolley',
         'roarholeio',
         'roargravitydash',
@@ -5573,6 +5603,138 @@ export const PlayGamesPage: React.FC = () => {
                   savedProgress={gameProgressMap.roarlasercore}
                   onSaveProgress={saveProgressHandlers.roarlasercore}
                   onPlayReal={(useExtra, score) => handlePlayReal('roarlasercore', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarblackjack' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Xì Dách Hoàng Gia...', 'Opening ROAR Royal Blackjack...')}
+                  </div>
+                }
+              >
+                <RoarBlackjackGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarblackjack ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarblackjack}
+                  onSaveProgress={saveProgressHandlers.roarblackjack}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarblackjack', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarnonogram' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Picross Hạt Vàng...', 'Opening ROAR Bean Picross...')}
+                  </div>
+                }
+              >
+                <RoarNonogramGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarnonogram ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarnonogram}
+                  onSaveProgress={saveProgressHandlers.roarnonogram}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarnonogram', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarpinpoint' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Săn Đỉnh Espresso...', 'Opening ROAR 9-Bar Espresso Dial...')}
+                  </div>
+                }
+              >
+                <RoarPressureDialGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarpinpoint ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarpinpoint}
+                  onSaveProgress={saveProgressHandlers.roarpinpoint}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarpinpoint', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarflipcard' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Đảo Đèn Pha Lê...', 'Opening ROAR Highland Lights Out...')}
+                  </div>
+                }
+              >
+                <RoarLightsOutGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarflipcard ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarflipcard}
+                  onSaveProgress={saveProgressHandlers.roarflipcard}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarflipcard', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarmole' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Bảo Vệ Vườn Cà Phê...', 'Opening ROAR Highland Farm Guard...')}
+                  </div>
+                }
+              >
+                <RoarFarmGuardGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarmole ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarmole}
+                  onSaveProgress={saveProgressHandlers.roarmole}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarmole', useExtra, score)}
+                  onRequireLogin={() => navigate(localePath('/account'))}
+                  onDemoResult={handleDemoResult}
+                />
+              </React.Suspense>
+            ) : activeGame === 'roarvault' ? (
+              <React.Suspense
+                fallback={
+                  <div className="h-[460px] rounded-2xl bg-[#04140D] text-white flex items-center justify-center text-sm font-bold">
+                    {t('Đang mở ROAR Giải Mã Két Rang...', 'Opening ROAR Mastermind Roast Code...')}
+                  </div>
+                }
+              >
+                <RoarRoastCodeGame
+                  lang={lang}
+                  config={currentConfig}
+                  rewards={currentRewards}
+                  remainingFreeToday={remainingFreeToday.roarvault ?? 0}
+                  isSignedIn={Boolean(user)}
+                  userPoints={userAvailablePts}
+                  savedProgress={gameProgressMap.roarvault}
+                  onSaveProgress={saveProgressHandlers.roarvault}
+                  onPlayReal={(useExtra, score) => handlePlayReal('roarvault', useExtra, score)}
                   onRequireLogin={() => navigate(localePath('/account'))}
                   onDemoResult={handleDemoResult}
                 />

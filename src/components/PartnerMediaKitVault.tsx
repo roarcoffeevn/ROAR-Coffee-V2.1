@@ -216,25 +216,40 @@ export const PartnerMediaKitVault: React.FC<{ adminMode?: boolean }> = ({ adminM
                     <Copy className="w-3 h-3" /> {t('Chép nội dung', 'Copy Text')}
                   </button>
                 )}
-                {a.file_url && a.file_url.startsWith('/') ? (
-                  <Link
-                    to={localePath(a.file_url)}
-                    onClick={() => void handleTrackDownload(a)}
-                    className="px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white font-bold inline-flex items-center gap-1"
-                  >
-                    <FolderOpen className="w-3.5 h-3.5" /> {t('Mở bộ công cụ', 'Open Tool')}
-                  </Link>
-                ) : a.file_url && (a.file_url.startsWith('https://') || a.file_url.startsWith('http://')) ? (
-                  <a
-                    href={a.file_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => void handleTrackDownload(a)}
-                    className="px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white font-bold inline-flex items-center gap-1"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" /> {t('Tải tài liệu', 'Download')}
-                  </a>
-                ) : null}
+                {(() => {
+                  const rawUrl = (a.file_url || '').trim();
+                  const resolvedUrl =
+                    rawUrl === '/tinh-loi-nhuan-quan'
+                      ? '/du-toan-quan-cafe'
+                      : rawUrl === '/b2b-wholesale'
+                        ? '/partners'
+                        : rawUrl;
+                  if (resolvedUrl.startsWith('/')) {
+                    return (
+                      <Link
+                        to={localePath(resolvedUrl)}
+                        onClick={() => void handleTrackDownload(a)}
+                        className="px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <FolderOpen className="w-3.5 h-3.5" /> {t('Mở bộ công cụ', 'Open Tool')}
+                      </Link>
+                    );
+                  }
+                  if (resolvedUrl.startsWith('https://') || resolvedUrl.startsWith('http://')) {
+                    return (
+                      <a
+                        href={resolvedUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => void handleTrackDownload(a)}
+                        className="px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> {t('Tải tài liệu', 'Download')}
+                      </a>
+                    );
+                  }
+                  return null;
+                })()}
               </div>
             </div>
           </div>

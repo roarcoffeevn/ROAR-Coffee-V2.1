@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   CreditCard,
   Download,
@@ -14,13 +16,21 @@ import {
   QrCode,
   Send,
   Share2,
-  Sparkles,
+  UserCheck,
   UserPlus,
   Users,
+  Zap,
 } from 'lucide-react';
-import { useI18n } from '../i18n/I18nContext';
+import { stripLocalePrefix, useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { RoarMemberCardVisual, type IssuedMemberCardRecord } from '../components/RoarMemberCardVisual';
+import {
+  cacheIssuedMemberCard,
+  executeInvisibleOnboarding,
+  hasManualLogoutInSession,
+  isInvisibleAutoAccount,
+  sanitizeReferralCode,
+} from '../lib/invisibleOnboarding';
 
 interface InvitePreviewData {
   ok: boolean;
@@ -53,8 +63,6 @@ interface InviteProfileData {
   f2Count: number;
 }
 
-const LOCAL_CARDS_KEY = 'roar_issued_cards_cache_v1';
-
 function buildZaloHref(contact: string, fallbackUrl: string): string {
   const raw = (contact || '').trim();
   if (!raw) return fallbackUrl;
@@ -73,25 +81,63 @@ function buildMessengerHref(contact: string, fallbackUrl: string): string {
 }
 
 export const VisualQrOnboardingPage: React.FC = () => {
-  const { lang, t, localePath } = useI18n();
+  const { t, localePath } = useI18n();
   const { user, apiFetch, setAuthSession, refreshUser, setPendingVoucherCode, showToast } = useStore();
+  const { pathname } = useLocation();
   const params = useParams<{ code?: string }>();
   const [searchParams] = useSearchParams();
 
   const incomingRefCode = useMemo(() => {
     const raw = params.code || searchParams.get('ref') || searchParams.get('invite') || '';
-    return raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+    return sanitizeReferralCode(raw);
   }, [params.code, searchParams]);
 
+  const isQrAutoEntry = useMemo(() => {
+    const cleanPath = stripLocalePrefix(pathname).toLowerCase();
+    return (
+      searchParams.get('qr') === '1' ||
+      searchParams.get('join') === '1' ||
+      searchParams.get('autojoin') === '1' ||
+      cleanPath === '/qr' ||
+      cleanPath.startsWith('/qr/') ||
+      cleanPath === '/join' ||
+      cleanPath.startsWith('/join/') ||
+      cleanPath === '/thanh-vien-nhanh' ||
+      Boolean(incomingRefCode)
+    );
+  }, [pathname, searchParams, incomingRefCode]);
+
   const [activeMode, setActiveMode] = useState<'join' | 'studio'>(() =>
-    incomingRefCode ? 'join' : user ? 'studio' : 'join'
+    incomingRefCode || isQrAutoEntry ? 'join' : user ? 'studio' : 'join'
   );
 
   // Inviter preview data
   const [preview, setPreview] = useState<InvitePreviewData | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
 
-  // Guest quick QR registration form
+  // Instant / Invisible onboarding state
+  const [activatingInstant, setActivatingInstant] = useState(false);
+  const [instantError, setInstantError] = useState('');
+  const [registeredResult, setRegisteredResult] = useState<{
+    isNewMember: boolean;
+    promoCode: string;
+    promotionsUrl: string;
+    card: IssuedMemberCardRecord | null;
+    inviterName?: string | null;
+    pointsEarned?: number;
+  } | null>(null);
+  const autoTriggeredRef = useRef(false);
+
+  // Optional post-activation profile claim (progressive disclosure)
+  const [upgradeName, setUpgradeName] = useState('');
+  const [upgradePhone, setUpgradePhone] = useState('');
+  const [upgradeEmail, setUpgradeEmail] = useState('');
+  const [upgradePassword, setUpgradePassword] = useState('');
+  const [savingUpgrade, setSavingUpgrade] = useState(false);
+  const [upgradeSaved, setUpgradeSaved] = useState(false);
+
+  // Optional custom form (for Neighbor Pass or custom info upfront)
+  const [showCustomForm, setShowCustomForm] = useState(false);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -101,12 +147,6 @@ export const VisualQrOnboardingPage: React.FC = () => {
   const [neighborhoodArea, setNeighborhoodArea] = useState('');
   const [favoriteDrink, setFavoriteDrink] = useState('Phin Sữa Đá');
   const [registering, setRegistering] = useState(false);
-  const [registeredResult, setRegisteredResult] = useState<{
-    promoCode: string;
-    promotionsUrl: string;
-    card: IssuedMemberCardRecord | null;
-    inviterName?: string | null;
-  } | null>(null);
 
   // Member QR Invite Studio
   const [profile, setProfile] = useState<InviteProfileData | null>(null);
@@ -145,6 +185,75 @@ export const VisualQrOnboardingPage: React.FC = () => {
     };
   }, [incomingRefCode, apiFetch]);
 
+  // Trigger zero-form Invisible Onboarding (used both by 1-click button and auto QR scan)
+  const runInstantOnboarding = useCallback(
+    async (sourceChannel: 'qr_scan' | 'one_click' | 'studio_one_click', switchToStudioAfter = false) => {
+      setActivatingInstant(true);
+      setInstantError('');
+      try {
+        const result = await executeInvisibleOnboarding(apiFetch, {
+          referralCode: referralInput || incomingRefCode,
+          sourceChannel,
+        });
+        if (!result.ok || !result.user) {
+          const errMsg = result.error || t('Không thể kích hoạt thẻ nhanh lúc này.', 'Could not activate instant membership.');
+          setInstantError(errMsg);
+          showToast(errMsg);
+          return;
+        }
+        if (result.token) {
+          setAuthSession(result.user, result.token);
+        }
+        if (result.card) {
+          cacheIssuedMemberCard(result.card);
+        }
+        if (result.promoCode) {
+          setPendingVoucherCode(result.promoCode);
+        }
+        await refreshUser().catch(() => {});
+
+        setRegisteredResult({
+          isNewMember: Boolean(result.isNewMember),
+          promoCode: result.promoCode || 'ROARWELCOME10',
+          promotionsUrl: result.promotionsUrl || `/promotions?promo=${result.promoCode || 'ROARWELCOME10'}`,
+          card: result.card || null,
+          inviterName: result.inviter?.fullName || preview?.inviter?.fullName || null,
+          pointsEarned: result.user.points?.available ?? 50,
+        });
+
+        if (switchToStudioAfter) {
+          setActiveMode('studio');
+        }
+
+        showToast(
+          result.isNewMember
+            ? t(
+                `Chào mừng thành viên mới ${result.user.memberCode}! Đã cộng +${result.user.points?.available ?? 50} điểm & nạp mã ${result.promoCode || 'ROARWELCOME10'}.`,
+                `Welcome ${result.user.memberCode}! +${result.user.points?.available ?? 50} pts & ${result.promoCode || 'ROARWELCOME10'} applied.`
+              )
+            : t('Đã kết nối thẻ thành viên ROAR Club của bạn!', 'Connected to your ROAR Club member card!')
+        );
+      } finally {
+        setActivatingInstant(false);
+      }
+    },
+    [apiFetch, incomingRefCode, preview?.inviter?.fullName, referralInput, refreshUser, setAuthSession, setPendingVoucherCode, showToast, t]
+  );
+
+  // Automatic Invisible Onboarding when arriving via QR code scan / invite link
+  useEffect(() => {
+    if (!isQrAutoEntry || autoTriggeredRef.current || registeredResult) return;
+    if (user) {
+      // Already signed in: hydrate existing card view if arriving from QR
+      autoTriggeredRef.current = true;
+      runInstantOnboarding('qr_scan');
+      return;
+    }
+    if (hasManualLogoutInSession()) return;
+    autoTriggeredRef.current = true;
+    runInstantOnboarding('qr_scan');
+  }, [isQrAutoEntry, registeredResult, user, runInstantOnboarding]);
+
   // Fetch logged-in user's QR Invite Profile
   useEffect(() => {
     if (!user) {
@@ -161,7 +270,7 @@ export const VisualQrOnboardingPage: React.FC = () => {
         setMessengerContact(data.messengerContact || '');
         setCustomNoteVi(
           data.customNoteVi ||
-            'Quét mã QR nhận ngay Thẻ Thành Viên ROAR Club + 150 điểm thưởng + mã giảm 15% (ROARINVITE15) khi đặt cà phê rang mộc!'
+            'Quét mã QR hoặc bấm 1 chạm nhận ngay Thẻ Thành Viên ROAR Club + điểm thưởng + mã giảm 15% (ROARINVITE15) không cần điền form!'
         );
       })
       .catch(() => {});
@@ -173,8 +282,8 @@ export const VisualQrOnboardingPage: React.FC = () => {
   const myReferralCode = profile?.referralCode || user?.referralCode || '';
   const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
   const myInviteUrl = myReferralCode
-    ? `${originUrl}/moi-ban?ref=${encodeURIComponent(myReferralCode)}`
-    : `${originUrl}/moi-ban`;
+    ? `${originUrl}/moi-ban?ref=${encodeURIComponent(myReferralCode)}&qr=1`
+    : `${originUrl}/qr?qr=1`;
   const promoLandingUrl = `${originUrl}/promotions?promo=${encodeURIComponent(preview?.promoCode || 'ROARINVITE15')}${
     myReferralCode ? `&ref=${encodeURIComponent(myReferralCode)}` : ''
   }`;
@@ -200,12 +309,12 @@ export const VisualQrOnboardingPage: React.FC = () => {
     const sender = profile?.fullName || user?.fullName || 'Thành viên ROAR COFFEE®';
     const note =
       customNoteVi.trim() ||
-      'Mời bạn nhận Thẻ Thành Viên ROAR Club miễn phí + 150 điểm thưởng & ưu đãi -15% (mã ROARINVITE15).';
+      'Mời bạn quét QR hoặc chạm 1 lần để nhận ngay Thẻ Thành Viên ROAR Club + điểm thưởng & ưu đãi -15% (ROARINVITE15) — không cần điền biểu mẫu!';
     return [
-      `☕ ${sender} gửi tặng bạn đặc quyền ROAR COFFEE®!`,
+      `${sender} gửi tặng bạn thẻ thành viên ROAR COFFEE®!`,
       note,
-      `👉 Mở thẻ & nhận quà ngay (15 giây): ${myInviteUrl}`,
-      `🎁 Trang tổng hợp ưu đãi ROAR: ${promoLandingUrl}`,
+      `Vào thành viên tức thì (1 chạm): ${myInviteUrl}`,
+      `Trang ưu đãi ROAR: ${promoLandingUrl}`,
     ].join('\n');
   }, [profile?.fullName, user?.fullName, customNoteVi, myInviteUrl, promoLandingUrl]);
 
@@ -234,6 +343,44 @@ export const VisualQrOnboardingPage: React.FC = () => {
     }
   };
 
+  const handleUpgradeProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!upgradeName.trim() && !upgradePhone.trim() && !upgradeEmail.trim() && !upgradePassword.trim()) {
+      showToast(t('Nhập ít nhất tên hoặc số Zalo để cập nhật thẻ.', 'Enter at least your name or phone to update your card.'));
+      return;
+    }
+    setSavingUpgrade(true);
+    try {
+      const res = await apiFetch('/api/onboarding/upgrade-profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: upgradeName.trim(),
+          phone: upgradePhone.trim(),
+          email: upgradeEmail.trim(),
+          password: upgradePassword.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        showToast(data?.error || t('Không thể lưu thông tin hồ sơ.', 'Could not update profile.'));
+        return;
+      }
+      if (data.user && data.token) {
+        setAuthSession(data.user, data.token);
+      }
+      if (data.card) {
+        cacheIssuedMemberCard(data.card);
+        setRegisteredResult((prev) => (prev ? { ...prev, card: data.card } : prev));
+      }
+      await refreshUser().catch(() => {});
+      setUpgradeSaved(true);
+      showToast(t('Đã lưu thông tin chính chủ vào thẻ thành viên ROAR Club!', 'Saved your personal details to your ROAR Club card!'));
+    } finally {
+      setSavingUpgrade(false);
+    }
+  };
+
   const handleDownloadQrPoster = async () => {
     if (!studioQrUrl) return;
     setExportingPoster(true);
@@ -251,7 +398,6 @@ export const VisualQrOnboardingPage: React.FC = () => {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 960, 1280);
 
-      // Gold outer border
       ctx.strokeStyle = 'rgba(198,166,103,0.6)';
       ctx.lineWidth = 4;
       ctx.strokeRect(32, 32, 896, 1216);
@@ -259,18 +405,17 @@ export const VisualQrOnboardingPage: React.FC = () => {
       ctx.fillStyle = '#C6A667';
       ctx.font = 'bold 24px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('ROAR COFFEE® · VIP VISUAL QR INVITE', 480, 108);
+      ctx.fillText('ROAR COFFEE® · QUÉT QR LÀ THÀNH VIÊN NGAY', 480, 108);
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 54px Georgia, serif';
-      ctx.fillText('MỜI BẠN VÀO ROAR CLUB', 480, 184);
+      ctx.font = 'bold 52px Georgia, serif';
+      ctx.fillText('INVISIBLE QR MEMBER PASS', 480, 182);
 
       ctx.fillStyle = 'rgba(248,245,239,0.85)';
       ctx.font = '600 24px sans-serif';
       const senderLabel = profile?.fullName || user?.fullName || 'ROAR AMBASSADOR';
-      ctx.fillText(`Người giới thiệu: ${senderLabel.toUpperCase()}`, 480, 240);
+      ctx.fillText(`Người giới thiệu: ${senderLabel.toUpperCase()}`, 480, 238);
 
-      // White QR frame
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(230, 290, 500, 500);
 
@@ -284,9 +429,8 @@ export const VisualQrOnboardingPage: React.FC = () => {
 
       ctx.fillStyle = '#C6A667';
       ctx.font = 'bold 34px monospace';
-      ctx.fillText(`MÃ MỜI: ${myReferralCode || 'ROARCLUB'}`, 480, 862);
+      ctx.fillText(`MÃ F1: ${myReferralCode || 'ROARCLUB'}`, 480, 862);
 
-      // Benefits Box
       ctx.fillStyle = 'rgba(255,255,255,0.08)';
       ctx.fillRect(90, 905, 780, 210);
       ctx.strokeStyle = 'rgba(198,166,103,0.4)';
@@ -295,23 +439,23 @@ export const VisualQrOnboardingPage: React.FC = () => {
 
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 28px sans-serif';
-      ctx.fillText('QUÉT QR QUA ZALO / MESSENGER NHẬN NGAY:', 480, 962);
+      ctx.fillText('QUÉT QR KHÔNG CẦN ĐIỀN FORM — NHẬN NGAY:', 480, 962);
 
       ctx.fillStyle = '#E8CF97';
       ctx.font = '600 24px sans-serif';
-      ctx.fillText('• Thẻ Thành Viên ROAR Club + 150 Điểm Thưởng', 480, 1014);
-      ctx.fillText('• Mã giảm -15% đơn đầu tiên: ROARINVITE15', 480, 1058);
-      ctx.fillText('• Kết nối trực tiếp Zalo / Messenger & nhận link Ưu Đãi', 480, 1100);
+      ctx.fillText('• Kích hoạt Thẻ Thành Viên ROAR Club tức thì (0 giây)', 480, 1014);
+      ctx.fillText('• Cộng điểm thưởng + mã giảm -15%: ROARINVITE15', 480, 1058);
+      ctx.fillText('• Kết nối trực tiếp Zalo / Messenger & tự động gắn F1', 480, 1100);
 
       ctx.fillStyle = 'rgba(248,245,239,0.68)';
       ctx.font = '500 20px monospace';
-      ctx.fillText('roarcoffee.vn/moi-ban', 480, 1190);
+      ctx.fillText('roarcoffee.vn/qr', 480, 1190);
 
       const link = document.createElement('a');
-      link.download = `ROAR-QR-INVITE-${myReferralCode || 'CLUB'}.png`;
+      link.download = `ROAR-QR-PASS-${myReferralCode || 'CLUB'}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
-      showToast(t('Đã tải ảnh thẻ QR Mời Bạn (PNG) — gửi thẳng qua Zalo/Messenger!', 'Downloaded QR Invite Card PNG!'));
+      showToast(t('Đã tải ảnh thẻ QR 1-chạm (PNG) — gửi thẳng qua Zalo/Messenger!', 'Downloaded 1-Scan QR Poster PNG!'));
     } finally {
       setExportingPoster(false);
     }
@@ -322,7 +466,7 @@ export const VisualQrOnboardingPage: React.FC = () => {
       await navigator.clipboard.writeText(myInviteUrl);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 1800);
-      showToast(t('Đã sao chép link QR Mời Bạn!', 'Invite link copied!'));
+      showToast(t('Đã sao chép link vào thành viên 1 chạm!', 'Instant-join link copied!'));
     } catch {
       // ignore
     }
@@ -333,7 +477,7 @@ export const VisualQrOnboardingPage: React.FC = () => {
       await navigator.clipboard.writeText(zaloShareMessage);
       setCopiedScript(true);
       setTimeout(() => setCopiedScript(false), 1800);
-      showToast(t('Đã sao chép tin nhắn mời kèm link Ưu Đãi — dán vào Zalo/Messenger ngay!', 'Copied invite message with promotions link!'));
+      showToast(t('Đã sao chép tin nhắn mời kèm link 1 chạm!', 'Copied invite message with 1-click link!'));
     } catch {
       // ignore
     }
@@ -343,7 +487,7 @@ export const VisualQrOnboardingPage: React.FC = () => {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'ROAR COFFEE® — Mời bạn nhận Thẻ Thành Viên & ưu đãi -15%',
+          title: 'ROAR COFFEE® — Quét QR hoặc chạm 1 lần thành Thành Viên ngay',
           text: zaloShareMessage,
           url: myInviteUrl,
         });
@@ -387,13 +531,7 @@ export const VisualQrOnboardingPage: React.FC = () => {
         setAuthSession(data.user, data.token);
       }
       if (data.card) {
-        try {
-          const existing = JSON.parse(localStorage.getItem(LOCAL_CARDS_KEY) || '[]');
-          const next = [data.card, ...(Array.isArray(existing) ? existing.filter((c: any) => c.card_number !== data.card.card_number) : [])];
-          localStorage.setItem(LOCAL_CARDS_KEY, JSON.stringify(next.slice(0, 10)));
-        } catch {
-          // ignore
-        }
+        cacheIssuedMemberCard(data.card);
       }
       if (data.promoCode) {
         setPendingVoucherCode(data.promoCode);
@@ -401,15 +539,18 @@ export const VisualQrOnboardingPage: React.FC = () => {
       await refreshUser().catch(() => {});
 
       setRegisteredResult({
+        isNewMember: true,
         promoCode: data.promoCode || 'ROARINVITE15',
         promotionsUrl: data.promotionsUrl || '/promotions?promo=ROARINVITE15',
         card: data.card || null,
         inviterName: data.inviter?.fullName || preview?.inviter?.fullName || null,
+        pointsEarned: data.user?.points?.available ?? 100,
       });
+      setUpgradeSaved(true);
       showToast(
         t(
-          'Chào mừng bạn gia nhập ROAR Club! Đã tặng +150 điểm & tự động nạp mã ROARINVITE15 (-15%).',
-          'Welcome to ROAR Club! +150 pts & ROARINVITE15 (-15%) applied.'
+          'Chào mừng bạn gia nhập ROAR Club! Đã phát hành thẻ & nạp sẵn ưu đãi.',
+          'Welcome to ROAR Club! Card issued & welcome offer applied.'
         )
       );
     } finally {
@@ -419,11 +560,15 @@ export const VisualQrOnboardingPage: React.FC = () => {
 
   const inviterZaloHref = buildZaloHref(
     preview?.inviter?.zaloContact || '',
-    preview?.officialZalo || 'https://zalo.me/0901888101'
+    preview?.officialZalo || 'https://zalo.me/0904313192'
   );
   const inviterMessengerHref = buildMessengerHref(
     preview?.inviter?.messengerContact || '',
-    preview?.officialMessenger || 'https://m.me/roarcoffeevietnam'
+    preview?.officialMessenger || 'https://m.me/RoArCoffee.vn'
+  );
+
+  const shouldOfferPersonalize = Boolean(
+    registeredResult && !upgradeSaved && isInvisibleAutoAccount(user)
   );
 
   return (
@@ -433,16 +578,19 @@ export const VisualQrOnboardingPage: React.FC = () => {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-11">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="space-y-2.5 max-w-2xl">
-              <p className="text-[11px] font-mono uppercase tracking-[0.22em] text-[#C6A667] font-semibold">
-                {t('VISUAL QR ONBOARDING · ZALO / MESSENGER & F1–F2 AMBASSADOR', 'VISUAL QR ONBOARDING · ZALO / MESSENGER & F1–F2 AMBASSADOR')}
+              <p className="text-xs font-mono tracking-[0.18em] text-[#C6A667] font-semibold">
+                {t('Invisible Onboarding · 1 Chạm hoặc Quét QR', 'Invisible Onboarding · 1-Click or QR Scan')}
               </p>
-              <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight">
-                {t('Gửi 1 Mã QR — Mở Thẻ Thành Viên, Kết Bạn Zalo & Ghi Nhận F1/F2 Tự Động', 'Share 1 QR Code — Instant Member Card, Zalo/Messenger & F1/F2 Rewards')}
+              <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight [text-wrap:balance]">
+                {t(
+                  'Chỉ 1 Click Hoặc Quét Mã QR — Trở Thành Thành Viên ROAR Ngay Lập Tức',
+                  'One Click or QR Scan — Become a ROAR Member Instantly'
+                )}
               </h1>
               <p className="text-sm text-[#F8F5EF]/80 leading-relaxed">
                 {t(
-                  'Chỉ cần gửi ảnh QR qua Zalo hoặc Messenger: người được mời tạo thẻ ROAR Club trong 15 giây, nhận ngay +150 điểm + mã -15% (ROARINVITE15) và tự động gắn tuyến F1 cho bạn.',
-                  'Send your visual QR card on Zalo or Messenger: friends activate ROAR Club in 15 seconds, unlock +150 pts & -15% (ROARINVITE15), and link automatically as your F1 referral.'
+                  'Không cần điền form, không cần mật khẩu hay mã OTP. Chạm 1 lần hoặc quét mã QR từ Zalo/Messenger để nhận ngay Thẻ Thành Viên số, điểm thưởng chào mừng, mã ưu đãi và gắn tuyến F1 tự động.',
+                  'Zero forms, zero passwords, zero OTP friction. Tap once or scan a QR from Zalo/Messenger to unlock your digital ROAR Club card, welcome points, offer code, and automatic F1 link.'
                 )}
               </p>
             </div>
@@ -452,22 +600,22 @@ export const VisualQrOnboardingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveMode('join')}
-                className={`px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                   activeMode === 'join' ? 'bg-[#C6A667] text-[#141A16]' : 'text-[#F8F5EF]/80 hover:text-white'
                 }`}
               >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>{t('Mở Thẻ Qua Mã Mời', 'Join via Invite QR')}</span>
+                <Zap className="w-3.5 h-3.5" />
+                <span>{t('Vào Thành Viên 1 Chạm', '1-Click Instant Join')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveMode('studio')}
-                className={`px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                   activeMode === 'studio' ? 'bg-[#C6A667] text-[#141A16]' : 'text-[#F8F5EF]/80 hover:text-white'
                 }`}
               >
                 <QrCode className="w-3.5 h-3.5" />
-                <span>{t('Tạo QR Mời Bạn (F1/F2)', 'My QR Invite Studio')}</span>
+                <span>{t('Mã QR Mời Bạn (F1/F2)', 'My QR Invite Studio')}</span>
               </button>
             </div>
           </div>
@@ -477,15 +625,15 @@ export const VisualQrOnboardingPage: React.FC = () => {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
         {activeMode === 'join' ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left: Inviter Card & Social Connect */}
+            {/* Left: Inviter Card & Direct Social Connect */}
             <div className="lg:col-span-5 space-y-4">
               <div className="bg-white dark:bg-[#141E19] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-5 space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#00552B] dark:text-[#C6A667] font-bold">
+                    <p className="text-xs font-mono tracking-wider text-[#00552B] dark:text-[#C6A667] font-semibold">
                       {preview?.inviter
-                        ? t('LỜI MỜI CHÍNH THỨC TỪ THÀNH VIÊN ROAR', 'OFFICIAL INVITE FROM ROAR MEMBER')
-                        : t('ĐẶC QUYỀN CHÀO ĐÓN THÀNH VIÊN MỚI', 'ROAR NEW MEMBER WELCOME PASS')}
+                        ? t('Lời mời trực tiếp từ thành viên ROAR', 'Direct invite from ROAR member')
+                        : t('Đặc quyền chào đón thành viên mới', 'ROAR new member welcome pass')}
                     </p>
                     <h2 className="font-serif text-xl font-bold mt-1">
                       {loadingPreview
@@ -495,7 +643,7 @@ export const VisualQrOnboardingPage: React.FC = () => {
                         : t('ROAR COFFEE® Official Club', 'ROAR COFFEE® Official Club')}
                     </h2>
                     {preview?.inviter && (
-                      <p className="text-xs font-mono text-[#202020]/65 dark:text-[#F1EFEA]/65 mt-0.5">
+                      <p className="text-xs font-mono text-[#202020]/65 dark:text-[#F1EFEA]/65 mt-0.5 tabular-nums">
                         {preview.inviter.tier} · {t('Mã F1:', 'Ref:')} {preview.inviter.referralCode} · {preview.inviter.f1Count}{' '}
                         {t('thành viên F1', 'F1 members')}
                       </p>
@@ -505,94 +653,111 @@ export const VisualQrOnboardingPage: React.FC = () => {
                 </div>
 
                 {preview?.inviter?.customNoteVi && (
-                  <blockquote className="text-xs italic leading-relaxed bg-[#F8F5EF] dark:bg-[#0D1310] border-l-2 border-[#C6A667] pl-3 py-2 rounded-r-lg text-[#202020]/80 dark:text-[#F1EFEA]/80">
+                  <blockquote className="text-xs italic leading-relaxed bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#C6A667]/30 px-3.5 py-2.5 rounded-xl text-[#202020]/80 dark:text-[#F1EFEA]/80">
                     “{preview.inviter.customNoteVi}”
                   </blockquote>
                 )}
 
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
                   <div className="p-3 rounded-xl bg-[#00552B]/8 dark:bg-[#00552B]/25 border border-[#00552B]/15">
-                    <p className="font-mono text-base font-bold text-[#00552B] dark:text-[#C6A667]">
-                      +{preview?.welcomeBonusPts || 150} pts
+                    <p className="font-mono text-base font-bold text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                      +{preview?.welcomeBonusPts || 100} pts
                     </p>
-                    <p className="text-[11px] text-[#202020]/70 dark:text-[#F1EFEA]/70 mt-0.5">
+                    <p className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70 mt-0.5">
                       {t('Tặng điểm vào ví ngay', 'Instant wallet bonus')}
                     </p>
                   </div>
                   <div className="p-3 rounded-xl bg-[#C6A667]/12 border border-[#C6A667]/30">
-                    <p className="font-mono text-base font-bold text-[#003D25] dark:text-[#F0D59B]">
-                      {preview?.promoCode || 'ROARINVITE15'}
+                    <p className="font-mono text-base font-bold text-[#003D25] dark:text-[#F0D59B] tabular-nums">
+                      {preview?.promoCode || 'ROARWELCOME10'}
                     </p>
-                    <p className="text-[11px] text-[#202020]/70 dark:text-[#F1EFEA]/70 mt-0.5">
-                      {t('Giảm ngay 15% đơn đầu', '15% off first order')}
+                    <p className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70 mt-0.5">
+                      {preview?.inviter ? t('Giảm ngay 15% đơn đầu', '15% off first order') : t('Giảm ngay 10% đơn đầu', '10% off first order')}
                     </p>
                   </div>
                 </div>
 
                 {/* Direct Zalo & Messenger Connect */}
-                <div className="pt-2 border-t border-[#202020]/8 dark:border-white/8 space-y-2">
-                  <p className="text-[11px] font-semibold text-[#202020]/70 dark:text-[#F1EFEA]/70">
-                    {t('Kết bạn & nhắn tin trực tiếp với người mời / ROAR Concierge:', 'Connect directly on Zalo or Messenger:')}
+                <div className="pt-3 border-t border-[#202020]/8 dark:border-white/8 space-y-2">
+                  <p className="text-xs font-medium text-[#202020]/70 dark:text-[#F1EFEA]/70">
+                    {t('Kết nối trực tiếp qua Zalo hoặc Messenger:', 'Connect directly on Zalo or Messenger:')}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     <a
                       href={inviterZaloHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#0068FF] text-white text-xs font-semibold hover:bg-[#0056D6] transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#0068FF] text-white text-xs font-semibold hover:bg-[#0056D6] transition-colors whitespace-nowrap"
                     >
-                      <MessageCircle className="w-3.5 h-3.5" />
+                      <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                       <span>{t('Kết bạn Zalo', 'Connect Zalo')}</span>
-                      <ExternalLink className="w-3 h-3 opacity-80" />
+                      <ExternalLink className="w-3 h-3 opacity-80 shrink-0" />
                     </a>
                     <a
                       href={inviterMessengerHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#0084FF] text-white text-xs font-semibold hover:bg-[#006FD6] transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#0084FF] text-white text-xs font-semibold hover:bg-[#006FD6] transition-colors whitespace-nowrap"
                     >
-                      <Send className="w-3.5 h-3.5" />
+                      <Send className="w-3.5 h-3.5 shrink-0" />
                       <span>{t('Chat Messenger', 'Messenger')}</span>
-                      <ExternalLink className="w-3 h-3 opacity-80" />
+                      <ExternalLink className="w-3 h-3 opacity-80 shrink-0" />
                     </a>
                   </div>
                 </div>
               </div>
 
               {/* F1/F2 Transparency Card */}
-              <div className="bg-white dark:bg-[#141E19] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-5 space-y-2.5 text-xs">
+              <div className="bg-white dark:bg-[#141E19] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-5 space-y-2 text-xs">
                 <p className="font-bold text-[#00552B] dark:text-[#C6A667] inline-flex items-center gap-1.5">
-                  <Users className="w-4 h-4" />
-                  <span>{t('Cơ chế Cộng Tác Viên F1 / F2 Minh Bạch', 'Transparent F1 / F2 Referral Tiers')}</span>
+                  <Users className="w-4 h-4 shrink-0" />
+                  <span>{t('Cơ chế Cộng Tác Viên F1 / F2 tự động', 'Automatic F1 / F2 Referral Network')}</span>
                 </p>
                 <p className="text-[#202020]/75 dark:text-[#F1EFEA]/75 leading-relaxed">
                   {t(
-                    'Sau khi kích hoạt thẻ, bạn lập tức có mã QR cá nhân riêng: nhận hoa hồng F1 (6%–10%) từ bạn bè mời trực tiếp và F2 (2%–3%) khi bạn bè tiếp tục chia sẻ.',
-                    'Once activated, you receive your own QR studio: earn F1 (6%–10%) from direct invites and F2 (2%–3%) from second-tier referrals.'
+                    'Ngay sau khi chạm 1 lần để vào thành viên, bạn có sẵn Mã QR cá nhân: chia sẻ cho bạn bè quét để nhận hoa hồng F1 (6%–10%) và F2 (2%–3%) hoàn toàn tự động.',
+                    'The moment you activate with 1 tap, your personal QR studio unlocks immediately: share it so friends scan to join as your F1 (6%–10%) and F2 (2%–3%) referrals.'
                   )}
                 </p>
               </div>
             </div>
 
-            {/* Right: 15-Second Member Card Activation Form OR Success Card */}
-            <div className="lg:col-span-7">
-              {registeredResult ? (
-                <div className="bg-white dark:bg-[#141E19] rounded-2xl border-2 border-[#00552B] dark:border-[#C6A667] p-6 space-y-5 shadow-lg">
+            {/* Right: Instant 1-Click Activation / Live Member Card */}
+            <div className="lg:col-span-7 space-y-4">
+              {activatingInstant && !registeredResult ? (
+                <div className="bg-white dark:bg-[#141E19] rounded-2xl border border-[#00552B]/25 dark:border-[#C6A667]/30 p-8 text-center space-y-3">
+                  <div className="w-12 h-12 mx-auto rounded-full bg-[#00552B]/10 dark:bg-[#C6A667]/15 flex items-center justify-center">
+                    <Zap className="w-6 h-6 text-[#00552B] dark:text-[#C6A667] animate-pulse" />
+                  </div>
+                  <h2 className="font-serif text-xl font-bold">
+                    {t('Đang kích hoạt Thẻ Thành Viên ROAR tức thì...', 'Activating your ROAR Member Card...')}
+                  </h2>
+                  <p className="text-xs text-[#202020]/65 dark:text-[#F1EFEA]/65">
+                    {t('Hệ thống đang cấp mã thành viên, cộng điểm chào mừng và nạp sẵn ưu đãi cho bạn.', 'Issuing your member pass, crediting welcome points, and applying your offer code.')}
+                  </p>
+                </div>
+              ) : registeredResult ? (
+                <div className="bg-white dark:bg-[#141E19] rounded-2xl border border-[#00552B]/35 dark:border-[#C6A667]/45 p-6 space-y-5 shadow-sm">
                   <div className="flex items-start gap-3">
                     <CheckCircle2 className="w-7 h-7 text-[#00552B] dark:text-[#C6A667] shrink-0 mt-0.5" />
                     <div>
-                      <h2 className="font-serif text-2xl font-bold">
+                      <p className="text-xs font-mono text-[#00552B] dark:text-[#C6A667] font-semibold">
+                        {registeredResult.isNewMember
+                          ? t('Kích hoạt thành công · 0 biểu mẫu', 'Activated instantly · Zero forms')
+                          : t('Đã nhận diện thẻ thành viên của bạn', 'Your member pass is ready')}
+                      </p>
+                      <h2 className="font-serif text-2xl font-bold mt-0.5">
                         {t('Chào Mừng Bạn Đến Với ROAR Club!', 'Welcome to ROAR Club!')}
                       </h2>
-                      <p className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70 mt-1">
+                      <p className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70 mt-1 leading-relaxed">
                         {registeredResult.inviterName
                           ? t(
-                              `Tài khoản của bạn đã liên kết thành viên F1 của ${registeredResult.inviterName}, cộng +150 điểm và nạp sẵn mã ${registeredResult.promoCode}.`,
-                              `Your account is linked as an F1 member of ${registeredResult.inviterName}, with +150 pts and ${registeredResult.promoCode} pre-applied.`
+                              `Bạn đã trở thành thành viên F1 của ${registeredResult.inviterName}, nhận +${registeredResult.pointsEarned ?? 100} điểm và tự động nạp mã ${registeredResult.promoCode}.`,
+                              `You are now an F1 member under ${registeredResult.inviterName}, with +${registeredResult.pointsEarned ?? 100} pts and ${registeredResult.promoCode} applied.`
                             )
                           : t(
-                              `Thẻ ROAR Club đã phát hành thành công kèm +150 điểm thưởng và mã ${registeredResult.promoCode} (-15%).`,
-                              `Your ROAR Club card is active with +150 pts and ${registeredResult.promoCode} (-15%).`
+                              `Thẻ thành viên ROAR Club đã hoạt động kèm +${registeredResult.pointsEarned ?? 50} điểm thưởng và mã ${registeredResult.promoCode}.`,
+                              `Your ROAR Club pass is active with +${registeredResult.pointsEarned ?? 50} pts and code ${registeredResult.promoCode}.`
                             )}
                       </p>
                     </div>
@@ -600,30 +765,89 @@ export const VisualQrOnboardingPage: React.FC = () => {
 
                   {registeredResult.card && <RoarMemberCardVisual card={registeredResult.card} showActions />}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+                  {/* Primary Next Actions */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                     <Link
                       to={localePath(registeredResult.promotionsUrl)}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#00552B] text-white text-xs font-bold hover:bg-[#003D25] transition-colors"
+                      className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#00552B] text-white text-xs font-bold hover:bg-[#003D25] transition-colors whitespace-nowrap"
                     >
-                      <Gift className="w-4 h-4 text-[#C6A667]" />
-                      <span>{t('Mở Trang Ưu Đãi & Dùng Mã -15%', 'Open Promotions & Use -15%')}</span>
+                      <Gift className="w-4 h-4 text-[#C6A667] shrink-0" />
+                      <span>{t(`Mở Ưu Đãi & Dùng Mã ${registeredResult.promoCode}`, `Open Offers (${registeredResult.promoCode})`)}</span>
                     </Link>
                     <button
                       type="button"
                       onClick={() => setActiveMode('studio')}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-[#00552B] dark:border-[#C6A667] text-[#00552B] dark:text-[#C6A667] text-xs font-bold hover:bg-[#00552B]/8 cursor-pointer transition-colors"
+                      className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-[#00552B] dark:border-[#C6A667] text-[#00552B] dark:text-[#C6A667] text-xs font-bold hover:bg-[#00552B]/8 cursor-pointer transition-colors whitespace-nowrap"
                     >
-                      <QrCode className="w-4 h-4" />
-                      <span>{t('Lấy Mã QR Của Tôi Để Mời F1', 'Get My QR Code to Invite F1')}</span>
+                      <QrCode className="w-4 h-4 shrink-0" />
+                      <span>{t('Lấy Mã QR Của Tôi Mời F1', 'Get My QR Code for F1')}</span>
                     </button>
                   </div>
+
+                  {/* Optional Post-Activation Profile Personalization */}
+                  {shouldOfferPersonalize && (
+                    <form
+                      onSubmit={handleUpgradeProfile}
+                      className="pt-4 border-t border-[#202020]/10 dark:border-white/10 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold inline-flex items-center gap-1.5">
+                            <UserCheck className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                            <span>{t('Cá nhân hóa tên & SĐT lên thẻ (hoàn toàn tùy chọn)', 'Personalize your card details (optional)')}</span>
+                          </p>
+                          <p className="text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60 mt-0.5">
+                            {t('Bạn đã là thành viên chính thức rồi — bổ sung khi muốn đồng bộ trên nhiều thiết bị.', 'You are already a full member — add details anytime to sync across devices.')}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input
+                          type="text"
+                          value={upgradeName}
+                          onChange={(e) => setUpgradeName(e.target.value)}
+                          placeholder={t('Tên hiển thị trên thẻ (VD: Minh Anh)', 'Name on card (e.g. Minh Anh)')}
+                          className="w-full px-3 py-2 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-xs focus:outline-none focus:border-[#00552B]"
+                        />
+                        <input
+                          type="tel"
+                          value={upgradePhone}
+                          onChange={(e) => setUpgradePhone(e.target.value)}
+                          placeholder={t('Số điện thoại / Zalo', 'Phone / Zalo number')}
+                          className="w-full px-3 py-2 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-xs focus:outline-none focus:border-[#00552B]"
+                        />
+                        <input
+                          type="email"
+                          value={upgradeEmail}
+                          onChange={(e) => setUpgradeEmail(e.target.value)}
+                          placeholder={t('Email đăng nhập (tùy chọn)', 'Login email (optional)')}
+                          className="w-full px-3 py-2 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-xs focus:outline-none focus:border-[#00552B]"
+                        />
+                        <input
+                          type="password"
+                          value={upgradePassword}
+                          onChange={(e) => setUpgradePassword(e.target.value)}
+                          placeholder={t('Đặt mật khẩu (tùy chọn, >= 6 ký tự)', 'Set password (optional, 6+ chars)')}
+                          className="w-full px-3 py-2 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-xs focus:outline-none focus:border-[#00552B]"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={savingUpgrade}
+                        className="px-4 py-2 rounded-lg bg-[#00552B] text-white text-xs font-semibold hover:bg-[#003D25] cursor-pointer disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>{savingUpgrade ? t('Đang lưu...', 'Saving...') : t('Lưu thông tin lên thẻ', 'Save to member card')}</span>
+                      </button>
+                    </form>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#202020]/8 dark:border-white/8">
                     <a
                       href={inviterZaloHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0068FF]/10 text-[#0068FF] text-xs font-semibold"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0068FF]/10 text-[#0068FF] text-xs font-semibold whitespace-nowrap"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       <span>{t('Nhắn Zalo người mời', 'Message on Zalo')}</span>
@@ -632,141 +856,198 @@ export const VisualQrOnboardingPage: React.FC = () => {
                       href={inviterMessengerHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0084FF]/10 text-[#0084FF] text-xs font-semibold"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0084FF]/10 text-[#0084FF] text-xs font-semibold whitespace-nowrap"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>{t('Chat Messenger', 'Chat Messenger')}</span>
                     </a>
+                    <Link
+                      to={localePath('/account')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#C6A667] text-xs font-semibold whitespace-nowrap"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>{t('Mở Ví & Tài Khoản', 'Open Account & Wallet')}</span>
+                    </Link>
                   </div>
                 </div>
               ) : (
-                <form
-                  onSubmit={handleQrRegister}
-                  className="bg-white dark:bg-[#141E19] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-4"
-                >
-                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#202020]/8 dark:border-white/8">
-                    <div>
-                      <h2 className="font-serif text-xl font-bold">
-                        {t('Kích Hoạt Thẻ Thành Viên ROAR Trong 15 Giây', 'Activate ROAR Membership in 15 Seconds')}
+                <div className="bg-white dark:bg-[#141E19] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-5">
+                  <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#202020]/8 dark:border-white/8">
+                    <div className="space-y-1">
+                      <p className="text-xs font-mono text-[#00552B] dark:text-[#C6A667] font-semibold">
+                        {t('Không cần điền biểu mẫu · Không cần mật khẩu', 'Zero form fields · No password required')}
+                      </p>
+                      <h2 className="font-serif text-2xl font-bold">
+                        {t('Trở Thành Thành Viên ROAR Trong 1 Chạm', 'Become a ROAR Member in 1 Click')}
                       </h2>
-                      <p className="text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60 mt-0.5">
-                        {t('Nhận ngay thẻ số QR, 150 điểm thưởng và link ưu đãi -15% tự động.', 'Instant digital QR card, 150 points & automatic -15% promo link.')}
+                      <p className="text-xs text-[#202020]/65 dark:text-[#F1EFEA]/65 leading-relaxed">
+                        {t(
+                          'Bấm nút bên dưới để hệ thống tự động cấp Thẻ Số ROAR Club, cộng điểm thưởng và nạp sẵn mã giảm giá — bạn có thể chơi 101 mini-game và đặt hàng ngay.',
+                          'Tap once below to receive your digital ROAR Club pass, welcome points, and discount code — ready immediately for 101 games and shopping.'
+                        )}
                       </p>
                     </div>
-                    <CreditCard className="w-6 h-6 text-[#00552B] dark:text-[#C6A667] shrink-0" />
+                    <CreditCard className="w-7 h-7 text-[#00552B] dark:text-[#C6A667] shrink-0" />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">{t('Họ và tên *', 'Full Name *')}</label>
-                      <input
-                        type="text"
-                        required
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder={t('VD: Nguyễn Minh Anh', 'e.g. Minh Anh Nguyen')}
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-sm focus:outline-none focus:border-[#00552B]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">{t('Số điện thoại / Zalo *', 'Phone / Zalo *')}</label>
-                      <input
-                        type="tel"
-                        required
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="09xx xxx xxx"
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-sm focus:outline-none focus:border-[#00552B]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">{t('Email (tùy chọn)', 'Email (optional)')}</label>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="ban@domain.vn"
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-sm focus:outline-none focus:border-[#00552B]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">
-                        {t('Mật khẩu đăng nhập (tùy chọn)', 'Password (optional)')}
+                  {/* Optional referral code quick input */}
+                  <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-end">
+                    <div className="flex-1">
+                      <label className="block text-xs font-medium text-[#202020]/70 dark:text-[#F1EFEA]/70 mb-1">
+                        {t('Mã giới thiệu F1 (nếu có — tự động điền khi quét QR)', 'F1 Referral Code (optional — auto-filled via QR)')}
                       </label>
-                      <input
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder={t('Tối thiểu 6 ký tự (hoặc để tự tạo)', 'Min 6 chars (auto if blank)')}
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-sm focus:outline-none focus:border-[#00552B]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">{t('Gu cà phê yêu thích', 'Favorite Drink')}</label>
-                      <select
-                        value={favoriteDrink}
-                        onChange={(e) => setFavoriteDrink(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-sm focus:outline-none focus:border-[#00552B]"
-                      >
-                        <option value="Phin Sữa Đá">Phin Sữa Đá</option>
-                        <option value="Phin Đen Đậm">Phin Đen Đậm</option>
-                        <option value="Espresso / Latte">Espresso / Latte</option>
-                        <option value="Pour-Over Cầu Đất">Pour-Over Cầu Đất</option>
-                        <option value="Cold Brew">Cold Brew</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">{t('Mã người giới thiệu (F1)', 'Referral Code (F1)')}</label>
                       <input
                         type="text"
                         value={referralInput}
-                        onChange={(e) => setReferralInput(e.target.value.toUpperCase())}
-                        placeholder={t('Tự động điền từ QR', 'Auto-filled from QR')}
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 font-mono text-sm uppercase focus:outline-none focus:border-[#00552B]"
+                        onChange={(e) => setReferralInput(sanitizeReferralCode(e.target.value))}
+                        placeholder="ROAR-XXXXXX"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 font-mono text-sm uppercase focus:outline-none focus:border-[#00552B]"
                       />
                     </div>
                   </div>
 
-                  {/* Optional Neighbor Pass toggle */}
-                  <div className="p-3.5 rounded-xl bg-[#00552B]/6 dark:bg-[#00552B]/20 border border-[#00552B]/15 space-y-2.5">
-                    <label className="flex items-center gap-2.5 text-xs font-semibold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={issueNeighborCard}
-                        onChange={(e) => setIssueNeighborCard(e.target.checked)}
-                        className="accent-[#00552B] w-4 h-4"
-                      />
-                      <span>
-                        {t(
-                          'Phát hành kèm Thẻ Hàng Xóm ROAR (-12% & 0₫ ship cho cư dân/văn phòng gần quán)',
-                          'Also issue ROAR Neighbor Pass (-12% & 0 VND local delivery)'
-                        )}
-                      </span>
-                    </label>
-                    {issueNeighborCard && (
-                      <input
-                        type="text"
-                        value={neighborhoodArea}
-                        onChange={(e) => setNeighborhoodArea(e.target.value)}
-                        placeholder={t('Nhập tòa nhà / khu dân cư / phường (VD: Vinhomes Golden River, Q.1)', 'Building / neighborhood (e.g. Thao Dien, District 2)')}
-                        className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-xs focus:outline-none focus:border-[#00552B]"
-                      />
-                    )}
-                  </div>
+                  {instantError && (
+                    <p className="text-xs text-red-600 dark:text-red-400 font-medium">{instantError}</p>
+                  )}
 
+                  {/* Dominant 1-Click Invisible Onboarding CTA */}
                   <button
-                    type="submit"
-                    disabled={registering}
-                    className="w-full py-3 rounded-xl bg-[#00552B] text-white text-sm font-bold hover:bg-[#003D25] transition-colors cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2"
+                    type="button"
+                    disabled={activatingInstant}
+                    onClick={() => runInstantOnboarding('one_click')}
+                    className="w-full py-4 px-6 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white text-sm sm:text-base font-bold transition-colors cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-2.5 shadow-sm"
                   >
-                    <Sparkles className="w-4 h-4 text-[#C6A667]" />
+                    <Zap className="w-5 h-5 text-[#C6A667] shrink-0" />
                     <span>
-                      {registering
-                        ? t('Đang phát hành thẻ & cộng điểm...', 'Activating card & bonus...')
-                        : t('Kích Hoạt Thẻ Thành Viên & Nhận Ưu Đãi -15%', 'Activate ROAR Card & Claim -15%')}
+                      {activatingInstant
+                        ? t('Đang mở thẻ thành viên tức thì...', 'Activating your instant pass...')
+                        : t('Vào Thành Viên ROAR Ngay — Chỉ 1 Click', 'Join ROAR Club Now — 1 Click')}
                     </span>
                   </button>
-                </form>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60 pt-1">
+                    <span>{t('Tự động nhận thẻ số · Cộng điểm ngay · Chơi 101 game · Đổi voucher', 'Instant digital pass · Points credited · 101 games · Vouchers')}</span>
+                  </div>
+
+                  {/* Secondary Disclosure: Optional Detailed Form (e.g. Neighbor Pass) */}
+                  <div className="pt-3 border-t border-[#202020]/8 dark:border-white/8">
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomForm((v) => !v)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline cursor-pointer"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>
+                        {t(
+                          'Hoặc điền sẵn tên, SĐT & đăng ký Thẻ Hàng Xóm (-12%)',
+                          'Or pre-fill name, phone & ROAR Neighbor Pass (-12%)'
+                        )}
+                      </span>
+                      {showCustomForm ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    </button>
+
+                    {showCustomForm && (
+                      <form onSubmit={handleQrRegister} className="mt-4 space-y-3.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold mb-1">{t('Họ và tên *', 'Full Name *')}</label>
+                            <input
+                              type="text"
+                              required
+                              value={fullName}
+                              onChange={(e) => setFullName(e.target.value)}
+                              placeholder={t('VD: Nguyễn Minh Anh', 'e.g. Minh Anh Nguyen')}
+                              className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-sm focus:outline-none focus:border-[#00552B]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold mb-1">{t('Số điện thoại / Zalo *', 'Phone / Zalo *')}</label>
+                            <input
+                              type="tel"
+                              required
+                              value={phone}
+                              onChange={(e) => setPhone(e.target.value)}
+                              placeholder="09xx xxx xxx"
+                              className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-sm focus:outline-none focus:border-[#00552B]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold mb-1">{t('Email (tùy chọn)', 'Email (optional)')}</label>
+                            <input
+                              type="email"
+                              value={email}
+                              onChange={(e) => setEmail(e.target.value)}
+                              placeholder="ban@domain.vn"
+                              className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-sm focus:outline-none focus:border-[#00552B]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold mb-1">{t('Gu cà phê yêu thích', 'Favorite Drink')}</label>
+                            <select
+                              value={favoriteDrink}
+                              onChange={(e) => setFavoriteDrink(e.target.value)}
+                              className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-sm focus:outline-none focus:border-[#00552B]"
+                            >
+                              <option value="Phin Sữa Đá">Phin Sữa Đá</option>
+                              <option value="Phin Đen Đậm">Phin Đen Đậm</option>
+                              <option value="Espresso / Latte">Espresso / Latte</option>
+                              <option value="Pour-Over Cầu Đất">Pour-Over Cầu Đất</option>
+                              <option value="Cold Brew">Cold Brew</option>
+                            </select>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="block text-xs font-semibold mb-1">
+                              {t('Mật khẩu đăng nhập (tùy chọn — bỏ trống hệ thống tự cấp)', 'Password (optional — auto-generated if blank)')}
+                            </label>
+                            <input
+                              type="password"
+                              value={password}
+                              onChange={(e) => setPassword(e.target.value)}
+                              placeholder={t('Tối thiểu 6 ký tự hoặc để trống', 'Min 6 chars or leave blank')}
+                              className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-sm focus:outline-none focus:border-[#00552B]"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="p-3.5 rounded-xl bg-[#00552B]/6 dark:bg-[#00552B]/20 border border-[#00552B]/15 space-y-2.5">
+                          <label className="flex items-center gap-2.5 text-xs font-semibold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={issueNeighborCard}
+                              onChange={(e) => setIssueNeighborCard(e.target.checked)}
+                              className="accent-[#00552B] w-4 h-4"
+                            />
+                            <span>
+                              {t(
+                                'Phát hành kèm Thẻ Hàng Xóm ROAR (-12% & 0₫ ship gần quán)',
+                                'Also issue ROAR Neighbor Pass (-12% & 0 VND local delivery)'
+                              )}
+                            </span>
+                          </label>
+                          {issueNeighborCard && (
+                            <input
+                              type="text"
+                              value={neighborhoodArea}
+                              onChange={(e) => setNeighborhoodArea(e.target.value)}
+                              placeholder={t('Nhập tòa nhà / khu dân cư / phường', 'Building / neighborhood')}
+                              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-xs focus:outline-none focus:border-[#00552B]"
+                            />
+                          )}
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={registering}
+                          className="w-full py-3 rounded-xl border border-[#00552B] dark:border-[#C6A667] text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B] hover:text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          {registering
+                            ? t('Đang phát hành thẻ...', 'Issuing card...')
+                            : t('Đăng ký với thông tin chi tiết', 'Register with custom details')}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
           </div>
@@ -777,31 +1058,31 @@ export const VisualQrOnboardingPage: React.FC = () => {
             <div className="lg:col-span-5">
               <div className="rounded-2xl bg-gradient-to-br from-[#003D25] via-[#00512D] to-[#002515] border border-[#C6A667]/45 p-6 text-[#F8F5EF] shadow-xl space-y-5 text-center">
                 <div className="space-y-1">
-                  <p className="text-[10.5px] font-mono uppercase tracking-[0.2em] text-[#C6A667] font-bold">
-                    ROAR COFFEE® · VISUAL QR INVITE
+                  <p className="text-xs font-mono tracking-[0.18em] text-[#C6A667] font-semibold">
+                    {t('ROAR COFFEE® · QR 1 CHẠM', 'ROAR COFFEE® · 1-SCAN QR')}
                   </p>
                   <h2 className="font-serif text-2xl font-bold">
-                    {user ? profile?.fullName || user.fullName : t('Đăng nhập để lấy QR F1 của riêng bạn', 'Sign in for your personal F1 QR')}
+                    {user ? profile?.fullName || user.fullName : t('Bấm 1 chạm để tạo QR F1 của bạn', 'Tap once for your personal F1 QR')}
                   </h2>
-                  <p className="text-xs font-mono text-[#F8F5EF]/75">
-                    {myReferralCode ? `${t('MÃ F1:', 'F1 CODE:')} ${myReferralCode}` : t('Chế độ khách · Đăng nhập để gắn F1', 'Guest Preview · Sign in to track F1')}
+                  <p className="text-xs font-mono text-[#F8F5EF]/75 tabular-nums">
+                    {myReferralCode ? `${t('Mã F1:', 'F1 Code:')} ${myReferralCode}` : t('Quét QR là vào thành viên tức thì', 'Scan QR for instant membership')}
                   </p>
                 </div>
 
                 {studioQrUrl && (
                   <div className="inline-block bg-white p-3.5 rounded-2xl shadow-lg">
-                    <img src={studioQrUrl} alt="ROAR Visual QR Invite" className="w-48 h-48 sm:w-52 sm:h-52" />
+                    <img src={studioQrUrl} alt="ROAR Invisible Onboarding QR Code" className="w-48 h-48 sm:w-52 sm:h-52" />
                   </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-2.5 text-center">
                   <div className="rounded-xl bg-white/8 border border-white/12 py-2.5 px-3">
-                    <p className="font-mono text-lg font-bold text-[#C6A667]">{profile?.f1Count ?? 0}</p>
-                    <p className="text-[11px] text-[#F8F5EF]/75">{t('Thành viên F1 (6–10%)', 'F1 Direct (6–10%)')}</p>
+                    <p className="font-mono text-lg font-bold text-[#C6A667] tabular-nums">{profile?.f1Count ?? 0}</p>
+                    <p className="text-xs text-[#F8F5EF]/75">{t('Thành viên F1 (6–10%)', 'F1 Direct (6–10%)')}</p>
                   </div>
                   <div className="rounded-xl bg-white/8 border border-white/12 py-2.5 px-3">
-                    <p className="font-mono text-lg font-bold text-[#C6A667]">{profile?.f2Count ?? 0}</p>
-                    <p className="text-[11px] text-[#F8F5EF]/75">{t('Thành viên F2 (2–3%)', 'F2 Network (2–3%)')}</p>
+                    <p className="font-mono text-lg font-bold text-[#C6A667] tabular-nums">{profile?.f2Count ?? 0}</p>
+                    <p className="text-xs text-[#F8F5EF]/75">{t('Thành viên F2 (2–3%)', 'F2 Network (2–3%)')}</p>
                   </div>
                 </div>
 
@@ -810,16 +1091,16 @@ export const VisualQrOnboardingPage: React.FC = () => {
                     type="button"
                     disabled={exportingPoster || !studioQrUrl}
                     onClick={handleDownloadQrPoster}
-                    className="w-full py-2.5 rounded-xl bg-[#C6A667] text-[#141A16] text-xs font-bold hover:bg-[#D8BB80] transition-colors cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#C6A667] text-[#141A16] text-xs font-bold hover:bg-[#D8BB80] transition-colors cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 whitespace-nowrap"
                   >
-                    <Download className="w-4 h-4" />
+                    <Download className="w-4 h-4 shrink-0" />
                     <span>{exportingPoster ? t('Đang xuất ảnh PNG...', 'Exporting PNG...') : t('Tải Ảnh QR Gửi Zalo / Messenger (PNG)', 'Download QR Poster PNG')}</span>
                   </button>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={handleCopyInviteLink}
-                      className="py-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="py-2 px-3 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       {copiedLink ? <Check className="w-3.5 h-3.5 text-[#C6A667]" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>{copiedLink ? t('Đã chép link', 'Copied') : t('Chép link QR', 'Copy Link')}</span>
@@ -827,7 +1108,7 @@ export const VisualQrOnboardingPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleNativeShare}
-                      className="py-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="py-2 px-3 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <Share2 className="w-3.5 h-3.5" />
                       <span>{t('Chia sẻ nhanh', 'Quick Share')}</span>
@@ -842,28 +1123,30 @@ export const VisualQrOnboardingPage: React.FC = () => {
               {!user ? (
                 <div className="bg-white dark:bg-[#141E19] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-4">
                   <h3 className="font-serif text-xl font-bold">
-                    {t('Đăng nhập để gắn tuyến F1/F2 & cá nhân hóa Zalo/Messenger', 'Sign in to track F1/F2 commissions & customize Zalo/Messenger')}
+                    {t('Kích hoạt 1 chạm để sở hữu QR Mời F1/F2 của riêng bạn', 'Activate in 1 click to own your personal F1/F2 QR')}
                   </h3>
                   <p className="text-sm text-[#202020]/75 dark:text-[#F1EFEA]/75 leading-relaxed">
                     {t(
-                      'Khi đã đăng nhập, mọi người quét mã QR của bạn sẽ tự động trở thành F1 trong tài khoản của bạn, được gửi link khuyến mãi ROARINVITE15 và nút kết bạn trực tiếp Zalo/Messenger của chính bạn.',
-                      'When signed in, anyone scanning your QR automatically becomes your F1 referral, receives the ROARINVITE15 promotions link, and sees your direct Zalo/Messenger buttons.'
+                      'Mọi người quét mã QR cá nhân của bạn sẽ lập tức trở thành Thành Viên ROAR (không cần điền form), tự động gắn nhánh F1 cho bạn và nhận mã ưu đãi ROARINVITE15.',
+                      'Anyone scanning your personal QR becomes an instant ROAR Member with zero forms, links automatically as your F1 referral, and unlocks ROARINVITE15.'
                     )}
                   </p>
                   <div className="flex flex-wrap gap-2.5">
-                    <Link
-                      to={localePath('/account')}
-                      className="px-5 py-2.5 rounded-lg bg-[#00552B] text-white text-xs font-bold hover:bg-[#003D25]"
-                    >
-                      {t('Đăng nhập / Tạo tài khoản ngay', 'Sign In / Create Account')}
-                    </Link>
                     <button
                       type="button"
-                      onClick={() => setActiveMode('join')}
-                      className="px-4 py-2.5 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-semibold cursor-pointer"
+                      disabled={activatingInstant}
+                      onClick={() => runInstantOnboarding('studio_one_click', true)}
+                      className="px-5 py-2.5 rounded-lg bg-[#00552B] text-white text-xs font-bold hover:bg-[#003D25] cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
                     >
-                      {t('Hoặc đăng ký nhanh tại đây', 'Or Quick-Register Here')}
+                      <Zap className="w-3.5 h-3.5 text-[#C6A667]" />
+                      <span>{activatingInstant ? t('Đang tạo mã QR...', 'Creating QR...') : t('Tạo Tài Khoản & QR F1 Ngay (1 Click)', 'Create Account & F1 QR (1 Click)')}</span>
                     </button>
+                    <Link
+                      to={localePath('/account')}
+                      className="px-4 py-2.5 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-semibold whitespace-nowrap"
+                    >
+                      {t('Đã có tài khoản? Đăng nhập', 'Have an account? Sign in')}
+                    </Link>
                   </div>
                 </div>
               ) : (
@@ -873,10 +1156,10 @@ export const VisualQrOnboardingPage: React.FC = () => {
                 >
                   <div>
                     <h3 className="font-serif text-lg font-bold">
-                      {t('Cấu Hình Kết Bạn Zalo / Messenger Trên Trang Mời', 'Personalize Your Zalo / Messenger Connect Buttons')}
+                      {t('Cấu Hình Kết Bạn Zalo / Messenger Khi Quét QR', 'Personalize Zalo / Messenger Buttons on Your QR')}
                     </h3>
                     <p className="text-xs text-[#202020]/60 dark:text-[#F1EFEA]/60 mt-0.5">
-                      {t('Khi bạn bè quét QR của bạn, họ sẽ thấy lời nhắn và bấm kết bạn Zalo/Messenger với bạn chỉ bằng 1 chạm.', 'When friends scan your QR, they see your personal note and 1-tap Zalo/Messenger connect buttons.')}
+                      {t('Bạn bè quét QR của bạn sẽ thành thành viên ngay và thấy nút kết bạn Zalo/Messenger của chính bạn.', 'Friends scanning your QR become members instantly and see your 1-tap Zalo/Messenger buttons.')}
                     </p>
                   </div>
 
@@ -904,19 +1187,19 @@ export const VisualQrOnboardingPage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold mb-1">{t('Lời mời gửi bạn bè (hiện trên màn hình quét QR)', 'Personal Invite Message')}</label>
+                    <label className="block text-xs font-semibold mb-1">{t('Lời mời gửi bạn bè (hiện khi quét QR)', 'Personal Invite Message')}</label>
                     <textarea
                       rows={2}
                       value={customNoteVi}
                       onChange={(e) => setCustomNoteVi(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-sm focus:outline-none focus:border-[#00552B]"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/15 dark:border-white/15 text-sm focus:outline-none focus:border-[#00552B]"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={savingProfile}
-                    className="px-5 py-2.5 rounded-lg bg-[#00552B] text-white text-xs font-bold hover:bg-[#003D25] cursor-pointer disabled:opacity-60"
+                    className="px-5 py-2.5 rounded-lg bg-[#00552B] text-white text-xs font-bold hover:bg-[#003D25] cursor-pointer disabled:opacity-60 whitespace-nowrap"
                   >
                     {savingProfile ? t('Đang lưu...', 'Saving...') : t('Lưu Thông Tin Kết Bạn QR', 'Save QR Invite Settings')}
                   </button>
@@ -924,41 +1207,23 @@ export const VisualQrOnboardingPage: React.FC = () => {
               )}
 
               {/* Ready-to-send Zalo / Messenger Promo Script */}
-              <div className="bg-white dark:bg-[#141E19] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-3.5">
+              <div className="bg-white dark:bg-[#141E19] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-serif text-lg font-bold">
-                    {t('Mẫu Tin Nhắn Gửi Zalo / Messenger Kèm Link Ưu Đãi', 'Ready-to-Send Zalo / Messenger Invite & Promo Message')}
+                  <h3 className="font-serif text-base font-bold">
+                    {t('Mẫu Tin Nhắn Gửi Kèm Link 1 Chạm Qua Zalo / Messenger', 'Ready-to-Send Zalo / Messenger Invite Copy')}
                   </h3>
                   <button
                     type="button"
                     onClick={handleCopyZaloScript}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00552B] text-white text-xs font-semibold hover:bg-[#003D25] cursor-pointer shrink-0"
+                    className="px-3 py-1.5 rounded-lg bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#C6A667] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    {copiedScript ? <Check className="w-3.5 h-3.5 text-[#C6A667]" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedScript ? t('Đã chép tin nhắn', 'Copied') : t('Chép tin nhắn mẫu', 'Copy Script')}</span>
+                    {copiedScript ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedScript ? t('Đã chép', 'Copied') : t('Chép tin nhắn', 'Copy Script')}</span>
                   </button>
                 </div>
-
-                <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed bg-[#F8F5EF] dark:bg-[#0D1310] p-4 rounded-xl border border-[#202020]/8 dark:border-white/8 text-[#202020]/85 dark:text-[#F1EFEA]/85">
+                <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed bg-[#F8F5EF] dark:bg-[#0D1310] border border-[#202020]/10 dark:border-white/10 rounded-xl p-3.5 text-[#202020]/85 dark:text-[#F1EFEA]/85">
                   {zaloShareMessage}
                 </pre>
-
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <Link
-                    to={localePath('/promotions?promo=ROARINVITE15')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#00552B]/25 text-[#00552B] dark:text-[#C6A667] font-semibold hover:bg-[#00552B]/8"
-                  >
-                    <Gift className="w-3.5 h-3.5" />
-                    <span>{t('Xem trang Ưu Đãi gửi kèm', 'Preview Promotions Link')}</span>
-                  </Link>
-                  <Link
-                    to={localePath('/account')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 font-semibold hover:border-[#00552B]"
-                  >
-                    <Users className="w-3.5 h-3.5" />
-                    <span>{t('Theo dõi tuyến F1/F2 & hoa hồng', 'Track F1/F2 Commissions')}</span>
-                  </Link>
-                </div>
               </div>
             </div>
           </div>

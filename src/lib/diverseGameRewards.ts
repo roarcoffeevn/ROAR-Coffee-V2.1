@@ -373,6 +373,12 @@ const EXTENDED_GAME_REWARD_PROFILES: GameFlavorMeta[] = [
   { key: 'roarblockcrush', themeVi: 'Nổ Khối Pha Lê', themeEn: 'Block Crush', archetype: 2, giftPrimaryIdx: 14, giftSecondaryIdx: 5 },
   { key: 'roarrhythmbeat', themeVi: 'Sân Khấu Âm Thanh', themeEn: 'Rhythm Beat', archetype: 4, giftPrimaryIdx: 18, giftSecondaryIdx: 10 },
   { key: 'roarlasercore', themeVi: 'Tia Laser Phản Xạ', themeEn: 'Laser Core', archetype: 6, giftPrimaryIdx: 17, giftSecondaryIdx: 8 },
+  { key: 'roarblackjack', themeVi: 'Xì Dách Hoàng Gia 21', themeEn: 'Royal Blackjack 21', archetype: 0, giftPrimaryIdx: 2, giftSecondaryIdx: 11 },
+  { key: 'roarnonogram', themeVi: 'Picross Hạt Vàng', themeEn: 'Golden Nonogram', archetype: 3, giftPrimaryIdx: 6, giftSecondaryIdx: 14 },
+  { key: 'roarpinpoint', themeVi: 'Áp Suất Espresso 9-Bar', themeEn: '9-Bar Espresso', archetype: 1, giftPrimaryIdx: 9, giftSecondaryIdx: 4 },
+  { key: 'roarflipcard', themeVi: 'Đảo Đèn Pha Lê', themeEn: 'Lights Out Matrix', archetype: 5, giftPrimaryIdx: 12, giftSecondaryIdx: 7 },
+  { key: 'roarmole', themeVi: 'Bảo Vệ Vườn Cà Phê', themeEn: 'Highland Farm Guard', archetype: 2, giftPrimaryIdx: 15, giftSecondaryIdx: 3 },
+  { key: 'roarvault', themeVi: 'Giải Mã Két Rang', themeEn: 'Roast Vault Code', archetype: 7, giftPrimaryIdx: 18, giftSecondaryIdx: 10 },
 ];
 
 function makeGiftSlot(

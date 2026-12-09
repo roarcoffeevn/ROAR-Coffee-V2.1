@@ -95,7 +95,13 @@ export type GameKey =
   | 'roargravitydash'
   | 'roarblockcrush'
   | 'roarrhythmbeat'
-  | 'roarlasercore';
+  | 'roarlasercore'
+  | 'roarblackjack'
+  | 'roarnonogram'
+  | 'roarpinpoint'
+  | 'roarflipcard'
+  | 'roarmole'
+  | 'roarvault';
 
 export type GameCategoryKey =
   | 'all'
@@ -117,6 +123,12 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   roarblockcrush: 'arcade',
   roarrhythmbeat: 'arcade',
   roarlasercore: 'brain',
+  roarblackjack: 'strategy',
+  roarnonogram: 'brain',
+  roarpinpoint: 'barista',
+  roarflipcard: 'puzzle',
+  roarmole: 'arcade',
+  roarvault: 'brain',
   roarcyberbeat: 'action',
   roargalaxy: 'action',
   roardrift: 'action',
@@ -314,6 +326,12 @@ export const GAME_URL_SLUGS: Record<GameKey, string> = {
   roarblockcrush: 'roar-plasma-ballz',
   roarrhythmbeat: 'roar-cyber-taiko',
   roarlasercore: 'roar-laser-prism',
+  roarblackjack: 'roar-blackjack-21',
+  roarnonogram: 'roar-nonogram-picross',
+  roarpinpoint: 'roar-pressure-dial',
+  roarflipcard: 'roar-lights-out',
+  roarmole: 'roar-farm-guard',
+  roarvault: 'roar-roast-code',
 };
 
 export function resolveGameKeyFromParam(raw?: string | null): GameKey | null {
@@ -1552,6 +1570,72 @@ export const DEFAULT_GAME_CONFIGS: GameConfigRecord[] = [
     daily_free_plays: 2,
     extra_play_cost_points: 20,
     min_score_to_win: 320,
+    active: 1,
+  },
+  {
+    game_key: 'roarblackjack',
+    title_vi: 'ROAR Xì Dách Hoàng Gia · Coffee House 21',
+    title_en: 'ROAR Royal Blackjack · Coffee House 21',
+    subtitle_vi: 'Đấu trí 5 ván Xì Dách 21 cùng Head Barista trên bàn nỉ xanh ngọc, nhân đôi cược và tích chip đổi quà ROAR!',
+    subtitle_en: 'Play 5 rounds of classic 21 against the ROAR Head Barista on an emerald felt table — Hit, Stand, or Double Down!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 900,
+    active: 1,
+  },
+  {
+    game_key: 'roarnonogram',
+    title_vi: 'ROAR Picross Hạt Vàng · Nonogram 6×6',
+    title_en: 'ROAR Golden Bean Nonogram · 6×6 Picross',
+    subtitle_vi: 'Giải đố logic ô số đầu hàng/cột để hé lộ 5 bức tranh pixel-art cà phê Phin, Latte và Đỉnh Cầu Đất!',
+    subtitle_en: 'Solve row & column numeric logic clues to uncover 5 handcrafted ROAR coffee pixel artworks!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 350,
+    active: 1,
+  },
+  {
+    game_key: 'roarpinpoint',
+    title_vi: 'ROAR Săn Đỉnh Espresso · Áp Suất 9-Bar',
+    title_en: 'ROAR 9-Bar Espresso · Pressure Dial Master',
+    subtitle_vi: 'Giữ và nhả van bơm áp suất giữ kim đồng hồ trong vùng vàng 9-Bar để chiết xuất 5 ly Espresso lớp Crema hoàn hảo!',
+    subtitle_en: 'Hold and release the extraction valve to keep pressure inside the golden 9-Bar sweet spot across 5 specialty shots!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 1200,
+    active: 1,
+  },
+  {
+    game_key: 'roarflipcard',
+    title_vi: 'ROAR Đảo Đèn Pha Lê · Highland Lights Out 5×5',
+    title_en: 'ROAR Highland Lights Out · 5×5 Matrix',
+    subtitle_vi: 'Chạm đảo trạng thái lưới đèn pha lê 5×5 để tắt toàn bộ đèn sáng qua 6 màn thử thách tư duy sắc bén!',
+    subtitle_en: 'Flip glowing crystal lanterns and their neighbors to clear all 6 guaranteed-solvable 5×5 matrices!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 350,
+    active: 1,
+  },
+  {
+    game_key: 'roarmole',
+    title_vi: 'ROAR Bảo Vệ Vườn Cà Phê · Highland Farm Guard',
+    title_en: 'ROAR Highland Farm Guard · Reflex Arcade',
+    subtitle_vi: 'Phản xạ 40 giây bảo vệ chùm hạt chín đỏ Cầu Đất: đập Sâu đục quả & Bọ Vàng (+150đ), tránh Ong mật thụ phấn!',
+    subtitle_en: '40-second highland coffee plot arcade: tap Berry Borers & Golden Beetles fast while sparing pollinating Honeybees!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 500,
+    active: 1,
+  },
+  {
+    game_key: 'roarvault',
+    title_vi: 'ROAR Giải Mã Két Rang · Mastermind Roast Code',
+    title_en: 'ROAR Roast Vault · Mastermind Codebreaker',
+    subtitle_vi: 'Suy luận công thức phối trộn 4 hạt bí mật của nghệ nhân rang ROAR trong tối đa 8 lượt để mở khóa két thưởng!',
+    subtitle_en: 'Crack the Head Roaster’s secret 4-bean blend code within 8 attempts using logical deduction!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 300,
     active: 1,
   },
 ];

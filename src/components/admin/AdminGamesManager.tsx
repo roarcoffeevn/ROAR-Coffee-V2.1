@@ -131,6 +131,12 @@ const GAME_LABELS: Record<GameKey, string> = {
   roarblockcrush: 'ROAR Plasma Ballz · Phá Gạch Nảy Chuỗi 40+ Bi (HOT)',
   roarrhythmbeat: 'ROAR Cyber Taiko · Trống Hội Tây Nguyên 3 BPM (HOT)',
   roarlasercore: 'ROAR Laser Prism · Quang Học Lăng Kính 6 Màn (HOT)',
+  roarblackjack: 'ROAR Xì Dách Hoàng Gia · Coffee House 21 (NEW)',
+  roarnonogram: 'ROAR Picross Hạt Vàng · Nonogram 6×6 (NEW)',
+  roarpinpoint: 'ROAR Săn Đỉnh Espresso · Áp Suất 9-Bar (NEW)',
+  roarflipcard: 'ROAR Đảo Đèn Pha Lê · Highland Lights Out 5×5 (NEW)',
+  roarmole: 'ROAR Bảo Vệ Vườn Cà Phê · Farm Guard 40s (NEW)',
+  roarvault: 'ROAR Giải Mã Két Rang · Mastermind Roast Code (NEW)',
 };
 
 const REWARD_TYPE_LABELS: Record<GameRewardType, string> = {

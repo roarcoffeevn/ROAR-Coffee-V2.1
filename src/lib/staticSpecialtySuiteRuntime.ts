@@ -186,7 +186,7 @@ const DEFAULT_MEDIA_KIT = [
     id: 3, asset_code: 'KIT-SCR-03', title: 'Kịch Bản Tư Vấn Mở Quán & Chốt Mẫu Thử 5 Phút',
     category: 'sales_script', format_label: 'Playbook · B2B',
     summary: 'Bộ câu hỏi chuẩn đoán gu khách khu vực, tính nhanh biên lợi nhuận 1 ly cà phê và xử lý từ chối giá.',
-    file_url: '/tinh-loi-nhuan-quan', script_body: 'Bước 1: Hỏi sản lượng ly/ngày & gu khách. Bước 2: Quy đổi giá vốn thực tế chỉ từ 4.200đ/ly. Bước 3: Tặng Sample Kit 3 dòng 100g thử trực tiếp trên máy của quán.',
+    file_url: '/du-toan-quan-cafe', script_body: 'Bước 1: Hỏi sản lượng ly/ngày & gu khách. Bước 2: Quy đổi giá vốn thực tế chỉ từ 4.200đ/ly. Bước 3: Tặng Sample Kit 3 dòng 100g thử trực tiếp trên máy của quán.',
     updated_label: 'T3/2026', downloads: 215,
   },
   {

@@ -14,6 +14,7 @@ import { MorningFocusLoungeModal } from './components/MorningFocusLoungeModal';
 import { SmartReminderDaemon } from './components/SmartReminderDaemon';
 import { OfflineIndicator, PWAInstallBanner } from './components/PWAInstallPrompt';
 import { UnfinishedOrderReminder } from './components/UnfinishedOrderReminder';
+import { InvisibleOnboardingDaemon } from './components/InvisibleOnboardingDaemon';
 import { StoreProvider } from './context/StoreContext';
 import { I18nProvider, stripLocalePrefix, useI18n } from './i18n/I18nContext';
 import { HomePage } from './pages/HomePage';
@@ -351,8 +352,10 @@ function renderPublicRoutes() {
     <Route path="dat-nhanh" element={<QuickOrderPage />} />
     <Route path="quick-order" element={<QuickOrderPage />} />
     <Route path="du-toan-quan-cafe" element={<CafeCalculatorPage />} />
+    <Route path="tinh-loi-nhuan-quan" element={<CafeCalculatorPage />} />
     <Route path="cafe-calculator" element={<CafeCalculatorPage />} />
     <Route path="track-order" element={<OrderTrackPage />} />
+    <Route path="order-track" element={<OrderTrackPage />} />
     <Route path="order-tracking" element={<OrderTrackPage />} />
     <Route path="tra-cuu-don-hang" element={<OrderTrackPage />} />
     <Route path="dai-su" element={<AffiliateMiniShopPage />} />
@@ -372,21 +375,34 @@ function renderPublicRoutes() {
     <Route path="cam-nang-pha-che" element={<BrewingHandbookPage />} />
     <Route path="cam-nang-pha-che/:slug" element={<BrewingHandbookPage />} />
     <Route path="about" element={<AboutPage />} />
+    <Route path="ve-roar" element={<AboutPage />} />
     <Route path="signature-reserve" element={<SignatureReservePage />} />
     <Route path="farm-membership" element={<FarmMembershipPage />} />
     <Route path="the-thanh-vien" element={<FarmMembershipPage initialTab="cards" initialCardType="roar_club" />} />
     <Route path="the-hang-xom" element={<FarmMembershipPage initialTab="cards" initialCardType="roar_neighbor" />} />
     <Route path="trang-trai-roar" element={<FarmMembershipPage initialTab="farm" />} />
     <Route path="promotions" element={<PromotionsPage />} />
+    <Route path="khuyen-mai" element={<PromotionsPage />} />
+    <Route path="uu-dai" element={<PromotionsPage />} />
     <Route path="voucher" element={<PromotionsPage />} />
     <Route path="san-voucher" element={<PromotionsPage />} />
     <Route path="play" element={<PlayGamesPage />} />
     <Route path="play/:gameSlug" element={<PlayGamesPage />} />
     <Route path="games" element={<PlayGamesPage />} />
     <Route path="games/:gameSlug" element={<PlayGamesPage />} />
+    <Route path="tro-choi" element={<PlayGamesPage />} />
+    <Route path="tro-choi/:gameSlug" element={<PlayGamesPage />} />
     <Route path="roar-play" element={<PlayGamesPage />} />
     <Route path="roar-play/:gameSlug" element={<PlayGamesPage />} />
     <Route path="partners" element={<PartnersPage />} />
+    <Route path="b2b-wholesale" element={<PartnersPage />} />
+    <Route path="cua-hang" element={<ShopPage />} />
+    <Route path="san-pham" element={<ShopPage />} />
+    <Route path="media-kit" element={<PartnerMediaKitPage />} />
+    <Route path="kho-tai-lieu" element={<PartnerMediaKitPage />} />
+    <Route path="subscription" element={<SubscriptionPage />} />
+    <Route path="tai-khoan" element={<AccountPage />} />
+    <Route path="lien-he" element={<ContactPage />} />
     <Route path="dai-ly" element={<DistributorPage />} />
     <Route path="distributor" element={<DistributorPage />} />
     <Route path="cong-dai-ly" element={<DistributorPortalPage />} />
@@ -453,6 +469,11 @@ function renderPublicRoutes() {
     <Route path="invite" element={<VisualQrOnboardingPage />} />
     <Route path="invite/:code" element={<VisualQrOnboardingPage />} />
     <Route path="ref/:code" element={<VisualQrOnboardingPage />} />
+    <Route path="join" element={<VisualQrOnboardingPage />} />
+    <Route path="join/:code" element={<VisualQrOnboardingPage />} />
+    <Route path="qr" element={<VisualQrOnboardingPage />} />
+    <Route path="qr/:code" element={<VisualQrOnboardingPage />} />
+    <Route path="thanh-vien-nhanh" element={<VisualQrOnboardingPage />} />
     <Route path="referral" element={<CommunityViralPage defaultTab="referral" />} />
     <Route path="tarot" element={<CommunityViralPage defaultTab="tarot" />} />
     <Route path="rut-que-ca-phe" element={<CommunityViralPage defaultTab="tarot" />} />
@@ -657,6 +678,7 @@ function AppLayout() {
       <UnfinishedOrderReminder />
       <OfflineIndicator />
       <CoffeeCompareDock />
+      <InvisibleOnboardingDaemon />
       <CartDrawer />
     </div>
   );

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Award, Bell, BellRing, CheckCheck, Cloud, Copy, Fingerprint, Flame, Gamepad2, Gift, KeyRound, LogOut, MapPin, PlusCircle, Printer, QrCode, RefreshCw, Shield, ShieldCheck, Sparkles, Tag, Trash2, UserCheck, Wallet, X } from 'lucide-react';
+import { Award, Bell, BellRing, CheckCheck, Cloud, Copy, Fingerprint, Flame, Gamepad2, Gift, KeyRound, LogOut, MapPin, PlusCircle, Printer, QrCode, RefreshCw, Shield, ShieldCheck, Sparkles, Tag, Trash2, UserCheck, Wallet, X, Zap } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { localizeLedgerEntry, localizeOrderStatus, localizePaymentStatus, localizeVariantLabel } from '../lib/i18nHelpers';
@@ -52,10 +52,11 @@ import { MemberAvatarUploader } from '../components/MemberAvatar';
 import { MemberBirthdayAutoGiftCard } from '../components/gift/RoarGiftPhase5Panels';
 import { AccountGiftCardManager } from '../components/gift/AccountGiftCardManager';
 import { OtpVerificationBox, type ActiveOtpChallenge } from '../components/auth/OtpVerificationBox';
+import { emitInvisibleMemberActivated, executeInvisibleOnboarding } from '../lib/invisibleOnboarding';
 
 export const AccountPage: React.FC = () => {
   const { lang, t, localePath } = useI18n();
-  const { user, setAuthSession, clearAuthSession, apiFetch, refreshUser, formatPrice, addToCart, setCartOpen, showToast, vcbRate, settings, wishlist } = useStore();
+  const { user, setAuthSession, clearAuthSession, apiFetch, refreshUser, formatPrice, addToCart, setCartOpen, setPendingVoucherCode, showToast, vcbRate, settings, wishlist } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -67,6 +68,37 @@ export const AccountPage: React.FC = () => {
   };
 
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot'>('login');
+  const [instantJoinBusy, setInstantJoinBusy] = useState(false);
+
+  const handleInvisibleOneClickJoin = async () => {
+    setInstantJoinBusy(true);
+    try {
+      const refFromUrl = searchParams.get('ref') || referralCodeInput || '';
+      const result = await executeInvisibleOnboarding(apiFetch, {
+        referralCode: refFromUrl,
+        sourceChannel: 'account_one_click',
+      });
+      if (!result.ok || !result.user) {
+        showToast(result.error || t('Không thể kích hoạt nhanh lúc này.', 'Could not activate instant membership.'));
+        return;
+      }
+      if (result.token) setAuthSession(result.user, result.token);
+      if (result.promoCode) setPendingVoucherCode(result.promoCode);
+      await refreshUser().catch(() => {});
+      emitInvisibleMemberActivated(result);
+      showToast(
+        result.isNewMember
+          ? t(
+              `Chào mừng ${result.user.fullName}! Đã tạo thẻ thành viên + cộng ${result.user.points?.available ?? 50} điểm ngay lập tức.`,
+              `Welcome ${result.user.fullName}! Instant member pass active with +${result.user.points?.available ?? 50} pts.`
+            )
+          : t('Chào mừng bạn trở lại ROAR Club!', 'Welcome back to ROAR Club!')
+      );
+      redirectAfterAuth();
+    } finally {
+      setInstantJoinBusy(false);
+    }
+  };
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -1254,15 +1286,44 @@ export const AccountPage: React.FC = () => {
         </div>
 
         <div className="bg-white dark:bg-[#16221C] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-5 sm:p-6 space-y-4">
-          {/* Unified Single ROAR Member Account Notice */}
-          <div className="flex items-start gap-2.5 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#00552B]/20 dark:border-[#C6A667]/25 px-3.5 py-3 text-xs text-[#202020]/80 dark:text-[#F1EFEA]/80">
-            <UserCheck className="w-4 h-4 text-[#00552B] dark:text-[#C6A667] shrink-0 mt-0.5" />
-            <p className="leading-relaxed">
-              {t(
-                'Sử dụng duy nhất Tài khoản Thành viên ROAR để chơi toàn bộ 53+ Mini-Game, ROAR Cube 3D, lưu tiến độ, tích điểm và đổi Voucher.',
-                'Use your single ROAR Member Account across all 53+ Mini-Games, ROAR Cube 3D, cloud saves, loyalty points, and vouchers.'
-              )}
-            </p>
+          {/* Unified Single ROAR Member Account Notice + 1-Click Invisible Onboarding */}
+          <div className="rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#00552B]/20 dark:border-[#C6A667]/25 p-4 space-y-3">
+            <div className="flex items-start gap-2.5 text-xs text-[#202020]/80 dark:text-[#F1EFEA]/80">
+              <UserCheck className="w-4 h-4 text-[#00552B] dark:text-[#C6A667] shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-bold text-[#00552B] dark:text-[#C6A667]">
+                  {t('Vào Thành Viên Tức Thì — Không Cần Điền Form', 'Instant Membership — Zero Forms')}
+                </p>
+                <p className="leading-relaxed">
+                  {t(
+                    'Chỉ 1 click để mở thẻ số ROAR Club, cộng điểm thưởng, chơi 101+ Mini-Game & nhận ưu đãi ngay.',
+                    '1 click activates your digital ROAR Club card, welcome points, 101+ Mini-Games & vouchers.'
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={instantJoinBusy}
+                onClick={handleInvisibleOneClickJoin}
+                className="flex-1 min-w-[200px] py-2.5 px-4 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 whitespace-nowrap"
+              >
+                <Zap className="w-3.5 h-3.5 text-[#C6A667] shrink-0" />
+                <span>
+                  {instantJoinBusy
+                    ? t('Đang mở thẻ 1 chạm...', 'Activating 1-click pass...')
+                    : t('Trở Thành Thành Viên Ngay (1 Click)', 'Become a Member Now (1 Click)')}
+                </span>
+              </button>
+              <Link
+                to={localePath('/moi-ban')}
+                className="py-2.5 px-3.5 rounded-lg border border-[#00552B]/30 dark:border-[#C6A667]/35 text-[#00552B] dark:text-[#C6A667] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#00552B]/5 whitespace-nowrap"
+              >
+                <QrCode className="w-3.5 h-3.5 shrink-0" />
+                <span>{t('Mã QR 1 Chạm', '1-Scan QR')}</span>
+              </Link>
+            </div>
           </div>
 
           <div className="flex border-b border-[#202020]/10 dark:border-white/10 text-xs font-semibold">

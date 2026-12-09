@@ -168,6 +168,12 @@ const RAW_GAME_THEMES: RawThemeDef[] = [
   ['roarblockcrush', 'Chuỗi Bi Plasma Cộng Hưởng', 'Plasma Ballz Arcade Pulse', 'Neon Chiptune Funk', 128, 64, 'pentatonic', 'triangle', 'four_floor', '#F472B6'],
   ['roarrhythmbeat', 'Trống Hội Đại Ngàn Cyber', 'Highland Cyber Taiko Beat', 'Festival Taiko EDM', 138, 62, 'pentatonic', 'sawtooth', 'march', '#F59E0B'],
   ['roarlasercore', 'Khúc Xạ Pha Lê Hoàng Kim', 'Golden Prism Optics Lab', 'Ambient Synth Chimes', 110, 64, 'lydian', 'sine', 'chill', '#22D3EE'],
+  ['roarblackjack', 'Bàn Nỉ Xanh Hoàng Gia 21', 'Emerald Felt Jazz 21', 'Lounge Piano Jazz', 114, 60, 'dorian', 'triangle', 'chill', '#C6A667'],
+  ['roarnonogram', 'Giai Điệu Ô Số Cầu Đất', 'Highland Picross Chimes', 'Minimalist Marimba', 106, 65, 'pentatonic', 'sine', 'chill', '#10B981'],
+  ['roarpinpoint', 'Nhịp Chiết Xuất 9-Bar', '9-Bar Espresso Groove', 'Barista Lo-Fi Funk', 122, 62, 'major', 'triangle', 'four_floor', '#D97706'],
+  ['roarflipcard', 'Ma Trận Ánh Sáng Xưởng Rang', 'Roastery Matrix Pulse', 'Crystal Synth Chill', 116, 64, 'lydian', 'sine', 'halftime', '#F59E0B'],
+  ['roarmole', 'Lễ Hội Canh Vườn Cao Nguyên', 'Highland Harvest Rush', 'Upbeat Folk Arcade', 138, 67, 'major', 'square', 'march', '#34D399'],
+  ['roarvault', 'Mật Mã Két Rang Bí Ẩn', 'Secret Roast Codebreaker', 'Noir Mystery Synth', 118, 57, 'harmonic', 'triangle', 'halftime', '#38BDF8'],
 ];
 
 export const GAME_THEME_CATALOG: Record<GameKey, GameThemeSpec> = RAW_GAME_THEMES.reduce(

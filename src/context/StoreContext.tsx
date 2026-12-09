@@ -10,6 +10,7 @@ import {
 import type { RawGalleryItem } from '../lib/media';
 import { applyRetailPackDiscount, resolveVolumeTier, type VolumePriceTier } from '../lib/pricing';
 import { formatVndNumber } from '../lib/currencyFormat';
+import { markInvisibleManualLogout } from '../lib/invisibleOnboarding';
 
 export type { VolumePriceTier };
 
@@ -490,6 +491,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const clearAuthSession = useCallback(() => {
+    markInvisibleManualLogout();
     setUser(null);
     setAuthToken(null);
     try {

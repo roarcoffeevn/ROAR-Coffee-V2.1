@@ -12927,11 +12927,356 @@ app.post('/api/onboarding/invite-profile', requireAuth, (req: AuthedRequest, res
   res.json({ ok: true, referralCode, zaloContact, messengerContact, customNoteVi });
 });
 
+// Per-IP rate limiter for zero-friction Invisible Onboarding (prevents automated spam / referral farming)
+const invisibleOnboardingRateMap = new Map<string, { count: number; resetAt: number }>();
+function checkInvisibleOnboardingRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const key = ip || 'unknown';
+  const entry = invisibleOnboardingRateMap.get(key);
+  if (!entry || entry.resetAt <= now) {
+    invisibleOnboardingRateMap.set(key, { count: 1, resetAt: now + 60 * 60 * 1000 });
+    return true;
+  }
+  if (entry.count >= 12) return false;
+  entry.count += 1;
+  return true;
+}
+
+function buildInvisibleDeviceEmail(deviceKey: string): string {
+  const cleanKey = String(deviceKey || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  if (cleanKey.length >= 12) {
+    const hash = crypto.createHash('sha256').update(`roar-inv:${cleanKey}`).digest('hex').slice(0, 14);
+    return `qr-${hash}@member.roarcoffee.vn`;
+  }
+  const rand = crypto.randomBytes(7).toString('hex');
+  return `qr-${rand}@member.roarcoffee.vn`;
+}
+
+app.post('/api/onboarding/invisible', (req: AuthedRequest, res) => {
+  const referralCode = String(req.body?.referralCode || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+  const deviceKey = String(req.body?.deviceKey || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  const sourceChannel = String(req.body?.sourceChannel || 'qr_scan').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'qr_scan';
+  const preferredName = String(req.body?.preferredName || '').trim().replace(/[<>]/g, '').slice(0, 60);
+
+  // 1. If already authenticated, return their live member session + card immediately (idempotent, no duplicate)
+  if (req.authUser) {
+    const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(req.authUser.userId) as any;
+    if (existing) {
+      let existingCard = db
+        .prepare('SELECT * FROM issued_member_cards WHERE user_id = ? ORDER BY id DESC LIMIT 1')
+        .get(existing.id) as any;
+      if (!existingCard) {
+        const cardNumber = generateRoarCardSerial('roar_club');
+        const ins = db
+          .prepare(
+            `INSERT INTO issued_member_cards (user_id, card_type, card_number, holder_name, phone, email, tier_name, neighborhood_area, favorite_drink, welcome_voucher)
+             VALUES (?, 'roar_club', ?, ?, ?, ?, ?, '', 'Phin Sữa Đá', 'ROARWELCOME10')`
+          )
+          .run(existing.id, cardNumber, existing.full_name, existing.phone || '', existing.email, existing.tier || 'ROAR Member');
+        existingCard = db.prepare('SELECT * FROM issued_member_cards WHERE id = ?').get(ins.lastInsertRowid);
+      }
+      const rbac = resolveEffectiveAdminPermissions(existing);
+      const token = signSessionToken({ userId: existing.id, email: existing.email, role: existing.role });
+      setSessionCookie(req, res, token);
+      res.json({
+        ok: true,
+        isNewMember: false,
+        alreadyMember: true,
+        token,
+        promoCode: existingCard?.welcome_voucher || 'ROARWELCOME10',
+        promotionsUrl: `/promotions?promo=${encodeURIComponent(existingCard?.welcome_voucher || 'ROARWELCOME10')}`,
+        card: existingCard,
+        inviter: null,
+        user: {
+          id: existing.id,
+          email: existing.email,
+          fullName: existing.full_name,
+          phone: existing.phone || '',
+          role: existing.role,
+          adminRole: rbac.adminRole,
+          adminPermissions: rbac.adminPermissions,
+          memberCode: existing.member_code,
+          referralCode: existing.referral_code || '',
+          tier: syncUserTierInDb(existing.id),
+          emailVerified: Boolean(existing.email_verified),
+          points: getPointsSummary(existing.id),
+          walletBalanceVnd: Number(existing.wallet_balance_vnd || 0),
+        },
+      });
+      return;
+    }
+  }
+
+  // 2. Check deterministic device-key email to seamlessly resume existing instant member on same device
+  const deviceEmail = buildInvisibleDeviceEmail(deviceKey);
+  if (deviceKey.length >= 12) {
+    const existingByDevice = db.prepare('SELECT * FROM users WHERE email = ?').get(deviceEmail) as any;
+    if (existingByDevice) {
+      let existingCard = db
+        .prepare('SELECT * FROM issued_member_cards WHERE user_id = ? ORDER BY id DESC LIMIT 1')
+        .get(existingByDevice.id) as any;
+      if (!existingCard) {
+        const cardNumber = generateRoarCardSerial('roar_club');
+        const ins = db
+          .prepare(
+            `INSERT INTO issued_member_cards (user_id, card_type, card_number, holder_name, phone, email, tier_name, neighborhood_area, favorite_drink, welcome_voucher)
+             VALUES (?, 'roar_club', ?, ?, ?, ?, ?, '', 'Phin Sữa Đá', 'ROARWELCOME10')`
+          )
+          .run(existingByDevice.id, cardNumber, existingByDevice.full_name, existingByDevice.phone || '', existingByDevice.email, existingByDevice.tier || 'ROAR Member');
+        existingCard = db.prepare('SELECT * FROM issued_member_cards WHERE id = ?').get(ins.lastInsertRowid);
+      }
+      const token = signSessionToken({ userId: existingByDevice.id, email: existingByDevice.email, role: existingByDevice.role });
+      setSessionCookie(req, res, token);
+      res.json({
+        ok: true,
+        isNewMember: false,
+        resumed: true,
+        token,
+        promoCode: existingCard?.welcome_voucher || 'ROARWELCOME10',
+        promotionsUrl: `/promotions?promo=${encodeURIComponent(existingCard?.welcome_voucher || 'ROARWELCOME10')}`,
+        card: existingCard,
+        inviter: null,
+        user: {
+          id: existingByDevice.id,
+          email: existingByDevice.email,
+          fullName: existingByDevice.full_name,
+          phone: existingByDevice.phone || '',
+          role: existingByDevice.role,
+          memberCode: existingByDevice.member_code,
+          referralCode: existingByDevice.referral_code || '',
+          tier: syncUserTierInDb(existingByDevice.id),
+          emailVerified: Boolean(existingByDevice.email_verified),
+          points: getPointsSummary(existingByDevice.id),
+          walletBalanceVnd: Number(existingByDevice.wallet_balance_vnd || 0),
+        },
+      });
+      return;
+    }
+  }
+
+  // 3. Rate-limit brand-new invisible account creation per IP
+  const clientIp = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
+  if (!checkInvisibleOnboardingRateLimit(clientIp)) {
+    res.status(429).json({ error: 'Bạn đã tạo quá nhiều thẻ nhanh trong giờ này. Vui lòng thử lại sau ít phút.' });
+    return;
+  }
+
+  const rawReferrer = referralCode ? findReferrerByCode(referralCode) : undefined;
+  const referrerRow =
+    rawReferrer && String(rawReferrer.email || '').trim().toLowerCase() !== deviceEmail
+      ? rawReferrer
+      : undefined;
+
+  const suffixNum = Math.floor(100000 + Math.random() * 900000);
+  const memberCode = `RC-MEM-${suffixNum}`;
+  const ownRefCode = `ROAR-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  const displayName = preferredName.length >= 2 ? preferredName : `Thành viên ROAR #${String(suffixNum).slice(-4)}`;
+  const generatedPassword = crypto.randomBytes(18).toString('base64url');
+  let cardNumber = generateRoarCardSerial('roar_club');
+  for (let i = 0; i < 6; i++) {
+    if (!db.prepare('SELECT id FROM issued_member_cards WHERE card_number = ?').get(cardNumber)) break;
+    cardNumber = generateRoarCardSerial('roar_club');
+  }
+  const promoCode = referrerRow ? 'ROARINVITE15' : 'ROARWELCOME10';
+
+  const { userId, totalStartPts, issuedCard } = db.transaction(() => {
+    const result = db
+      .prepare(`
+        INSERT INTO users (email, password_hash, full_name, phone, role, member_code, tier, email_verified, verification_token, company_name, referral_code, referred_by_user_id)
+        VALUES (?, ?, ?, '', 'customer', ?, 'ROAR Member', 1, NULL, '', ?, ?)
+      `)
+      .run(
+        deviceEmail,
+        hashPassword(generatedPassword),
+        displayName,
+        memberCode,
+        ownRefCode,
+        referrerRow ? referrerRow.id : null
+      );
+
+    const newUserId = Number(result.lastInsertRowid);
+    const baseWelcomePts = 50;
+    db.prepare(`
+      INSERT INTO points_ledger (user_id, order_id, entry_type, points, source, description_vi, description_en)
+      VALUES (?, NULL, 'earn_available', ?, 'welcome_bonus', ?, ?)
+    `).run(
+      newUserId,
+      baseWelcomePts,
+      `Quà chào mừng kích hoạt 1 chạm (${sourceChannel}) ROAR CLUB`,
+      `Instant 1-click (${sourceChannel}) ROAR CLUB welcome bonus`
+    );
+
+    let extraRefPts = 0;
+    if (referrerRow) {
+      const refResult = linkNewUserReferral({
+        referrer: referrerRow,
+        refereeUserId: newUserId,
+        refereeEmail: deviceEmail,
+        refereeName: displayName,
+        refereePhone: '',
+        sourceNoteVi: `Thưởng quét QR / 1 chạm từ ${referrerRow.full_name} (Nhánh F1 · ${referrerRow.referral_code})`,
+        sourceNoteEn: `Instant QR / 1-click invite bonus from ${referrerRow.full_name} (F1 · ${referrerRow.referral_code})`,
+      });
+      extraRefPts = refResult.refereeBonusPts;
+    }
+
+    const cardIns = db
+      .prepare(
+        `INSERT INTO issued_member_cards (
+          user_id, card_type, card_number, holder_name, phone, email, tier_name, neighborhood_area, favorite_drink, welcome_voucher
+        ) VALUES (?, 'roar_club', ?, ?, '', ?, 'ROAR Member', '', 'Phin Sữa Đá', ?)`
+      )
+      .run(newUserId, cardNumber, displayName, deviceEmail, promoCode);
+    const cardRow = db.prepare('SELECT * FROM issued_member_cards WHERE id = ?').get(cardIns.lastInsertRowid);
+
+    const totalPts = baseWelcomePts + extraRefPts;
+    createUserNotification(newUserId, {
+      titleVi: `Kích hoạt thành viên ROAR tức thì (+${totalPts} điểm)!`,
+      titleEn: `Instant ROAR Club membership active (+${totalPts} pts)!`,
+      messageVi: referrerRow
+        ? `Thẻ ${cardNumber} đã sẵn sàng, tự động gắn F1 với ${referrerRow.full_name} và nạp mã ${promoCode} (-15%). Bạn có thể bổ sung tên & SĐT bất cứ lúc nào.`
+        : `Thẻ ${cardNumber} đã sẵn sàng kèm +${totalPts} điểm và mã ưu đãi ${promoCode} (-10%).`,
+      messageEn: referrerRow
+        ? `Card ${cardNumber} is active, linked as F1 under ${referrerRow.full_name}, with ${promoCode} (-15%) ready. Personalize your name/phone anytime.`
+        : `Card ${cardNumber} is active with +${totalPts} pts and welcome code ${promoCode} (-10%).`,
+      category: 'loyalty',
+      linkUrl: '/promotions',
+    });
+
+    return { userId: newUserId, totalStartPts: totalPts, issuedCard: cardRow };
+  })();
+
+  scheduleSnapshotSync(db);
+  const token = signSessionToken({ userId, email: deviceEmail, role: 'customer' });
+  setSessionCookie(req, res, token);
+
+  res.status(201).json({
+    ok: true,
+    isNewMember: true,
+    token,
+    promoCode,
+    promotionsUrl: `/promotions?promo=${promoCode}&ref=${ownRefCode}`,
+    card: issuedCard,
+    inviter: referrerRow
+      ? { fullName: referrerRow.full_name, referralCode: referrerRow.referral_code, tier: referrerRow.tier }
+      : null,
+    user: {
+      id: userId,
+      email: deviceEmail,
+      fullName: displayName,
+      phone: '',
+      role: 'customer',
+      memberCode,
+      referralCode: ownRefCode,
+      tier: 'ROAR Member',
+      emailVerified: true,
+      points: { available: totalStartPts, pending: 0, redeemed: 0, expired: 0, expiringSoon: 0 },
+      walletBalanceVnd: 0,
+    },
+  });
+});
+
+app.post('/api/onboarding/upgrade-profile', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.authUser!.userId;
+  const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+  if (!userRow) {
+    res.status(404).json({ error: 'Không tìm thấy tài khoản.' });
+    return;
+  }
+
+  const nextName = String(req.body?.fullName || '').trim().replace(/[<>]/g, '').slice(0, 60);
+  const nextPhone = String(req.body?.phone || '').trim().replace(/[^0-9+]/g, '').slice(0, 20);
+  const nextEmailRaw = String(req.body?.email || '').trim().toLowerCase();
+  const nextPassword = String(req.body?.password || '');
+  const nextDrink = String(req.body?.favoriteDrink || '').trim().replace(/[<>]/g, '').slice(0, 48);
+
+  if (nextName && nextName.length < 2) {
+    res.status(400).json({ error: 'Tên hiển thị cần tối thiểu 2 ký tự.' });
+    return;
+  }
+  if (nextEmailRaw && !isValidEmailAddress(nextEmailRaw)) {
+    res.status(400).json({ error: 'Địa chỉ email không hợp lệ.' });
+    return;
+  }
+  if (nextPassword && nextPassword.length < 6) {
+    res.status(400).json({ error: 'Mật khẩu mới cần tối thiểu 6 ký tự.' });
+    return;
+  }
+  if (nextEmailRaw && nextEmailRaw !== String(userRow.email || '').toLowerCase()) {
+    const dupEmail = db.prepare('SELECT id FROM users WHERE email = ? AND id != ?').get(nextEmailRaw, userId);
+    if (dupEmail) {
+      res.status(409).json({ error: 'Email này đã được sử dụng bởi tài khoản khác.' });
+      return;
+    }
+  }
+  if (nextPhone.length >= 8 && nextPhone !== String(userRow.phone || '').replace(/\s+/g, '')) {
+    const dupPhone = db.prepare('SELECT id FROM users WHERE REPLACE(phone, " ", "") = ? AND id != ?').get(nextPhone, userId);
+    if (dupPhone) {
+      res.status(409).json({ error: 'Số điện thoại này đã liên kết với tài khoản khác.' });
+      return;
+    }
+  }
+
+  const finalName = nextName || userRow.full_name;
+  const finalPhone = nextPhone || userRow.phone || '';
+  const finalEmail = nextEmailRaw || userRow.email;
+
+  db.transaction(() => {
+    if (nextPassword) {
+      db.prepare('UPDATE users SET full_name = ?, phone = ?, email = ?, password_hash = ? WHERE id = ?').run(
+        finalName,
+        finalPhone,
+        finalEmail,
+        hashPassword(nextPassword),
+        userId
+      );
+    } else {
+      db.prepare('UPDATE users SET full_name = ?, phone = ?, email = ? WHERE id = ?').run(
+        finalName,
+        finalPhone,
+        finalEmail,
+        userId
+      );
+    }
+    db.prepare(
+      `UPDATE issued_member_cards
+       SET holder_name = ?, phone = ?, email = ?, favorite_drink = COALESCE(NULLIF(?, ''), favorite_drink)
+       WHERE user_id = ?`
+    ).run(finalName, finalPhone, finalEmail, nextDrink, userId);
+  })();
+
+  scheduleSnapshotSync(db);
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
+  const updatedCard = db.prepare('SELECT * FROM issued_member_cards WHERE user_id = ? ORDER BY id DESC LIMIT 1').get(userId);
+  const token = signSessionToken({ userId: updated.id, email: updated.email, role: updated.role });
+  setSessionCookie(req, res, token);
+
+  res.json({
+    ok: true,
+    token,
+    card: updatedCard || null,
+    user: {
+      id: updated.id,
+      email: updated.email,
+      fullName: updated.full_name,
+      phone: updated.phone || '',
+      role: updated.role,
+      memberCode: updated.member_code,
+      referralCode: updated.referral_code || '',
+      tier: syncUserTierInDb(updated.id),
+      emailVerified: Boolean(updated.email_verified),
+      points: getPointsSummary(updated.id),
+      walletBalanceVnd: Number(updated.wallet_balance_vnd || 0),
+    },
+  });
+});
+
 app.post('/api/onboarding/qr-register', (req, res) => {
   const fullName = String(req.body?.fullName || '').trim().replace(/[<>]/g, '').slice(0, 60);
   const rawPhone = String(req.body?.phone || '').trim().replace(/[^0-9+]/g, '').slice(0, 20);
   const rawEmail = String(req.body?.email || '').trim().toLowerCase();
-  const password = String(req.body?.password || '');
+  const rawPassword = String(req.body?.password || '').trim();
+  const password = rawPassword.length >= 6 ? rawPassword : crypto.randomBytes(16).toString('base64url');
   const referralCode = String(req.body?.referralCode || '').trim().toUpperCase();
   const neighborhoodArea = String(req.body?.neighborhoodArea || '').trim().replace(/[<>]/g, '').slice(0, 80);
   const favoriteDrink = String(req.body?.favoriteDrink || 'Phin Sữa Đá').trim().replace(/[<>]/g, '').slice(0, 48);
@@ -12945,8 +13290,8 @@ app.post('/api/onboarding/qr-register', (req, res) => {
     res.status(400).json({ error: 'Vui lòng nhập số điện thoại hoặc email hợp lệ.' });
     return;
   }
-  if (password.length < 6) {
-    res.status(400).json({ error: 'Vui lòng đặt mật khẩu tối thiểu 6 ký tự.' });
+  if (rawPassword.length > 0 && rawPassword.length < 6) {
+    res.status(400).json({ error: 'Vui lòng đặt mật khẩu tối thiểu 6 ký tự (hoặc để trống để tự tạo).' });
     return;
   }
 

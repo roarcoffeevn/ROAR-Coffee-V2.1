@@ -1638,6 +1638,303 @@ export async function handleStaticApiFallback(
     return jsonResponse({ ok: true, cloudSynced, user: toPublicUser(newUser), token: `static-token-${newUser.id}` }, 201);
   }
 
+  // 1b. Invisible & Visual QR Onboarding (1-click / instant QR scan membership + F1/F2 referral)
+  if (pathname === '/api/onboarding/invite-preview' && method === 'GET') {
+    const ref = String(searchParams.get('ref') || '').trim().toUpperCase();
+    const policy = getReferralPolicy(state);
+    const inviter = ref
+      ? state.users.find(
+          (u) =>
+            u.memberCode.toUpperCase() === ref ||
+            String((u as any).referralCode || '').toUpperCase() === ref
+        ) || null
+      : null;
+    const f1Count = inviter
+      ? (state.referrals || []).filter((r) => r.referrer_user_id === inviter.id).length
+      : 0;
+    const profileMap = ((state as any).qrInviteProfiles || {}) as Record<string, any>;
+    const prof = inviter ? profileMap[String(inviter.id)] || null : null;
+    return jsonResponse({
+      ok: true,
+      inviter: inviter
+        ? {
+            id: inviter.id,
+            fullName: inviter.fullName,
+            tier: inviter.tier || 'ROAR Member',
+            referralCode: (inviter as any).referralCode || inviter.memberCode,
+            zaloContact: prof?.zaloContact || inviter.phone || '',
+            messengerContact: prof?.messengerContact || '',
+            customNoteVi: prof?.customNoteVi || '',
+            f1Count,
+          }
+        : null,
+      officialZalo: 'https://zalo.me/0904313192',
+      officialMessenger: 'https://m.me/RoArCoffee.vn',
+      welcomeBonusPts: 50 + (inviter ? Math.max(0, Math.round(Number(policy.signupBonusRefereePts ?? 50))) : 0),
+      promoCode: inviter ? 'ROARINVITE15' : 'ROARWELCOME10',
+      f1CommissionRange: `${policy.f1Brackets.under500kPct}%–${policy.f1Brackets.over5mPct}%`,
+      f2CommissionRange: `${policy.f2Brackets.basicPct}%–${policy.f2Brackets.leaderPct}%`,
+    });
+  }
+
+  if (pathname === '/api/onboarding/invite-profile' && method === 'GET') {
+    const current = resolveTokenUser(headers, state);
+    if (!current) return jsonResponse({ error: 'Authentication required' }, 401);
+    const referralCode = (current as any).referralCode || current.memberCode;
+    const profileMap = ((state as any).qrInviteProfiles || {}) as Record<string, any>;
+    const prof = profileMap[String(current.id)] || {};
+    const f1Count = (state.referrals || []).filter((r) => r.referrer_user_id === current.id).length;
+    const f2Count = (state.referrals || []).filter((r) => r.parent_f2_user_id === current.id).length;
+    return jsonResponse({
+      ok: true,
+      referralCode,
+      fullName: current.fullName,
+      tier: current.tier || 'ROAR Member',
+      zaloContact: prof.zaloContact || current.phone || '',
+      messengerContact: prof.messengerContact || '',
+      customNoteVi: prof.customNoteVi || '',
+      f1Count,
+      f2Count,
+    });
+  }
+
+  if (pathname === '/api/onboarding/invite-profile' && method === 'POST') {
+    const current = resolveTokenUser(headers, state);
+    if (!current) return jsonResponse({ error: 'Authentication required' }, 401);
+    const referralCode = (current as any).referralCode || current.memberCode;
+    const zaloContact = String(body.zaloContact || '').trim().replace(/[<>]/g, '').slice(0, 120);
+    const messengerContact = String(body.messengerContact || '').trim().replace(/[<>]/g, '').slice(0, 120);
+    const customNoteVi = String(body.customNoteVi || '').trim().replace(/[<>]/g, '').slice(0, 180);
+    if (!(state as any).qrInviteProfiles) (state as any).qrInviteProfiles = {};
+    (state as any).qrInviteProfiles[String(current.id)] = { zaloContact, messengerContact, customNoteVi };
+    writeState(state);
+    return jsonResponse({ ok: true, referralCode, zaloContact, messengerContact, customNoteVi });
+  }
+
+  if ((pathname === '/api/onboarding/invisible' || pathname === '/api/onboarding/qr-register') && method === 'POST') {
+    const isInvisible = pathname === '/api/onboarding/invisible';
+    const current = resolveTokenUser(headers, state);
+    if (isInvisible && current) {
+      const card = {
+        id: current.id,
+        card_type: 'roar_club',
+        card_number: `RC26-${String(current.id).padStart(4, '0')}-${current.memberCode.slice(-4)}`,
+        holder_name: current.fullName,
+        phone: current.phone || '',
+        email: current.email,
+        tier_name: current.tier || 'ROAR Member',
+        neighborhood_area: '',
+        favorite_drink: 'Phin Sữa Đá',
+        welcome_voucher: 'ROARWELCOME10',
+        stamps_count: 1,
+        issued_at: current.createdAt,
+      };
+      return jsonResponse({
+        ok: true,
+        isNewMember: false,
+        alreadyMember: true,
+        token: `static-token-${current.id}`,
+        promoCode: 'ROARWELCOME10',
+        promotionsUrl: '/promotions?promo=ROARWELCOME10',
+        card,
+        inviter: null,
+        user: toPublicUser(current),
+      });
+    }
+
+    const deviceKey = String(body.deviceKey || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+    const deviceEmail =
+      deviceKey.length >= 12
+        ? `qr-${deviceKey.slice(0, 14).toLowerCase()}@member.roarcoffee.vn`
+        : `qr-${Math.random().toString(36).slice(2, 12)}@member.roarcoffee.vn`;
+
+    if (isInvisible && deviceKey.length >= 12) {
+      const resumed = state.users.find((u) => u.email.toLowerCase() === deviceEmail);
+      if (resumed) {
+        const card = {
+          id: resumed.id,
+          card_type: 'roar_club',
+          card_number: `RC26-${String(resumed.id).padStart(4, '0')}-${resumed.memberCode.slice(-4)}`,
+          holder_name: resumed.fullName,
+          phone: resumed.phone || '',
+          email: resumed.email,
+          tier_name: resumed.tier || 'ROAR Member',
+          neighborhood_area: '',
+          favorite_drink: 'Phin Sữa Đá',
+          welcome_voucher: resumed.referredByCode ? 'ROARINVITE15' : 'ROARWELCOME10',
+          stamps_count: 1,
+          issued_at: resumed.createdAt,
+        };
+        return jsonResponse({
+          ok: true,
+          isNewMember: false,
+          resumed: true,
+          token: `static-token-${resumed.id}`,
+          promoCode: card.welcome_voucher,
+          promotionsUrl: `/promotions?promo=${card.welcome_voucher}`,
+          card,
+          inviter: null,
+          user: toPublicUser(resumed),
+        });
+      }
+    }
+
+    const suffixNum = Math.floor(100000 + Math.random() * 900000);
+    const rawPhone = String(body.phone || '').trim().replace(/[^0-9+]/g, '').slice(0, 20);
+    const rawEmail = String(body.email || '').trim().toLowerCase();
+    const fullName =
+      String(body.fullName || body.preferredName || '').trim().replace(/[<>]/g, '').slice(0, 60) ||
+      `Thành viên ROAR #${String(suffixNum).slice(-4)}`;
+    const email = isInvisible
+      ? deviceEmail
+      : isValidStaticOtpEmail(rawEmail)
+      ? rawEmail
+      : rawPhone.length >= 8
+      ? `${rawPhone.replace(/[^0-9]/g, '')}@member.roarcoffee.vn`
+      : deviceEmail;
+
+    const rawRefCode = String(body.referralCode || '').trim().toUpperCase();
+    const policy = getReferralPolicy(state);
+    const referrer = rawRefCode
+      ? state.users.find(
+          (u) =>
+            (u.memberCode.toUpperCase() === rawRefCode ||
+              String((u as any).referralCode || '').toUpperCase() === rawRefCode) &&
+            u.email.toLowerCase() !== email
+        ) || null
+      : null;
+
+    const nextId = Math.max(10, ...state.users.map((u) => u.id)) + 1;
+    const memberCode = `RC-MEM-${suffixNum}`;
+    const ownRefCode = `ROAR-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const welcomePts = 50;
+    const refBonusReferee = referrer ? Math.max(0, Number(policy.signupBonusRefereePts || 50)) : 0;
+    const promoCode = referrer ? 'ROARINVITE15' : 'ROARWELCOME10';
+    const createdAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const newUser: StaticUserRecord = {
+      id: nextId,
+      email,
+      password: String(body.password || '').trim() || `roar-instant-${Math.random().toString(36).slice(2, 12)}`,
+      fullName,
+      phone: rawPhone,
+      role: 'customer',
+      memberCode,
+      tier: 'ROAR Member',
+      emailVerified: true,
+      companyName: '',
+      b2bVerified: false,
+      walletBalance: 0,
+      points: welcomePts + refBonusReferee,
+      referredByUserId: referrer?.id ?? null,
+      referredByCode: referrer?.memberCode ?? '',
+      createdAt,
+    };
+    (newUser as any).referralCode = ownRefCode;
+    state.users.push(newUser);
+    appendPointsLedger(state, newUser, {
+      source: 'welcome_bonus',
+      entry_type: 'earn',
+      points: welcomePts,
+      description_vi: 'Quà chào mừng kích hoạt 1 chạm ROAR CLUB',
+      description_en: 'Instant 1-click ROAR CLUB Welcome Bonus',
+    });
+
+    if (referrer) {
+      if (!Array.isArray(state.referrals)) state.referrals = [];
+      state.referrals.unshift({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        referrer_user_id: referrer.id,
+        referrer_member_code: referrer.memberCode,
+        referrer_name: referrer.fullName,
+        referrer_email: referrer.email,
+        referee_user_id: newUser.id,
+        referee_member_code: newUser.memberCode,
+        referee_name: newUser.fullName,
+        referee_email: newUser.email,
+        referral_code: (referrer as any).referralCode || referrer.memberCode,
+        parent_f2_user_id: referrer.referredByUserId ?? null,
+        parent_f2_member_code: referrer.referredByCode || null,
+        status: 'registered',
+        orders_count: 0,
+        total_spend_vnd: 0,
+        f1_commission_points: 0,
+        f2_commission_points: 0,
+        referrer_reward_vnd: 0,
+        created_at: createdAt,
+      });
+      if (refBonusReferee > 0) {
+        appendPointsLedger(state, newUser, {
+          source: 'referral_signup',
+          entry_type: 'earn',
+          points: refBonusReferee,
+          related_member_code: referrer.memberCode,
+          related_member_name: referrer.fullName,
+          description_vi: `Thưởng lời mời QR từ ${referrer.fullName} (F1)`,
+          description_en: `QR invite F1 bonus from ${referrer.fullName}`,
+        });
+      }
+    }
+
+    const card = {
+      id: Date.now(),
+      card_type: body.issueNeighborCard ? 'roar_neighbor' : 'roar_club',
+      card_number: `${body.issueNeighborCard ? 'RN26' : 'RC26'}-${String(suffixNum).slice(0, 4)}-${ownRefCode.slice(-4)}`,
+      holder_name: fullName,
+      phone: rawPhone,
+      email,
+      tier_name: body.issueNeighborCard ? 'Hàng Xóm Thân Thiết' : 'ROAR Member',
+      neighborhood_area: String(body.neighborhoodArea || '').trim(),
+      favorite_drink: String(body.favoriteDrink || 'Phin Sữa Đá'),
+      welcome_voucher: promoCode,
+      stamps_count: 1,
+      issued_at: createdAt,
+    };
+    writeState(state);
+    pushCloudMemberSignup({
+      memberCode: newUser.memberCode,
+      fullName: newUser.fullName,
+      email: newUser.email,
+      phone: newUser.phone,
+      role: newUser.role,
+      companyName: '',
+    }).catch(() => {});
+
+    return jsonResponse(
+      {
+        ok: true,
+        isNewMember: true,
+        token: `static-token-${newUser.id}`,
+        promoCode,
+        promotionsUrl: `/promotions?promo=${promoCode}&ref=${ownRefCode}`,
+        card,
+        inviter: referrer
+          ? { fullName: referrer.fullName, referralCode: (referrer as any).referralCode || referrer.memberCode, tier: referrer.tier }
+          : null,
+        user: toPublicUser(newUser),
+      },
+      201
+    );
+  }
+
+  if (pathname === '/api/onboarding/upgrade-profile' && method === 'POST') {
+    const current = resolveTokenUser(headers, state);
+    if (!current) return jsonResponse({ error: 'Authentication required' }, 401);
+    const nextName = String(body.fullName || '').trim().replace(/[<>]/g, '').slice(0, 60);
+    const nextPhone = String(body.phone || '').trim().replace(/[^0-9+]/g, '').slice(0, 20);
+    const nextEmail = String(body.email || '').trim().toLowerCase();
+    const nextPassword = String(body.password || '');
+    if (nextName.length >= 2) current.fullName = nextName;
+    if (nextPhone.length >= 8) current.phone = nextPhone;
+    if (nextEmail && isValidStaticOtpEmail(nextEmail)) current.email = nextEmail;
+    if (nextPassword.length >= 6) current.password = nextPassword;
+    writeState(state);
+    return jsonResponse({
+      ok: true,
+      token: `static-token-${current.id}`,
+      user: toPublicUser(current),
+    });
+  }
+
   // 2. Auth: Login
   if (pathname === '/api/auth/login' && method === 'POST') {
     const email = String(body.email || '').trim().toLowerCase();

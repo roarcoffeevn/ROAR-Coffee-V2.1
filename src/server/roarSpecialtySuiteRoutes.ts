@@ -443,7 +443,7 @@ export function registerRoarSpecialtySuiteRoutes(
       'sales_script',
       'Playbook · B2B',
       'Bộ câu hỏi chuẩn đoán gu khách khu vực, tính nhanh biên lợi nhuận 1 ly cà phê và xử lý từ chối giá.',
-      '/tinh-loi-nhuan-quan',
+      '/du-toan-quan-cafe',
       'Bước 1: Hỏi sản lượng ly/ngày & gu khách (đậm truyền thống hay thơm cân bằng). Bước 2: Quy đổi giá vốn thực tế chỉ từ 4.200đ/ly. Bước 3: Tặng Sample Kit 3 dòng 100g thử trực tiếp trên máy của quán.',
       'T3/2026',
       215
@@ -460,6 +460,7 @@ export function registerRoarSpecialtySuiteRoutes(
       176
     );
   }
+  db.prepare(`UPDATE partner_media_kit SET file_url = '/du-toan-quan-cafe' WHERE file_url = '/tinh-loi-nhuan-quan'`).run();
 
   const esgCount = (db.prepare('SELECT COUNT(*) as c FROM esg_impact_certificates').get() as any)?.c || 0;
   if (esgCount === 0) {

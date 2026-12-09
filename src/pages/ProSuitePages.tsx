@@ -18,7 +18,7 @@ interface ProPageShellProps {
 }
 
 const ProPageShell: React.FC<ProPageShellProps> = ({ kicker, title, subtitle, relatedLinks = [], children }) => (
-  <main className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
+  <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
     <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-[#202020]/10 dark:border-white/10 print:hidden">
       <div className="space-y-1.5 max-w-2xl">
         <p className="text-xs font-semibold tracking-wider text-[#00552B] dark:text-[#C6A667]">{kicker}</p>
@@ -43,7 +43,7 @@ const ProPageShell: React.FC<ProPageShellProps> = ({ kicker, title, subtitle, re
       )}
     </header>
     {children}
-  </main>
+  </div>
 );
 
 export const OemStudioPage: React.FC = () => {
@@ -139,7 +139,7 @@ export const RmaSupportPage: React.FC = () => {
         'Open a support ticket for grind exchanges, shipping issues, or roast warranty claims with real-time resolution tracking.'
       )}
       relatedLinks={[
-        { to: '/order-track', label: t('Tra cứu đơn hàng', 'Track Order') },
+        { to: '/tra-cuu-don-hang', label: t('Tra cứu đơn hàng', 'Track Order') },
         { to: '/account', label: t('Tài khoản thành viên', 'Member Account') },
       ]}
     >

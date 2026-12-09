@@ -282,7 +282,7 @@ export const CorporateGiftingPage: React.FC = () => {
               </h2>
             </div>
             <Link
-              to={localePath('/b2b-wholesale')}
+              to={localePath('/partners')}
               className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline inline-flex items-center gap-1"
             >
               <Briefcase className="w-3.5 h-3.5" />

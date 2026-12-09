@@ -48,6 +48,12 @@ interface ArenaScore {
 }
 
 const ARENA_GAMES = [
+  { key: 'roarblackjack', labelVi: 'ROAR Xì Dách Hoàng Gia — Đấu Bài 21 (5 Ván)', labelEn: 'ROAR Royal Blackjack 21', badge: 'NEW' },
+  { key: 'roarnonogram', labelVi: 'ROAR Picross Hạt Vàng — Logic Ô Số 6×6', labelEn: 'ROAR Bean Picross 6×6', badge: 'NEW' },
+  { key: 'roarpinpoint', labelVi: 'ROAR Săn Đỉnh Espresso — Áp Suất 9-Bar', labelEn: 'ROAR 9-Bar Espresso Dial', badge: 'NEW' },
+  { key: 'roarflipcard', labelVi: 'ROAR Đảo Đèn Pha Lê — Lights Out 5×5', labelEn: 'ROAR Highland Lights Out', badge: 'NEW' },
+  { key: 'roarmole', labelVi: 'ROAR Bảo Vệ Vườn Cà Phê — Phản Xạ 40s', labelEn: 'ROAR Highland Farm Guard', badge: 'NEW' },
+  { key: 'roarvault', labelVi: 'ROAR Giải Mã Két Rang — Mastermind 4 Hạt', labelEn: 'ROAR Mastermind Roast Code', badge: 'NEW' },
   { key: 'roarcybervolley', labelVi: 'ROAR Cyber Volley — Bóng Chuyền Plasma 1v1', labelEn: 'ROAR Cyber Volley Neon 1v1', badge: 'HOT' },
   { key: 'roarholeio', labelVi: 'ROAR Espresso Vortex — Hố Đen Thành Phố 360°', labelEn: 'ROAR Espresso Vortex 360°', badge: 'HOT' },
   { key: 'roargravitydash', labelVi: 'ROAR Gravity Dash — Đảo Trọng Lực Ánh Sáng', labelEn: 'ROAR Gravity Dash Neon', badge: 'HOT' },

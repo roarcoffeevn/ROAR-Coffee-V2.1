@@ -286,7 +286,7 @@ export function getDefaultCrmRules(): CrmRuleRecord[] {
         'Cảm ơn bạn đã đồng hành cùng gói giao cà phê định kỳ ROAR. Bạn có thể linh hoạt đổi gu hạt hoặc tặng thêm gói quà bằng mã ROARSUB15 (-15%).',
       message_en:
         'Thank you for subscribing to fresh ROAR roasts! Customize your grind anytime or gift a friend 15% OFF with ROARSUB15.',
-      link_url: '/subscription',
+      link_url: '/subscriptions',
       active: 1,
       last_run_at: null,
       total_sent: 0,

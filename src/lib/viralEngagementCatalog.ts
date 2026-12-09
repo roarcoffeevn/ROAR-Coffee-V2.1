@@ -56,6 +56,12 @@ export const WEEKLY_FEATURED_GAMES: Array<{
   titleEn: string;
   bonusMultiplier: number;
 }> = [
+  { gameKey: 'roarblackjack', titleVi: 'ROAR Xì Dách Hoàng Gia · 21', titleEn: 'ROAR Royal Blackjack 21', bonusMultiplier: 2.5 },
+  { gameKey: 'roarnonogram', titleVi: 'ROAR Picross Hạt Vàng · 6×6', titleEn: 'ROAR Bean Picross 6×6', bonusMultiplier: 2.5 },
+  { gameKey: 'roarpinpoint', titleVi: 'ROAR Săn Đỉnh Espresso · 9-Bar', titleEn: 'ROAR 9-Bar Espresso Dial', bonusMultiplier: 2.5 },
+  { gameKey: 'roarflipcard', titleVi: 'ROAR Đảo Đèn Pha Lê · 5×5', titleEn: 'ROAR Highland Lights Out', bonusMultiplier: 2.5 },
+  { gameKey: 'roarmole', titleVi: 'ROAR Bảo Vệ Vườn Cà Phê · 40s', titleEn: 'ROAR Highland Farm Guard', bonusMultiplier: 2.5 },
+  { gameKey: 'roarvault', titleVi: 'ROAR Giải Mã Két Rang · 4 Hạt', titleEn: 'ROAR Mastermind Roast Code', bonusMultiplier: 2.5 },
   { gameKey: 'roarcybervolley', titleVi: 'ROAR Cyber Volley · Bóng Chuyền Plasma', titleEn: 'ROAR Cyber Volley Neon', bonusMultiplier: 2.5 },
   { gameKey: 'roarholeio', titleVi: 'ROAR Espresso Vortex · Hố Đen 360°', titleEn: 'ROAR Espresso Vortex 360°', bonusMultiplier: 2.5 },
   { gameKey: 'roargravitydash', titleVi: 'ROAR Gravity Dash · Đảo Trọng Lực', titleEn: 'ROAR Gravity Dash Neon', bonusMultiplier: 2.5 },

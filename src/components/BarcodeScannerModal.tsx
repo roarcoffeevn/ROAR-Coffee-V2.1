@@ -17,6 +17,11 @@ import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { MediaImage } from './MediaImage';
 import { loadLocalPassport, saveLocalPassport } from '../lib/growthCloudService';
 import { restoreLoudspeakerAfterCamera } from '../lib/mobileLoudspeakerAudio';
+import {
+  emitInvisibleMemberActivated,
+  executeInvisibleOnboarding,
+  parseRoarOnboardingQrPayload,
+} from '../lib/invisibleOnboarding';
 
 const REGION_STAMP_IDS = ['dak-lak', 'cau-dat', 'dak-ha', 'son-la', 'di-linh', 'pleiku', 'signature-reserve'];
 
@@ -45,7 +50,7 @@ interface BarcodeScannerModalProps {
 
 export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, onClose, onDetected }) => {
   const { lang, t, localePath } = useI18n();
-  const { addToCart, setCartOpen, formatPrice, showToast } = useStore();
+  const { addToCart, setCartOpen, formatPrice, showToast, apiFetch, setAuthSession, refreshUser, setPendingVoucherCode } = useStore();
   const navigate = useNavigate();
 
   const [catalog, setCatalog] = useState<Product[]>([]);
@@ -108,6 +113,46 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({ open, 
 
     const cleanNoSpace = clean.replace(/\s+/g, '');
     const upper = clean.toUpperCase();
+
+    // 0. Check ROAR Invisible Onboarding / Invite QR Code (1-scan instant membership + F1 link)
+    const qrOnboarding = parseRoarOnboardingQrPayload(clean);
+    if (qrOnboarding.isOnboardingQr) {
+      stopCamera();
+      executeInvisibleOnboarding(apiFetch, {
+        referralCode: qrOnboarding.referralCode,
+        sourceChannel: 'in_app_qr_scanner',
+      })
+        .then(async (result) => {
+          if (result.ok && result.user) {
+            if (result.token) setAuthSession(result.user, result.token);
+            if (result.promoCode) setPendingVoucherCode(result.promoCode);
+            await refreshUser().catch(() => {});
+            emitInvisibleMemberActivated(result);
+            showToast(
+              result.isNewMember
+                ? t(
+                    `Quét QR thành công! Đã mở thẻ thành viên ${result.user.memberCode} (+${result.user.points?.available ?? 50} điểm)!`,
+                    `QR scanned! Instant member card ${result.user.memberCode} activated (+${result.user.points?.available ?? 50} pts)!`
+                  )
+                : t('Đã kết nối thẻ thành viên ROAR Club của bạn!', 'Connected to your ROAR Club card!')
+            );
+            onClose();
+            navigate(
+              localePath(
+                qrOnboarding.referralCode
+                  ? `/moi-ban?ref=${encodeURIComponent(qrOnboarding.referralCode)}`
+                  : '/moi-ban'
+              )
+            );
+          } else {
+            showToast(result.error || t('Không thể kích hoạt từ mã QR này.', 'Could not activate from this QR code.'));
+          }
+        })
+        .catch(() => {
+          showToast(t('Không thể kích hoạt từ mã QR này.', 'Could not activate from this QR code.'));
+        });
+      return;
+    }
 
     // 1. Check Roast Batch URL or Code (e.g. RB-2026... or /lo-rang/...)
     const batchUrlMatch = clean.match(/\/(?:lo-rang|roast-batch)\/([A-Za-z0-9_-]+)/i);

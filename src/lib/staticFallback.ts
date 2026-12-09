@@ -42,7 +42,7 @@ async function fetchJsonSafe(url: string): Promise<any | null> {
   }
 }
 
-const SNAPSHOT_CACHE_BUSTER = '20261209-58';
+const SNAPSHOT_CACHE_BUSTER = '20261209-59';
 
 export async function loadStaticSnapshot(): Promise<SnapshotFile | null> {
   if (!cachedSnapshotPromise) {
