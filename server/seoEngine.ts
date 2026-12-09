@@ -247,6 +247,24 @@ export const CANONICAL_PUBLIC_STATIC_ROUTES: Array<{
     descEn: 'Interactive 360° 3D showcase of ROAR one-way valve pouches and magnetic collector gift boxes in four curated material finishes.',
   },
   {
+    path: '/chuoi-quan-chi-nhanh',
+    priority: '0.82',
+    changefreq: 'weekly',
+    titleVi: 'Cổng Đặt Hàng Chuỗi Quán & Đa Chi Nhánh B2B | ROAR COFFEE®',
+    titleEn: 'Multi-Branch Café Chain Ordering Portal & Ledger | ROAR COFFEE®',
+    descVi: 'Quản lý chi nhánh chuỗi quán café, đặt đơn cấp bù PO tự động áp dụng bảng giá sỉ 5 bậc theo kg và đối soát sổ tổng hợp đơn hàng toàn chuỗi.',
+    descEn: 'Manage multiple café chain locations, submit volume-tiered wholesale restock POs, and print a unified multi-branch ledger.',
+  },
+  {
+    path: '/so-sanh-ca-phe',
+    priority: '0.84',
+    changefreq: 'weekly',
+    titleVi: 'So Sánh Hương Vị Cà Phê & Giá Vốn Mỗi Ly (Radar 5 Trục) | ROAR COFFEE®',
+    titleEn: 'Side-by-Side Coffee Sensory Radar & Cost-per-Cup Matrix | ROAR COFFEE®',
+    descVi: 'So sánh tối đa 3 dòng cà phê ROAR trực quan qua biểu đồ Radar 5 trục, tính giá vốn theo phương pháp pha Phin, Espresso, Pour-Over & Cold Brew.',
+    descEn: 'Compare up to 3 ROAR coffees side by side with a 5-axis sensory radar and interactive cost-per-cup & café margin calculator.',
+  },
+  {
     path: '/truy-xuat-me-rang',
     priority: '0.8',
     changefreq: 'weekly',
@@ -749,6 +767,8 @@ const SERVER_CANONICAL_ALIAS_MAP: Record<string, string> = {
   '/soi-hat-ca-phe': '/ai-barista-lens',
   '/barista-lens': '/ai-barista-lens',
   '/xem-3d': '/3d-studio',
+  '/multi-branch-cafe': '/chuoi-quan-chi-nhanh',
+  '/compare-coffee': '/so-sanh-ca-phe',
 };
 
 /**

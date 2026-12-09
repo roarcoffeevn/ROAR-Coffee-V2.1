@@ -26,6 +26,8 @@ import { registerMarketPricesRoutes } from './server/marketPrices.ts';
 import { registerVisitAnalyticsRoutes } from './server/analyticsVisits.ts';
 import { registerBaristaLensRoutes } from './server/baristaLensRoutes.ts';
 import { registerRecoveryEngineRoutes } from './server/recoveryEngineRoutes.ts';
+import { registerLogisticsZnsRoutes, type LogisticsZnsController } from './server/logisticsZnsRoutes.ts';
+import { registerMultiBranchRoutes } from './server/multiBranchRoutes.ts';
 import {
   buildLlmsTxt,
   buildRobotsTxt,
@@ -134,6 +136,7 @@ import {
 
 initDatabase();
 initOtpTable(db);
+let logisticsZnsCtrl: LogisticsZnsController | null = null;
 
 const app = express();
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -1448,6 +1451,8 @@ app.post('/api/ai/chat', async (req, res) => {
     `- Café Sample Kit (/mau-thu-quan-cafe): Đặt bộ 3 mẫu thử quán 200g × 3 kèm tính cost ly và báo giá sỉ PDF ngay.\n` +
     `- Corporate Gifting & 3D Studio (/qua-tang-doanh-nghiep, /3d-studio): Hộp quà doanh nghiệp ép kim logo thử trực tiếp trên mô hình 3D 360° & tải ảnh mockup PNG.\n` +
     `- ROAR AI Barista Lens (/ai-barista-lens): Tải ảnh hạt rang, bột xay hoặc lớp crema để AI soi độ rang Agtron và chỉnh cỡ xay.\n` +
+    `- Multi-Branch Café Chain Portal (/chuoi-quan-chi-nhanh): Chủ chuỗi quán đăng ký từng chi nhánh, đặt đơn cấp bù PO tự động áp giá sỉ theo kg và đối soát sổ tổng hợp chuỗi.\n` +
+    `- Side-by-Side Coffee Compare Matrix (/so-sanh-ca-phe): So sánh trực quan tối đa 3 dòng cà phê trên biểu đồ Radar 5 trục hương vị & tính giá vốn thực tế từng ly Phin, Espresso, Pour-Over.\n` +
     `- Farm-to-Cup (/farm-to-cup): Hành trình 8 bước minh bạch từ nông trại Tây Nguyên đến tách cà phê.\n\n` +
     `Products:\n${catalogLines}\n\nActive Vouchers:\n${promoLines}`;
 
@@ -6078,6 +6083,19 @@ app.patch('/api/admin/orders/:id', requirePermission('orders'), (req: AuthedRequ
   });
 
   updateTx();
+  if (orderStatus && orderStatus !== order.order_status && logisticsZnsCtrl) {
+    void logisticsZnsCtrl
+      .dispatchOrderStatusZns({
+        orderId: order.id,
+        orderNumber: order.order_number,
+        orderStatus,
+        customerName: order.customer_name || 'Quý khách',
+        customerPhone: order.customer_phone || '',
+        totalVnd: Number(order.total_vnd || 0),
+        trackingCode: trackingCode !== undefined ? String(trackingCode).trim() : order.tracking_code || '',
+      })
+      .catch(() => {});
+  }
   let syncedMember: { memberCode: string; walletBalanceVnd: number; availablePoints: number; tier: string } | null = null;
   if (order.user_id) {
     const syncedTier = syncUserTierInDb(order.user_id);
@@ -12137,6 +12155,18 @@ registerRecoveryEngineRoutes({
   app,
   db,
   requireOrdersPermission: requirePermission('orders'),
+  logAudit,
+});
+logisticsZnsCtrl = registerLogisticsZnsRoutes({
+  app,
+  db,
+  requireOrdersPermission: requirePermission('orders'),
+  logAudit,
+});
+registerMultiBranchRoutes({
+  app,
+  db,
+  requireAuth,
   logAudit,
 });
 registerViralEngagementRoutes(app, db, {

@@ -95,6 +95,8 @@ export const PINNABLE_UTILITIES_CATALOG: PinnableUtilityItem[] = [
   // B2B & Barista
   { id: 'ai_barista_lens', path: '/ai-barista-lens', labelVi: 'AI Soi Hạt & Crema', labelEn: 'AI Barista Lens', category: 'b2b', tagVi: 'AI Barista', tagEn: 'AI Vision' },
   { id: 'studio_3d', path: '/3d-studio', labelVi: 'Studio Bao Bì 3D 360°', labelEn: '3D Packaging Studio', category: 'b2b', tagVi: '3D 360°', tagEn: '3D 360°' },
+  { id: 'coffee_compare', path: '/so-sanh-ca-phe', labelVi: 'So Sánh Hạt & Cost Ly', labelEn: 'Coffee Compare Matrix', category: 'user', tagVi: 'So sánh', tagEn: 'Compare' },
+  { id: 'multi_branch_cafe', path: '/chuoi-quan-chi-nhanh', labelVi: 'Chuỗi Quán Đa Chi Nhánh', labelEn: 'Multi-Branch Portal', category: 'cafe', tagVi: 'Chuỗi quán', tagEn: 'Chain PO' },
   { id: 'b2b_sample_kit', path: '/mau-thu-quan-cafe', labelVi: 'Bộ 3 Mẫu Thử Quán', labelEn: 'Café Sample Kit', category: 'b2b', tagVi: 'B2B', tagEn: 'B2B' },
   { id: 'b2b_distributor', path: '/cong-dai-ly', labelVi: 'Cổng Đại Lý Giá Sỉ', labelEn: 'Distributor Portal', category: 'b2b', tagVi: 'B2B', tagEn: 'B2B' },
   { id: 'b2b_oem', path: '/oem-studio', labelVi: 'OEM Bao Bì Studio', labelEn: 'OEM Bag Studio', category: 'b2b', tagVi: 'B2B', tagEn: 'B2B' },

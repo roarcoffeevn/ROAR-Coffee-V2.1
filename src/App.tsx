@@ -105,6 +105,8 @@ const CorporateGiftingPage = lazyNamedWithRetry(() => import('./pages/CorporateG
 const CafeSampleKitPage = lazyNamedWithRetry(() => import('./pages/CafeSampleKitPage'), 'CafeSampleKitPage');
 const BaristaLensPage = lazyNamedWithRetry(() => import('./pages/BaristaLensPage'), 'BaristaLensPage');
 const PackagingStudio3DPage = lazyNamedWithRetry(() => import('./pages/PackagingStudio3DPage'), 'PackagingStudio3DPage');
+const MultiBranchCafePage = lazyNamedWithRetry(() => import('./pages/MultiBranchCafePage'), 'MultiBranchCafePage');
+const CoffeeComparePage = lazyNamedWithRetry(() => import('./pages/CoffeeComparePage'), 'CoffeeComparePage');
 
 function RouteLoadingFallback() {
   return (
@@ -539,6 +541,10 @@ function renderPublicRoutes() {
     <Route path="barista-lens" element={<BaristaLensPage />} />
     <Route path="3d-studio" element={<PackagingStudio3DPage />} />
     <Route path="xem-3d" element={<PackagingStudio3DPage />} />
+    <Route path="chuoi-quan-chi-nhanh" element={<MultiBranchCafePage />} />
+    <Route path="multi-branch-cafe" element={<MultiBranchCafePage />} />
+    <Route path="so-sanh-ca-phe" element={<CoffeeComparePage />} />
+    <Route path="compare-coffee" element={<CoffeeComparePage />} />
     <Route path="hop-dong-khoa-gia" element={<SupplyContractsPage />} />
     <Route path="supply-contracts" element={<SupplyContractsPage />} />
     <Route path="giao-nhan-pod" element={<DeliveryPodPage />} />

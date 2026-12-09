@@ -316,6 +316,12 @@ export const CoffeeCompareDock: React.FC = () => {
           >
             {t('Xóa hết', 'Clear')}
           </button>
+          <Link
+            to={localePath(`/so-sanh-ca-phe?slugs=${encodeURIComponent(items.map((x) => x.slug).join(','))}`)}
+            className="px-3 py-1.5 rounded-lg border border-white/20 hover:border-[#C6A667] text-white/90 hover:text-[#C6A667] text-xs font-semibold whitespace-nowrap transition-colors"
+          >
+            {t('Mở trang so sánh', 'Full Matrix')}
+          </Link>
           <button
             type="button"
             onClick={() => {

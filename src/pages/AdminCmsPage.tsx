@@ -142,8 +142,9 @@ const SocialFlowHubPanel = lazyNamedWithRetry(() => import('../components/admin/
 const AdminCardsFarmPanel = lazyNamedWithRetry(() => import('../components/admin/AdminCardsFarmPanel'), 'AdminCardsFarmPanel');
 const AdminSeoTrackingPanel = lazyNamedWithRetry(() => import('../components/admin/AdminSeoTrackingPanel'), 'AdminSeoTrackingPanel');
 const AdminRecoveryAutomationPanel = lazyNamedWithRetry(() => import('../components/admin/AdminRecoveryAutomationPanel'), 'AdminRecoveryAutomationPanel');
+const AdminLogisticsZnsPanel = lazyNamedWithRetry(() => import('../components/admin/AdminLogisticsZnsPanel'), 'AdminLogisticsZnsPanel');
 
-type CmsSection = AdminPermission | 'ops_center' | 'mini_pos' | 'ops_automation' | 'recovery_hub' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'roar_gift' | 'socialflow' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact' | 'cards_farm' | 'seo_tracking';
+type CmsSection = AdminPermission | 'ops_center' | 'mini_pos' | 'ops_automation' | 'recovery_hub' | 'logistics_zns' | 'distributors' | 'menus' | 'hero' | 'games' | 'roar_cube' | 'roar_gift' | 'socialflow' | 'combos' | 'notifications' | 'inventory' | 'crm' | 'growth' | 'nps' | 'suppliers_po' | 'short_links' | 'batch_labels' | 'roastery_pnl' | 'audit_log' | 'rma_support' | 'b2b_credit' | 'coa_center' | 'roast_qc' | 'fefo_board' | 'sample_pipeline' | 'supply_contracts' | 'delivery_pod' | 'partner_kit' | 'esg_impact' | 'cards_farm' | 'seo_tracking';
 
 const CATEGORY_LABELS_VI: Record<string, string> = {
   roasted: 'Cà phê Rang xay',
@@ -503,7 +504,7 @@ export const AdminCmsPage: React.FC = () => {
                     ? hasAdminPermission(user, 'customers')
                     : requestedSectionParam === 'b2b_credit' || requestedSectionParam === 'sample_pipeline' || requestedSectionParam === 'supply_contracts' || requestedSectionParam === 'partner_kit' || requestedSectionParam === 'esg_impact'
                       ? hasAdminPermission(user, 'b2b')
-                      : requestedSectionParam === 'delivery_pod' || requestedSectionParam === 'mini_pos' || requestedSectionParam === 'recovery_hub'
+                      : requestedSectionParam === 'delivery_pod' || requestedSectionParam === 'mini_pos' || requestedSectionParam === 'recovery_hub' || requestedSectionParam === 'logistics_zns'
                         ? hasAdminPermission(user, 'orders')
                         : requestedSectionParam === 'ops_automation'
                           ? hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'settings')
@@ -1145,6 +1146,7 @@ export const AdminCmsPage: React.FC = () => {
         { id: 'orders', label: t('Đơn hàng', 'Orders'), icon: <ShoppingCart className="w-4 h-4" />, count: orders.length },
         { id: 'mini_pos', label: t('Mini POS Tại Quầy', 'Showroom Mini POS'), icon: <QrCode className="w-4 h-4" /> },
         { id: 'delivery_pod', label: t('Điều phối Giao & Ký nhận POD', 'Delivery Dispatch & POD'), icon: <Truck className="w-4 h-4" /> },
+        { id: 'logistics_zns', label: t('Vận đơn GHN/GHTK & Zalo ZNS', 'GHN/GHTK Waybills & Zalo ZNS'), icon: <Truck className="w-4 h-4" /> },
         { id: 'ops_automation', label: t('Đối soát VietQR & Cảnh báo', 'VietQR & Ops Alerts'), icon: <Webhook className="w-4 h-4" /> },
         { id: 'recovery_hub', label: t('Khôi phục Giỏ hàng & VietQR', 'Cart & VietQR Recovery'), icon: <RefreshCw className="w-4 h-4" /> },
         { id: 'nps', label: t('Khảo sát Hài lòng & NPS', 'NPS & Satisfaction'), icon: <HeartHandshake className="w-4 h-4" /> },
@@ -1269,7 +1271,7 @@ export const AdminCmsPage: React.FC = () => {
                   ? hasAdminPermission(user, 'products')
                   : item.id === 'notifications' || item.id === 'crm' || item.id === 'rma_support'
                     ? hasAdminPermission(user, 'customers')
-                    : item.id === 'nps' || item.id === 'delivery_pod' || item.id === 'mini_pos' || item.id === 'recovery_hub'
+                    : item.id === 'nps' || item.id === 'delivery_pod' || item.id === 'mini_pos' || item.id === 'recovery_hub' || item.id === 'logistics_zns'
                       ? hasAdminPermission(user, 'orders')
                       : item.id === 'ops_automation'
                         ? hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'settings')
@@ -4168,6 +4170,19 @@ export const AdminCmsPage: React.FC = () => {
               }
             >
               <AdminRecoveryAutomationPanel />
+            </Suspense>
+          )}
+
+          {/* 31. CARRIER SHIPPING (GHN/GHTK/VTP) & ZALO ZNS AUTOMATION HUB */}
+          {resolvedSection === 'logistics_zns' && hasAdminPermission(user, 'orders') && (
+            <Suspense
+              fallback={
+                <div className="bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-8 text-center text-xs text-slate-500">
+                  {t('Đang tải Trung tâm Vận đơn GHN/GHTK & Zalo ZNS...', 'Loading Carrier Shipping & Zalo ZNS Hub...')}
+                </div>
+              }
+            >
+              <AdminLogisticsZnsPanel />
             </Suspense>
           )}
         </main>

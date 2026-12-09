@@ -52,6 +52,8 @@ const CANONICAL_ALIAS_MAP: Record<string, string> = {
   '/soi-hat-ca-phe': '/ai-barista-lens',
   '/barista-lens': '/ai-barista-lens',
   '/xem-3d': '/3d-studio',
+  '/multi-branch-cafe': '/chuoi-quan-chi-nhanh',
+  '/compare-coffee': '/so-sanh-ca-phe',
 };
 
 function resolveCanonicalCleanPath(cleanPath: string): string {
@@ -422,6 +424,22 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
       'Xoay 360° mô hình túi cà phê van 1 chiều và hộp quà nam châm Signature Reserve với 4 phiên bản chất liệu Lục Bảo, Đen Huyền, Kraft và Vàng Champagne.',
     descEn:
       'Interactive 360° 3D showcase of ROAR one-way valve coffee pouches and magnetic collector gift boxes across four finishes.',
+  },
+  '/chuoi-quan-chi-nhanh': {
+    titleVi: 'Cổng Đặt Hàng Chuỗi Quán & Đa Chi Nhánh B2B | ROAR COFFEE®',
+    titleEn: 'Multi-Branch Café Chain Ordering Portal & Ledger | ROAR COFFEE®',
+    descVi:
+      'Quản lý danh sách chi nhánh quán cà phê, đặt đơn cấp bù (PO) tự động tính giá sỉ 5 bậc theo sản lượng kg và theo dõi sổ tổng hợp chuỗi quán.',
+    descEn:
+      'Register café chain branches, submit restock POs with automatic 5-tier wholesale kg pricing, and track a consolidated multi-store ledger.',
+  },
+  '/so-sanh-ca-phe': {
+    titleVi: 'So Sánh Hương Vị Cà Phê & Giá Vốn Mỗi Ly (Radar 5 Trục) | ROAR COFFEE®',
+    titleEn: 'Side-by-Side Coffee Sensory Radar & Cost-per-Cup Matrix | ROAR COFFEE®',
+    descVi:
+      'So sánh trực quan tối đa 3 dòng cà phê ROAR trên biểu đồ Radar 5 trục hương vị, tính giá vốn thực tế từng ly Phin, Espresso, Pour-Over & biên lợi nhuận quán.',
+    descEn:
+      'Compare up to 3 ROAR coffees on a 5-axis sensory radar with real cost-per-cup math for Phin, Espresso, Pour-Over, and café gross margin.',
   },
   '/truy-xuat-me-rang': {
     titleVi: 'Truy Xuất Mẻ Rang & Đường Cong Nhiệt Lô Cà Phê | ROAR COFFEE®',
