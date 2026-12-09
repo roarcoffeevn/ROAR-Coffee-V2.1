@@ -685,6 +685,11 @@ app.use('/api', (_req, res, next) => {
   next();
 });
 
+app.get('/google6f90501de00f7a70.html', (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.type('text/html; charset=utf-8').send('google-site-verification: google6f90501de00f7a70.html');
+});
+
 app.get('/robots.txt', (req, res) => {
   const baseUrl = resolvePublicBaseUrl(req);
   res.setHeader('Cache-Control', 'public, max-age=3600');
