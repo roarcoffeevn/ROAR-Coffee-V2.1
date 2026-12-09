@@ -27,6 +27,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { printB2BQuoteSheet, printBrandCatalogue } from '../lib/printDocuments';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
+import { productHasCategory } from '../lib/productCategories';
 import contactHeroChillImg from '../assets/images/contact_roastery_hero_chill_1796038261657.jpg';
 import contactIconRetailImg from '../assets/images/contact_icon_retail_chill_1796038261902.jpg';
 import contactIconHorecaImg from '../assets/images/contact_icon_horeca_chill_1796038263740.jpg';
@@ -46,7 +47,7 @@ export const PartnersPage: React.FC = () => {
       .then((list) => {
         const items = Array.isArray(list) ? list : [];
         setAllCatalogProducts(items);
-        setB2bProducts(items.filter((p) => p.category === 'roasted_beans'));
+        setB2bProducts(items.filter((p) => productHasCategory(p, 'roasted_beans')));
       })
       .catch(() => {});
   }, []);

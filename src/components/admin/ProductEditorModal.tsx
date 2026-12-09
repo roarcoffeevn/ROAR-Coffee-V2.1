@@ -37,6 +37,11 @@ import {
 } from '../../lib/productRichDetails';
 import { MediaPickerModal, type MediaAssetRecord } from './MediaPickerModal';
 import { ProductDossierEditor } from './ProductDossierEditor';
+import {
+  ALL_PRODUCT_CATEGORY_OPTIONS,
+  resolveProductCategories,
+  type ProductCategoryKey,
+} from '../../lib/productCategories';
 
 interface VariantItem {
   label: string;
@@ -135,7 +140,8 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
   const [subCategory, setSubCategory] = useState('');
   const [slug, setSlug] = useState('');
   const [slugEdited, setSlugEdited] = useState(false);
-  const [category, setCategory] = useState<'roasted' | 'roasted_beans' | 'drip_bag' | 'instant' | 'nuts_snacks_cacao' | 'pepper' | 'green_bean' | 'gift_voucher'>('roasted');
+  const [category, setCategory] = useState<ProductCategoryKey>('roasted');
+  const [categories, setCategories] = useState<ProductCategoryKey[]>(['roasted']);
   const [nameVi, setNameVi] = useState('');
   const [nameEn, setNameEn] = useState('');
   const [subtitleVi, setSubtitleVi] = useState('');
@@ -207,7 +213,9 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
       setSubCategory(product.sub_category || '');
       setSlug(product.slug || '');
       setSlugEdited(true);
-      setCategory(product.category || 'roasted');
+      const primaryCat = (product.category || 'roasted') as ProductCategoryKey;
+      setCategory(primaryCat);
+      setCategories(resolveProductCategories(product));
       setNameVi(product.name_vi || '');
       setNameEn(product.name_en || '');
       setSubtitleVi(product.subtitle_vi || '');
@@ -277,6 +285,7 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
       setSlug('');
       setSlugEdited(false);
       setCategory('roasted');
+      setCategories(['roasted']);
       setNameVi('');
       setNameEn('');
       setSubtitleVi('');
@@ -752,6 +761,7 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
         sub_category: subCategory.trim(),
         slug: (slug.trim() || toSafeSlugClient(nameVi) || sku.trim()).toLowerCase(),
         category,
+        categories: Array.from(new Set<ProductCategoryKey>([category, ...categories])),
         name_vi: nameVi.trim(),
         name_en: finalNameEn || nameVi.trim(),
         subtitle_vi: subtitleVi.trim(),
@@ -1076,12 +1086,15 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">{t('Danh mục sản phẩm', 'Category')}</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    {t('Danh mục chính', 'Primary Category')}
+                  </label>
                   <select
                     value={category}
                     onChange={(e) => {
-                      const nextCat = e.target.value as 'roasted' | 'roasted_beans' | 'drip_bag' | 'instant' | 'nuts_snacks_cacao' | 'pepper' | 'green_bean' | 'gift_voucher';
+                      const nextCat = e.target.value as ProductCategoryKey;
                       setCategory(nextCat);
+                      setCategories((prev) => Array.from(new Set<ProductCategoryKey>([nextCat, ...prev.filter((c) => c !== category || prev.length > 1)])));
                       if (nextCat === 'roasted_beans' && pricingTiers.length === 0 && !product) {
                         const baseSeed = priceVnd >= 100000 ? priceVnd : 240000;
                         setPricingTiers(
@@ -1101,7 +1114,7 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
                         setSubCategory('Quà Tặng Merchandise');
                       }
                     }}
-                    className="w-full border border-slate-200 dark:border-[#2C4238] rounded-lg px-3 py-2"
+                    className="w-full border border-slate-200 dark:border-[#2C4238] rounded-lg px-3 py-2 dark:bg-[#23362E] dark:text-slate-50"
                   >
                     <option value="roasted">{t('Cà phê Rang xay', 'Roasted Coffee')}</option>
                     <option value="roasted_beans">{t('Cà phê Hạt rang (Sỉ kg / Gói 200g)', 'Roasted Coffee Beans')}</option>
@@ -1112,6 +1125,54 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
                     <option value="green_bean">{t('Cà phê Nhân xanh B2B', 'Green Coffee Beans')}</option>
                     <option value="gift_voucher">{t('Gift Voucher & Quà tặng Merchandise', 'Gift Voucher & Merchandise')}</option>
                   </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                    {t('Hiển thị đồng thời ở nhiều danh mục (Multi-category)', 'Show in Multiple Categories')}
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ALL_PRODUCT_CATEGORY_OPTIONS.map((opt) => {
+                      const isPrimary = opt.key === category;
+                      const isChecked = isPrimary || categories.includes(opt.key);
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          disabled={isPrimary}
+                          onClick={() => {
+                            if (isPrimary) return;
+                            setCategories((prev) =>
+                              prev.includes(opt.key)
+                                ? prev.filter((c) => c !== opt.key)
+                                : Array.from(new Set<ProductCategoryKey>([category, ...prev, opt.key]))
+                            );
+                          }}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors inline-flex items-center gap-1.5 ${
+                            isPrimary
+                              ? 'bg-[#00552B] text-white border-[#00552B] cursor-default'
+                              : isChecked
+                                ? 'bg-[#00552B]/15 dark:bg-[#C6A667]/20 text-[#00552B] dark:text-[#C6A667] border-[#00552B] dark:border-[#C6A667] cursor-pointer'
+                                : 'bg-white dark:bg-[#23362E] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-[#2C4238] hover:border-[#00552B]/60 cursor-pointer'
+                          }`}
+                        >
+                          <span>{isChecked ? '✓' : '+'}</span>
+                          <span>{lang === 'en' ? opt.labelEn : opt.labelVi}</span>
+                          {isPrimary && (
+                            <span className="text-[9px] uppercase tracking-wider opacity-80">
+                              ({t('Chính', 'Main')})
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    {t(
+                      'Ví dụ: ROAR Espresso & Espresso Gold có thể chọn cả "Cà phê Rang xay" và "Cà phê Hạt rang" để hiển thị ở cả 2 trang danh mục.',
+                      'Example: Espresso & Espresso Gold can belong to both Roasted Ground and Whole Roasted Beans.'
+                    )}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">

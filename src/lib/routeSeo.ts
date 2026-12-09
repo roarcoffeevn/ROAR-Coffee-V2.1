@@ -1,5 +1,6 @@
 import type { Lang } from '../i18n/I18nContext';
 import { stripLocalePrefix } from '../i18n/I18nContext';
+import { DEFAULT_GAME_CONFIGS, resolveGameKeyFromParam } from './gamesCatalog';
 
 interface RouteSeoMeta {
   titleVi: string;
@@ -7,6 +8,52 @@ interface RouteSeoMeta {
   descVi: string;
   descEn: string;
   noIndex?: boolean;
+  canonicalPath?: string;
+}
+
+const CANONICAL_ALIAS_MAP: Record<string, string> = {
+  '/category/roasted-coffee': '/coffee/roasted',
+  '/category/roasted-beans': '/coffee/roasted-beans',
+  '/category/green-coffee': '/coffee/green-coffee',
+  '/category/ca-phe-phin-giay': '/coffee/ca-phe-phin-giay',
+  '/coffee/drip-bag': '/coffee/ca-phe-phin-giay',
+  '/green-coffee': '/coffee/green-beans',
+  '/cua-hang': '/shop',
+  '/san-pham': '/shop',
+  '/ve-roar': '/about',
+  '/khuyen-mai': '/promotions',
+  '/uu-dai': '/promotions',
+  '/tro-choi': '/play',
+  '/games': '/play',
+  '/roar-play': '/play',
+  '/b2b-wholesale': '/partners',
+  '/media-kit': '/partner-media-kit',
+  '/kho-tai-lieu': '/partner-media-kit',
+  '/tinh-loi-nhuan-quan': '/du-toan-quan-cafe',
+  '/subscription': '/subscriptions',
+  '/lien-he': '/contact',
+  '/stores': '/he-thong-cua-hang',
+  '/corporate-gifting': '/qua-tang-doanh-nghiep',
+  '/invite': '/moi-ban',
+  '/qr': '/moi-ban',
+  '/join': '/moi-ban',
+  '/thanh-vien-nhanh': '/moi-ban',
+  '/order-track': '/tra-cuu-don-hang',
+  '/tai-khoan': '/account',
+};
+
+function resolveCanonicalCleanPath(cleanPath: string): string {
+  const normalized = cleanPath.length > 1 ? cleanPath.replace(/\/+$/, '') : cleanPath;
+  return CANONICAL_ALIAS_MAP[normalized] || normalized;
+}
+
+function getSeoOrigin(): string {
+  if (typeof window === 'undefined') return 'https://roarcoffee.vn';
+  const host = window.location.hostname.toLowerCase();
+  if (host === 'roarcoffee.vn' || host === 'www.roarcoffee.vn') {
+    return 'https://roarcoffee.vn';
+  }
+  return window.location.origin;
 }
 
 const DEFAULT_SEO: RouteSeoMeta = {
@@ -960,6 +1007,51 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
     titleEn: 'Admin & Roastery Operations Hub | ROAR COFFEE®',
     descVi: 'Công cụ vận hành nội bộ: Mini POS Showroom, đối soát VietQR Webhook và in tem lô rang.',
     descEn: 'Internal roastery & showroom tools.',
+    noIndex: true,
+  },
+  '/he-thong-cua-hang': {
+    titleVi: 'Hệ Thống Cửa Hàng & Xưởng Rang ROAR COFFEE®',
+    titleEn: 'ROAR COFFEE® Store Locator & Flagship Roastery',
+    descVi: 'Tìm cửa hàng, showroom thử nếm và xưởng rang ROAR COFFEE® gần nhất tại TP.HCM, Đắk Lắk và Đà Lạt kèm bản đồ chỉ đường.',
+    descEn: 'Find ROAR COFFEE® flagship cafés, cupping showrooms, and roasteries across Ho Chi Minh City, Dak Lak, and Da Lat.',
+  },
+  '/qua-tang-doanh-nghiep': {
+    titleVi: 'Quà Tặng Cà Phê Doanh Nghiệp In Logo | ROAR COFFEE®',
+    titleEn: 'Corporate Coffee Gifting & Custom Logo Sets | ROAR COFFEE®',
+    descVi: 'Thiết kế set quà cà phê cao cấp in logo doanh nghiệp, thiệp sáp niêm phong và chiết khấu sỉ theo số lượng từ 20 hộp.',
+    descEn: 'Bespoke corporate coffee gift boxes with custom logo embossing, wax-seal cards, and tiered B2B pricing from 20 sets.',
+  },
+  '/moi-ban': {
+    titleVi: 'Mở Thẻ Thành Viên 1 Chạm & QR F1/F2 | ROAR COFFEE®',
+    titleEn: '1-Click Instant Membership & F1/F2 QR Pass | ROAR COFFEE®',
+    descVi: 'Chạm 1 lần hoặc quét mã QR nhận ngay Thẻ Thành Viên ROAR Club, điểm thưởng chào mừng, mã giảm 15% và hoa hồng F1/F2.',
+    descEn: 'Tap once or scan a QR code for instant ROAR Club membership, welcome points, 15% off first order, and F1/F2 rewards.',
+  },
+  '/partner-media-kit': {
+    titleVi: 'Kho Tài Liệu & Media Kit Đối Tác B2B | ROAR COFFEE®',
+    titleEn: 'B2B Partner Media Kit & Spec Sheets | ROAR COFFEE®',
+    descVi: 'Tải bảng thông số hạt sỉ S18, mẫu Standee POSM, kịch bản mở quán và sổ tay SOP Barista miễn phí cho đối tác ROAR.',
+    descEn: 'Download wholesale S18 bean specs, POSM standees, café launch scripts, and Barista SOP manuals for ROAR partners.',
+  },
+  '/du-toan-quan-cafe': {
+    titleVi: 'Tính Lợi Nhuận & Dự Toán Mở Quán Café | ROAR COFFEE®',
+    titleEn: 'Café Profit & Cost-Per-Cup Calculator | ROAR COFFEE®',
+    descVi: 'Công cụ dự toán vốn mở quán cà phê, tính giá vốn từng ly Espresso/Phin và điểm hòa vốn tự động cho chủ quán F&B.',
+    descEn: 'Interactive café profit, cost-per-cup, and break-even calculator built for Vietnamese coffee shop owners.',
+  },
+  '/tra-cuu-don-hang': {
+    titleVi: 'Tra Cứu Đơn Hàng | ROAR COFFEE®',
+    titleEn: 'Track Order | ROAR COFFEE®',
+    descVi: 'Tra cứu hành trình vận đơn và trạng thái giao hàng ROAR COFFEE®.',
+    descEn: 'Check live fulfillment and shipping status for your ROAR COFFEE® order.',
+    noIndex: true,
+  },
+  '/ops': {
+    titleVi: 'Trung Tâm Vận Hành POS & Xưởng Rang | ROAR COFFEE®',
+    titleEn: 'Roastery & Showroom Ops Center | ROAR COFFEE®',
+    descVi: 'Bảng điều khiển vận hành nội bộ ROAR COFFEE®.',
+    descEn: 'Internal ROAR COFFEE® operations console.',
+    noIndex: true,
   },
 };
 
@@ -1003,28 +1095,90 @@ export function upsertJsonLd(scriptId: string, payload: Record<string, unknown> 
   if (!existing) document.head.appendChild(el);
 }
 
+function syncBreadcrumbJsonLd(origin: string, cleanPath: string, title: string, lang: Lang, noIndex?: boolean) {
+  if (noIndex || cleanPath === '/') {
+    upsertJsonLd('roar-breadcrumb-jsonld', null);
+    return;
+  }
+  const homeUrl = lang === 'en' ? `${origin}/en` : `${origin}/`;
+  const currentUrl = lang === 'en' ? `${origin}/en${cleanPath}` : `${origin}${cleanPath}`;
+  const cleanLabel = title.split('|')[0].split('—')[0].trim() || 'ROAR COFFEE®';
+  const items: Array<Record<string, unknown>> = [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: lang === 'en' ? 'Home' : 'Trang chủ',
+      item: homeUrl,
+    },
+  ];
+  if (cleanPath.startsWith('/coffee/') || cleanPath.startsWith('/product/')) {
+    items.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: lang === 'en' ? 'Shop' : 'Cửa hàng',
+      item: lang === 'en' ? `${origin}/en/shop` : `${origin}/shop`,
+    });
+    items.push({ '@type': 'ListItem', position: 3, name: cleanLabel, item: currentUrl });
+  } else if (cleanPath.startsWith('/journal/')) {
+    items.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: lang === 'en' ? 'Journal' : 'Tạp chí',
+      item: lang === 'en' ? `${origin}/en/journal` : `${origin}/journal`,
+    });
+    items.push({ '@type': 'ListItem', position: 3, name: cleanLabel, item: currentUrl });
+  } else if (cleanPath.startsWith('/play/')) {
+    items.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: 'ROAR Play',
+      item: lang === 'en' ? `${origin}/en/play` : `${origin}/play`,
+    });
+    items.push({ '@type': 'ListItem', position: 3, name: cleanLabel, item: currentUrl });
+  } else {
+    items.push({ '@type': 'ListItem', position: 2, name: cleanLabel, item: currentUrl });
+  }
+
+  upsertJsonLd('roar-breadcrumb-jsonld', {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items,
+  });
+}
+
 export function updateCustomSeoHead(opts: {
   title: string;
   description: string;
   pathname: string;
   type?: 'website' | 'product' | 'article';
   imageUrl?: string;
+  noIndex?: boolean;
 }) {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
-  const cleanPath = stripLocalePrefix(opts.pathname);
-  const origin = window.location.origin;
-  const canonicalUrl = `${origin}${opts.pathname}`;
+  const isEn = /^\/en(?:\/|$)/.test(opts.pathname);
+  const cleanPath = resolveCanonicalCleanPath(stripLocalePrefix(opts.pathname));
+  const origin = getSeoOrigin();
   const viHref = `${origin}${cleanPath === '/' ? '/' : cleanPath}`;
   const enHref = `${origin}${cleanPath === '/' ? '/en' : `/en${cleanPath}`}`;
+  const canonicalUrl = isEn ? enHref : viHref;
 
+  document.documentElement.lang = isEn ? 'en' : 'vi';
   document.title = opts.title;
   upsertMetaTag('name', 'description', opts.description);
   upsertMetaTag('property', 'og:type', opts.type || 'website');
   upsertMetaTag('property', 'og:title', opts.title);
   upsertMetaTag('property', 'og:description', opts.description);
   upsertMetaTag('property', 'og:url', canonicalUrl);
+  upsertMetaTag('property', 'og:locale', isEn ? 'en_US' : 'vi_VN');
   upsertMetaTag('name', 'twitter:title', opts.title);
   upsertMetaTag('name', 'twitter:description', opts.description);
+  upsertMetaTag(
+    'name',
+    'robots',
+    opts.noIndex
+      ? 'noindex, nofollow'
+      : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
+  );
   if (opts.imageUrl) {
     upsertMetaTag('property', 'og:image', opts.imageUrl);
     upsertMetaTag('name', 'twitter:image', opts.imageUrl);
@@ -1033,22 +1187,28 @@ export function updateCustomSeoHead(opts: {
   upsertLinkTag('alternate', viHref, 'vi');
   upsertLinkTag('alternate', enHref, 'en');
   upsertLinkTag('alternate', viHref, 'x-default');
+  syncBreadcrumbJsonLd(origin, cleanPath, opts.title, isEn ? 'en' : 'vi', opts.noIndex);
 }
 
 export function applyRouteSeo(pathname: string, lang: Lang): void {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
-  const cleanPath = stripLocalePrefix(pathname);
+  const isEn = lang === 'en' || /^\/en(?:\/|$)/.test(pathname);
+  const rawCleanPath = stripLocalePrefix(pathname);
+  const cleanPath = resolveCanonicalCleanPath(rawCleanPath);
 
-  // Let detail pages manage their own fine-grained titles while keeping canonical & hreflang synced
-  const origin = window.location.origin;
-  const canonicalUrl = `${origin}${pathname}`;
+  const origin = getSeoOrigin();
   const viHref = `${origin}${cleanPath === '/' ? '/' : cleanPath}`;
   const enHref = `${origin}${cleanPath === '/' ? '/en' : `/en${cleanPath}`}`;
+  const canonicalUrl = isEn ? enHref : viHref;
+
+  document.documentElement.lang = isEn ? 'en' : 'vi';
   upsertLinkTag('canonical', canonicalUrl);
   upsertLinkTag('alternate', viHref, 'vi');
   upsertLinkTag('alternate', enHref, 'en');
   upsertLinkTag('alternate', viHref, 'x-default');
+  upsertMetaTag('property', 'og:locale', isEn ? 'en_US' : 'vi_VN');
 
+  // Detail pages manage their own dynamic Product/Article/HowTo titles & JSON-LD
   if (
     cleanPath.startsWith('/product/') ||
     cleanPath.startsWith('/journal/') ||
@@ -1059,22 +1219,62 @@ export function applyRouteSeo(pathname: string, lang: Lang): void {
     return;
   }
 
-  let matched = STATIC_ROUTE_SEO[cleanPath];
+  let matched: RouteSeoMeta | undefined = STATIC_ROUTE_SEO[cleanPath] || STATIC_ROUTE_SEO[rawCleanPath];
+
+  // Dynamic per-game SEO for all 101 ROAR games (/play/:gameSlug)
+  if (!matched && (cleanPath.startsWith('/play/') || rawCleanPath.startsWith('/tro-choi/'))) {
+    const slug = cleanPath.replace(/^\/(?:play|tro-choi)\//, '').split('/')[0];
+    const gameKey = resolveGameKeyFromParam(slug);
+    const cfg = gameKey ? DEFAULT_GAME_CONFIGS.find((g) => g.game_key === gameKey) : undefined;
+    if (cfg) {
+      matched = {
+        titleVi: `${cfg.title_vi} — Chơi Miễn Phí Săn Quà | ROAR COFFEE®`,
+        titleEn: `${cfg.title_en} — Play Free & Win Coffee | ROAR COFFEE®`,
+        descVi: cfg.subtitle_vi || `Chơi ngay ${cfg.title_vi} trên ROAR COFFEE® để tích điểm thưởng, đổi voucher giảm giá và săn quà cà phê rang mộc.`,
+        descEn: cfg.subtitle_en || `Play ${cfg.title_en} on ROAR COFFEE® to earn loyalty points, unlock discount vouchers, and win roasted coffee.`,
+      };
+      upsertJsonLd('roar-game-jsonld', {
+        '@context': 'https://schema.org',
+        '@type': 'VideoGame',
+        name: isEn ? cfg.title_en : cfg.title_vi,
+        description: isEn ? matched.descEn : matched.descVi,
+        applicationCategory: 'Game',
+        operatingSystem: 'Web Browser',
+        url: canonicalUrl,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'VND' },
+        publisher: { '@type': 'Organization', name: 'ROAR COFFEE®' },
+      });
+    }
+  } else {
+    upsertJsonLd('roar-game-jsonld', null);
+  }
+
   if (!matched && cleanPath.startsWith('/personalities/')) {
     matched = STATIC_ROUTE_SEO['/personalities'];
-  } else if (!matched && cleanPath.startsWith('/admin')) {
+  } else if (
+    !matched &&
+    (cleanPath.startsWith('/admin') ||
+      cleanPath.startsWith('/proposal/') ||
+      cleanPath.startsWith('/invite/') ||
+      cleanPath.startsWith('/ref/') ||
+      cleanPath.startsWith('/qr/') ||
+      cleanPath.startsWith('/join/') ||
+      (/^\/gift\/[^/]+$/.test(cleanPath) &&
+        !['/gift/templates', '/gift/personality', '/gift/business'].includes(cleanPath)))
+  ) {
+    const isAdmin = cleanPath.startsWith('/admin');
     matched = {
-      titleVi: 'Quản trị Hệ thống CMS | ROAR COFFEE®',
-      titleEn: 'ROAR COFFEE® CMS Admin',
-      descVi: 'Cổng quản trị nội dung, đơn hàng, thành viên và báo giá B2B ROAR COFFEE.',
-      descEn: 'ROAR COFFEE administrative CMS for products, orders, members and B2B leads.',
+      titleVi: isAdmin ? 'Quản trị Hệ thống CMS | ROAR COFFEE®' : 'Trang Cá Nhân Hóa | ROAR COFFEE®',
+      titleEn: isAdmin ? 'ROAR COFFEE® CMS Admin' : 'Private Link | ROAR COFFEE®',
+      descVi: 'Liên kết cá nhân hóa trên hệ thống ROAR COFFEE®.',
+      descEn: 'Personalized private link on ROAR COFFEE®.',
       noIndex: true,
     };
   }
 
   const resolved = matched || DEFAULT_SEO;
-  const title = lang === 'vi' ? resolved.titleVi : resolved.titleEn;
-  const desc = lang === 'vi' ? resolved.descVi : resolved.descEn;
+  const title = isEn ? resolved.titleEn : resolved.titleVi;
+  const desc = isEn ? resolved.descEn : resolved.descVi;
 
   document.title = title;
   upsertMetaTag('name', 'description', desc);
@@ -1084,5 +1284,12 @@ export function applyRouteSeo(pathname: string, lang: Lang): void {
   upsertMetaTag('property', 'og:url', canonicalUrl);
   upsertMetaTag('name', 'twitter:title', title);
   upsertMetaTag('name', 'twitter:description', desc);
-  upsertMetaTag('name', 'robots', resolved.noIndex ? 'noindex, nofollow' : 'index, follow');
+  upsertMetaTag(
+    'name',
+    'robots',
+    resolved.noIndex
+      ? 'noindex, nofollow'
+      : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
+  );
+  syncBreadcrumbJsonLd(origin, cleanPath, title, isEn ? 'en' : 'vi', resolved.noIndex);
 }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "exportedAt": "2026-12-09T08:37:23.997Z",
+  "exportedAt": "2026-12-09T09:14:07.273Z",
   "tables": {
     "products": [
       {
@@ -48,7 +48,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"roasted\"]"
       },
       {
         "id": 2,
@@ -95,7 +96,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"roasted\"]"
       },
       {
         "id": 3,
@@ -142,7 +144,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"roasted\"]"
       },
       {
         "id": 4,
@@ -189,7 +192,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"roasted\"]"
       },
       {
         "id": 5,
@@ -236,7 +240,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"roasted\"]"
       },
       {
         "id": 6,
@@ -283,7 +288,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"roasted\",\"roasted_beans\"]"
       },
       {
         "id": 7,
@@ -330,7 +336,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"roasted\",\"roasted_beans\"]"
       },
       {
         "id": 8,
@@ -377,7 +384,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"instant\"]"
       },
       {
         "id": 9,
@@ -424,7 +432,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"instant\"]"
       },
       {
         "id": 10,
@@ -471,7 +480,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 11,
@@ -518,7 +528,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 12,
@@ -565,7 +576,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 13,
@@ -612,7 +624,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 14,
@@ -659,7 +672,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 15,
@@ -706,7 +720,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 16,
@@ -753,7 +768,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 17,
@@ -800,7 +816,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 18,
@@ -847,7 +864,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 19,
@@ -894,7 +912,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 20,
@@ -941,7 +960,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 21,
@@ -988,7 +1008,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 22,
@@ -1035,7 +1056,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 23,
@@ -1082,7 +1104,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 24,
@@ -1129,7 +1152,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 25,
@@ -1176,7 +1200,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 26,
@@ -1223,7 +1248,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 27,
@@ -1270,7 +1296,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 28,
@@ -1317,7 +1344,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 29,
@@ -1364,7 +1392,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 30,
@@ -1411,7 +1440,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 31,
@@ -1458,7 +1488,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 32,
@@ -1505,7 +1536,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 33,
@@ -1552,7 +1584,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 34,
@@ -1599,7 +1632,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 35,
@@ -1646,7 +1680,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 36,
@@ -1693,7 +1728,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-17 08:14:49"
+        "created_at": "2026-11-17 08:14:49",
+        "categories_json": "[\"green_bean\"]"
       },
       {
         "id": 37,
@@ -1740,7 +1776,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 10:56:10"
+        "created_at": "2026-11-17 10:56:10",
+        "categories_json": "[\"roasted_beans\"]"
       },
       {
         "id": 38,
@@ -1787,7 +1824,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 10:56:10"
+        "created_at": "2026-11-17 10:56:10",
+        "categories_json": "[\"roasted_beans\"]"
       },
       {
         "id": 39,
@@ -1834,7 +1872,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 10:56:10"
+        "created_at": "2026-11-17 10:56:10",
+        "categories_json": "[\"roasted_beans\"]"
       },
       {
         "id": 40,
@@ -1881,7 +1920,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 10:56:10"
+        "created_at": "2026-11-17 10:56:10",
+        "categories_json": "[\"roasted_beans\"]"
       },
       {
         "id": 41,
@@ -1928,7 +1968,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 10:56:10"
+        "created_at": "2026-11-17 10:56:10",
+        "categories_json": "[\"roasted_beans\"]"
       },
       {
         "id": 42,
@@ -1975,7 +2016,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-17 10:56:10"
+        "created_at": "2026-11-17 10:56:10",
+        "categories_json": "[\"roasted_beans\"]"
       },
       {
         "id": 49,
@@ -2022,7 +2064,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-19 18:16:28"
+        "created_at": "2026-11-19 18:16:28",
+        "categories_json": "[\"gift_voucher\"]"
       },
       {
         "id": 50,
@@ -2069,7 +2112,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-19 18:16:28"
+        "created_at": "2026-11-19 18:16:28",
+        "categories_json": "[\"gift_voucher\"]"
       },
       {
         "id": 51,
@@ -2116,7 +2160,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-19 18:16:28"
+        "created_at": "2026-11-19 18:16:28",
+        "categories_json": "[\"gift_voucher\"]"
       },
       {
         "id": 52,
@@ -2163,7 +2208,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-19 18:16:28"
+        "created_at": "2026-11-19 18:16:28",
+        "categories_json": "[\"gift_voucher\"]"
       },
       {
         "id": 59,
@@ -2210,7 +2256,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"roasted\"]"
       },
       {
         "id": 60,
@@ -2257,7 +2304,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"roasted\"]"
       },
       {
         "id": 61,
@@ -2304,7 +2352,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"roasted\"]"
       },
       {
         "id": 62,
@@ -2351,7 +2400,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"roasted\",\"roasted_beans\"]"
       },
       {
         "id": 63,
@@ -2398,7 +2448,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"roasted_beans\"]"
       },
       {
         "id": 64,
@@ -2445,7 +2496,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"roasted_beans\"]"
       },
       {
         "id": 65,
@@ -2492,7 +2544,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"roasted_beans\"]"
       },
       {
         "id": 66,
@@ -2539,7 +2592,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"instant\"]"
       },
       {
         "id": 67,
@@ -2586,7 +2640,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"instant\"]"
       },
       {
         "id": 68,
@@ -2633,7 +2688,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"instant\"]"
       },
       {
         "id": 69,
@@ -2680,7 +2736,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"pepper\"]"
       },
       {
         "id": 70,
@@ -2727,7 +2784,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"pepper\"]"
       },
       {
         "id": 71,
@@ -2774,7 +2832,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"pepper\"]"
       },
       {
         "id": 72,
@@ -2821,7 +2880,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"pepper\"]"
       },
       {
         "id": 73,
@@ -2868,7 +2928,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"pepper\"]"
       },
       {
         "id": 74,
@@ -2915,7 +2976,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-24 09:33:56"
+        "created_at": "2026-11-24 09:33:56",
+        "categories_json": "[\"pepper\"]"
       },
       {
         "id": 97,
@@ -2962,7 +3024,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-28 13:12:38"
+        "created_at": "2026-11-28 13:12:38",
+        "categories_json": "[\"drip_bag\"]"
       },
       {
         "id": 98,
@@ -3009,7 +3072,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-28 13:12:38"
+        "created_at": "2026-11-28 13:12:38",
+        "categories_json": "[\"drip_bag\"]"
       },
       {
         "id": 99,
@@ -3056,7 +3120,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-28 13:12:38"
+        "created_at": "2026-11-28 13:12:38",
+        "categories_json": "[\"drip_bag\"]"
       },
       {
         "id": 557,
@@ -3103,7 +3168,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-30 10:14:04"
+        "created_at": "2026-11-30 10:14:04",
+        "categories_json": "[\"roasted\"]"
       },
       {
         "id": 558,
@@ -3150,7 +3216,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-30 10:14:04"
+        "created_at": "2026-11-30 10:14:04",
+        "categories_json": "[\"roasted\"]"
       },
       {
         "id": 559,
@@ -3197,7 +3264,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-11-30 10:14:04"
+        "created_at": "2026-11-30 10:14:04",
+        "categories_json": "[\"roasted\"]"
       },
       {
         "id": 575,
@@ -3244,7 +3312,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-12-02 09:41:09"
+        "created_at": "2026-12-02 09:41:09",
+        "categories_json": "[\"gift_voucher\"]"
       },
       {
         "id": 576,
@@ -3291,7 +3360,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-12-02 09:41:09"
+        "created_at": "2026-12-02 09:41:09",
+        "categories_json": "[\"gift_voucher\"]"
       },
       {
         "id": 577,
@@ -3338,7 +3408,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-12-02 09:41:09"
+        "created_at": "2026-12-02 09:41:09",
+        "categories_json": "[\"gift_voucher\"]"
       },
       {
         "id": 578,
@@ -3385,7 +3456,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-12-02 09:41:09"
+        "created_at": "2026-12-02 09:41:09",
+        "categories_json": "[\"gift_voucher\"]"
       },
       {
         "id": 579,
@@ -3432,7 +3504,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-12-02 09:41:09"
+        "created_at": "2026-12-02 09:41:09",
+        "categories_json": "[\"gift_voucher\"]"
       },
       {
         "id": 580,
@@ -3479,7 +3552,8 @@
         "gallery_images_json": "[]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-12-02 09:41:09"
+        "created_at": "2026-12-02 09:41:09",
+        "categories_json": "[\"gift_voucher\"]"
       },
       {
         "id": 609,
@@ -3526,7 +3600,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_cashew_salted_roar\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.50] origin-[36%_72%]\",\"captionVi\":\"Cận cảnh hạt điều W240 còn nguyên vỏ lụa rang củi muối biển giòn rụm\",\"captionEn\":\"Macro close-up of fire-roasted W240 skin-on cashews with sea salt\"},{\"imageKey\":\"nuts_cashew_salted_roar\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Chi tiết 45°\",\"angleBadgeEn\":\"45° Detail\",\"imageClass\":\"scale-[1.34] origin-[72%_38%]\",\"captionVi\":\"Điều rang muối vỏ lụa ROAR — Góc chi tiết quy cách đóng gói túi zip kín khí giữ giòn\",\"captionEn\":\"ROAR Salted Skin-on Cashews — Detail view of airtight zip pouch preserving fresh crunch\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Điều rang muối vỏ lụa ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Salted Skin-on Cashews — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 610,
@@ -3573,7 +3648,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_cashew_salted_roar\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.52] origin-[62%_74%]\",\"captionVi\":\"Cận cảnh 100% nhân điều trắng nguyên hạt sấy mộc không muối\",\"captionEn\":\"Macro close-up of 100% peeled unsalted dry-roasted cashew kernels\"},{\"imageKey\":\"nuts_cashew_salted_roar\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Chi tiết 45°\",\"angleBadgeEn\":\"45° Detail\",\"imageClass\":\"scale-[1.34] origin-[28%_38%]\",\"captionVi\":\"Điều nguyên vị tách vỏ ROAR — Góc chi tiết quy cách đóng gói túi zip kín khí giữ giòn\",\"captionEn\":\"ROAR Plain Cashew Kernels — Detail view of airtight zip pouch preserving fresh crunch\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Điều nguyên vị tách vỏ ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Plain Cashew Kernels — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 611,
@@ -3620,7 +3696,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_macadamia_roar\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.50] origin-[40%_72%]\",\"captionVi\":\"Cận cảnh vết cưa nứt vỏ tự nhiên & nhân mắc ca trắng sữa size 23–26\",\"captionEn\":\"Macro close-up of precision-cracked shell & ivory 23–26 macadamia kernel\"},{\"imageKey\":\"nuts_macadamia_roar\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Chi tiết 45°\",\"angleBadgeEn\":\"45° Detail\",\"imageClass\":\"scale-[1.34] origin-[72%_36%]\",\"captionVi\":\"Mắc ca nứt vỏ size 23–26 ROAR — Góc chi tiết quy cách đóng gói túi zip kín khí giữ giòn\",\"captionEn\":\"ROAR Cracked In-shell Macadamias 23–26 — Detail view of airtight zip pouch preserving fresh crunch\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Mắc ca nứt vỏ size 23–26 ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Cracked In-shell Macadamias 23–26 — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 612,
@@ -3667,7 +3744,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_pistachio_pumpkin_mix_roar\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.50] origin-[50%_72%]\",\"captionVi\":\"Cận cảnh 5 loại nhân hạt sấy mộc: Điều, Hạnh nhân, Mắc ca, Óc chó & Bí xanh\",\"captionEn\":\"Macro close-up of five dry-roasted kernels: cashew, almond, macadamia, walnut & pepita\"},{\"imageKey\":\"nuts_pistachio_pumpkin_mix_roar\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Chi tiết 45°\",\"angleBadgeEn\":\"45° Detail\",\"imageClass\":\"scale-[1.34] origin-[28%_38%]\",\"captionVi\":\"Hạt hỗn hợp 5 loại ROAR — Góc chi tiết quy cách đóng gói túi zip kín khí giữ giòn\",\"captionEn\":\"ROAR Five-Nut & Seed Mix — Detail view of airtight zip pouch preserving fresh crunch\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Hạt hỗn hợp 5 loại ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Five-Nut & Seed Mix — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 1,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 613,
@@ -3714,7 +3792,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_cashew_salted_roar\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.52] origin-[58%_76%]\",\"captionVi\":\"Cận cảnh nhân điều tách đôi sạch vỏ lụa — Dễ xay mịn làm sữa hạt & nướng bánh\",\"captionEn\":\"Macro close-up of cleanly peeled cashew splits ideal for plant milk & baking\"},{\"imageKey\":\"nuts_cashew_salted_roar\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Chi tiết 45°\",\"angleBadgeEn\":\"45° Detail\",\"imageClass\":\"scale-[1.34] origin-[32%_40%]\",\"captionVi\":\"Điều nhân bể nguyên vị ROAR — Góc chi tiết quy cách đóng gói túi zip kín khí giữ giòn\",\"captionEn\":\"ROAR Plain Cashew Pieces — Detail view of airtight zip pouch preserving fresh crunch\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Điều nhân bể nguyên vị ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Plain Cashew Pieces — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 614,
@@ -3761,7 +3840,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_macadamia_roar\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.52] origin-[46%_74%]\",\"captionVi\":\"Cận cảnh mắc ca cỡ đại VIP 28–32 mm vỏ nâu bóng, nhân tròn dày thịt\",\"captionEn\":\"Macro close-up of jumbo VIP 28–32 mm cracked in-shell macadamias\"},{\"imageKey\":\"nuts_macadamia_roar\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Chi tiết 45°\",\"angleBadgeEn\":\"45° Detail\",\"imageClass\":\"scale-[1.34] origin-[74%_40%]\",\"captionVi\":\"Mắc ca nứt vỏ size 28–32 ROAR — Góc chi tiết quy cách đóng gói túi zip kín khí giữ giòn\",\"captionEn\":\"ROAR Jumbo In-shell Macadamias 28–32 — Detail view of airtight zip pouch preserving fresh crunch\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Mắc ca nứt vỏ size 28–32 ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Jumbo In-shell Macadamias 28–32 — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 615,
@@ -3808,7 +3888,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_macadamia_roar\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.54] origin-[62%_74%]\",\"captionVi\":\"Cận cảnh 100% nhân mắc ca tách vỏ trắng ngà, giòn béo ăn liền\",\"captionEn\":\"Macro close-up of 100% shelled ivory macadamia kernels ready to eat\"},{\"imageKey\":\"nuts_macadamia_roar\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Chi tiết 45°\",\"angleBadgeEn\":\"45° Detail\",\"imageClass\":\"scale-[1.34] origin-[30%_40%]\",\"captionVi\":\"Nhân mắc ca size 23–26 ROAR — Góc chi tiết quy cách đóng gói túi zip kín khí giữ giòn\",\"captionEn\":\"ROAR Shelled Macadamia Kernels 23–26 — Detail view of airtight zip pouch preserving fresh crunch\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Nhân mắc ca size 23–26 ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Shelled Macadamia Kernels 23–26 — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 616,
@@ -3855,7 +3936,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_macadamia_roar\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.54] origin-[56%_72%]\",\"captionVi\":\"Cận cảnh nhân mắc ca cỡ đại 28–32 mm tròn mẩy chuẩn Reserve\",\"captionEn\":\"Macro close-up of Reserve-grade jumbo 28–32 mm shelled macadamia kernels\"},{\"imageKey\":\"nuts_macadamia_roar\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Chi tiết 45°\",\"angleBadgeEn\":\"45° Detail\",\"imageClass\":\"scale-[1.34] origin-[70%_38%]\",\"captionVi\":\"Nhân mắc ca size 28–32 ROAR — Góc chi tiết quy cách đóng gói túi zip kín khí giữ giòn\",\"captionEn\":\"ROAR Jumbo Macadamia Kernels 28–32 — Detail view of airtight zip pouch preserving fresh crunch\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Nhân mắc ca size 28–32 ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Jumbo Macadamia Kernels 28–32 — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 617,
@@ -3902,7 +3984,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_almonds_real\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.56] origin-[24%_58%]\",\"captionVi\":\"Cận cảnh 100% nhân hạnh nhân California sấy mộc không muối, giữ trọn lớp áo giàu Vitamin E\",\"captionEn\":\"Macro close-up of 100% dry-roasted California almond kernels with natural brown skin\"},{\"imageKey\":\"nuts_almonds_real\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Góc cận hạt\",\"angleBadgeEn\":\"Kernel View\",\"imageClass\":\"scale-[1.38] origin-[16%_80%]\",\"captionVi\":\"Hạt hạnh nhân nguyên vẹn, giòn đanh tự nhiên không tẩm dầu hay gia vị\",\"captionEn\":\"Whole crisp almonds dry-roasted cleanly without frying oil or seasoning\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Hạnh nhân sấy mộc tách vỏ ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Plain Dried Almond Kernels — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 618,
@@ -3949,7 +4032,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_almonds_real\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.56] origin-[52%_58%]\",\"captionVi\":\"Cận cảnh hạnh nhân rang bơ còn vỏ mỏng vàng ươm thơm béo tự nhiên\",\"captionEn\":\"Macro close-up of golden butter-roasted thin-shell almonds\"},{\"imageKey\":\"nuts_almonds_real\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Vỏ tách tay\",\"angleBadgeEn\":\"Paper Shell\",\"imageClass\":\"scale-[1.54] origin-[72%_82%]\",\"captionVi\":\"Chi tiết lớp vỏ giấy mỏng nứt nhẹ dễ bóc bằng tay — Nhân giòn thấm bơ\",\"captionEn\":\"Close detail of easy-crack paper shells revealing crisp butter-roasted kernels\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Hạnh nhân rang bơ còn vỏ ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Butter-Roasted In-shell Almonds — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 619,
@@ -3996,7 +4080,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_walnuts_real\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.60] origin-[22%_82%]\",\"captionVi\":\"Cận cảnh nhân óc chó vàng cánh bướm giàu Omega-3 ALA tự nhiên\",\"captionEn\":\"Macro close-up of golden walnut butterfly halves rich in Omega-3 ALA\"},{\"imageKey\":\"nuts_walnuts_real\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Góc đĩa hạt\",\"angleBadgeEn\":\"Serving Dish\",\"imageClass\":\"scale-[1.48] origin-[78%_74%]\",\"captionVi\":\"Nhân óc chó vàng tuyển chọn đều hạt, bùi béo sạch vị không hôi dầu\",\"captionEn\":\"Uniform golden walnut halves with crisp fresh texture on stoneware dish\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Nhân óc chó vàng ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Golden Walnut Kernels — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 620,
@@ -4043,7 +4128,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_walnuts_real\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.62] origin-[46%_84%]\",\"captionVi\":\"Cận cảnh nhân óc chó đỏ sắc ruby tự nhiên giàu chất chống oxy hóa anthocyanin\",\"captionEn\":\"Macro close-up of natural ruby-red walnut kernels rich in antioxidants\"},{\"imageKey\":\"nuts_walnuts_real\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Góc đĩa hạt\",\"angleBadgeEn\":\"Serving Dish\",\"imageClass\":\"scale-[1.50] origin-[82%_76%]\",\"captionVi\":\"Nhân óc chó đỏ mềm béo ít chát — Thưởng thức trực tiếp hoặc trộn Granola\",\"captionEn\":\"Mild, creamy ruby-red walnut kernels served in speckled ceramic dish\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Nhân óc chó đỏ ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Red Walnut Kernels — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 621,
@@ -4090,7 +4176,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_walnuts_real\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.56] origin-[44%_72%]\",\"captionVi\":\"Cận cảnh trái óc chó vàng nguyên vỏ mỏng tự nhiên bảo toàn dầu Omega-3\",\"captionEn\":\"Macro close-up of whole natural in-shell golden walnuts locking in Omega-3 oils\"},{\"imageKey\":\"nuts_walnuts_real\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Sau tách vỏ\",\"angleBadgeEn\":\"Cracked Open\",\"imageClass\":\"scale-[1.56] origin-[18%_82%]\",\"captionVi\":\"Cận cảnh nhân vàng tươi giòn bên trong ngay khi vừa tách vỏ\",\"captionEn\":\"Fresh golden walnut kernel revealed straight from the cracked shell\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Óc chó vàng nguyên vỏ ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR In-shell Golden Walnuts — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 622,
@@ -4137,7 +4224,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_walnuts_real\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.60] origin-[52%_72%]\",\"captionVi\":\"Cận cảnh trái óc chó đỏ tách nửa để lộ nhân đỏ ruby tươi mẩy bên trong\",\"captionEn\":\"Macro close-up of cracked in-shell red walnut exposing plump ruby kernel\"},{\"imageKey\":\"nuts_walnuts_real\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Nhân & Vỏ\",\"angleBadgeEn\":\"Kernel & Shell\",\"imageClass\":\"scale-[1.50] origin-[84%_72%]\",\"captionVi\":\"Bảo vệ nguyên vỏ tự nhiên giữ trọn độ tươi béo và hương thơm đặc trưng\",\"captionEn\":\"Natural shell protection preserving mild buttery freshness\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Óc chó đỏ nguyên vỏ ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR In-shell Red Walnuts — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 623,
@@ -4184,7 +4272,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_pistachio_pumpkin_mix_roar\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.58] origin-[68%_74%]\",\"captionVi\":\"Cận cảnh 100% nhân bí xanh ngọc tách vỏ sấy giòn không muối\",\"captionEn\":\"Macro close-up of 100% hulled emerald pumpkin seed kernels\"},{\"imageKey\":\"nuts_pistachio_pumpkin_mix_roar\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Chi tiết 45°\",\"angleBadgeEn\":\"45° Detail\",\"imageClass\":\"scale-[1.36] origin-[32%_40%]\",\"captionVi\":\"Nhân bí xanh ROAR — Góc chi tiết quy cách đóng gói túi zip kín khí giữ giòn\",\"captionEn\":\"ROAR Pumpkin Seed Kernels — Detail view of airtight zip pouch preserving fresh crunch\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Nhân bí xanh ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Pumpkin Seed Kernels — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 624,
@@ -4231,7 +4320,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_pistachio_pumpkin_mix_roar\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.58] origin-[28%_72%]\",\"captionVi\":\"Cận cảnh hạt dẻ cười vỏ kem ngà tự nhiên không tẩy trắng, nhân xanh mẩy\",\"captionEn\":\"Macro close-up of unbleached natural-shell pistachios with vibrant green kernels\"},{\"imageKey\":\"nuts_pistachio_pumpkin_mix_roar\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Chi tiết 45°\",\"angleBadgeEn\":\"45° Detail\",\"imageClass\":\"scale-[1.36] origin-[70%_38%]\",\"captionVi\":\"Hạt dẻ cười còn vỏ ROAR — Góc chi tiết quy cách đóng gói túi zip kín khí giữ giòn\",\"captionEn\":\"ROAR In-shell Pistachios — Detail view of airtight zip pouch preserving fresh crunch\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Hạt dẻ cười còn vỏ ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR In-shell Pistachios — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 625,
@@ -4278,7 +4368,8 @@
         "gallery_images_json": "[{\"imageKey\":\"nuts_pistachio_pumpkin_mix_roar\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.52] origin-[48%_74%]\",\"captionVi\":\"Cận cảnh hạt Kơ nia rang vàng giòn thơm đặc sản đại ngàn Tây Nguyên\",\"captionEn\":\"Macro close-up of slow-roasted Central Highlands wild Kơ Nia nuts\"},{\"imageKey\":\"nuts_pistachio_pumpkin_mix_roar\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Chi tiết 45°\",\"angleBadgeEn\":\"45° Detail\",\"imageClass\":\"scale-[1.36] origin-[72%_38%]\",\"captionVi\":\"Hạt Kơ nia đặc sản Tây Nguyên ROAR — Góc chi tiết quy cách đóng gói túi zip kín khí giữ giòn\",\"captionEn\":\"ROAR Central Highlands Kơ Nia Nuts — Detail view of airtight zip pouch preserving fresh crunch\"},{\"imageKey\":\"origin_central_highlands\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Đại ngàn\",\"angleBadgeEn\":\"Highlands\",\"captionVi\":\"Hạt Kơ nia thu hái từ vùng đại ngàn Tây Nguyên đồng hành cùng cà phê ROAR\",\"captionEn\":\"Wild-harvested from Vietnam’s Central Highlands forests alongside ROAR Coffee\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 626,
@@ -4325,7 +4416,8 @@
         "gallery_images_json": "[{\"imageKey\":\"snacks_dried_mango\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.58] origin-[34%_76%]\",\"captionVi\":\"Cận cảnh từng lát xoài chín cây sấy dẻo vàng ươm, giữ trọn thớ trái cây tự nhiên\",\"captionEn\":\"Macro close-up of translucent golden soft-dried Vietnamese mango slices\"},{\"imageKey\":\"snacks_dried_mango\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Góc chén xoài\",\"angleBadgeEn\":\"Bowl View\",\"imageClass\":\"scale-[1.44] origin-[48%_40%]\",\"captionVi\":\"Lát xoài cắt dày vừa vặn, dẻo mềm không khô cứng & không chất bảo quản\",\"captionEn\":\"Thick tender mango ribbons with natural sweet-tart chew and zero preservatives\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Xoài sấy dẻo ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Soft Dried Mango — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 627,
@@ -4372,7 +4464,8 @@
         "gallery_images_json": "[{\"imageKey\":\"snacks_golden_raisins\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.60] origin-[62%_60%]\",\"captionVi\":\"Cận cảnh quả nho vàng không hạt mọng đều, ánh hổ phách ngọt thanh mật ong\",\"captionEn\":\"Macro close-up of plump sun-dried golden amber seedless raisins\"},{\"imageKey\":\"snacks_golden_raisins\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Góc rải hạt\",\"angleBadgeEn\":\"Texture View\",\"imageClass\":\"scale-[1.54] origin-[40%_82%]\",\"captionVi\":\"Nho vàng dẻo mềm tự nhiên không tẩm đường gắt — Dùng ngay hoặc trộn Granola\",\"captionEn\":\"Soft naturally sweet golden raisins ready for snacking or granola bowls\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Nho vàng sấy khô ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Golden Raisins — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 628,
@@ -4419,7 +4512,8 @@
         "gallery_images_json": "[{\"imageKey\":\"snacks_granola_bars\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.60] origin-[28%_58%]\",\"captionVi\":\"Cận cảnh tô Granola nướng mật ong giòn rụm ngập tràn Hạnh nhân, Điều & Bí xanh\",\"captionEn\":\"Macro close-up of toasted honey oat granola packed with almonds, cashews & pepitas\"},{\"imageKey\":\"snacks_granola_bars\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Góc bữa sáng\",\"angleBadgeEn\":\"Bowl Angle\",\"imageClass\":\"scale-[1.38] origin-[22%_66%]\",\"captionVi\":\"Tỷ lệ hạt nguyên chất dồi dào, ít ngọt — Sẵn sàng bữa sáng 2 phút cùng sữa chua\",\"captionEn\":\"Generous whole-nut ratio, lightly sweetened — Ready in 2 minutes with yogurt\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Granola giàu hạt ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Nut-Rich Granola — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 629,
@@ -4466,7 +4560,8 @@
         "gallery_images_json": "[{\"imageKey\":\"snacks_granola_bars\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.68] origin-[76%_78%]\",\"captionVi\":\"Cận cảnh lớp cắt bánh hạt dinh dưỡng dày đặc hạnh nhân, điều, bí xanh & mè rang\",\"captionEn\":\"Macro close-up of crisp nut & seed snack bars packed with almonds, cashews & seeds\"},{\"imageKey\":\"snacks_granola_bars\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Cấu trúc bánh\",\"angleBadgeEn\":\"Bar Stack\",\"imageClass\":\"scale-[1.46] origin-[70%_70%]\",\"captionVi\":\"Bánh nướng giòn xốp ít ngọt, không chiên dầu — Đóng gói riêng từng thanh tiện mang theo\",\"captionEn\":\"Oven-baked crisp low-sugar nut bars — Individually wrapped for coffee breaks\"},{\"imageKey\":\"nuts_cafe_pairing_flight_roar\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Thưởng vị\",\"angleBadgeEn\":\"Pairing\",\"captionVi\":\"Bánh hạt dinh dưỡng ROAR — Góc thưởng thức thực tế trên khay kết hợp Cà phê Phin & Espresso ROAR\",\"captionEn\":\"ROAR Nut & Seed Snack Bites — Real-life café serving paired with ROAR Vietnamese Phin & Espresso\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       },
       {
         "id": 630,
@@ -4513,7 +4608,8 @@
         "gallery_images_json": "[{\"imageKey\":\"cacao_pure_powder\",\"angleId\":\"macro-texture\",\"angleBadgeVi\":\"Cận cảnh\",\"angleBadgeEn\":\"Macro\",\"imageClass\":\"scale-[1.60] origin-[46%_68%]\",\"captionVi\":\"Cận cảnh bột cacao nguyên chất 100% nghiền siêu mịn màu nâu sô-cô-la sâu lắng\",\"captionEn\":\"Macro close-up of 100% pure finely milled dark Vietnamese cacao powder\"},{\"imageKey\":\"cacao_pure_powder\",\"angleId\":\"detail-45\",\"angleBadgeVi\":\"Ly Cacao nóng\",\"angleBadgeEn\":\"Hot Cacao\",\"imageClass\":\"scale-[1.48] origin-[56%_38%]\",\"captionVi\":\"Ly Cacao nóng sánh mịn thơm đậm hương bơ cacao tự nhiên từ Đắk Lắk – Bến Tre\",\"captionEn\":\"Steaming velvety hot cacao crafted from single-origin Dak Lak & Ben Tre beans\"},{\"imageKey\":\"journal_latte_art_milk\",\"angleId\":\"pairing\",\"angleBadgeVi\":\"Pha Mocha\",\"angleBadgeEn\":\"Mocha Bar\",\"captionVi\":\"Pha Mocha chuẩn quầy Barista cùng Espresso ROAR hoặc Cacao sữa đá mỗi sáng\",\"captionEn\":\"Craft barista-grade Café Mocha with ROAR Espresso or rich iced cacao\"}]",
         "rich_dossier_json": "",
         "featured": 0,
-        "created_at": "2026-12-04 08:48:12"
+        "created_at": "2026-12-04 08:48:12",
+        "categories_json": "[\"nuts_snacks_cacao\"]"
       }
     ],
     "coffee_origins": [
@@ -9254,6 +9350,10 @@
         "value": "1"
       },
       {
+        "key": "multi_category_products_v1",
+        "value": "1"
+      },
+      {
         "key": "office_address_en",
         "value": "Ho Chi Minh City, Vietnam (Official registered address to be confirmed prior to launch)"
       },
@@ -9287,19 +9387,19 @@
       },
       {
         "key": "vcb_usd_buy",
-        "value": "25770"
+        "value": "25730"
       },
       {
         "key": "vcb_usd_sell",
-        "value": "26180"
+        "value": "26140"
       },
       {
         "key": "vcb_usd_transfer",
-        "value": "25800"
+        "value": "25760"
       },
       {
         "key": "vcb_usd_updated_at",
-        "value": "12/9/2026 12:32:48 PM"
+        "value": "12/9/2026 3:49:50 PM"
       },
       {
         "key": "wallet_approval_mode",

@@ -24,6 +24,7 @@ import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { TOTAL_GAMES_COUNT } from '../lib/gamesCatalog';
 import { prefetchRoute } from '../lib/routePrefetch';
 import { isGiftOrVoucherOrMerchProduct } from '../lib/dossiers/merchandiseDossiers';
+import { getProductCategoryLabel, resolveProductCategories } from '../lib/productCategories';
 
 function deriveMiniSensory(p: Product): { body: number; aroma: number; sweet: number } {
   const txt = `${p.name_vi} ${p.coffee_type} ${p.roast_profile_vi} ${p.tasting_notes_vi} ${p.processing_method}`.toLowerCase();
@@ -1093,6 +1094,22 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                       >
                         {lang === 'vi' ? p.name_vi : p.name_en}
                       </Link>
+                      {(() => {
+                        const cats = resolveProductCategories(p);
+                        if (cats.length < 2) return null;
+                        return (
+                          <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                            {cats.map((ck) => (
+                              <span
+                                key={ck}
+                                className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#C6A667] text-[9.5px] font-semibold tracking-tight"
+                              >
+                                {getProductCategoryLabel(ck, lang, true)}
+                              </span>
+                            ))}
+                          </div>
+                        );
+                      })()}
                       <p className={`text-[#202020]/70 dark:text-[#F1EFEA]/70 line-clamp-1 sm:line-clamp-2 leading-snug ${isAllGrid ? 'text-[10.5px] sm:text-[11px]' : 'text-[10.5px] sm:text-xs'}`}>
                         {isDripBag
                           ? (lang === 'vi' ? p.description_vi : p.description_en)

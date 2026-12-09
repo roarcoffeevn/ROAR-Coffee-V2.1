@@ -30,6 +30,7 @@ import {
 import { getProductRichDossier } from '../lib/productRichDetails';
 import { matchVariantIndexByTasteDna, readTasteDna } from '../lib/memberPreferences';
 import { createWaxSealGiftCard } from '../lib/growthCloudService';
+import { getProductCategoryMeta, resolveProductCategories } from '../lib/productCategories';
 
 export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -647,45 +648,71 @@ export const ProductDetailPage: React.FC = () => {
 
   return (
     <div className="max-w-[1280px] mx-auto px-3 sm:px-6 pt-3 sm:pt-6 pb-16 sm:pb-20 space-y-4 sm:space-y-6">
-      <Link
-        to={localePath(
-          isGiftVoucher || isMerchandise
-            ? '/shop?category=gift_voucher'
-            : isGreen
-              ? '/coffee/green-beans'
-              : product.category === 'roasted_beans'
-                ? '/coffee/roasted-beans'
-                : product.category === 'drip_bag'
-                  ? '/coffee/ca-phe-phin-giay'
-                  : product.category === 'instant'
-                    ? '/coffee/instant'
-                    : product.category === 'nuts_snacks_cacao'
-                      ? '/coffee/hat-do-an-nhe-cacao'
-                      : product.category === 'pepper'
-                        ? '/coffee/pepper'
-                        : '/shop'
-        )}
-        className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#00552B] dark:hover:text-[#C6A667]"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" />
-        <span>
-          {isGiftVoucher || isMerchandise
-            ? t('Quay lại Quà Tặng & Merchandise', 'Back to Gifts & Merchandise')
-            : isGreen
-              ? t('Quay lại Ma trận Nhân xanh', 'Back to Green Coffee Matrix')
-              : product.category === 'roasted_beans'
-                ? t('Quay lại Cà phê Hạt rang', 'Back to Roasted Coffee Beans')
-                : product.category === 'drip_bag'
-                  ? t('Quay lại Cà phê phin giấy', 'Back to Drip Bag Coffee')
-                  : product.category === 'instant'
-                    ? t('Quay lại Cà phê Hòa tan', 'Back to Instant Coffee')
-                    : product.category === 'nuts_snacks_cacao'
-                      ? t('Quay lại Hạt, Đồ ăn nhẹ & Cacao', 'Back to Nuts, Snacks & Cacao')
-                      : product.category === 'pepper'
-                        ? t('Quay lại Tiêu Tây Nguyên', 'Back to Highland Pepper')
-                        : t('Quay lại danh mục', 'Back to Shop')}
-        </span>
-      </Link>
+      <div className="hidden sm:flex flex-wrap items-center justify-between gap-3">
+        <Link
+          to={localePath(
+            isGiftVoucher || isMerchandise
+              ? '/shop?category=gift_voucher'
+              : isGreen
+                ? '/coffee/green-beans'
+                : product.category === 'roasted_beans'
+                  ? '/coffee/roasted-beans'
+                  : product.category === 'drip_bag'
+                    ? '/coffee/ca-phe-phin-giay'
+                    : product.category === 'instant'
+                      ? '/coffee/instant'
+                      : product.category === 'nuts_snacks_cacao'
+                        ? '/coffee/hat-do-an-nhe-cacao'
+                        : product.category === 'pepper'
+                          ? '/coffee/pepper'
+                          : '/shop'
+          )}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#00552B] dark:hover:text-[#C6A667]"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>
+            {isGiftVoucher || isMerchandise
+              ? t('Quay lại Quà Tặng & Merchandise', 'Back to Gifts & Merchandise')
+              : isGreen
+                ? t('Quay lại Ma trận Nhân xanh', 'Back to Green Coffee Matrix')
+                : product.category === 'roasted_beans'
+                  ? t('Quay lại Cà phê Hạt rang', 'Back to Roasted Coffee Beans')
+                  : product.category === 'drip_bag'
+                    ? t('Quay lại Cà phê phin giấy', 'Back to Drip Bag Coffee')
+                    : product.category === 'instant'
+                      ? t('Quay lại Cà phê Hòa tan', 'Back to Instant Coffee')
+                      : product.category === 'nuts_snacks_cacao'
+                        ? t('Quay lại Hạt, Đồ ăn nhẹ & Cacao', 'Back to Nuts, Snacks & Cacao')
+                        : product.category === 'pepper'
+                          ? t('Quay lại Tiêu Tây Nguyên', 'Back to Highland Pepper')
+                          : t('Quay lại danh mục', 'Back to Shop')}
+          </span>
+        </Link>
+        {(() => {
+          const cats = resolveProductCategories(product);
+          if (cats.length < 2) return null;
+          return (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-[#202020]/55 dark:text-[#F1EFEA]/55">
+                {t('Thuộc danh mục:', 'Categories:')}
+              </span>
+              {cats.map((ck) => {
+                const meta = getProductCategoryMeta(ck);
+                if (!meta) return null;
+                return (
+                  <Link
+                    key={ck}
+                    to={localePath(meta.route)}
+                    className="px-2.5 py-1 rounded bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#C6A667] font-semibold hover:bg-[#00552B] hover:text-white dark:hover:bg-[#C6A667] dark:hover:text-[#0E1512] transition-colors"
+                  >
+                    {lang === 'en' ? meta.labelEn : meta.labelVi}
+                  </Link>
+                );
+              })}
+            </div>
+          );
+        })()}
+      </div>
 
       {/* Main Contiguous Purchase / Spec Module with Multi-Image Gallery */}
       {(() => {

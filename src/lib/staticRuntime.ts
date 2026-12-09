@@ -1,4 +1,5 @@
 import { loadStaticSnapshot, ROAR_MERCHANDISE_FALLBACK_PRODUCTS } from './staticFallback';
+import { resolveProductCategories } from './productCategories';
 import { getFirebaseAuth, isFirebaseAdminUser } from './firebaseClient';
 import {
   deleteUploadedMediaAsset,
@@ -4145,22 +4146,31 @@ export async function handleStaticApiFallback(
             p.sub_category === 'Quà Tặng Merchandise' ||
             String(p.slug || '').startsWith('gift-voucher-') ||
             String(p.slug || '').startsWith('merch-'));
-        return {
+        const merged = {
           ...p,
           ...(isLegacyGiftOrMerch ? { category: 'gift_voucher' } : {}),
           ...(state.productsOverlay[p.id] || {}),
-          variants: Array.isArray(p.variants) ? p.variants : JSON.parse(p.variants_json || '[]'),
-          pricing_tiers: Array.isArray(p.pricing_tiers) ? p.pricing_tiers : JSON.parse(p.pricing_tiers_json || '[]'),
-          gallery_images: Array.isArray(p.gallery_images) ? p.gallery_images : JSON.parse(p.gallery_images_json || '[]'),
+        };
+        return {
+          ...merged,
+          categories: resolveProductCategories(merged),
+          variants: Array.isArray(merged.variants) ? merged.variants : JSON.parse(merged.variants_json || '[]'),
+          pricing_tiers: Array.isArray(merged.pricing_tiers) ? merged.pricing_tiers : JSON.parse(merged.pricing_tiers_json || '[]'),
+          gallery_images: Array.isArray(merged.gallery_images) ? merged.gallery_images : JSON.parse(merged.gallery_images_json || '[]'),
         };
       });
       return jsonResponse({ products: list });
     }
     if (pathname.startsWith('/api/admin/products/') && method === 'PATCH') {
       const id = Number(pathname.split('/').pop());
-      state.productsOverlay[id] = { ...(state.productsOverlay[id] || {}), ...body };
+      const nextOverlay = {
+        ...(state.productsOverlay[id] || {}),
+        ...body,
+        ...(Array.isArray(body?.categories) ? { categories_json: JSON.stringify(body.categories) } : {}),
+      };
+      state.productsOverlay[id] = nextOverlay;
       writeState(state);
-      return jsonResponse({ ok: true });
+      return jsonResponse({ ok: true, categories: body?.categories });
     }
     if (pathname === '/api/admin/inventory/overview' && method === 'GET') {
       const baseProducts = [...(snap?.tables?.products || []), ...state.createdProducts];

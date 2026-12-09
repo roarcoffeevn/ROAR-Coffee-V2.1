@@ -20,8 +20,17 @@ import {
 import { db, initDatabase, logAudit } from './server/db.ts';
 import { NUTS_SNACKS_PRIORITY_ORDER } from './server/nutsSnacksSeed.ts';
 import { standardizeCoffeeProductName } from './src/lib/coffeeProductNaming.ts';
+import { parseRawCategories, resolveProductCategories } from './src/lib/productCategories.ts';
 import { registerMarketPricesRoutes } from './server/marketPrices.ts';
 import { registerVisitAnalyticsRoutes } from './server/analyticsVisits.ts';
+import {
+  buildLlmsTxt,
+  buildRobotsTxt,
+  buildSitemapXml,
+  injectServerRouteSeo,
+  isPrivateNoIndexPath,
+  resolvePublicBaseUrl,
+} from './server/seoEngine.ts';
 import {
   getDailyShareBonusCount,
   recordWeeklyTournamentScore,
@@ -671,66 +680,42 @@ function requirePermission(...allowedPerms: string[]) {
 }
 
 // ---------- SEO ROUTES ----------
-app.get('/robots.txt', (_req, res) => {
-  res.type('text/plain').send(
-    [
-      'User-agent: *',
-      'Allow: /',
-      'Disallow: /admin',
-      'Disallow: /api/',
-      `Sitemap: ${process.env.APP_URL || ''}/sitemap.xml`,
-    ].join('\n')
-  );
+app.use('/api', (_req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  next();
 });
 
-app.get('/sitemap.xml', (_req, res) => {
-  const baseUrl = (process.env.APP_URL || '').replace(/\/$/, '');
-  const staticPaths = [
-    '',
-    '/shop',
-    '/coffee/roasted',
-    '/coffee/ca-phe-phin-giay',
-    '/coffee/green-beans',
-    '/coffee/instant',
-    '/personalities',
-    '/origins',
-    '/farm-to-cup',
-    '/brewing',
-    '/about',
-    '/signature-reserve',
-    '/promotions',
-    '/partners',
-    '/oem-export',
-    '/farm-membership',
-    '/gia-thi-truong',
-    '/journal',
-    '/gift',
-    '/gift/templates',
-    '/gift/personality',
-    '/gift/business',
-    '/contact',
-  ];
-  const products = db.prepare("SELECT slug FROM products WHERE status != 'draft'").all() as Array<{ slug: string }>;
-  const articles = db.prepare('SELECT slug FROM journal_articles WHERE published = 1').all() as Array<{ slug: string }>;
-  const personalities = db.prepare('SELECT slug FROM personalities').all() as Array<{ slug: string }>;
+app.get('/robots.txt', (req, res) => {
+  const baseUrl = resolvePublicBaseUrl(req);
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.type('text/plain; charset=utf-8').send(buildRobotsTxt(baseUrl));
+});
 
-  const allPaths = [
-    ...staticPaths,
-    ...products.map((p) => `/product/${p.slug}`),
-    ...articles.map((a) => `/journal/${a.slug}`),
-    ...personalities.map((p) => `/personalities/${p.slug}`),
-  ];
+app.get('/llms.txt', (req, res) => {
+  const baseUrl = resolvePublicBaseUrl(req);
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.type('text/plain; charset=utf-8').send(buildLlmsTxt(db, baseUrl));
+});
 
-  const urls = allPaths
-    .flatMap((p) => [
-      `  <url><loc>${baseUrl}${p || '/'}</loc><xhtml:link rel="alternate" hreflang="vi" href="${baseUrl}${p || '/'}"/><xhtml:link rel="alternate" hreflang="en" href="${baseUrl}/en${p}"/></url>`,
-      `  <url><loc>${baseUrl}/en${p}</loc><xhtml:link rel="alternate" hreflang="vi" href="${baseUrl}${p || '/'}"/><xhtml:link rel="alternate" hreflang="en" href="${baseUrl}/en${p}"/></url>`,
-    ])
-    .join('\n');
+app.get('/sitemap.xml', (req, res) => {
+  const baseUrl = resolvePublicBaseUrl(req);
+  const { xml } = buildSitemapXml(db, baseUrl);
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.type('application/xml; charset=utf-8').send(xml);
+});
 
-  res.type('application/xml').send(
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>`
-  );
+app.get('/api/seo/status', (req, res) => {
+  const baseUrl = resolvePublicBaseUrl(req);
+  const { stats } = buildSitemapXml(db, baseUrl);
+  res.json({
+    ok: true,
+    baseUrl,
+    sitemapUrl: `${baseUrl}/sitemap.xml`,
+    robotsUrl: `${baseUrl}/robots.txt`,
+    llmsUrl: `${baseUrl}/llms.txt`,
+    googleSearchConsoleConfigured: Boolean(String(process.env.GOOGLE_SITE_VERIFICATION || '').trim()),
+    ...stats,
+  });
 });
 
 // Ensure users table has birthday column for Automatic Birthday Wax-Seal Gifting
@@ -2872,12 +2857,12 @@ app.get('/api/products', (req, res) => {
 
   if (normalizedCategory && normalizedCategory !== 'all') {
     if (normalizedCategory === 'gift_voucher') {
-      sql += " AND (category = 'gift_voucher' OR sub_category IN ('Gift Voucher', 'Quà Tặng Merchandise') OR slug LIKE 'gift-voucher-%' OR slug LIKE 'merch-%')";
+      sql += " AND (category = 'gift_voucher' OR categories_json LIKE '%\"gift_voucher\"%' OR sub_category IN ('Gift Voucher', 'Quà Tặng Merchandise') OR slug LIKE 'gift-voucher-%' OR slug LIKE 'merch-%')";
     } else if (normalizedCategory === 'roasted') {
-      sql += " AND category = 'roasted' AND COALESCE(sub_category, '') NOT IN ('Gift Voucher', 'Quà Tặng Merchandise') AND slug NOT LIKE 'merch-%'";
+      sql += " AND (category = 'roasted' OR categories_json LIKE '%\"roasted\"%') AND COALESCE(sub_category, '') NOT IN ('Gift Voucher', 'Quà Tặng Merchandise') AND slug NOT LIKE 'merch-%'";
     } else {
-      sql += ' AND category = ?';
-      params.push(normalizedCategory);
+      sql += ' AND (category = ? OR categories_json LIKE ?)';
+      params.push(normalizedCategory, `%"${normalizedCategory}"%`);
     }
   }
   if (sub_group && sub_group !== 'all') {
@@ -2931,6 +2916,7 @@ app.get('/api/products', (req, res) => {
     const p = standardizeCoffeeProductName(raw);
     return {
       ...p,
+      categories: resolveProductCategories(p),
       barcode: p.barcode || '',
       blend_summary_vi: p.blend_public ? p.blend_summary_vi : 'Tỷ lệ phối trộn bảo mật nội bộ',
       blend_summary_en: p.blend_public ? p.blend_summary_en : 'Confidential proprietary blend ratio',
@@ -2953,14 +2939,16 @@ app.get('/api/products/:slug', (req, res) => {
   const reviews = db
     .prepare('SELECT * FROM product_reviews WHERE product_id = ? ORDER BY created_at DESC')
     .all(p.id);
+  const pCats = resolveProductCategories(p);
   const related = db
-    .prepare("SELECT * FROM products WHERE category = ? AND id != ? AND status != 'draft' LIMIT 4")
-    .all(p.category, p.id) as any[];
+    .prepare("SELECT * FROM products WHERE (category = ? OR categories_json LIKE ?) AND id != ? AND status != 'draft' LIMIT 4")
+    .all(p.category, `%"${pCats[0] || p.category}"%`, p.id) as any[];
 
   const normP = standardizeCoffeeProductName(p);
   res.json({
     product: {
       ...normP,
+      categories: pCats,
       barcode: normP.barcode || '',
       blend_summary_vi: normP.blend_public ? normP.blend_summary_vi : 'Tỷ lệ phối trộn bảo mật nội bộ',
       blend_summary_en: normP.blend_public ? normP.blend_summary_en : 'Confidential proprietary blend ratio',
@@ -2975,6 +2963,7 @@ app.get('/api/products/:slug', (req, res) => {
       const r = standardizeCoffeeProductName(raw);
       return {
         ...r,
+        categories: resolveProductCategories(r),
         barcode: r.barcode || '',
         variants: JSON.parse(r.variants_json || '[]'),
         pricing_tiers: JSON.parse(r.pricing_tiers_json || '[]'),
@@ -5570,6 +5559,7 @@ app.get('/api/admin/products', requirePermission('products'), (_req, res) => {
     const p = standardizeCoffeeProductName(raw);
     return {
       ...p,
+      categories: resolveProductCategories(p),
       barcode: p.barcode || '',
       brewing_methods: JSON.parse(p.brewing_methods_json || '[]'),
       variants: JSON.parse(p.variants_json || '[]'),
@@ -5583,10 +5573,13 @@ app.get('/api/admin/products', requirePermission('products'), (_req, res) => {
 
 app.post('/api/admin/products', requirePermission('products'), async (req: AuthedRequest, res) => {
   const b = req.body || {};
-  if (!b.sku || !b.name_vi || !b.category) {
+  const parsedMultiCats = parseRawCategories(b.categories);
+  const primaryCategory = b.category || parsedMultiCats[0];
+  if (!b.sku || !b.name_vi || !primaryCategory) {
     res.status(400).json({ error: 'Vui lòng nhập Mã SKU, Tên sản phẩm và Danh mục.' });
     return;
   }
+  const normalizedCategories = Array.from(new Set([primaryCategory, ...parsedMultiCats]));
   const slug = toSafeSlug(b.slug || b.name_vi || b.sku) || `sp-${Date.now()}`;
   const existingSlug = db.prepare('SELECT id FROM products WHERE slug = ? OR sku = ?').get(slug, String(b.sku).trim());
   if (existingSlug) {
@@ -5596,7 +5589,7 @@ app.post('/api/admin/products', requirePermission('products'), async (req: Authe
   const vcb = await getVietcombankUsdRate(db);
   const pricingTiers = Array.isArray(b.pricing_tiers) ? normalizeVolumeTiers(b.pricing_tiers, vcb.activeRate) : [];
   const effectivePriceVnd =
-    pricingTiers.length > 0 && (b.category === 'roasted_beans' || !Number(b.price_vnd))
+    pricingTiers.length > 0 && (primaryCategory === 'roasted_beans' || !Number(b.price_vnd))
       ? pricingTiers[0].priceVnd
       : Number(b.price_vnd || 0);
   const effectivePriceUsd =
@@ -5606,7 +5599,7 @@ app.post('/api/admin/products', requirePermission('products'), async (req: Authe
         ? pricingTiers[0].priceUsd
         : convertVndToUsdByRate(effectivePriceVnd, vcb.activeRate);
   const effectiveVariants =
-    pricingTiers.length > 0 && b.category === 'roasted_beans'
+    pricingTiers.length > 0 && primaryCategory === 'roasted_beans'
       ? pricingTiers.map((t) => ({ label: t.labelVi, priceVnd: t.priceVnd, priceUsd: t.priceUsd }))
       : Array.isArray(b.variants)
         ? b.variants
@@ -5626,20 +5619,21 @@ app.post('/api/admin/products', requirePermission('products'), async (req: Authe
   const result = db
     .prepare(`
       INSERT INTO products (
-        slug, sku, barcode, category, sub_category, name_vi, name_en, subtitle_vi, subtitle_en,
+        slug, sku, barcode, category, categories_json, sub_category, name_vi, name_en, subtitle_vi, subtitle_en,
         description_vi, description_en, coffee_type, blend_summary_vi, blend_summary_en, blend_public,
         roast_profile_vi, roast_profile_en, tasting_notes_vi, tasting_notes_en,
         brewing_methods_json, variants_json, pricing_tiers_json, packaging_options_json,
         price_vnd, price_usd, inventory, moq, status, is_demo_data,
         mascot_slug, screen_size, processing_method, origin_region,
         harvest_year, moisture_content, density, defect_info, grading_spec, image_key, gallery_images_json, rich_dossier_json, featured
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     .run(
       slug,
       String(b.sku).trim(),
       effectiveBarcode,
-      b.category,
+      primaryCategory,
+      JSON.stringify(normalizedCategories),
       b.sub_category || '',
       String(b.name_vi).trim(),
       String(b.name_en || b.name_vi).trim(),
@@ -5662,7 +5656,7 @@ app.post('/api/admin/products', requirePermission('products'), async (req: Authe
       effectivePriceVnd,
       effectivePriceUsd,
       Number(b.inventory || 0),
-      b.moq || (b.category === 'roasted_beans' ? '1 kg' : '1'),
+      b.moq || (primaryCategory === 'roasted_beans' ? '1 kg' : '1'),
       b.status || 'active',
       b.is_demo_data ? 1 : 0,
       b.mascot_slug || '',
@@ -5680,9 +5674,9 @@ app.post('/api/admin/products', requirePermission('products'), async (req: Authe
       b.featured ? 1 : 0
     );
 
-  logAudit(req.authUser!.userId, req.authUser!.email, 'CREATE_PRODUCT', 'product', Number(result.lastInsertRowid), { sku: b.sku, barcode: effectiveBarcode });
+  logAudit(req.authUser!.userId, req.authUser!.email, 'CREATE_PRODUCT', 'product', Number(result.lastInsertRowid), { sku: b.sku, barcode: effectiveBarcode, categories: normalizedCategories });
   scheduleSnapshotSync(db);
-  res.status(201).json({ ok: true, id: Number(result.lastInsertRowid), barcode: effectiveBarcode });
+  res.status(201).json({ ok: true, id: Number(result.lastInsertRowid), barcode: effectiveBarcode, categories: normalizedCategories });
 });
 
 app.patch('/api/admin/products/:id', requirePermission('products'), async (req: AuthedRequest, res) => {
@@ -5696,7 +5690,15 @@ app.patch('/api/admin/products/:id', requirePermission('products'), async (req: 
   const nextSlug = b.slug ? toSafeSlug(b.slug) || existing.slug : existing.slug;
   const vcb = await getVietcombankUsdRate(db);
 
-  const nextCategory = b.category ?? existing.category;
+  const requestedMultiCats = b.categories !== undefined ? parseRawCategories(b.categories) : null;
+  const nextCategory = b.category ?? (requestedMultiCats && requestedMultiCats.length > 0 ? requestedMultiCats[0] : existing.category);
+  const nextCategories =
+    requestedMultiCats !== null
+      ? Array.from(new Set([nextCategory, ...requestedMultiCats]))
+      : b.category !== undefined && b.category !== existing.category
+        ? Array.from(new Set([nextCategory, ...resolveProductCategories(existing).filter((c) => c !== existing.category)]))
+        : resolveProductCategories(existing);
+
   const nextPricingTiers =
     b.pricing_tiers !== undefined
       ? normalizeVolumeTiers(b.pricing_tiers, vcb.activeRate)
@@ -5734,7 +5736,7 @@ app.patch('/api/admin/products/:id', requirePermission('products'), async (req: 
 
   db.prepare(`
     UPDATE products SET
-      sku = ?, barcode = ?, slug = ?, category = ?, sub_category = ?,
+      sku = ?, barcode = ?, slug = ?, category = ?, categories_json = ?, sub_category = ?,
       name_vi = ?, name_en = ?, subtitle_vi = ?, subtitle_en = ?,
       description_vi = ?, description_en = ?, coffee_type = ?,
       blend_summary_vi = ?, blend_summary_en = ?, blend_public = ?,
@@ -5751,6 +5753,7 @@ app.patch('/api/admin/products/:id', requirePermission('products'), async (req: 
     nextBarcode,
     nextSlug,
     nextCategory,
+    JSON.stringify(nextCategories),
     b.sub_category ?? existing.sub_category,
     b.name_vi ?? existing.name_vi,
     b.name_en ?? existing.name_en,
@@ -5790,9 +5793,9 @@ app.patch('/api/admin/products/:id', requirePermission('products'), async (req: 
     b.featured !== undefined ? (b.featured ? 1 : 0) : existing.featured,
     id
   );
-  logAudit(req.authUser!.userId, req.authUser!.email, 'UPDATE_PRODUCT', 'product', id, { sku: b.sku ?? existing.sku, barcode: nextBarcode });
+  logAudit(req.authUser!.userId, req.authUser!.email, 'UPDATE_PRODUCT', 'product', id, { sku: b.sku ?? existing.sku, barcode: nextBarcode, categories: nextCategories });
   scheduleSnapshotSync(db);
-  res.json({ ok: true, price_usd: resolvedPriceUsd, barcode: nextBarcode });
+  res.json({ ok: true, price_usd: resolvedPriceUsd, barcode: nextBarcode, categories: nextCategories });
 });
 
 app.delete('/api/admin/products/:id', requirePermission('products'), (req: AuthedRequest, res) => {
@@ -13654,9 +13657,19 @@ async function startServer() {
   const disableHmr = process.env.DISABLE_HMR === 'true';
 
   if (useProdStatic) {
+    const indexHtmlPath = path.join(distDir, 'index.html');
+    let cachedIndexHtml: string | null = null;
+    const getIndexHtmlTemplate = () => {
+      if (!cachedIndexHtml && fs.existsSync(indexHtmlPath)) {
+        cachedIndexHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
+      }
+      return cachedIndexHtml || '';
+    };
+
     app.use('/src/assets', express.static(path.resolve(process.cwd(), 'src/assets')));
     app.use(
       express.static(distDir, {
+        index: false,
         setHeaders(res, filePath) {
           if (/(?:index\.html|sw\.js|registerSW\.js|manifest\.webmanifest)$/i.test(filePath)) {
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -13664,9 +13677,26 @@ async function startServer() {
         },
       })
     );
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'API endpoint not found' });
+        return;
+      }
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-      res.sendFile(path.join(distDir, 'index.html'));
+      if (isPrivateNoIndexPath(req.path)) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      }
+      const template = getIndexHtmlTemplate();
+      if (!template) {
+        res.sendFile(indexHtmlPath);
+        return;
+      }
+      try {
+        const html = injectServerRouteSeo(template, req, db);
+        res.type('text/html; charset=utf-8').send(html);
+      } catch {
+        res.sendFile(indexHtmlPath);
+      }
     });
   } else {
     let viteInstance: Awaited<ReturnType<typeof import('vite')['createServer']>> | null = null;

@@ -38,6 +38,8 @@ export interface Product {
   sku: string;
   barcode?: string;
   category: 'roasted' | 'roasted_beans' | 'drip_bag' | 'green_bean' | 'instant' | 'pepper' | 'nuts_snacks_cacao' | 'gift_voucher';
+  categories?: Array<'roasted' | 'roasted_beans' | 'drip_bag' | 'green_bean' | 'instant' | 'pepper' | 'nuts_snacks_cacao' | 'gift_voucher'>;
+  categories_json?: string;
   sub_category: string;
   name_vi: string;
   name_en: string;

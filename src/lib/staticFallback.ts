@@ -2,6 +2,7 @@ import type { Product, CmsPageData, CoffeeOrigin, Personality } from '../context
 import { BREWING_HANDBOOK_ARTICLES, type BrewingHandbookArticle } from '../data/brewingHandbook';
 import { getStaticProductReviews } from './staticRuntime';
 import { standardizeCoffeeProductName } from './coffeeProductNaming';
+import { productHasCategory, resolveProductCategories } from './productCategories';
 
 interface SnapshotFile {
   version: number;
@@ -76,6 +77,7 @@ function mapProductRow(p: any): Product {
   const normalized = standardizeCoffeeProductName(p);
   return {
     ...normalized,
+    categories: resolveProductCategories(normalized),
     barcode: normalized.barcode || '',
     blend_summary_vi: normalized.blend_public ? normalized.blend_summary_vi : 'Tỷ lệ phối trộn bảo mật nội bộ',
     blend_summary_en: normalized.blend_public ? normalized.blend_summary_en : 'Confidential proprietary blend ratio',
@@ -680,7 +682,10 @@ export async function fetchProductsWithFallback(queryParams?: URLSearchParams): 
   const qs = queryParams ? queryParams.toString() : '';
   const live = await fetchJsonSafe(`/api/products${qs ? `?${qs}` : ''}`);
   if (live && Array.isArray(live.products)) {
-    return live.products.map(standardizeCoffeeProductName);
+    return live.products.map((p: any) => ({
+      ...standardizeCoffeeProductName(p),
+      categories: resolveProductCategories(p),
+    }));
   }
 
   const snap = await loadStaticSnapshot();
@@ -735,7 +740,7 @@ export async function fetchProductsWithFallback(queryParams?: URLSearchParams): 
       if (!normalizedCategory || normalizedCategory === 'all') return true;
       if (normalizedCategory === 'gift_voucher') {
         return (
-          p.category === 'gift_voucher' ||
+          productHasCategory(p, 'gift_voucher') ||
           p.sub_category === 'Gift Voucher' ||
           p.sub_category === 'Quà Tặng Merchandise' ||
           String(p.slug || '').startsWith('gift-voucher-') ||
@@ -744,13 +749,13 @@ export async function fetchProductsWithFallback(queryParams?: URLSearchParams): 
       }
       if (normalizedCategory === 'roasted') {
         return (
-          p.category === 'roasted' &&
+          productHasCategory(p, 'roasted') &&
           p.sub_category !== 'Gift Voucher' &&
           p.sub_category !== 'Quà Tặng Merchandise' &&
           !String(p.slug || '').startsWith('merch-')
         );
       }
-      return p.category === normalizedCategory;
+      return productHasCategory(p, normalizedCategory);
     })
     .filter((p) => {
       if (!subGroup || subGroup === 'all') return true;
@@ -800,8 +805,16 @@ export async function fetchProductBySlugWithFallback(
   if (live?.product) {
     return {
       ...live,
-      product: standardizeCoffeeProductName(live.product),
-      related: Array.isArray(live.related) ? live.related.map(standardizeCoffeeProductName) : [],
+      product: {
+        ...standardizeCoffeeProductName(live.product),
+        categories: resolveProductCategories(live.product),
+      },
+      related: Array.isArray(live.related)
+        ? live.related.map((r: any) => ({
+            ...standardizeCoffeeProductName(r),
+            categories: resolveProductCategories(r),
+          }))
+        : [],
     };
   }
 

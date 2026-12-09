@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AdminWalletPointsPanel } from '../components/AdminWalletPointsPanel';
 import { AdminProductionVaultPanel } from '../components/admin/AdminProductionVaultPanel';
 import { lazyNamedWithRetry } from '../lib/lazyWithRetry';
+import { getProductCategoryLabel, productHasCategory, resolveProductCategories } from '../lib/productCategories';
 import { AdminOrderReceiptModal, type PrintableOrder } from '../components/admin/AdminOrderReceiptModal';
 import {
   Archive,
@@ -564,7 +565,7 @@ export const AdminCmsPage: React.FC = () => {
   const filteredProducts = useMemo(() => {
     const q = prodSearch.trim().toLowerCase();
     return products.filter((p) => {
-      if (prodCatFilter !== 'all' && p.category !== prodCatFilter) return false;
+      if (prodCatFilter !== 'all' && !productHasCategory(p, prodCatFilter)) return false;
       if (q) {
         const hitParent =
           (p.name_vi || '').toLowerCase().includes(q) ||
@@ -1717,14 +1718,14 @@ export const AdminCmsPage: React.FC = () => {
                 <div className="flex items-center gap-1.5 text-xs overflow-x-auto pb-0.5 sm:pb-0 no-scrollbar">
                   {[
                     { id: 'all', label: `${t('Tất cả', 'All')} (${products.length})` },
-                    { id: 'roasted', label: `${t('Rang xay', 'Roasted')} (${products.filter((p) => p.category === 'roasted').length})` },
-                    { id: 'roasted_beans', label: `${t('Hạt rang', 'Roasted Beans')} (${products.filter((p) => p.category === 'roasted_beans').length})` },
-                    { id: 'drip_bag', label: `${t('Phin giấy', 'Drip Bag')} (${products.filter((p) => p.category === 'drip_bag').length})` },
-                    { id: 'instant', label: `${t('Hòa tan', 'Instant')} (${products.filter((p) => p.category === 'instant').length})` },
-                    { id: 'nuts_snacks_cacao', label: `${t('Hạt, Đồ ăn nhẹ & Cacao', 'Nuts & Cacao')} (${products.filter((p) => p.category === 'nuts_snacks_cacao').length})` },
-                    { id: 'pepper', label: `${t('Tiêu Tây Nguyên', 'Pepper')} (${products.filter((p) => p.category === 'pepper').length})` },
-                    { id: 'green_bean', label: `${t('Nhân xanh', 'Green')} (${products.filter((p) => p.category === 'green_bean').length})` },
-                    { id: 'gift_voucher', label: `${t('Gift Voucher & Quà tặng', 'Gift Voucher & Merch')} (${products.filter((p) => p.category === 'gift_voucher').length})` },
+                    { id: 'roasted', label: `${t('Rang xay', 'Roasted')} (${products.filter((p) => productHasCategory(p, 'roasted')).length})` },
+                    { id: 'roasted_beans', label: `${t('Hạt rang', 'Roasted Beans')} (${products.filter((p) => productHasCategory(p, 'roasted_beans')).length})` },
+                    { id: 'drip_bag', label: `${t('Phin giấy', 'Drip Bag')} (${products.filter((p) => productHasCategory(p, 'drip_bag')).length})` },
+                    { id: 'instant', label: `${t('Hòa tan', 'Instant')} (${products.filter((p) => productHasCategory(p, 'instant')).length})` },
+                    { id: 'nuts_snacks_cacao', label: `${t('Hạt, Đồ ăn nhẹ & Cacao', 'Nuts & Cacao')} (${products.filter((p) => productHasCategory(p, 'nuts_snacks_cacao')).length})` },
+                    { id: 'pepper', label: `${t('Tiêu Tây Nguyên', 'Pepper')} (${products.filter((p) => productHasCategory(p, 'pepper')).length})` },
+                    { id: 'green_bean', label: `${t('Nhân xanh', 'Green')} (${products.filter((p) => productHasCategory(p, 'green_bean')).length})` },
+                    { id: 'gift_voucher', label: `${t('Gift Voucher & Quà tặng', 'Gift Voucher & Merch')} (${products.filter((p) => productHasCategory(p, 'gift_voucher')).length})` },
                   ].map((tb) => (
                     <button
                       key={tb.id}
@@ -1910,7 +1911,10 @@ export const AdminCmsPage: React.FC = () => {
                         </button>
                         <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
                           {p.sku}
-                          {p.sub_category ? ` (${p.sub_category})` : ''} · {CATEGORY_LABELS_VI[p.category] || p.category}
+                          {p.sub_category ? ` (${p.sub_category})` : ''} ·{' '}
+                          {resolveProductCategories(p)
+                            .map((ck) => CATEGORY_LABELS_VI[ck] || getProductCategoryLabel(ck, lang, true))
+                            .join(' + ')}
                         </p>
                         {p.barcode && (
                           <p className="text-[10px] font-mono text-[#00552B] dark:text-[#6EE7A8] truncate">
@@ -2067,7 +2071,20 @@ export const AdminCmsPage: React.FC = () => {
                           </div>
                         </td>
                         <td className="p-3">
-                          <div className="font-medium text-slate-800 dark:text-slate-100">{CATEGORY_LABELS_VI[p.category] || p.category}</div>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {resolveProductCategories(p).map((ck, idx) => (
+                              <span
+                                key={ck}
+                                className={
+                                  idx === 0
+                                    ? 'font-medium text-slate-800 dark:text-slate-100'
+                                    : 'px-1.5 py-0.5 rounded bg-[#00552B]/10 dark:bg-[#C6A667]/20 text-[#00552B] dark:text-[#C6A667] text-[10px] font-semibold'
+                                }
+                              >
+                                {CATEGORY_LABELS_VI[ck] || getProductCategoryLabel(ck, lang)}
+                              </span>
+                            ))}
+                          </div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">{localizeCoffeeType(p.coffee_type, lang)}</div>
                         </td>
                         <td className="p-3 text-right">

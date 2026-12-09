@@ -19,6 +19,7 @@ import { JOURNAL_SEEDS_BATCH_C2 } from './journalSeedsBatchC2.ts';
 import { BREWING_HANDBOOK_ARTICLES } from '../src/data/brewingHandbook.ts';
 import { runNutsSnacksCacaoMigration } from './nutsSnacksSeed.ts';
 import { standardizeCoffeeProductName } from '../src/lib/coffeeProductNaming.ts';
+import { DEFAULT_MULTI_CATEGORY_SLUGS } from '../src/lib/productCategories.ts';
 
 const RAW_EXTERNAL_DATA_DIR = String(process.env.ROAR_DATA_DIR || '').trim();
 export const IS_EXTERNAL_DATA_DIR = RAW_EXTERNAL_DATA_DIR.length > 0;
@@ -87,6 +88,7 @@ export function initDatabase(): void {
       sku TEXT NOT NULL UNIQUE,
       barcode TEXT NOT NULL DEFAULT '',
       category TEXT NOT NULL CHECK(category IN ('roasted', 'roasted_beans', 'drip_bag', 'green_bean', 'instant', 'pepper', 'gift_voucher', 'nuts_snacks_cacao')),
+      categories_json TEXT NOT NULL DEFAULT '[]',
       sub_category TEXT DEFAULT '',
       name_vi TEXT NOT NULL,
       name_en TEXT NOT NULL,
@@ -1268,6 +1270,18 @@ function ensureProductsSchemaUpgraded(): void {
     }
     if (!cols.includes('rich_dossier_json')) {
       db.exec("ALTER TABLE products ADD COLUMN rich_dossier_json TEXT NOT NULL DEFAULT ''");
+    }
+    if (!cols.includes('categories_json')) {
+      db.exec("ALTER TABLE products ADD COLUMN categories_json TEXT NOT NULL DEFAULT '[]'");
+    }
+  } else if (tbl) {
+    // Fallback check after table recreation
+  }
+
+  if (tbl) {
+    const postCols = (db.prepare('PRAGMA table_info(products)').all() as Array<{ name: string }>).map((c) => c.name);
+    if (!postCols.includes('categories_json')) {
+      db.exec("ALTER TABLE products ADD COLUMN categories_json TEXT NOT NULL DEFAULT '[]'");
     }
   }
 
@@ -5620,6 +5634,30 @@ function runIncrementalMigrations(): void {
       } catch {
         // ignore snapshot write issues on read-only FS
       }
+    }
+  }
+
+  // One-time seed & backfill for multi-category products (e.g., ROAR Espresso & Espresso Gold in both roasted + roasted_beans)
+  const multiCatSeedFlag = db.prepare("SELECT value FROM site_settings WHERE key = 'multi_category_products_v1'").get() as
+    | { value: string }
+    | undefined;
+  if (!multiCatSeedFlag) {
+    const updateCats = db.prepare('UPDATE products SET categories_json = ? WHERE slug = ?');
+    for (const [slug, cats] of Object.entries(DEFAULT_MULTI_CATEGORY_SLUGS)) {
+      updateCats.run(JSON.stringify(cats), slug);
+    }
+    const emptyRows = db
+      .prepare("SELECT id, category FROM products WHERE categories_json IS NULL OR TRIM(categories_json) = '' OR TRIM(categories_json) = '[]'")
+      .all() as Array<{ id: number; category: string }>;
+    const backfillCat = db.prepare('UPDATE products SET categories_json = ? WHERE id = ?');
+    for (const r of emptyRows) {
+      backfillCat.run(JSON.stringify([r.category]), r.id);
+    }
+    db.prepare("INSERT OR REPLACE INTO site_settings (key, value) VALUES ('multi_category_products_v1', '1')").run();
+    try {
+      exportCmsSnapshotToDisk(db);
+    } catch {
+      // ignore snapshot write issues on read-only FS
     }
   }
 
