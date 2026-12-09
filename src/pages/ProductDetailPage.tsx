@@ -2723,6 +2723,7 @@ export const ProductDetailPage: React.FC = () => {
               (lang === 'vi' ? product.roast_profile_vi || '100% Rang Mộc' : product.roast_profile_en || '100% Pure Roast')
             }
             weightLabel={cfg3d.weightLabel || activeVariant?.label || '500G NET WT'}
+            customArtworkUrl={cfg3d.customArtworkUrl}
           />
         );
       })()}

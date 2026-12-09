@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { ChevronDown, ChevronUp, RotateCcw, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Download, ImagePlus, RotateCcw, Sparkles, Trash2, X } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
+import { resolveMediaUrl } from '../lib/media';
 
 export type ShowcaseModelType = 'bag' | 'gift_box';
 export type ShowcaseFinishKey = 'emerald' | 'obsidian' | 'kraft' | 'gold';
@@ -21,6 +22,8 @@ export interface Product3DShowcaseProps {
   origin?: string;
   roastProfile?: string;
   weightLabel?: string;
+  customArtworkUrl?: string;
+  allowLogoUpload?: boolean;
 }
 
 const FINISH_PALETTES: Record<
@@ -115,10 +118,61 @@ function detectSoftwareWebGL(): boolean {
   }
 }
 
+function drawLogoWithOptionalFoil(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  centerX: number,
+  centerY: number,
+  maxW: number,
+  maxH: number,
+  goldFoil: boolean
+) {
+  const natW = img.naturalWidth || img.width || 1;
+  const natH = img.naturalHeight || img.height || 1;
+  const scale = Math.min(maxW / natW, maxH / natH);
+  const drawW = Math.max(1, Math.round(natW * scale));
+  const drawH = Math.max(1, Math.round(natH * scale));
+  const dx = Math.round(centerX - drawW / 2);
+  const dy = Math.round(centerY - drawH / 2);
+
+  if (!goldFoil) {
+    ctx.drawImage(img, dx, dy, drawW, drawH);
+    return;
+  }
+
+  // Offscreen brushed-gold foil tint preserving logo alpha silhouette
+  const off = document.createElement('canvas');
+  off.width = drawW;
+  off.height = drawH;
+  const octx = off.getContext('2d');
+  if (!octx) {
+    ctx.drawImage(img, dx, dy, drawW, drawH);
+    return;
+  }
+  octx.drawImage(img, 0, 0, drawW, drawH);
+  octx.globalCompositeOperation = 'source-in';
+  const grad = octx.createLinearGradient(0, 0, drawW, drawH);
+  grad.addColorStop(0, '#F0D594');
+  grad.addColorStop(0.5, '#C89E4F');
+  grad.addColorStop(1, '#E6C77E');
+  octx.fillStyle = grad;
+  octx.fillRect(0, 0, drawW, drawH);
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.28)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
+  ctx.drawImage(off, dx, dy, drawW, drawH);
+  ctx.restore();
+}
+
 function createFrontLabelTexture(
   palette: (typeof FINISH_PALETTES)[ShowcaseFinishKey],
   info: { name: string; subtitle: string; sku: string; origin: string; roast: string; weight: string },
-  anisotropy: number
+  anisotropy: number,
+  artworkImg?: HTMLImageElement | null,
+  logoImg?: HTMLImageElement | null,
+  logoGoldFoil = true
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
@@ -127,6 +181,52 @@ function createFrontLabelTexture(
 
   ctx.fillStyle = palette.labelBg;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (artworkImg && artworkImg.complete && artworkImg.naturalWidth > 0) {
+    // Render real label artwork cleanly inside a thin editorial frame (object-cover)
+    const pad = 28;
+    const boxW = canvas.width - pad * 2;
+    const boxH = canvas.height - pad * 2;
+    const imgRatio = artworkImg.naturalWidth / artworkImg.naturalHeight;
+    const boxRatio = boxW / boxH;
+    let sx = 0;
+    let sy = 0;
+    let sw = artworkImg.naturalWidth;
+    let sh = artworkImg.naturalHeight;
+    if (imgRatio > boxRatio) {
+      sw = artworkImg.naturalHeight * boxRatio;
+      sx = (artworkImg.naturalWidth - sw) / 2;
+    } else {
+      sh = artworkImg.naturalWidth / boxRatio;
+      sy = (artworkImg.naturalHeight - sh) / 2;
+    }
+    ctx.drawImage(artworkImg, sx, sy, sw, sh, pad, pad, boxW, boxH);
+
+    // Subtle metallic border framing the custom artwork
+    ctx.strokeStyle = palette.labelAccent;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(pad, pad, boxW, boxH);
+
+    // Optional OEM / Corporate logo medallion stamped cleanly near top-center
+    if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(18, 24, 21, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(canvas.width / 2 - 210, 74, 420, 176, 20);
+      ctx.fill();
+      ctx.strokeStyle = '#D4B16A';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+      drawLogoWithOptionalFoil(ctx, logoImg, canvas.width / 2, 162, 340, 132, logoGoldFoil);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = anisotropy;
+    tex.needsUpdate = true;
+    return tex;
+  }
 
   // Subtle editorial double frame
   ctx.strokeStyle = palette.labelAccent;
@@ -137,30 +237,42 @@ function createFrontLabelTexture(
   ctx.strokeRect(62, 62, canvas.width - 124, canvas.height - 124);
   ctx.globalAlpha = 1;
 
-  // Brand header
-  ctx.fillStyle = palette.labelAccent;
-  ctx.font = '600 28px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('ROAR COFFEE® · VIETNAM', canvas.width / 2, 148);
+  const hasLogo = Boolean(logoImg && logoImg.complete && logoImg.naturalWidth > 0);
+  if (hasLogo && logoImg) {
+    drawLogoWithOptionalFoil(ctx, logoImg, canvas.width / 2, 175, 420, 148, logoGoldFoil);
+    ctx.fillStyle = palette.labelAccent;
+    ctx.globalAlpha = 0.75;
+    ctx.font = '600 18px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('BESPOKE CO-BRANDED BY ROAR COFFEE®', canvas.width / 2, 278);
+    ctx.globalAlpha = 1;
+  } else {
+    // Brand header
+    ctx.fillStyle = palette.labelAccent;
+    ctx.font = '600 28px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('ROAR COFFEE® · VIETNAM', canvas.width / 2, 148);
 
-  ctx.fillStyle = palette.labelFg;
-  ctx.globalAlpha = 0.65;
-  ctx.font = '500 20px system-ui, sans-serif';
-  ctx.fillText('HIGHLAND PURE DRUM ROAST', canvas.width / 2, 188);
-  ctx.globalAlpha = 1;
+    ctx.fillStyle = palette.labelFg;
+    ctx.globalAlpha = 0.65;
+    ctx.font = '500 20px system-ui, sans-serif';
+    ctx.fillText('HIGHLAND PURE DRUM ROAST', canvas.width / 2, 188);
+    ctx.globalAlpha = 1;
+  }
 
   // Hairline divider
   ctx.strokeStyle = palette.labelAccent;
   ctx.globalAlpha = 0.4;
   ctx.beginPath();
-  ctx.moveTo(210, 232);
-  ctx.lineTo(canvas.width - 210, 232);
+  ctx.moveTo(210, hasLogo ? 302 : 232);
+  ctx.lineTo(canvas.width - 210, hasLogo ? 302 : 232);
   ctx.stroke();
   ctx.globalAlpha = 1;
 
   // Product Name (wrapped cleanly)
   ctx.fillStyle = palette.labelFg;
-  ctx.font = '600 64px Georgia, serif';
+  ctx.font = '600 62px Georgia, serif';
+  ctx.textAlign = 'center';
   const words = info.name.split(/\s+/);
   const lines: string[] = [];
   let line = '';
@@ -174,9 +286,10 @@ function createFrontLabelTexture(
     }
   }
   if (line) lines.push(line);
-  const startY = 390 - (Math.min(lines.length, 3) - 1) * 32;
+  const baseTitleY = hasLogo ? 430 : 390;
+  const startY = baseTitleY - (Math.min(lines.length, 3) - 1) * 30;
   lines.slice(0, 3).forEach((ln, idx) => {
-    ctx.fillText(ln, canvas.width / 2, startY + idx * 78);
+    ctx.fillText(ln, canvas.width / 2, startY + idx * 76);
   });
 
   // Subtitle
@@ -184,17 +297,18 @@ function createFrontLabelTexture(
   ctx.globalAlpha = 0.72;
   ctx.font = '400 28px system-ui, sans-serif';
   const subTrimmed = info.subtitle.length > 52 ? `${info.subtitle.slice(0, 51)}…` : info.subtitle;
-  ctx.fillText(subTrimmed, canvas.width / 2, 625);
+  ctx.fillText(subTrimmed, canvas.width / 2, hasLogo ? 650 : 625);
   ctx.globalAlpha = 1;
 
   // Minimalist diamond crest ornament
   ctx.strokeStyle = palette.labelAccent;
   ctx.lineWidth = 3;
+  const diamondY = hasLogo ? 706 : 690;
   ctx.beginPath();
-  ctx.moveTo(canvas.width / 2, 690);
-  ctx.lineTo(canvas.width / 2 + 26, 716);
-  ctx.lineTo(canvas.width / 2, 742);
-  ctx.lineTo(canvas.width / 2 - 26, 716);
+  ctx.moveTo(canvas.width / 2, diamondY);
+  ctx.lineTo(canvas.width / 2 + 26, diamondY + 26);
+  ctx.lineTo(canvas.width / 2, diamondY + 52);
+  ctx.lineTo(canvas.width / 2 - 26, diamondY + 26);
   ctx.closePath();
   ctx.stroke();
 
@@ -225,6 +339,90 @@ function createFrontLabelTexture(
   ctx.font = '500 20px system-ui, sans-serif';
   ctx.fillText('100% RANG MỘC · COA VERIFIED', 120, 1172);
   ctx.globalAlpha = 1;
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = anisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createGiftBoxLidTexture(
+  palette: (typeof FINISH_PALETTES)[ShowcaseFinishKey],
+  info: { name: string; subtitle: string; weight: string },
+  anisotropy: number,
+  artworkImg?: HTMLImageElement | null,
+  logoImg?: HTMLImageElement | null,
+  logoGoldFoil = true
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = palette.labelBg;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // If custom artwork uploaded AND no customer corporate logo override, show artwork on lid plaque
+  if (artworkImg && artworkImg.complete && artworkImg.naturalWidth > 0 && !logoImg) {
+    const pad = 26;
+    const size = canvas.width - pad * 2;
+    const imgRatio = artworkImg.naturalWidth / artworkImg.naturalHeight;
+    let sx = 0;
+    let sy = 0;
+    let sw = artworkImg.naturalWidth;
+    let sh = artworkImg.naturalHeight;
+    if (imgRatio > 1) {
+      sw = artworkImg.naturalHeight;
+      sx = (artworkImg.naturalWidth - sw) / 2;
+    } else {
+      sh = artworkImg.naturalWidth;
+      sy = (artworkImg.naturalHeight - sh) / 2;
+    }
+    ctx.drawImage(artworkImg, sx, sy, sw, sh, pad, pad, size, size);
+    ctx.strokeStyle = palette.labelAccent;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(pad, pad, size, size);
+  } else {
+    ctx.strokeStyle = palette.labelAccent;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(48, 48, canvas.width - 96, canvas.height - 96);
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.5;
+    ctx.strokeRect(68, 68, canvas.width - 136, canvas.height - 136);
+    ctx.globalAlpha = 1;
+
+    ctx.textAlign = 'center';
+    if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
+      drawLogoWithOptionalFoil(ctx, logoImg, canvas.width / 2, 370, 560, 320, logoGoldFoil);
+      ctx.fillStyle = palette.labelAccent;
+      ctx.font = '600 26px Georgia, serif';
+      ctx.fillText('×  ROAR COFFEE® RESERVE', canvas.width / 2, 610);
+    } else {
+      ctx.fillStyle = palette.labelAccent;
+      ctx.font = '600 34px Georgia, serif';
+      ctx.fillText('ROAR COFFEE®', canvas.width / 2, 290);
+      ctx.font = '500 22px system-ui, sans-serif';
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = palette.labelFg;
+      ctx.fillText('BESPOKE HIGHLAND GIFT EDITION', canvas.width / 2, 342);
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.fillStyle = palette.labelFg;
+    ctx.font = '600 48px Georgia, serif';
+    const titleShort = info.name.length > 28 ? `${info.name.slice(0, 27)}…` : info.name;
+    ctx.fillText(titleShort, canvas.width / 2, 725);
+
+    ctx.globalAlpha = 0.7;
+    ctx.font = '400 24px system-ui, sans-serif';
+    ctx.fillText(info.subtitle.slice(0, 44), canvas.width / 2, 782);
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = palette.labelAccent;
+    ctx.font = '600 22px monospace';
+    ctx.fillText(info.weight.slice(0, 36), canvas.width / 2, 872);
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -342,23 +540,34 @@ export function Product3DShowcaseModal({
   origin = 'Cầu Đất 1.500m · Đắk Lắk',
   roastProfile = 'Medium · Smooth Crema',
   weightLabel = '250g / 500g',
+  customArtworkUrl = '',
+  allowLogoUpload = false,
 }: Product3DShowcaseProps) {
   const { lang, t } = useI18n();
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const [modelType, setModelType] = useState<ShowcaseModelType>(initialModel);
   const [finishKey, setFinishKey] = useState<ShowcaseFinishKey>(initialFinish);
   const [boxOpenPct, setBoxOpenPct] = useState<number>(35);
   const [cameraPreset, setCameraPreset] = useState<CameraPresetKey>('hero45');
   const [hudOpen, setHudOpen] = useState<boolean>(true);
+  const [uploadedLogoUrl, setUploadedLogoUrl] = useState<string>('');
+  const [logoGoldFoil, setLogoGoldFoil] = useState<boolean>(true);
+  const [exportSuccess, setExportSuccess] = useState<boolean>(false);
+
+  const artworkImgRef = useRef<HTMLImageElement | null>(null);
+  const logoImgRef = useRef<HTMLImageElement | null>(null);
 
   const stateRef = useRef({
     modelType: initialModel,
     finishKey: initialFinish as ShowcaseFinishKey,
     boxOpenPct: 35,
+    logoGoldFoil: true,
     cameraTargetPreset: 'hero45' as CameraPresetKey | null,
     rebuildMaterials: null as null | (() => void),
     requestRender: null as null | (() => void),
+    exportPng: null as null | (() => void),
   });
 
   useEffect(() => {
@@ -369,13 +578,91 @@ export function Product3DShowcaseModal({
     setFinishKey(initialFinish);
   }, [initialFinish]);
 
+  // Load admin-configured real label artwork when provided
+  useEffect(() => {
+    const trimmed = (customArtworkUrl || '').trim();
+    if (!trimmed) {
+      artworkImgRef.current = null;
+      stateRef.current.rebuildMaterials?.();
+      stateRef.current.requestRender?.();
+      return;
+    }
+    let alive = true;
+    const resolved =
+      trimmed.startsWith('/') || /^https?:\/\//i.test(trimmed) ? trimmed : resolveMediaUrl(trimmed);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (!alive) return;
+      artworkImgRef.current = img;
+      stateRef.current.rebuildMaterials?.();
+      stateRef.current.requestRender?.();
+    };
+    img.onerror = () => {
+      if (!alive) return;
+      artworkImgRef.current = null;
+      stateRef.current.rebuildMaterials?.();
+      stateRef.current.requestRender?.();
+    };
+    img.src = resolved;
+    return () => {
+      alive = false;
+    };
+  }, [customArtworkUrl]);
+
+  // Load client-uploaded corporate/OEM logo for instant 3D preview
+  useEffect(() => {
+    if (!uploadedLogoUrl) {
+      logoImgRef.current = null;
+      stateRef.current.rebuildMaterials?.();
+      stateRef.current.requestRender?.();
+      return;
+    }
+    let alive = true;
+    const img = new Image();
+    img.onload = () => {
+      if (!alive) return;
+      logoImgRef.current = img;
+      stateRef.current.rebuildMaterials?.();
+      stateRef.current.requestRender?.();
+    };
+    img.onerror = () => {
+      if (!alive) return;
+      logoImgRef.current = null;
+    };
+    img.src = uploadedLogoUrl;
+    return () => {
+      alive = false;
+    };
+  }, [uploadedLogoUrl]);
+
+  // Revoke object URL on unmount / replace
+  useEffect(() => {
+    return () => {
+      if (uploadedLogoUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(uploadedLogoUrl);
+      }
+    };
+  }, [uploadedLogoUrl]);
+
+  const handleLogoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) return;
+    if (file.size > 4 * 1024 * 1024) return;
+    const nextUrl = URL.createObjectURL(file);
+    setUploadedLogoUrl(nextUrl);
+  };
+
   useEffect(() => {
     stateRef.current.modelType = modelType;
     stateRef.current.finishKey = finishKey;
     stateRef.current.boxOpenPct = boxOpenPct;
+    stateRef.current.logoGoldFoil = logoGoldFoil;
     stateRef.current.rebuildMaterials?.();
     stateRef.current.requestRender?.();
-  }, [modelType, finishKey, boxOpenPct]);
+  }, [modelType, finishKey, boxOpenPct, logoGoldFoil]);
 
   useEffect(() => {
     stateRef.current.cameraTargetPreset = cameraPreset;
@@ -410,6 +697,7 @@ export function Product3DShowcaseModal({
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
       powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
     });
     renderer.setSize(width, height);
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
@@ -526,8 +814,17 @@ export function Product3DShowcaseModal({
       polygonOffsetUnits: -1,
     });
 
+    const lidLabelMat = new THREE.MeshStandardMaterial({
+      roughness: 0.48,
+      metalness: 0.08,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+
     let activeFrontTex: THREE.CanvasTexture | null = null;
     let activeBackTex: THREE.CanvasTexture | null = null;
+    let activeLidTex: THREE.CanvasTexture | null = null;
 
     // 1) COMPOSITE 9-PART COFFEE BAG GROUP (grounded bottom-center at y=0)
     const bagGroup = new THREE.Group();
@@ -637,8 +934,8 @@ export function Product3DShowcaseModal({
     lidRibbon.position.set(0, 0.07, 0.85);
     lidPivot.add(lidRibbon);
 
-    // Lid top embossed nameplate
-    const lidPlate = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.15), frontLabelMat);
+    // Lid top embossed nameplate (dedicated square crest texture)
+    const lidPlate = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.18), lidLabelMat);
     lidPlate.rotation.x = -Math.PI / 2;
     lidPlate.position.set(0, 0.146, 0.85);
     lidPivot.add(lidPlate);
@@ -663,6 +960,7 @@ export function Product3DShowcaseModal({
 
       activeFrontTex?.dispose();
       activeBackTex?.dispose();
+      activeLidTex?.dispose();
       activeFrontTex = createFrontLabelTexture(
         palette,
         {
@@ -673,13 +971,30 @@ export function Product3DShowcaseModal({
           roast: roastProfile,
           weight: weightLabel,
         },
-        maxAniso
+        maxAniso,
+        artworkImgRef.current,
+        logoImgRef.current,
+        stateRef.current.logoGoldFoil
       );
       activeBackTex = createBackSpecTexture(palette, sku, maxAniso);
+      activeLidTex = createGiftBoxLidTexture(
+        palette,
+        {
+          name: productName,
+          subtitle: productSubtitle,
+          weight: weightLabel,
+        },
+        maxAniso,
+        artworkImgRef.current,
+        logoImgRef.current,
+        stateRef.current.logoGoldFoil
+      );
       frontLabelMat.map = activeFrontTex;
       frontLabelMat.needsUpdate = true;
       backLabelMat.map = activeBackTex;
       backLabelMat.needsUpdate = true;
+      lidLabelMat.map = activeLidTex;
+      lidLabelMat.needsUpdate = true;
 
       bagGroup.visible = stateRef.current.modelType === 'bag';
       giftBoxGroup.visible = stateRef.current.modelType === 'gift_box';
@@ -813,6 +1128,24 @@ export function Product3DShowcaseModal({
     }
 
     stateRef.current.requestRender = requestRender;
+    stateRef.current.exportPng = () => {
+      if (disposed) return;
+      renderer.render(scene, camera);
+      try {
+        const dataUrl = renderer.domElement.toDataURL('image/png');
+        const safeName = (sku || 'roar-packaging').toLowerCase().replace(/[^a-z0-9-_]+/g, '-');
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = `roar-3d-${safeName}-${stateRef.current.finishKey}.png`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setExportSuccess(true);
+        window.setTimeout(() => setExportSuccess(false), 2200);
+      } catch {
+        // Ignore security error if cross-origin canvas tainted
+      }
+    };
     controls.addEventListener('change', requestRender);
 
     if (!isSoftwareGl) {
@@ -833,12 +1166,14 @@ export function Product3DShowcaseModal({
 
     return () => {
       disposed = true;
+      stateRef.current.exportPng = null;
       cancelAnimationFrame(frameId);
       window.clearTimeout(frameId);
       window.removeEventListener('resize', handleResize);
       controls.dispose();
       activeFrontTex?.dispose();
       activeBackTex?.dispose();
+      activeLidTex?.dispose();
       shadowTex.dispose();
       envTarget.dispose();
       scene.traverse((obj) => {
@@ -962,7 +1297,57 @@ export function Product3DShowcaseModal({
               </div>
             )}
 
-            {/* Camera Presets */}
+            {/* Hidden Logo Input for Corporate / OEM 3D Mockup Preview */}
+            {allowLogoUpload && (
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleLogoFileChange}
+                className="hidden"
+              />
+            )}
+
+            {/* Corporate / OEM Logo Upload & Gold Foil Toggle */}
+            {allowLogoUpload && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => logoInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#C9A96E]/20 hover:bg-[#C9A96E]/30 border border-[#C9A96E]/45 text-[#F2DFB4] text-[11px] font-medium transition-colors cursor-pointer"
+                >
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  <span>{uploadedLogoUrl ? t('Đổi Logo', 'Swap Logo') : t('Thử Logo DN', 'Try Logo')}</span>
+                </button>
+                {uploadedLogoUrl && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setLogoGoldFoil((v) => !v)}
+                      title={t('Bật/tắt hiệu ứng ép kim vàng', 'Toggle gold-foil emboss effect')}
+                      className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                        logoGoldFoil
+                          ? 'bg-[#C9A96E] text-[#14201B]'
+                          : 'bg-white/10 text-[#E6E0D5] hover:bg-white/15'
+                      }`}
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>{t('Ép kim', 'Foil')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUploadedLogoUrl('')}
+                      title={t('Xóa logo thử', 'Remove logo')}
+                      className="p-1.5 rounded-lg bg-white/10 text-[#E6E0D5] hover:bg-red-500/30 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Camera Presets + Mockup PNG Export */}
             <div className="flex items-center gap-1">
               {[
                 { key: 'front' as CameraPresetKey, vi: 'Trước', en: 'Front' },
@@ -974,7 +1359,7 @@ export function Product3DShowcaseModal({
                   key={cam.key}
                   type="button"
                   onClick={() => setCameraPreset(cam.key)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                     cameraPreset === cam.key
                       ? 'bg-white text-[#14201B]'
                       : 'bg-white/10 text-[#E6E0D5] hover:bg-white/15'
@@ -987,9 +1372,18 @@ export function Product3DShowcaseModal({
                 type="button"
                 onClick={() => setCameraPreset('hero45')}
                 title={t('Đặt lại góc nhìn', 'Reset camera')}
-                className="p-1.5 rounded-lg bg-white/10 text-[#E6E0D5] hover:bg-white/15"
+                className="p-1.5 rounded-lg bg-white/10 text-[#E6E0D5] hover:bg-white/15 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => stateRef.current.exportPng?.()}
+                title={t('Tải ảnh Mockup 3D PNG', 'Download 3D PNG Mockup')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#006B37] text-white text-[11px] font-semibold transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{exportSuccess ? t('Đã tải!', 'Saved!') : 'PNG'}</span>
               </button>
             </div>
           </div>

@@ -122,6 +122,8 @@ export const PackagingStudio3DPage: React.FC = () => {
                 weightLabel={
                   active.config.weightLabel || active.product.variants?.[0]?.label || '500G NET WT'
                 }
+                customArtworkUrl={active.config.customArtworkUrl}
+                allowLogoUpload={true}
               />
             </div>
 

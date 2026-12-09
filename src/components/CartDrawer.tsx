@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronLeft, ChevronRight, Gamepad2, Gift, MapPin, Minus, Plus, Share2, ShoppingBag, Sparkles, Tag, Trash2, Truck, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Gamepad2, Gift, MapPin, Minus, Plus, RotateCcw, Share2, ShoppingBag, Sparkles, Tag, Trash2, Truck, X } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { MediaImage } from './MediaImage';
@@ -49,6 +49,25 @@ export const CartDrawer: React.FC = () => {
   const [giftCardNote, setGiftCardNote] = useState('');
   const [giftNoteEditorOpen, setGiftNoteEditorOpen] = useState(false);
   const [neighborPassArea, setNeighborPassArea] = useState<string>('');
+  const [lastOrder, setLastOrder] = useState<{
+    order_number: string;
+    created_at: string;
+    total_vnd: number;
+    items: Array<{
+      productId?: number;
+      sku?: string;
+      slug?: string;
+      nameVi?: string;
+      nameEn?: string;
+      variantLabel?: string;
+      quantity?: number;
+      unitPriceVnd?: number;
+      unitPriceUsd?: number;
+      imageKey?: string;
+    }>;
+  } | null>(null);
+  const [reorderingLast, setReorderingLast] = useState(false);
+  const lastOrderFetchedRef = useRef<string | null>(null);
   const upsellStripRef = useRef<HTMLDivElement | null>(null);
 
   const scrollUpsell = (dir: -1 | 1) => {
@@ -99,6 +118,85 @@ export const CartDrawer: React.FC = () => {
       })
       .catch(() => {});
   }, [cartOpen, upsellCatalog.length]);
+
+  useEffect(() => {
+    if (!cartOpen || !user || cart.length > 0) return;
+    const userKey = String(user.id || user.email || 'me');
+    if (lastOrderFetchedRef.current === userKey) return;
+    lastOrderFetchedRef.current = userKey;
+    let alive = true;
+    apiFetch('/api/orders/me')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!alive) return;
+        const orders = Array.isArray(d?.orders) ? d.orders : Array.isArray(d) ? d : [];
+        const latest = orders.find((o: any) => Array.isArray(o?.items) && o.items.length > 0);
+        if (latest) {
+          setLastOrder({
+            order_number: String(latest.order_number || latest.id || ''),
+            created_at: String(latest.created_at || ''),
+            total_vnd: Number(latest.total_vnd || 0),
+            items: latest.items,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [cartOpen, user, cart.length, apiFetch]);
+
+  const handleOneClickReorderLast = async () => {
+    if (!lastOrder || !lastOrder.items.length || reorderingLast) return;
+    setReorderingLast(true);
+    try {
+      const catalog = upsellCatalog.length > 0 ? upsellCatalog : await fetchProductsWithFallback();
+      let addedCount = 0;
+      for (const rawItem of lastOrder.items) {
+        const matched = catalog.find(
+          (p) =>
+            (rawItem.productId && p.id === rawItem.productId) ||
+            (rawItem.slug && p.slug === rawItem.slug) ||
+            (rawItem.sku && p.sku === rawItem.sku)
+        );
+        const qty = Math.max(1, Number(rawItem.quantity || 1));
+        if (matched) {
+          const matchedVar =
+            matched.variants?.find((v) => v.label === rawItem.variantLabel) || matched.variants?.[0];
+          const unitVnd = matchedVar?.priceVnd || matched.price_vnd || Number(rawItem.unitPriceVnd || 0);
+          const unitUsd = matchedVar?.priceUsd || matched.price_usd || Number(rawItem.unitPriceUsd || 0);
+          addToCart({
+            productId: matched.id,
+            slug: matched.slug,
+            sku: matchedVar?.sku || matched.sku,
+            nameVi: matched.name_vi,
+            nameEn: matched.name_en,
+            variantLabel: matchedVar?.label || rawItem.variantLabel || 'Standard',
+            unitPriceVnd: unitVnd,
+            unitPriceUsd: unitUsd,
+            baseUnitPriceVnd: unitVnd,
+            baseUnitPriceUsd: unitUsd,
+            category: matched.category,
+            quantity: qty,
+            imageKey: matchedVar?.imageKey || matched.image_key,
+          });
+          addedCount += qty;
+        }
+      }
+      if (addedCount > 0) {
+        showToast(
+          t(
+            `Đã nạp lại ${addedCount} sản phẩm từ đơn ${lastOrder.order_number} vào giỏ!`,
+            `Added ${addedCount} items from order ${lastOrder.order_number} back to your cart!`
+          )
+        );
+      } else {
+        showToast(t('Các sản phẩm trong đơn cũ hiện không còn mở bán.', 'Items from that previous order are no longer available.'));
+      }
+    } finally {
+      setReorderingLast(false);
+    }
+  };
 
   useEffect(() => {
     if (!cartOpen || !pendingVoucherCode || cartSubtotalVnd <= 0) {
@@ -364,11 +462,47 @@ export const CartDrawer: React.FC = () => {
 
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
           {cart.length === 0 ? (
-            <div className="py-10 text-center space-y-4">
+            <div className="py-8 text-center space-y-4">
               <ShoppingBag className="w-10 h-10 mx-auto text-[#202020]/25 dark:text-[#F1EFEA]/25" />
               <p className="text-sm text-[#202020]/70 dark:text-[#F1EFEA]/70">
                 {t('Giỏ hàng của bạn đang trống.', 'Your shopping bag is currently empty.')}
               </p>
+
+              {/* Returning Customer 1-Click Reorder Card */}
+              {user && lastOrder && lastOrder.items.length > 0 && (
+                <div className="text-left rounded-xl bg-white dark:bg-[#16221C] border border-[#00552B]/25 dark:border-[#C6A667]/35 p-3.5 space-y-2.5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#00552B] dark:text-[#C6A667]">
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>{t('Đặt lại đơn gần nhất', 'Reorder Last Order')}</span>
+                    </span>
+                    <span className="font-mono text-[10.5px] text-[#202020]/55 dark:text-[#F1EFEA]/55">
+                      #{lastOrder.order_number}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#202020]/80 dark:text-[#F1EFEA]/80 line-clamp-2">
+                    {lastOrder.items
+                      .slice(0, 3)
+                      .map((it) => `${lang === 'en' ? it.nameEn || it.nameVi : it.nameVi || it.nameEn} ×${it.quantity || 1}`)
+                      .join(' · ')}
+                    {lastOrder.items.length > 3 ? ` +${lastOrder.items.length - 3}` : ''}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={reorderingLast}
+                    onClick={handleOneClickReorderLast}
+                    className="w-full py-2 px-3 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>
+                      {reorderingLast
+                        ? t('Đang nạp giỏ hàng...', 'Restoring items...')
+                        : t('Đặt lại 1 chạm vào giỏ', '1-Click Reorder to Bag')}
+                    </span>
+                  </button>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <Link
                   to={localePath('/shop')}

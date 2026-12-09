@@ -1,6 +1,7 @@
 import heroRoarCoffee from '../assets/images/hero_roar_coffee_1794800571279.jpg';
 import heroSignatureReserveBanner from '../assets/images/hero_signature_reserve_banner_1794802732903.jpg';
 import heroHighlandHarvestBanner from '../assets/images/hero_highland_harvest_banner_1794802732989.jpg';
+import heroCorporateGiftingBanner from '../assets/images/hero_corporate_gifting_banner_1796823791602.jpg';
 import productRobustaHouse from '../assets/images/product_robusta_house_branded_1796016949301.jpg';
 import productArabicaSelection from '../assets/images/product_arabica_selection_branded_1796016951527.jpg';
 import productSignatureReserve from '../assets/images/product_signature_reserve_branded_1796016950896.jpg';
@@ -187,6 +188,7 @@ export const MEDIA_ASSETS: Record<string, string> = {
   hero_roar_coffee: heroRoarCoffee,
   hero_signature_reserve_banner: heroSignatureReserveBanner,
   hero_highland_harvest_banner: heroHighlandHarvestBanner,
+  hero_corporate_gifting_banner: heroCorporateGiftingBanner,
   product_robusta_house: productRobustaHouse,
   product_arabica_selection: productArabicaSelection,
   product_signature_reserve: productSignatureReserve,
@@ -381,6 +383,7 @@ export const BUILTIN_MEDIA_ITEMS: BuiltinMediaItem[] = [
   { key: 'hero_roar_coffee', labelVi: 'Banner chính ROAR COFFEE', labelEn: 'ROAR COFFEE Flagship Hero', category: 'Banner', url: heroRoarCoffee },
   { key: 'hero_signature_reserve_banner', labelVi: 'Banner Signature Reserve & Espresso', labelEn: 'Signature Reserve Espresso Banner', category: 'Banner', url: heroSignatureReserveBanner },
   { key: 'hero_highland_harvest_banner', labelVi: 'Banner Thu hoạch Cao nguyên', labelEn: 'Highland Harvest Banner', category: 'Banner', url: heroHighlandHarvestBanner },
+  { key: 'hero_corporate_gifting_banner', labelVi: 'Banner Quà Tặng Doanh Nghiệp & Hạt Cao Nguyên', labelEn: 'Corporate Gifting & Highland Nuts Banner', category: 'Banner', url: heroCorporateGiftingBanner },
   { key: 'product_robusta_house', labelVi: 'Sản phẩm Robusta House Blend', labelEn: 'Robusta House Blend Product', category: 'Sản phẩm', url: productRobustaHouse },
   { key: 'product_arabica_selection', labelVi: 'Sản phẩm Arabica Selection', labelEn: 'Arabica Selection Product', category: 'Sản phẩm', url: productArabicaSelection },
   { key: 'product_signature_reserve', labelVi: 'Sản phẩm Signature Reserve', labelEn: 'Signature Reserve Product', category: 'Sản phẩm', url: productSignatureReserve },

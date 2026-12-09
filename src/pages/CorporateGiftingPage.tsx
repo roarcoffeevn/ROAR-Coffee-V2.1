@@ -678,6 +678,7 @@ export const CorporateGiftingPage: React.FC = () => {
         origin="Tây Nguyên · Việt Nam"
         roastProfile="Bespoke Corporate Edition"
         weightLabel={`${quantity} BOXES · ${customLogoEmboss ? 'LOGO FOIL' : 'STANDARD'}`}
+        allowLogoUpload={true}
       />
     </div>
   );

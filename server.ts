@@ -1444,7 +1444,11 @@ app.post('/api/ai/chat', async (req, res) => {
     `- Growing Regions (/regions): Cầu Đất (Đà Lạt, 1500m+ Arabica), Buôn Ma Thuột / Đắk Lắk (Fine Robusta), Gia Lai, Kon Tum, Lâm Đồng.\n` +
     `- Shipping Policy: Giao hàng toàn quốc 1–3 ngày (nội thành HCM 2–4h), miễn phí vận chuyển theo mốc đơn hàng cấu hình tại trang Thanh toán (/checkout).\n` +
     `- Order Tracking (/orders/track): Tra cứu bằng 1 trong 3 thông tin: Mã đơn hàng, Số điện thoại hoặc Email.\n` +
-    `- B2B / HORECA / OEM (/partners, /coffee/green-beans): 27 mã Nhân xanh (Robusta/Arabica/Culi × S14/S16/S18 × Natural/Honey/CBU Washed), rang gia công OEM, mẫu thử COA.\n\n` +
+    `- B2B / HORECA / OEM (/partners, /coffee/green-beans): 27 mã Nhân xanh (Robusta/Arabica/Culi × S14/S16/S18 × Natural/Honey/CBU Washed), rang gia công OEM, mẫu thử COA.\n` +
+    `- Café Sample Kit (/mau-thu-quan-cafe): Đặt bộ 3 mẫu thử quán 200g × 3 kèm tính cost ly và báo giá sỉ PDF ngay.\n` +
+    `- Corporate Gifting & 3D Studio (/qua-tang-doanh-nghiep, /3d-studio): Hộp quà doanh nghiệp ép kim logo thử trực tiếp trên mô hình 3D 360° & tải ảnh mockup PNG.\n` +
+    `- ROAR AI Barista Lens (/ai-barista-lens): Tải ảnh hạt rang, bột xay hoặc lớp crema để AI soi độ rang Agtron và chỉnh cỡ xay.\n` +
+    `- Farm-to-Cup (/farm-to-cup): Hành trình 8 bước minh bạch từ nông trại Tây Nguyên đến tách cà phê.\n\n` +
     `Products:\n${catalogLines}\n\nActive Vouchers:\n${promoLines}`;
 
   try {

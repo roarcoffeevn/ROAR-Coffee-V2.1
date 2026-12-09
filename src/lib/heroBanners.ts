@@ -128,6 +128,29 @@ export const DEFAULT_HERO_SLIDES: HeroSlideConfig[] = [
     tabLabelEn: '04 · Brew & Craft',
     surfaceClass: 'bg-[#062C1B]',
   },
+  {
+    id: 'corporate-gifting-3d',
+    imageKey: 'hero_corporate_gifting_banner',
+    badgeVi: 'Quà Tặng Doanh Nghiệp · Hạt Cao Nguyên & Cacao',
+    badgeEn: 'Corporate Gifting · Highland Nuts & 3D Atelier',
+    titleVi: 'HỘP QUÀ ÉP KIM LOGO & ĐẶC SẢN TÂY NGUYÊN',
+    titleEn: 'BESPOKE CORPORATE GIFT BOXES & 3D STUDIO',
+    descVi:
+      'Phối trọn bộ Cà phê Reserve, Phin đồng, Điều vỏ lụa, Mắc ca & Cacao nguyên chất. Thử in logo doanh nghiệp ép kim vàng trực tiếp trên mô hình 3D 360° và xuất mockup PNG ngay.',
+    descEn:
+      'Curate executive gift boxes uniting Reserve roasts, brass Vietnamese phin, highland cashews, macadamia & cacao. Preview gold-foil company logos in 360° 3D and export PNG mockups instantly.',
+    captionVi: 'Bộ hộp quà nam châm lục bảo – đen nhám phối 2 lon cà phê Reserve, Phin đồng & hạt đặc sản Tây Nguyên.',
+    captionEn: 'Emerald-obsidian magnetic gift box with Reserve canisters, brass phin & Central Highlands nuts.',
+    primaryCtaVi: 'Thiết kế & Báo giá Quà tặng',
+    primaryCtaEn: 'Corporate Gift Quote',
+    primaryTo: '/qua-tang-doanh-nghiep',
+    secondaryCtaVi: 'Mở Studio 3D 360°',
+    secondaryCtaEn: 'Open 360° 3D Studio',
+    secondaryTo: '/3d-studio',
+    tabLabelVi: '05 · Quà Tặng & Studio 3D',
+    tabLabelEn: '05 · Gifting & 3D Studio',
+    surfaceClass: 'bg-[#10241C]',
+  },
 ];
 
 export const DEFAULT_HERO_METRICS: HeroMetricConfig[] = [

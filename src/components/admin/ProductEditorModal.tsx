@@ -208,10 +208,11 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
   const [pkg3dOrigin, setPkg3dOrigin] = useState('');
   const [pkg3dRoast, setPkg3dRoast] = useState('');
   const [pkg3dWeight, setPkg3dWeight] = useState('');
+  const [pkg3dArtworkUrl, setPkg3dArtworkUrl] = useState('');
   const [pkg3dPreviewOpen, setPkg3dPreviewOpen] = useState(false);
 
-  // Media Picker target: 'main' | 'add_gallery' | number (replace slide index)
-  const [pickerTarget, setPickerTarget] = useState<'main' | 'add_gallery' | number | null>(null);
+  // Media Picker target: 'main' | 'add_gallery' | 'artwork_3d' | number (replace slide index)
+  const [pickerTarget, setPickerTarget] = useState<'main' | 'add_gallery' | 'artwork_3d' | number | null>(null);
 
   useEffect(() => {
     if (vcbRateInfo?.rateMode) {
@@ -311,6 +312,7 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
         setPkg3dOrigin(parsed3d.originLabel || '');
         setPkg3dRoast(parsed3d.roastLabel || '');
         setPkg3dWeight(parsed3d.weightLabel || '');
+        setPkg3dArtworkUrl(parsed3d.customArtworkUrl || '');
       } else {
         setPkg3dEnabled(false);
         setPkg3dModel(
@@ -323,6 +325,7 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
         setPkg3dOrigin('');
         setPkg3dRoast('');
         setPkg3dWeight('');
+        setPkg3dArtworkUrl('');
       }
     } else {
       setSku('');
@@ -384,6 +387,7 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
       setPkg3dOrigin('');
       setPkg3dRoast('');
       setPkg3dWeight('');
+      setPkg3dArtworkUrl('');
     }
   }, [open, product]);
 
@@ -863,6 +867,7 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
               originLabel: pkg3dOrigin.trim() || undefined,
               roastLabel: pkg3dRoast.trim() || undefined,
               weightLabel: pkg3dWeight.trim() || undefined,
+              customArtworkUrl: pkg3dArtworkUrl.trim() || undefined,
             })
           : '',
       };
@@ -2293,6 +2298,58 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
                         </div>
                       </div>
                     </div>
+
+                    {/* Real Label Artwork Texture Picker */}
+                    <div className="rounded-xl border border-slate-200 dark:border-[#2C4238] p-4 bg-white dark:bg-[#16221D] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-16 h-20 rounded-lg border border-slate-200 dark:border-[#2C4238] bg-slate-50 dark:bg-[#121D18] overflow-hidden shrink-0 flex items-center justify-center">
+                          {pkg3dArtworkUrl ? (
+                            <img
+                              src={
+                                pkg3dArtworkUrl.startsWith('/') || /^https?:\/\//i.test(pkg3dArtworkUrl)
+                                  ? pkg3dArtworkUrl
+                                  : resolveMediaUrl(pkg3dArtworkUrl)
+                              }
+                              alt="3D label artwork"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <ImagePlus className="w-5 h-5 text-slate-400" />
+                          )}
+                        </div>
+                        <div className="min-w-0 space-y-0.5">
+                          <h5 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                            {t('Ảnh tem / nhãn thiết kế thật dán lên bao bì 3D (Tùy chọn)', 'Real Label Artwork Texture (Optional)')}
+                          </h5>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                            {t(
+                              'Chọn file thiết kế tem nhãn PNG/JPG thật từ thư viện Media để bọc trực tiếp lên mặt trước túi hoặc nắp hộp quà 3D. Nếu để trống, hệ thống tự dựng tem chuẩn ROAR.',
+                              'Pick a PNG/JPG label design from Media Library to wrap directly onto the 3D pouch front or gift box lid. Leave empty to use the auto-generated ROAR label.'
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setPickerTarget('artwork_3d')}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{pkg3dArtworkUrl ? t('Đổi ảnh nhãn', 'Change Artwork') : t('Chọn / Tải ảnh nhãn', 'Pick Artwork')}</span>
+                        </button>
+                        {pkg3dArtworkUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setPkg3dArtworkUrl('')}
+                            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 text-xs font-semibold cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>{t('Xóa', 'Clear')}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -2333,13 +2390,17 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
         title={
           pickerTarget === 'main'
             ? t('Chọn ảnh đại diện sản phẩm (4:5)', 'Select Main Product Image (4:5)')
-            : typeof pickerTarget === 'number'
-              ? t(`Thay đổi ảnh chi tiết #${pickerTarget + 2}`, `Replace Detail Slide #${pickerTarget + 2}`)
-              : t('Thêm ảnh vào thư viện chi tiết sản phẩm', 'Add Image to Product Detail Gallery')
+            : pickerTarget === 'artwork_3d'
+              ? t('Chọn ảnh tem / nhãn thiết kế thật cho mô hình 3D (PNG/JPG)', 'Select Real 3D Label Artwork (PNG/JPG)')
+              : typeof pickerTarget === 'number'
+                ? t(`Thay đổi ảnh chi tiết #${pickerTarget + 2}`, `Replace Detail Slide #${pickerTarget + 2}`)
+                : t('Thêm ảnh vào thư viện chi tiết sản phẩm', 'Add Image to Product Detail Gallery')
         }
         onSelect={(val) => {
           if (pickerTarget === 'main') {
             setImageKey(val);
+          } else if (pickerTarget === 'artwork_3d') {
+            setPkg3dArtworkUrl(val);
           } else if (pickerTarget === 'add_gallery') {
             const base = ensureEditableGallery();
             base.push({
@@ -2375,6 +2436,8 @@ export const ProductEditorModal: React.FC<ProductEditorModalProps> = ({
           origin={pkg3dOrigin.trim() || originRegion || 'Tây Nguyên · Việt Nam'}
           roastProfile={pkg3dRoast.trim() || roastProfileVi || '100% Rang Mộc'}
           weightLabel={pkg3dWeight.trim() || variants[0]?.label || '500G NET WT'}
+          customArtworkUrl={pkg3dArtworkUrl}
+          allowLogoUpload={true}
         />
       )}
     </>

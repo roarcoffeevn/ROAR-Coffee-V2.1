@@ -43,6 +43,36 @@ interface SearchShortcut {
 
 const BREW_AND_FEATURE_SHORTCUTS: SearchShortcut[] = [
   {
+    id: 'ai-barista-lens',
+    group: 'feature',
+    titleVi: 'ROAR AI Barista Lens · Soi Ảnh Hạt Rang & Lớp Crema',
+    titleEn: 'ROAR AI Barista Lens · Roast Bean & Crema Vision Diagnostics',
+    subtitleVi: 'Chụp ảnh hạt cà phê, bột xay hoặc lớp crema để AI chấm điểm Agtron & đề xuất chỉnh độ xay chuẩn gu',
+    subtitleEn: 'Snap coffee beans, grind size, or crema for instant AI Agtron analysis & dial-in tips',
+    path: '/ai-barista-lens',
+    keywords: 'ai barista lens soi hat crema agtron chup anh chan doan chiet xuat espresso phin',
+  },
+  {
+    id: 'packaging-3d-studio',
+    group: 'feature',
+    titleVi: 'Studio Bao Bì & Hộp Quà 3D 360° (Thử Logo Ép Kim & Tải PNG)',
+    titleEn: '360° 3D Packaging & Corporate Gift Box Studio (Logo Foil & PNG)',
+    subtitleVi: 'Xoay 3D 360° túi cà phê và hộp quà, tải logo doanh nghiệp ép kim vàng & xuất mockup PNG',
+    subtitleEn: 'Rotate 3D pouches & hinged gift boxes, preview gold-foil company logo & export PNG mockup',
+    path: '/3d-studio',
+    keywords: 'studio 3d 360 bao bi hop qua logo ep kim mockup png xoay 3d doanh nghiep',
+  },
+  {
+    id: 'b2b-cafe-sample-kit',
+    group: 'feature',
+    titleVi: 'Đặt Bộ 3 Mẫu Thử Quán Café (200g × 3) & Báo Giá Sỉ PDF',
+    titleEn: 'Order Café Sample Tasting Kit (3 × 200g) & Instant Wholesale Quote',
+    subtitleVi: 'Chọn 3 dòng hạt chủ lực thử tại quầy, tính giá vốn theo ly & nhận báo giá sỉ quán ngay',
+    subtitleEn: 'Pick 3 flagship roasts for bar testing with automatic cup-cost breakdown & PDF quote',
+    path: '/mau-thu-quan-cafe',
+    keywords: 'mau thu quan cafe sample kit 200g gia si horeca mo quan test hat bao gia pdf',
+  },
+  {
     id: 'gs1-authentic-verifier',
     group: 'feature',
     titleVi: 'Xác Thực Hàng Chính Hãng GS1 (893531280xxxx)',

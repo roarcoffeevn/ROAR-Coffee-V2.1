@@ -76,12 +76,33 @@ export default defineConfig(() => {
           ],
           runtimeCaching: [
             {
+              urlPattern: /\/api\/(products|journal|site-config|cms-pages)(\?.*)?$/i,
+              method: 'GET',
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'roar-public-catalog-cache',
+                expiration: {
+                  maxEntries: 60,
+                  maxAgeSeconds: 60 * 60 * 24,
+                },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
               urlPattern: /\/api\/.*/i,
               handler: 'NetworkOnly',
             },
             {
               urlPattern: /\/roar-snapshot\.json(\?.*)?$/i,
-              handler: 'NetworkOnly',
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'roar-snapshot-cache',
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 12,
+                },
+                cacheableResponse: { statuses: [0, 200] },
+              },
             },
             {
               urlPattern: /\/roar-market-snapshot\.json(\?.*)?$/i,

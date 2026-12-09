@@ -11,6 +11,7 @@ export interface ProductPackaging3DConfig {
   originLabel?: string;
   roastLabel?: string;
   weightLabel?: string;
+  customArtworkUrl?: string;
 }
 
 const VALID_MODELS: Packaging3DModelType[] = ['bag', 'gift_box'];
@@ -19,6 +20,28 @@ const VALID_FINISHES: Packaging3DFinishKey[] = ['emerald', 'obsidian', 'kraft', 
 function cleanText(value: unknown, maxLen = 80): string {
   if (typeof value !== 'string') return '';
   return value.replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+/**
+ * Validates custom label artwork URLs or media keys.
+ * Allows only relative /uploads/ or /assets/ paths, safe media keys, or https:// URLs.
+ * Rejects javascript:, data:, vbscript:, and SVG script vectors.
+ */
+export function sanitizeArtworkUrl(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 300) return '';
+  if (/^(javascript|vbscript|data):/i.test(trimmed)) return '';
+  if (/\.svg(\?.*)?$/i.test(trimmed)) return '';
+  if (/^[a-zA-Z0-9_-]{2,80}$/.test(trimmed)) return trimmed;
+  if (/^\/(uploads|assets|images|media)\/[a-zA-Z0-9/_\-.%]+$/.test(trimmed)) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:') return parsed.toString();
+  } catch {
+    return '';
+  }
+  return '';
 }
 
 /**
@@ -63,6 +86,7 @@ export function parsePackaging3DConfig(raw: unknown): ProductPackaging3DConfig |
     originLabel: cleanText(obj.originLabel, 64) || undefined,
     roastLabel: cleanText(obj.roastLabel, 64) || undefined,
     weightLabel: cleanText(obj.weightLabel, 48) || undefined,
+    customArtworkUrl: sanitizeArtworkUrl(obj.customArtworkUrl) || undefined,
   };
 }
 
