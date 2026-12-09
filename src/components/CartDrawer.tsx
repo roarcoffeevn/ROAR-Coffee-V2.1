@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronLeft, ChevronRight, Gamepad2, Gift, Minus, Plus, Share2, ShoppingBag, Sparkles, Tag, Trash2, Truck, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Gamepad2, Gift, MapPin, Minus, Plus, Share2, ShoppingBag, Sparkles, Tag, Trash2, Truck, X } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { MediaImage } from './MediaImage';
@@ -48,6 +48,7 @@ export const CartDrawer: React.FC = () => {
   });
   const [giftCardNote, setGiftCardNote] = useState('');
   const [giftNoteEditorOpen, setGiftNoteEditorOpen] = useState(false);
+  const [neighborPassArea, setNeighborPassArea] = useState<string>('');
   const upsellStripRef = useRef<HTMLDivElement | null>(null);
 
   const scrollUpsell = (dir: -1 | 1) => {
@@ -61,10 +62,34 @@ export const CartDrawer: React.FC = () => {
     try {
       setUsePointsDiscount(window.sessionStorage.getItem('roar_use_points_discount') === '1');
       setGiftCardNote(window.sessionStorage.getItem('roar_gift_card_note') || '');
+      const localRaw =
+        window.localStorage.getItem('roar_issued_cards_cache_v1') ||
+        window.localStorage.getItem('roar_issued_cards_local_v1') ||
+        '[]';
+      const parsed = JSON.parse(localRaw);
+      const localNeighbor = Array.isArray(parsed)
+        ? parsed.find((c: any) => c?.card_type === 'roar_neighbor' && c?.status !== 'suspended')
+        : null;
+      if (localNeighbor) {
+        setNeighborPassArea(localNeighbor.neighborhood_area || 'Hàng Xóm ROAR');
+      }
     } catch {
       // ignore storage access issues
     }
-  }, [cartOpen]);
+    if (user) {
+      apiFetch('/api/farm-membership/hub')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          const srvNeighbor = Array.isArray(d?.myCards)
+            ? d.myCards.find((c: any) => c?.card_type === 'roar_neighbor' && c?.status !== 'suspended')
+            : null;
+          if (srvNeighbor) {
+            setNeighborPassArea(srvNeighbor.neighborhood_area || 'Hàng Xóm ROAR');
+          }
+        })
+        .catch(() => {});
+    }
+  }, [cartOpen, user, apiFetch]);
 
   useEffect(() => {
     if (!cartOpen || upsellCatalog.length > 0) return;
@@ -111,9 +136,10 @@ export const CartDrawer: React.FC = () => {
     };
   }, [cartOpen, pendingVoucherCode, cartSubtotalVnd, apiFetch, formatPrice, t]);
 
+  const hasNeighborPass = Boolean(neighborPassArea);
   const shippingPreview = calculateShippingFee(cartSubtotalVnd, settings);
   const tier1FreeshipVnd = shippingPreview.freeThresholdVnd && shippingPreview.freeThresholdVnd > 0 ? shippingPreview.freeThresholdVnd : 350000;
-  const freeShipRemaining = Math.max(0, tier1FreeshipVnd - cartSubtotalVnd);
+  const freeShipRemaining = hasNeighborPass ? 0 : Math.max(0, tier1FreeshipVnd - cartSubtotalVnd);
   const phinTierRemaining = Math.max(0, TIER2_PHIN_VND - cartSubtotalVnd);
   const mugTierRemaining = Math.max(0, TIER3_MUG_VND - cartSubtotalVnd);
   const progressPct = Math.min(100, Math.round((cartSubtotalVnd / TIER3_MUG_VND) * 100));
@@ -172,6 +198,13 @@ export const CartDrawer: React.FC = () => {
       seen.add(item.code);
       items.push(item);
     };
+    if (hasNeighborPass && cartSubtotalVnd >= 150000) {
+      pushUnique({
+        code: 'ROARNEIGHBOR12',
+        label: t('ROARNEIGHBOR12 · Thẻ Hàng Xóm (-12%)', 'ROARNEIGHBOR12 · Neighbor Pass (-12%)'),
+        isGame: false,
+      });
+    }
     const quest = getDailyQuestState();
     if (quest.claimed) {
       pushUnique({
@@ -208,7 +241,7 @@ export const CartDrawer: React.FC = () => {
       pushUnique({ code: 'ROARWELCOME10', label: 'ROARWELCOME10 · -10%', isGame: false });
     }
     return items.slice(0, 5);
-  }, [activeGameClaims, cartSubtotalVnd, cartCount, hasCoffeeInCart, hasNutsInCart, lang, t]);
+  }, [activeGameClaims, cartSubtotalVnd, cartCount, hasCoffeeInCart, hasNutsInCart, hasNeighborPass, lang, t]);
 
   const availablePoints = user?.points?.available || 0;
   const maxRedeemPts = user && availablePoints > 0 && cartSubtotalVnd > 0
@@ -296,7 +329,8 @@ export const CartDrawer: React.FC = () => {
           </div>
           <div className="grid grid-cols-3 text-[10px] font-mono text-[#202020]/55 dark:text-[#F1EFEA]/55 tabular-nums">
             <span className={freeShipRemaining === 0 ? 'text-[#00552B] dark:text-[#C6A667] font-bold' : ''}>
-              {freeShipRemaining === 0 ? '✓ ' : ''}{Math.round(tier1FreeshipVnd / 1000)}k Freeship
+              {freeShipRemaining === 0 ? '✓ ' : ''}
+              {hasNeighborPass ? t('0đ Ship Hàng Xóm', '0đ Neighbor Ship') : `${Math.round(tier1FreeshipVnd / 1000)}k Freeship`}
             </span>
             <span className={`text-center ${phinTierRemaining === 0 ? 'text-[#00552B] dark:text-[#C6A667] font-bold' : ''}`}>
               {phinTierRemaining === 0 ? '✓ ' : ''}650k Phin ROAR
@@ -305,6 +339,27 @@ export const CartDrawer: React.FC = () => {
               {mugTierRemaining === 0 ? '✓ ' : ''}1.2M Ly Sứ ROAR
             </span>
           </div>
+          {hasNeighborPass && (
+            <div className="mt-1.5 px-2.5 py-1.5 rounded-lg bg-[#2A1D15] text-[#F8F5EF] border border-[#E3B873]/45 flex items-center justify-between gap-2 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                <MapPin className="w-3.5 h-3.5 text-[#E3B873] shrink-0" />
+                <span className="truncate">
+                  {t(`Thẻ Hàng Xóm (${neighborPassArea}): 0₫ ship`, `Neighbor Pass (${neighborPassArea}): 0đ ship`)}
+                </span>
+              </span>
+              {pendingVoucherCode === 'ROARNEIGHBOR12' ? (
+                <span className="font-mono text-[10px] font-bold text-[#E3B873] shrink-0">✓ -12%</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPendingVoucherCode('ROARNEIGHBOR12')}
+                  className="px-2 py-0.5 rounded bg-[#E3B873] text-[#1C140E] font-mono text-[10px] font-bold hover:bg-[#F0CB8B] cursor-pointer shrink-0"
+                >
+                  {t('Áp -12%', 'Apply -12%')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">

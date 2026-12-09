@@ -19,6 +19,7 @@ import {
 } from './server/auth.ts';
 import { db, initDatabase, logAudit } from './server/db.ts';
 import { NUTS_SNACKS_PRIORITY_ORDER } from './server/nutsSnacksSeed.ts';
+import { standardizeCoffeeProductName } from './src/lib/coffeeProductNaming.ts';
 import { registerMarketPricesRoutes } from './server/marketPrices.ts';
 import { registerVisitAnalyticsRoutes } from './server/analyticsVisits.ts';
 import {
@@ -2926,17 +2927,20 @@ app.get('/api/products', (req, res) => {
         a.id - b.id
     );
   }
-  const products = rows.map((p) => ({
-    ...p,
-    barcode: p.barcode || '',
-    blend_summary_vi: p.blend_public ? p.blend_summary_vi : 'Tỷ lệ phối trộn bảo mật nội bộ',
-    blend_summary_en: p.blend_public ? p.blend_summary_en : 'Confidential proprietary blend ratio',
-    brewing_methods: JSON.parse(p.brewing_methods_json || '[]'),
-    variants: JSON.parse(p.variants_json || '[]'),
-    pricing_tiers: JSON.parse(p.pricing_tiers_json || '[]'),
-    packaging_options: JSON.parse(p.packaging_options_json || '[]'),
-    gallery_images: JSON.parse(p.gallery_images_json || '[]'),
-  }));
+  const products = rows.map((raw) => {
+    const p = standardizeCoffeeProductName(raw);
+    return {
+      ...p,
+      barcode: p.barcode || '',
+      blend_summary_vi: p.blend_public ? p.blend_summary_vi : 'Tỷ lệ phối trộn bảo mật nội bộ',
+      blend_summary_en: p.blend_public ? p.blend_summary_en : 'Confidential proprietary blend ratio',
+      brewing_methods: JSON.parse(p.brewing_methods_json || '[]'),
+      variants: JSON.parse(p.variants_json || '[]'),
+      pricing_tiers: JSON.parse(p.pricing_tiers_json || '[]'),
+      packaging_options: JSON.parse(p.packaging_options_json || '[]'),
+      gallery_images: JSON.parse(p.gallery_images_json || '[]'),
+    };
+  });
   res.json({ products });
 });
 
@@ -2953,26 +2957,30 @@ app.get('/api/products/:slug', (req, res) => {
     .prepare("SELECT * FROM products WHERE category = ? AND id != ? AND status != 'draft' LIMIT 4")
     .all(p.category, p.id) as any[];
 
+  const normP = standardizeCoffeeProductName(p);
   res.json({
     product: {
-      ...p,
-      barcode: p.barcode || '',
-      blend_summary_vi: p.blend_public ? p.blend_summary_vi : 'Tỷ lệ phối trộn bảo mật nội bộ',
-      blend_summary_en: p.blend_public ? p.blend_summary_en : 'Confidential proprietary blend ratio',
-      brewing_methods: JSON.parse(p.brewing_methods_json || '[]'),
-      variants: JSON.parse(p.variants_json || '[]'),
-      pricing_tiers: JSON.parse(p.pricing_tiers_json || '[]'),
-      packaging_options: JSON.parse(p.packaging_options_json || '[]'),
-      gallery_images: JSON.parse(p.gallery_images_json || '[]'),
+      ...normP,
+      barcode: normP.barcode || '',
+      blend_summary_vi: normP.blend_public ? normP.blend_summary_vi : 'Tỷ lệ phối trộn bảo mật nội bộ',
+      blend_summary_en: normP.blend_public ? normP.blend_summary_en : 'Confidential proprietary blend ratio',
+      brewing_methods: JSON.parse(normP.brewing_methods_json || '[]'),
+      variants: JSON.parse(normP.variants_json || '[]'),
+      pricing_tiers: JSON.parse(normP.pricing_tiers_json || '[]'),
+      packaging_options: JSON.parse(normP.packaging_options_json || '[]'),
+      gallery_images: JSON.parse(normP.gallery_images_json || '[]'),
     },
     reviews,
-    related: related.map((r) => ({
-      ...r,
-      barcode: r.barcode || '',
-      variants: JSON.parse(r.variants_json || '[]'),
-      pricing_tiers: JSON.parse(r.pricing_tiers_json || '[]'),
-      gallery_images: JSON.parse(r.gallery_images_json || '[]'),
-    })),
+    related: related.map((raw) => {
+      const r = standardizeCoffeeProductName(raw);
+      return {
+        ...r,
+        barcode: r.barcode || '',
+        variants: JSON.parse(r.variants_json || '[]'),
+        pricing_tiers: JSON.parse(r.pricing_tiers_json || '[]'),
+        gallery_images: JSON.parse(r.gallery_images_json || '[]'),
+      };
+    }),
   });
 });
 
@@ -5558,15 +5566,18 @@ function toSafeSlug(raw: string): string {
 
 app.get('/api/admin/products', requirePermission('products'), (_req, res) => {
   const rows = db.prepare('SELECT * FROM products ORDER BY category ASC, id DESC').all() as any[];
-  const products = rows.map((p) => ({
-    ...p,
-    barcode: p.barcode || '',
-    brewing_methods: JSON.parse(p.brewing_methods_json || '[]'),
-    variants: JSON.parse(p.variants_json || '[]'),
-    pricing_tiers: JSON.parse(p.pricing_tiers_json || '[]'),
-    packaging_options: JSON.parse(p.packaging_options_json || '[]'),
-    gallery_images: JSON.parse(p.gallery_images_json || '[]'),
-  }));
+  const products = rows.map((raw) => {
+    const p = standardizeCoffeeProductName(raw);
+    return {
+      ...p,
+      barcode: p.barcode || '',
+      brewing_methods: JSON.parse(p.brewing_methods_json || '[]'),
+      variants: JSON.parse(p.variants_json || '[]'),
+      pricing_tiers: JSON.parse(p.pricing_tiers_json || '[]'),
+      packaging_options: JSON.parse(p.packaging_options_json || '[]'),
+      gallery_images: JSON.parse(p.gallery_images_json || '[]'),
+    };
+  });
   res.json({ products });
 });
 

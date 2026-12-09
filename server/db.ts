@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ALL_ADMIN_PERMISSIONS, ADMIN_ROLE_PRESETS, hashPassword } from './auth.ts';
-import { restoreFromSnapshot, scheduleSnapshotSync } from './snapshot.ts';
+import { restoreFromSnapshot, scheduleSnapshotSync, exportCmsSnapshotToDisk } from './snapshot.ts';
 import { buildFiveTierPrices, generateEan13Barcode } from '../src/lib/pricing.ts';
 import { normalizeCatalogSkuAndBarcodes } from '../src/lib/catalogSkuBarcode.ts';
 import {
@@ -18,6 +18,7 @@ import { JOURNAL_SEEDS_BATCH_C1 } from './journalSeedsBatchC1.ts';
 import { JOURNAL_SEEDS_BATCH_C2 } from './journalSeedsBatchC2.ts';
 import { BREWING_HANDBOOK_ARTICLES } from '../src/data/brewingHandbook.ts';
 import { runNutsSnacksCacaoMigration } from './nutsSnacksSeed.ts';
+import { standardizeCoffeeProductName } from '../src/lib/coffeeProductNaming.ts';
 
 const RAW_EXTERNAL_DATA_DIR = String(process.env.ROAR_DATA_DIR || '').trim();
 export const IS_EXTERNAL_DATA_DIR = RAW_EXTERNAL_DATA_DIR.length > 0;
@@ -671,6 +672,59 @@ export function initDatabase(): void {
     CREATE INDEX IF NOT EXISTS idx_issued_cards_phone ON issued_member_cards(phone, card_type);
     CREATE INDEX IF NOT EXISTS idx_farm_trees_plot ON farm_tree_adoptions(plot_code, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_farm_rsvp_exp ON farm_experience_rsvps(experience_code, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS member_card_checkins (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      card_id INTEGER REFERENCES issued_member_cards(id) ON DELETE SET NULL,
+      card_number TEXT NOT NULL,
+      card_type TEXT NOT NULL DEFAULT 'roar_club',
+      holder_name TEXT NOT NULL DEFAULT '',
+      staff_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      location_name TEXT NOT NULL DEFAULT 'ROAR Flagship Roastery',
+      redeemed_free_cup INTEGER NOT NULL DEFAULT 0,
+      points_awarded INTEGER NOT NULL DEFAULT 10,
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_card_checkins_num ON member_card_checkins(card_number, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS farm_seasonal_dispatches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      plot_code TEXT NOT NULL DEFAULT 'cau-dat-arabica',
+      season_label TEXT NOT NULL DEFAULT 'Vụ mùa mới',
+      title_vi TEXT NOT NULL,
+      title_en TEXT NOT NULL DEFAULT '',
+      summary_vi TEXT NOT NULL,
+      summary_en TEXT NOT NULL DEFAULT '',
+      moisture_note TEXT NOT NULL DEFAULT 'Độ ẩm 11.4%',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS corporate_gift_quotes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      quote_code TEXT NOT NULL UNIQUE,
+      company_name TEXT NOT NULL,
+      contact_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      email TEXT NOT NULL DEFAULT '',
+      budget_per_box INTEGER NOT NULL DEFAULT 450000,
+      quantity INTEGER NOT NULL DEFAULT 50,
+      discount_pct INTEGER NOT NULL DEFAULT 5,
+      subtotal_vnd INTEGER NOT NULL DEFAULT 0,
+      final_total_vnd INTEGER NOT NULL DEFAULT 0,
+      items_json TEXT NOT NULL DEFAULT '[]',
+      greeting_note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS qr_invite_profiles (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      referral_code TEXT NOT NULL DEFAULT '',
+      zalo_contact TEXT NOT NULL DEFAULT '',
+      messenger_contact TEXT NOT NULL DEFAULT '',
+      custom_note_vi TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
 
     CREATE TABLE IF NOT EXISTS cubeaway_profiles (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -5490,6 +5544,83 @@ function runIncrementalMigrations(): void {
     }
 
     db.prepare("INSERT OR REPLACE INTO site_settings (key, value) VALUES ('game_rewards_diverse_v2', '1')").run();
+  }
+
+  // Seed Neighbor Pass (-12%) & Visual QR Invite (-15%) promotions idempotently
+  const seedNeighborInvitePromo = db.prepare(`
+    INSERT OR IGNORE INTO promotions (
+      code, title_vi, title_en, description_vi, description_en,
+      promo_type, discount_type, discount_value, max_discount, min_order_value,
+      eligible_category, start_date, end_date, usage_limit, used_count,
+      per_customer_limit, combinable, member_only, min_tier, terms_vi, terms_en, active
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, 0, '', ?, ?, 1)
+  `);
+  seedNeighborInvitePromo.run(
+    'ROARNEIGHBOR12',
+    'Đặc quyền Thẻ Hàng Xóm ROAR (-12% + Freeship 0₫)',
+    'ROAR Neighbor Pass Exclusive (-12% + 0₫ Delivery)',
+    'Giảm ngay 12% tối đa 200.000₫ cùng miễn phí giao hàng 0₫ cho chủ Thẻ Hàng Xóm ROAR.',
+    'Enjoy 12% off up to 200,000 VND plus 0 VND shipping for ROAR Neighbor Pass holders.',
+    'member',
+    'percent',
+    12,
+    200000,
+    150000,
+    'all',
+    '2025-01-01',
+    '2028-12-31',
+    50000,
+    50,
+    'Áp dụng cho chủ Thẻ Hàng Xóm ROAR, đơn từ 150.000₫.',
+    'Valid for ROAR Neighbor Pass holders on orders from 150,000 VND.'
+  );
+  seedNeighborInvitePromo.run(
+    'ROARINVITE15',
+    'Quà Chào Mừng Thành Viên Mới Qua QR Mời Bạn (-15%)',
+    'Visual QR Member Invite Welcome (-15% Off)',
+    'Giảm ngay 15% tối đa 150.000₫ cho thành viên mới đăng ký qua thẻ QR mời bạn F1.',
+    '15% off up to 150,000 VND for new members onboarded via Visual QR F1 referral.',
+    'referral',
+    'percent',
+    15,
+    150000,
+    200000,
+    'all',
+    '2025-01-01',
+    '2028-12-31',
+    50000,
+    2,
+    'Áp dụng cho đơn hàng từ 200.000₫ dành cho thành viên đăng ký qua mã QR mời bạn.',
+    'Valid on orders from 200,000 VND for members joining via QR referral.'
+  );
+
+  // Standardize ALL coffee product names to "<Tên loại cà phê> + <Tên sản phẩm>" & sync snapshot
+  const coffeeNamingFlag = db.prepare("SELECT value FROM site_settings WHERE key = 'coffee_product_naming_v2'").get() as
+    | { value: string }
+    | undefined;
+  if (!coffeeNamingFlag) {
+    const coffeeRows = db
+      .prepare(
+        "SELECT id, slug, category, name_vi, name_en FROM products WHERE category IN ('roasted', 'roasted_beans', 'instant', 'drip_bag', 'green_bean')"
+      )
+      .all() as Array<{ id: number; slug: string; category: string; name_vi: string; name_en: string }>;
+    const updateProdName = db.prepare('UPDATE products SET name_vi = ?, name_en = ? WHERE id = ?');
+    let updatedCount = 0;
+    for (const row of coffeeRows) {
+      const normalized = standardizeCoffeeProductName(row);
+      if (normalized.name_vi !== row.name_vi || normalized.name_en !== row.name_en) {
+        updateProdName.run(normalized.name_vi, normalized.name_en, row.id);
+        updatedCount += 1;
+      }
+    }
+    db.prepare("INSERT OR REPLACE INTO site_settings (key, value) VALUES ('coffee_product_naming_v2', '1')").run();
+    if (updatedCount > 0) {
+      try {
+        exportCmsSnapshotToDisk(db);
+      } catch {
+        // ignore snapshot write issues on read-only FS
+      }
+    }
   }
 
   const checkinScheduleRow = db.prepare("SELECT key FROM site_settings WHERE key = 'checkin_schedule_json'").get();

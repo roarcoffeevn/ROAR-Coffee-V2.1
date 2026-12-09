@@ -508,7 +508,9 @@ export const AdminCmsPage: React.FC = () => {
                           ? hasAdminPermission(user, 'promotions') || hasAdminPermission(user, 'settings')
                           : requestedSectionParam === 'growth'
                             ? hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'products') || hasAdminPermission(user, 'customers')
-                            : hasAdminPermission(user, requestedSectionParam))
+                            : requestedSectionParam === 'cards_farm'
+                              ? hasAdminPermission(user, 'customers') || hasAdminPermission(user, 'overview')
+                              : hasAdminPermission(user, requestedSectionParam))
     ) {
       setSection(requestedSectionParam);
     }
@@ -1266,7 +1268,9 @@ export const AdminCmsPage: React.FC = () => {
                         ? hasAdminPermission(user, 'overview')
                         : item.id === 'growth'
                           ? hasAdminPermission(user, 'orders') || hasAdminPermission(user, 'products') || hasAdminPermission(user, 'customers')
-                          : hasAdminPermission(user, item.id)
+                          : item.id === 'cards_farm'
+                            ? hasAdminPermission(user, 'customers') || hasAdminPermission(user, 'overview')
+                            : hasAdminPermission(user, item.id)
       ),
     }))
     .filter((grp) => grp.items.length > 0);

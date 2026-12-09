@@ -1452,14 +1452,28 @@ export const FarmMembershipPage: React.FC<{ initialTab?: HubSectionTab; initialC
                 ...liveDispatches.map((ld) => ({
                   id: `cms-${ld.id}`,
                   imageKey: ld.image_key || 'hero_highland_harvest_banner',
-                  dateVi: ld.season_tag || String(ld.created_at || '').slice(0, 10),
-                  dateEn: ld.season_tag || String(ld.created_at || '').slice(0, 10),
-                  plotVi: ld.farm_plot || 'Trang Trại ROAR',
-                  plotEn: ld.farm_plot || 'ROAR Highland Farm',
+                  dateVi: ld.season_label || ld.season_tag || String(ld.created_at || '').slice(0, 10),
+                  dateEn: ld.season_label || ld.season_tag || String(ld.created_at || '').slice(0, 10),
+                  plotVi:
+                    ld.plot_code === 'cau-dat-arabica'
+                      ? 'Cầu Đất 1.500m'
+                      : ld.plot_code === 'dak-lak-robusta'
+                      ? 'Đắk Lắk Bazan'
+                      : ld.plot_code === 'mang-den-bourbon'
+                      ? 'Măng Đen 1.200m'
+                      : ld.plot_code || ld.farm_plot || 'Trang Trại ROAR',
+                  plotEn:
+                    ld.plot_code === 'cau-dat-arabica'
+                      ? 'Cau Dat 1,500m'
+                      : ld.plot_code === 'dak-lak-robusta'
+                      ? 'Dak Lak Basalt'
+                      : ld.plot_code === 'mang-den-bourbon'
+                      ? 'Mang Den 1,200m'
+                      : ld.plot_code || ld.farm_plot || 'ROAR Highland Farm',
                   titleVi: ld.title_vi,
                   titleEn: ld.title_en || ld.title_vi,
-                  bodyVi: ld.summary_vi,
-                  bodyEn: ld.summary_en || ld.summary_vi,
+                  bodyVi: ld.moisture_note ? `${ld.summary_vi} (${ld.moisture_note})` : ld.summary_vi,
+                  bodyEn: ld.moisture_note ? `${ld.summary_en || ld.summary_vi} (${ld.moisture_note})` : ld.summary_en || ld.summary_vi,
                 })),
                 ...SEASONAL_DISPATCHES,
               ].map((d) => (
