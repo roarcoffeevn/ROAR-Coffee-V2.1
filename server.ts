@@ -11753,6 +11753,124 @@ app.get('/api/games/referral-leaderboard', (_req, res) => {
   }
 });
 
+app.get('/api/games/weekly-league', (_req, res) => {
+  try {
+    const now = new Date();
+    const dayOfWeek = now.getDay(); // 0 = Sun, 1 = Mon...
+    const diffToMon = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    const monday = new Date(now);
+    monday.setHours(0, 0, 0, 0);
+    monday.setDate(now.getDate() - diffToMon);
+    const sundayEnd = new Date(monday);
+    sundayEnd.setDate(monday.getDate() + 6);
+    sundayEnd.setHours(23, 59, 59, 999);
+
+    const weekStartIso = monday.toISOString();
+
+    const playerRows = db
+      .prepare(`
+        SELECT
+          u.id AS user_id,
+          u.full_name,
+          u.tier,
+          COUNT(gp.id) AS plays,
+          COALESCE(SUM(CASE WHEN gp.score > 0 THEN gp.score ELSE 120 END), 0) AS weekly_score,
+          COALESCE(
+            (SELECT imc.neighborhood_area FROM issued_member_cards imc
+             WHERE imc.user_id = u.id AND imc.card_type = 'roar_neighbor' AND TRIM(imc.neighborhood_area) != ''
+             ORDER BY imc.id DESC LIMIT 1),
+            'ROAR Club Toàn Quốc'
+          ) AS area
+        FROM game_plays gp
+        JOIN users u ON u.id = gp.user_id
+        WHERE gp.created_at >= ?
+        GROUP BY u.id
+        ORDER BY weekly_score DESC, plays DESC
+        LIMIT 8
+      `)
+      .all(weekStartIso) as Array<{
+      user_id: number;
+      full_name: string;
+      tier: string;
+      plays: number;
+      weekly_score: number;
+      area: string;
+    }>;
+
+    const topPlayers = playerRows.map((row, idx) => {
+      const parts = String(row.full_name || 'Thành viên ROAR').trim().split(/\s+/);
+      const maskedName = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1]}` : parts[0];
+      return {
+        rank: idx + 1,
+        name: maskedName,
+        tier: row.tier || 'ROAR Member',
+        area: row.area || 'ROAR Club Toàn Quốc',
+        plays: Number(row.plays || 0),
+        score: Number(row.weekly_score || 0),
+      };
+    });
+
+    const areaMap = new Map<string, { area: string; members: number; plays: number; totalScore: number }>();
+    for (const p of topPlayers) {
+      const key = p.area;
+      const prev = areaMap.get(key) || { area: key, members: 0, plays: 0, totalScore: 0 };
+      prev.members += 1;
+      prev.plays += p.plays;
+      prev.totalScore += p.score;
+      areaMap.set(key, prev);
+    }
+
+    const neighborCards = db
+      .prepare(`
+        SELECT neighborhood_area, COUNT(*) AS cards
+        FROM issued_member_cards
+        WHERE card_type = 'roar_neighbor' AND TRIM(neighborhood_area) != ''
+        GROUP BY neighborhood_area
+        ORDER BY cards DESC
+        LIMIT 6
+      `)
+      .all() as Array<{ neighborhood_area: string; cards: number }>;
+
+    for (const nc of neighborCards) {
+      if (!areaMap.has(nc.neighborhood_area)) {
+        areaMap.set(nc.neighborhood_area, {
+          area: nc.neighborhood_area,
+          members: Number(nc.cards || 1),
+          plays: Number(nc.cards || 1),
+          totalScore: Number(nc.cards || 1) * 180,
+        });
+      }
+    }
+
+    const topAreas = Array.from(areaMap.values())
+      .sort((a, b) => b.totalScore - a.totalScore)
+      .slice(0, 6)
+      .map((item, idx) => ({ rank: idx + 1, ...item }));
+
+    res.json({
+      weekStart: monday.toISOString().slice(0, 10),
+      weekEnd: sundayEnd.toISOString().slice(0, 10),
+      resetsAt: sundayEnd.toISOString(),
+      prizes: [
+        { rank: 1, rewardVi: '+300 điểm ROAR + Hộp Phin Giấy 10 gói', rewardEn: '+300 ROAR pts + Drip Bag Box 10' },
+        { rank: 2, rewardVi: '+150 điểm ROAR + Voucher -15%', rewardEn: '+150 ROAR pts + 15% OFF Voucher' },
+        { rank: 3, rewardVi: '+80 điểm ROAR + Freeship 0₫', rewardEn: '+80 ROAR pts + Free Shipping' },
+      ],
+      topPlayers,
+      topAreas,
+    });
+  } catch {
+    res.json({
+      weekStart: new Date().toISOString().slice(0, 10),
+      weekEnd: new Date().toISOString().slice(0, 10),
+      resetsAt: new Date(Date.now() + 86400000 * 3).toISOString(),
+      prizes: [],
+      topPlayers: [],
+      topAreas: [],
+    });
+  }
+});
+
 app.post('/api/games/referral-boost', (req: AuthedRequest, res) => {
   const code = String(req.body?.referralCode || '').trim().toUpperCase();
   if (!code || code.length < 4) {

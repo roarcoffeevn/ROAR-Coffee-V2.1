@@ -576,6 +576,8 @@ export const BaristaPinClockTool: React.FC = () => {
   const [newRole, setNewRole] = useState('Barista');
   const [newPin, setNewPin] = useState('');
   const [newRate, setNewRate] = useState(28000);
+  const [tipPoolVnd, setTipPoolVnd] = useState<number>(250000);
+  const [tipSplitMode, setTipSplitMode] = useState<'hours' | 'equal'>('hours');
 
   useEffect(() => {
     const t = window.setInterval(() => setNowTick(Date.now()), 1000);
@@ -669,7 +671,7 @@ export const BaristaPinClockTool: React.FC = () => {
   };
 
   const summaryByStaff = useMemo(() => {
-    return staff.map((s) => {
+    const base = staff.map((s) => {
       const myLogs = logs.filter((l) => l.staffId === s.id);
       const totalHours = myLogs.reduce((acc, l) => {
         const end = l.clockOutTs ?? nowTick;
@@ -679,7 +681,18 @@ export const BaristaPinClockTool: React.FC = () => {
       const isWorking = myLogs.some((l) => l.clockOutTs === null);
       return { ...s, shifts: myLogs.length, totalHours, estPay, isWorking };
     });
-  }, [staff, logs, nowTick]);
+    const sumHours = base.reduce((acc, r) => acc + r.totalHours, 0);
+    const activeCount = Math.max(1, base.length);
+    return base.map((r) => {
+      const tipShare =
+        tipPoolVnd <= 0
+          ? 0
+          : tipSplitMode === 'hours' && sumHours > 0
+            ? Math.round((r.totalHours / sumHours) * tipPoolVnd)
+            : Math.round(tipPoolVnd / activeCount);
+      return { ...r, tipShare, totalTakeHome: Math.round(r.estPay + tipShare) };
+    });
+  }, [staff, logs, nowTick, tipPoolVnd, tipSplitMode]);
 
   const handleExportCsv = () => {
     const header = 'Ngay,NhanVien,VaiTro,VaoCa,RaCa,SoGio,LuongGio,TamTinhVND';
@@ -967,6 +980,99 @@ export const BaristaPinClockTool: React.FC = () => {
                 <UserPlus className="w-3.5 h-3.5" /> Thêm NV
               </button>
             </form>
+          </div>
+
+          {/* Shift Tip Pool Transparent Splitter */}
+          <div className="rounded-2xl bg-white dark:bg-[#131F19] border border-[#C6A667]/35 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-[#003D25] dark:text-[#E6C987]">
+                  Quỹ Tip Ca &amp; Chia Thưởng Barista Minh Bạch
+                </h3>
+                <p className="text-[11px] opacity-70">
+                  Nhập tổng hũ tip trong ca để tự động chia theo giờ công thực tế hoặc chia đều toàn đội.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setTipSplitMode('hours')}
+                  className={`px-2.5 py-1.5 rounded-lg font-bold cursor-pointer ${
+                    tipSplitMode === 'hours'
+                      ? 'bg-[#00552B] text-white'
+                      : 'border border-[#202020]/15 dark:border-white/15'
+                  }`}
+                >
+                  Theo giờ công
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTipSplitMode('equal')}
+                  className={`px-2.5 py-1.5 rounded-lg font-bold cursor-pointer ${
+                    tipSplitMode === 'equal'
+                      ? 'bg-[#00552B] text-white'
+                      : 'border border-[#202020]/15 dark:border-white/15'
+                  }`}
+                >
+                  Chia đều
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <label className="flex items-center gap-2 font-semibold">
+                <span>Tổng hũ Tip (VNĐ):</span>
+                <VndNumberInput
+                  value={tipPoolVnd}
+                  onChangeValue={setTipPoolVnd}
+                  className="w-36 px-2.5 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] font-mono font-bold"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  const grandTakeHome = summaryByStaff.reduce((s, r) => s + r.totalTakeHome, 0);
+                  printThermalOrderReceipt({
+                    format: paper,
+                    shopName: shopName.trim() || 'ROAR COFFEE',
+                    docTitle: 'PHIẾU CHIA TIP & LƯƠNG CA BARISTA',
+                    metaLines: [
+                      { label: 'Tổng quỹ Tip', value: `${formatDotNumber(tipPoolVnd)}đ` },
+                      { label: 'Cách chia', value: tipSplitMode === 'hours' ? 'Theo giờ công' : 'Chia đều' },
+                    ],
+                    items: summaryByStaff.map((r) => ({
+                      name: `${r.name} (${r.role})`,
+                      qtyText: `Tip ${formatDotNumber(r.tipShare)}đ`,
+                      totalText: `${formatDotNumber(r.totalTakeHome)}đ`,
+                      note: `Lương ${formatDotNumber(r.estPay)}đ (${r.totalHours.toFixed(1)}h)`,
+                    })),
+                    totalLabel: 'TỔNG LƯƠNG + TIP',
+                    totalValue: `${formatDotNumber(grandTakeHome)}đ`,
+                    footerNote: 'ROAR F&B Suite · Minh Bạch Quỹ Tip Ca',
+                  });
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#C6A667] hover:bg-[#d8b878] text-[#111] font-bold cursor-pointer"
+              >
+                In phiếu chia Tip + Lương
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              {summaryByStaff.map((s) => (
+                <div
+                  key={`tip-${s.id}`}
+                  className="rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 p-3 space-y-1"
+                >
+                  <p className="font-bold text-[#202020] dark:text-[#F1EFEA] truncate">{s.name}</p>
+                  <p className="font-mono text-[#00552B] dark:text-[#C6A667] font-bold tabular-nums">
+                    + Tip: {formatDotNumber(s.tipShare)}đ
+                  </p>
+                  <p className="text-[11px] font-mono opacity-75 tabular-nums">
+                    Tổng nhận: {formatDotNumber(s.totalTakeHome)}đ
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>

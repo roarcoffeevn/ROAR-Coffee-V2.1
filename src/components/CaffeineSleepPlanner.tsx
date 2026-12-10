@@ -1,11 +1,30 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, BellRing, Clock, Moon, Sunrise, Zap } from 'lucide-react';
+import { ArrowRight, BellRing, Clock, Coffee, Moon, Plus, Sunrise, Trash2, Zap } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { applySmartRemindersFromCaffeinePlan } from '../lib/smartReminderEngine';
 
 type SensitivityLevel = 'sensitive' | 'normal' | 'strong';
+
+interface LoggedCup {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  mg: number;
+  ts: number;
+}
+
+const DAILY_CUP_PRESETS = [
+  { id: 'phin', nameVi: 'Phin Sữa Đá', nameEn: 'Phin Milk Coffee', mg: 135 },
+  { id: 'salted', nameVi: 'Cà Phê Muối', nameEn: 'Salted Coffee', mg: 120 },
+  { id: 'espresso', nameVi: 'Espresso 9-Bar', nameEn: '9-Bar Espresso', mg: 75 },
+  { id: 'coldbrew', nameVi: 'Cold Brew', nameEn: 'Cold Brew', mg: 185 },
+  { id: 'pourover', nameVi: 'Pour-Over Arabica', nameEn: 'Arabica Pour-Over', mg: 95 },
+  { id: 'matcha', nameVi: 'Matcha Kem Muối', nameEn: 'Salted Matcha', mg: 65 },
+];
+
+const DAILY_LOG_STORAGE_KEY = 'roar_caffeine_today_log_v1';
 
 interface PlannedCup {
   hour: number; // 0..24 decimal
@@ -38,6 +57,65 @@ export const CaffeineSleepPlanner: React.FC = () => {
   const [bedHour, setBedHour] = useState<number>(23); // 23:00
   const [sensitivity, setSensitivity] = useState<SensitivityLevel>('normal');
   const [cupCount, setCupCount] = useState<1 | 2 | 3>(2);
+  const [loggedCups, setLoggedCups] = useState<LoggedCup[]>(() => {
+    try {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const raw = window.localStorage.getItem(DAILY_LOG_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (parsed?.date === todayKey && Array.isArray(parsed.cups)) return parsed.cups;
+    } catch {}
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      window.localStorage.setItem(DAILY_LOG_STORAGE_KEY, JSON.stringify({ date: todayKey, cups: loggedCups }));
+    } catch {}
+  }, [loggedCups]);
+
+  const liveMetrics = useMemo(() => {
+    const halfLifeHours = sensitivity === 'sensitive' ? 6.5 : sensitivity === 'normal' ? 5.5 : 4.6;
+    const now = new Date();
+    const nowMs = now.getTime();
+    const nowHour = now.getHours() + now.getMinutes() / 60;
+    const bedTarget = bedHour <= wakeHour ? bedHour + 24 : bedHour;
+    const hoursToBed = Math.max(0, bedTarget - nowHour);
+
+    let activeNowMg = 0;
+    let atBedMg = 0;
+    let totalTodayMg = 0;
+    for (const cup of loggedCups) {
+      totalTodayMg += cup.mg;
+      const elapsedH = Math.max(0, (nowMs - cup.ts) / 3600000);
+      const absNow = Math.min(1, elapsedH / 0.45);
+      activeNowMg += cup.mg * absNow * Math.pow(0.5, elapsedH / halfLifeHours);
+      atBedMg += cup.mg * Math.pow(0.5, (elapsedH + hoursToBed) / halfLifeHours);
+    }
+    return {
+      activeNowMg: Math.round(activeNowMg),
+      atBedMg: Math.round(atBedMg),
+      totalTodayMg,
+    };
+  }, [loggedCups, sensitivity, bedHour, wakeHour]);
+
+  const handleQuickLogCup = (preset: (typeof DAILY_CUP_PRESETS)[number]) => {
+    const entry: LoggedCup = {
+      id: `cup-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      nameVi: preset.nameVi,
+      nameEn: preset.nameEn,
+      mg: preset.mg,
+      ts: Date.now(),
+    };
+    setLoggedCups((prev) => [entry, ...prev]);
+    showToast(
+      t(
+        `Đã ghi nhận ${preset.nameVi} (+${preset.mg}mg caffeine)!`,
+        `Logged ${preset.nameEn} (+${preset.mg}mg caffeine)!`
+      )
+    );
+  };
 
   const plan = useMemo(() => {
     const halfLifeHours = sensitivity === 'sensitive' ? 6.5 : sensitivity === 'normal' ? 5.5 : 4.6;
@@ -439,6 +517,105 @@ export const CaffeineSleepPlanner: React.FC = () => {
               <BellRing className="w-3.5 h-3.5 text-[#C6A667]" />
               <span>{t('Bật Lịch Nhắc Giọng Nói Từ Biểu Đồ Này', 'Sync to Smart Voice Reminders')}</span>
             </button>
+          </div>
+
+          {/* Live Daily Cup Logger & Real-Time Active Caffeine Meter */}
+          <div className="pt-5 border-t border-[#202020]/10 dark:border-white/10 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#00552B] dark:text-[#C6A667] flex items-center gap-1.5">
+                  <Coffee className="w-3.5 h-3.5" />
+                  <span>{t('NHẬT KÝ CAFFEINE THỰC TẾ HÔM NAY', 'TODAY LIVE CAFFEINE TRACKER')}</span>
+                </p>
+                <p className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70 mt-0.5">
+                  {t(
+                    'Chạm 1 nút khi bạn vừa uống 1 ly ROAR để theo dõi lượng caffeine còn trong cơ thể ngay lúc này.',
+                    'Tap once whenever you finish a ROAR drink to track live active caffeine and bedtime clearance.'
+                  )}
+                </p>
+              </div>
+              {loggedCups.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setLoggedCups([])}
+                  className="text-xs font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                >
+                  {t('Xóa nhật ký hôm nay', 'Reset Today')}
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+              {DAILY_CUP_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleQuickLogCup(preset)}
+                  className="rounded-xl border border-[#202020]/12 dark:border-white/12 bg-[#FAF8F3] dark:bg-[#0E1512] hover:border-[#00552B] dark:hover:border-[#C6A667] p-2.5 text-left transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold text-[#202020] dark:text-[#F1EFEA] truncate">
+                      {isVi ? preset.nameVi : preset.nameEn}
+                    </span>
+                    <Plus className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667] shrink-0" />
+                  </div>
+                  <p className="text-[11px] font-mono text-[#202020]/60 dark:text-[#F1EFEA]/60 tabular-nums mt-0.5">
+                    +{preset.mg} mg
+                  </p>
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <div className="rounded-xl bg-[#FAF8F3] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 p-3">
+                <p className="text-[#202020]/60 dark:text-[#F1EFEA]/60">{t('Caffeine đang hoạt động', 'Active Caffeine Now')}</p>
+                <p className="text-lg font-mono font-bold text-[#00552B] dark:text-[#C6A667] tabular-nums mt-0.5">
+                  {liveMetrics.activeNowMg} mg
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#FAF8F3] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 p-3">
+                <p className="text-[#202020]/60 dark:text-[#F1EFEA]/60">{t('Tổng nạp hôm nay', 'Total Today')}</p>
+                <p className="text-lg font-mono font-bold text-[#202020] dark:text-[#F1EFEA] tabular-nums mt-0.5">
+                  {liveMetrics.totalTodayMg} / {plan.maxSafeMg} mg
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#FAF8F3] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 p-3">
+                <p className="text-[#202020]/60 dark:text-[#F1EFEA]/60">{t('Dự báo lúc đi ngủ', 'Projected at Bedtime')}</p>
+                <p
+                  className={`text-lg font-mono font-bold tabular-nums mt-0.5 ${
+                    liveMetrics.atBedMg <= 55 ? 'text-[#00552B] dark:text-[#7CE0A8]' : 'text-amber-600 dark:text-amber-400'
+                  }`}
+                >
+                  {liveMetrics.atBedMg} mg · {liveMetrics.atBedMg <= 55 ? t('Ngủ ngon ✓', 'Sleep Safe ✓') : t('Nên dừng nạp', 'Pause Intake')}
+                </p>
+              </div>
+            </div>
+
+            {loggedCups.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {loggedCups.map((cup) => (
+                  <div
+                    key={cup.id}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#00552B]/8 dark:bg-[#00552B]/25 border border-[#00552B]/20 text-xs"
+                  >
+                    <span className="font-semibold text-[#202020] dark:text-[#F1EFEA]">
+                      {isVi ? cup.nameVi : cup.nameEn}
+                    </span>
+                    <span className="font-mono text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                      {cup.mg}mg · {new Date(cup.ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setLoggedCups((prev) => prev.filter((x) => x.id !== cup.id))}
+                      aria-label="Remove cup"
+                      className="text-[#202020]/45 hover:text-red-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

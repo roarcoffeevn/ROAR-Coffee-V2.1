@@ -128,6 +128,7 @@ export const GroupOrderHub: React.FC = () => {
   const [qty, setQty] = useState(1);
   const [itemNote, setItemNote] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [neighborPassActive, setNeighborPassActive] = useState(false);
   const [cloudSynced, setCloudSynced] = useState(false);
   const [fbSignedIn, setFbSignedIn] = useState(false);
 
@@ -414,11 +415,21 @@ export const GroupOrderHub: React.FC = () => {
     const totalVnd = entries.reduce((s, e) => s + e.unitPriceVnd * e.quantity, 0);
     const totalItems = entries.reduce((s, e) => s + e.quantity, 0);
     const totalKg = entries.reduce((s, e) => s + e.weightKg * e.quantity, 0);
-    const discountPct =
+    const tierDiscountPct =
       totalKg >= 10 || totalItems >= 8 ? 15 : totalKg >= 5 || totalItems >= 5 ? 10 : 0;
-    const freeShipUnlocked = totalVnd >= 500000 || totalItems >= 3;
+    const discountPct = neighborPassActive ? Math.max(tierDiscountPct, 12) : tierDiscountPct;
+    const appliedVoucherCode =
+      discountPct >= 15
+        ? 'ROARGROUP15'
+        : neighborPassActive
+          ? 'ROARNEIGHBOR12'
+          : discountPct >= 10
+            ? 'ROARGROUP10'
+            : '';
+    const freeShipUnlocked = neighborPassActive || totalVnd >= 500000 || totalItems >= 3;
     const savedVnd = Math.round((totalVnd * discountPct) / 100);
     const finalTotalVnd = Math.max(0, totalVnd - savedVnd);
+    const estimatedRoarPoints = Math.floor(finalTotalVnd / 10000);
 
     // Per-person bill split
     const byPerson = new Map<string, { items: number; subtotalVnd: number; netVnd: number }>();
@@ -436,12 +447,14 @@ export const GroupOrderHub: React.FC = () => {
       totalItems,
       totalKg: Number(totalKg.toFixed(2)),
       discountPct,
+      appliedVoucherCode,
+      estimatedRoarPoints,
       freeShipUnlocked,
       savedVnd,
       finalTotalVnd,
       memberBreakdown: Array.from(byPerson.entries()),
     };
-  }, [room]);
+  }, [room, neighborPassActive]);
 
   const buildRoomShareUrl = (activeRoom: GroupOrderRoom) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
@@ -505,7 +518,7 @@ export const GroupOrderHub: React.FC = () => {
         unit: 'unit',
       });
     }
-    const groupCode = stats.discountPct >= 15 ? 'ROARGROUP15' : stats.discountPct >= 10 ? 'ROARGROUP10' : '';
+    const groupCode = stats.appliedVoucherCode;
     if (groupCode) {
       setPendingVoucherCode(groupCode);
     }
@@ -774,6 +787,37 @@ export const GroupOrderHub: React.FC = () => {
               {t('Đóng phòng', 'Close Room')}
             </button>
           </div>
+        </div>
+
+        {/* Unified ROAR Neighbor Pass (-12% & 0d local delivery) + ROAR Club Points Strip */}
+        <div className="rounded-xl border border-[#B45309]/25 dark:border-[#E3B873]/30 bg-[#FFFBF5] dark:bg-[#1C1612] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5 text-xs">
+            <p className="font-bold text-[#9A3412] dark:text-[#E3B873]">
+              {t(
+                'Đặc quyền Gom Đơn Tòa Nhà · Thẻ Hàng Xóm ROAR (-12% & 0₫ ship nội khu)',
+                'Office Building Perk · ROAR Neighbor Pass (-12% & 0 VND local delivery)'
+              )}
+            </p>
+            <p className="text-[#202020]/70 dark:text-[#F1EFEA]/70 tabular-nums">
+              {t(
+                `Ưu đãi đang áp dụng: -${stats.discountPct}% (${stats.appliedVoucherCode || 'Chưa đạt mốc'}) · Tích thêm ~+${stats.estimatedRoarPoints} điểm ROAR Club.`,
+                `Active discount: -${stats.discountPct}% (${stats.appliedVoucherCode || 'None yet'}) · Est. +${stats.estimatedRoarPoints} ROAR Club points.`
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNeighborPassActive((v) => !v)}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+              neighborPassActive
+                ? 'bg-[#00552B] text-white'
+                : 'border border-[#B45309]/40 bg-[#B45309]/10 text-[#9A3412] dark:text-[#E3B873] hover:bg-[#B45309]/20'
+            }`}
+          >
+            {neighborPassActive
+              ? t('✓ Đã bật Thẻ Hàng Xóm (RN26)', '✓ Neighbor Pass Active')
+              : t('Bật Thẻ Hàng Xóm (-12%)', 'Apply Neighbor Pass (-12%)')}
+          </button>
         </div>
 
         {/* Dual Progress Meters: Freeship & Office Tiered Discounts (-10% / -15%) */}

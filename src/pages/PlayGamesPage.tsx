@@ -100,6 +100,7 @@ import { RoarDailyQuestPassport } from '../components/RoarDailyQuestPassport';
 import { GameDuelChallengeBanner, type IncomingDuel } from '../components/GameDuelChallengeBanner';
 import { ReferralMilestoneBar } from '../components/ReferralMilestoneBar';
 import { WeeklyTournamentHub } from '../components/WeeklyTournamentHub';
+import { WeeklyNeighborLeagueCard } from '../components/WeeklyNeighborLeagueCard';
 import { CommunityReferralHub } from '../components/games/CommunityReferralHub';
 import { FireworksOverlay } from '../components/games/FireworksOverlay';
 import { RoarArmoryModal } from '../components/games/RoarArmoryModal';
@@ -6009,6 +6010,9 @@ export const PlayGamesPage: React.FC = () => {
               </Link>
             ))}
           </div>
+
+          {/* Weekly ROAR Neighbor League Live Standings */}
+          <WeeklyNeighborLeagueCard variant="play" />
 
           {/* Live Weekly Tournament Compact Leaderboard */}
           <WeeklyTournamentHub compact />

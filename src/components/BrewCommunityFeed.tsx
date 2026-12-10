@@ -15,6 +15,7 @@ import {
   Send,
   ShoppingBag,
   Sparkles,
+  Timer,
   Trash2,
   Users,
   X,
@@ -1245,18 +1246,45 @@ export const BrewCommunityFeed: React.FC = () => {
                       </button>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => toggleSave(post.id)}
-                      aria-label={t('Lưu công thức', 'Save recipe')}
-                      className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                        isSaved
-                          ? 'text-[#00552B] dark:text-[#C6A667]'
-                          : 'text-[#202020]/55 dark:text-[#F1EFEA]/55 hover:text-[#00552B]'
-                      }`}
-                    >
-                      <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        to={(() => {
+                          const m = (post.brewMethod || '').toLowerCase();
+                          const methodKey = m.includes('v60') || m.includes('pour')
+                            ? 'v60'
+                            : m.includes('espresso') || m.includes('moka')
+                              ? 'espresso'
+                              : m.includes('cold')
+                                ? 'coldbrew'
+                                : 'phin';
+                          const ratioMatch = String(post.ratio || '').match(/1\s*[:/]\s*(\d+(?:\.\d+)?)/);
+                          const ratioNum = ratioMatch ? Number(ratioMatch[1]) : undefined;
+                          const params = new URLSearchParams();
+                          params.set('method', methodKey);
+                          if (ratioNum && Number.isFinite(ratioNum)) params.set('ratio', String(ratioNum));
+                          params.set('recipeTitle', (lang === 'vi' ? post.productNameVi : post.productNameEn) || post.brewMethod);
+                          params.set('author', post.authorName);
+                          if (post.tempC) params.set('temp', post.tempC);
+                          return localePath(`/dong-ho-pha-che?${params.toString()}`);
+                        })()}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-[11px] font-bold transition-colors"
+                      >
+                        <Timer className="w-3.5 h-3.5 text-[#C6A667]" />
+                        <span>{t('Pha ngay', 'Brew Timer')}</span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => toggleSave(post.id)}
+                        aria-label={t('Lưu công thức', 'Save recipe')}
+                        className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                          isSaved
+                            ? 'text-[#00552B] dark:text-[#C6A667]'
+                            : 'text-[#202020]/55 dark:text-[#F1EFEA]/55 hover:text-[#00552B]'
+                        }`}
+                      >
+                        <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
+                      </button>
+                    </div>
                   </div>
 
                   {commentsOpen && (

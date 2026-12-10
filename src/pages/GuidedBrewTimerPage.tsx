@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Coffee,
   Droplets,
@@ -290,15 +290,38 @@ function fmtClock(totalSec: number): string {
 export function GuidedBrewTimerPage() {
   const { lang, t, localePath } = useI18n();
   const { apiFetch, showToast } = useStore();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [methodKey, setMethodKey] = useState<BrewMethodKey>('phin');
+  const initialMethodKey = useMemo<BrewMethodKey>(() => {
+    const raw = (searchParams.get('method') || '').toLowerCase();
+    if (raw === 'v60' || raw === 'espresso' || raw === 'coldbrew' || raw === 'phin') return raw;
+    return 'phin';
+  }, [searchParams]);
+
+  const importedRecipe = useMemo(() => {
+    const title = searchParams.get('recipeTitle')?.trim() || '';
+    const author = searchParams.get('author')?.trim() || '';
+    const temp = searchParams.get('temp')?.trim() || '';
+    if (!title && !author) return null;
+    return { title, author, temp };
+  }, [searchParams]);
+
+  const [methodKey, setMethodKey] = useState<BrewMethodKey>(initialMethodKey);
   const method = useMemo(
     () => BREW_METHODS.find((m) => m.key === methodKey) || BREW_METHODS[0],
     [methodKey]
   );
 
-  const [doseG, setDoseG] = useState<number>(method.defaultDoseG);
-  const [ratio, setRatio] = useState<number>(method.defaultRatio);
+  const [doseG, setDoseG] = useState<number>(() => {
+    const d = Number(searchParams.get('dose'));
+    if (Number.isFinite(d) && d >= method.minDoseG && d <= method.maxDoseG) return Math.round(d);
+    return method.defaultDoseG;
+  });
+  const [ratio, setRatio] = useState<number>(() => {
+    const r = Number(searchParams.get('ratio'));
+    if (Number.isFinite(r) && r >= method.minRatio && r <= method.maxRatio) return Number(r.toFixed(1));
+    return method.defaultRatio;
+  });
 
   const [stepIndex, setStepIndex] = useState(0);
   const [stepRemainingSec, setStepRemainingSec] = useState(method.steps[0].durationSec);
@@ -514,6 +537,26 @@ export function GuidedBrewTimerPage() {
             : t('Giọng đọc hướng dẫn: TẮT', 'Voice Guidance: OFF')}
         </button>
       </div>
+
+      {importedRecipe && (
+        <div className="rounded-xl border border-[#00552B]/25 dark:border-[#C6A667]/35 bg-[#00552B]/8 dark:bg-[#00552B]/20 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs sm:text-sm text-[#1A1F1C] dark:text-[#F4F1EA]">
+            <span className="font-bold text-[#00552B] dark:text-[#C6A667]">
+              {t('Đang nạp công thức cộng đồng:', 'Loaded Community Recipe:')}
+            </span>{' '}
+            <strong>{importedRecipe.title}</strong>
+            {importedRecipe.author ? ` · ${t('Tác giả', 'By')} ${importedRecipe.author}` : ''}
+            {importedRecipe.temp ? ` · ${importedRecipe.temp}` : ''}
+          </div>
+          <button
+            type="button"
+            onClick={() => setSearchParams({})}
+            className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline cursor-pointer"
+          >
+            {t('Đóng nhãn công thức', 'Clear Recipe Tag')}
+          </button>
+        </div>
+      )}
 
       {/* Method Selector */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

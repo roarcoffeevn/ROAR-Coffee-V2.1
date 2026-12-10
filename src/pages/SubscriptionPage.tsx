@@ -243,9 +243,20 @@ export const SubscriptionPage: React.FC = () => {
     }
   };
 
+  const [editingSubId, setEditingSubId] = useState<number | null>(null);
+  const [swapSlug, setSwapSlug] = useState<string>('');
+  const [swapGrind, setSwapGrind] = useState<string>('phin');
+  const [swapFreq, setSwapFreq] = useState<number>(30);
+
   const handleSubAction = async (
     id: number,
-    payload: { status?: string; action?: 'skip_cycle' | 'deliver_now' },
+    payload: {
+      status?: string;
+      action?: 'skip_cycle' | 'deliver_now';
+      productSlug?: string;
+      grindType?: string;
+      frequencyDays?: number;
+    },
     successMsg: string
   ) => {
     setBusyId(id);
@@ -257,6 +268,7 @@ export const SubscriptionPage: React.FC = () => {
       });
       if (res.ok) {
         showToast(successMsg);
+        setEditingSubId(null);
         await loadSubscriptions();
       }
     } finally {
@@ -816,6 +828,26 @@ export const SubscriptionPage: React.FC = () => {
                           <button
                             type="button"
                             disabled={isBusy}
+                            onClick={() => {
+                              if (editingSubId === sub.id) {
+                                setEditingSubId(null);
+                              } else {
+                                setEditingSubId(sub.id);
+                                setSwapSlug(sub.product_slug);
+                                setSwapGrind(sub.grind_type || 'phin');
+                                setSwapFreq(sub.frequency_days || 30);
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-lg border border-[#00552B]/30 dark:border-[#C6A667]/35 bg-[#00552B]/6 dark:bg-[#C6A667]/10 text-[#00552B] dark:text-[#C6A667] text-xs font-semibold hover:bg-[#00552B]/12 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <Coffee className="w-3.5 h-3.5" />
+                            {editingSubId === sub.id
+                              ? t('Đóng đổi gu', 'Close Swap')
+                              : t('Đổi gu hạt / Chu kỳ', 'Swap Bean / Cadence')}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
                             onClick={() =>
                               handleSubAction(
                                 sub.id,
@@ -828,6 +860,90 @@ export const SubscriptionPage: React.FC = () => {
                             <XCircle className="w-3.5 h-3.5" />
                             {t('Hủy gói', 'Cancel')}
                           </button>
+                        </div>
+                      )}
+
+                      {editingSubId === sub.id && sub.status !== 'cancelled' && (
+                        <div className="rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#00552B]/20 dark:border-[#C6A667]/25 p-3.5 space-y-3">
+                          <p className="text-xs font-bold text-[#00552B] dark:text-[#C6A667]">
+                            {t('Tùy chỉnh nhanh cho kỳ giao kế tiếp (giữ nguyên Freeship)', 'Quick Swap for Next Delivery (Keeps Free Shipping)')}
+                          </p>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                            <label className="space-y-1">
+                              <span className="text-[#202020]/70 dark:text-white/70 font-semibold">
+                                {t('Đổi sản phẩm / Gu hạt', 'Swap Product / Roast')}
+                              </span>
+                              <select
+                                value={swapSlug}
+                                onChange={(e) => setSwapSlug(e.target.value)}
+                                className="w-full rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#131D19] px-2.5 py-2 text-xs text-[#202020] dark:text-white"
+                              >
+                                {products.slice(0, 30).map((p) => (
+                                  <option key={p.slug} value={p.slug}>
+                                    {lang === 'vi' ? p.name_vi : p.name_en}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="space-y-1">
+                              <span className="text-[#202020]/70 dark:text-white/70 font-semibold">
+                                {t('Cỡ xay', 'Grind Size')}
+                              </span>
+                              <select
+                                value={swapGrind}
+                                onChange={(e) => setSwapGrind(e.target.value)}
+                                className="w-full rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#131D19] px-2.5 py-2 text-xs text-[#202020] dark:text-white"
+                              >
+                                {GRIND_OPTIONS.map((g) => (
+                                  <option key={g.id} value={g.id}>
+                                    {lang === 'vi' ? g.vi : g.en}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="space-y-1">
+                              <span className="text-[#202020]/70 dark:text-white/70 font-semibold">
+                                {t('Chu kỳ giao', 'Cadence')}
+                              </span>
+                              <select
+                                value={swapFreq}
+                                onChange={(e) => setSwapFreq(Number(e.target.value))}
+                                className="w-full rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#131D19] px-2.5 py-2 text-xs text-[#202020] dark:text-white"
+                              >
+                                <option value={14}>{t('14 ngày (-15%)', '14 days (-15%)')}</option>
+                                <option value={15}>{t('15 ngày (-15%)', '15 days (-15%)')}</option>
+                                <option value={30}>{t('30 ngày (-12%)', '30 days (-12%)')}</option>
+                                <option value={45}>{t('45 ngày (-10%)', '45 days (-10%)')}</option>
+                              </select>
+                            </label>
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingSubId(null)}
+                              className="px-3 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-semibold cursor-pointer"
+                            >
+                              {t('Hủy', 'Cancel')}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                handleSubAction(
+                                  sub.id,
+                                  {
+                                    productSlug: swapSlug,
+                                    grindType: swapGrind,
+                                    frequencyDays: swapFreq,
+                                  },
+                                  t('Đã cập nhật gu hạt, cỡ xay & chu kỳ cho kỳ giao kế tiếp!', 'Updated roast, grind & cadence for your next drop!')
+                                )
+                              }
+                              className="px-4 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              {t('Lưu thay đổi ngay', 'Save Changes')}
+                            </button>
+                          </div>
                         </div>
                       )}
                     </div>

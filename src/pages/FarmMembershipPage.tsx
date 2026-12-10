@@ -25,6 +25,7 @@ import {
   type IssuedMemberCardRecord,
 } from '../components/RoarMemberCardVisual';
 import { RoarMembershipCharterSection } from '../components/RoarMembershipCharterSection';
+import { WeeklyNeighborLeagueCard } from '../components/WeeklyNeighborLeagueCard';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { ROAR_MEMBERSHIP_TIERS } from '../lib/membershipTiers';
@@ -1177,6 +1178,9 @@ export const FarmMembershipPage: React.FC<{ initialTab?: HubSectionTab; initialC
               </button>
             </div>
           </section>
+
+          {/* Weekly ROAR Neighbor League */}
+          <WeeklyNeighborLeagueCard variant="membership" />
         </div>
       )}
 
