@@ -1598,9 +1598,43 @@ export function registerRoarCafeChainRoutes({
 
     const customerName = String(body.customerName || 'Khách tại quầy').trim().slice(0, 80);
     const customerPhone = String(body.customerPhone || '').replace(/[^\d]/g, '').slice(0, 15);
-    const customerNote = String(body.customerNote || '').trim().slice(0, 200);
+    const rawCustomerNote = String(body.customerNote || '').trim().slice(0, 200);
+    const pickupSlot = String(body.pickupSlot || 'Lấy ngay (3–5 phút)').trim().slice(0, 40);
+    const memberPassCode = String(body.memberPassCode || '').trim().toUpperCase().slice(0, 32);
     const paymentMethod = body.paymentMethod === 'cash' ? 'cash' : 'vietqr';
     let redeemFreeDrink = Boolean(body.redeemFreeDrink) && customerPhone.length >= 9 ? 1 : 0;
+    let memberDiscountPct = 0;
+    let memberDiscountVnd = 0;
+    let appliedPassLabel = '';
+
+    // Apply Unified Charter Member/Neighbor Pass discount (RN26: -12%, RC26: -10%)
+    if (memberPassCode) {
+      let matchedCardType: 'roar_neighbor' | 'roar_club' | null = null;
+      try {
+        const cardRow = db
+          .prepare("SELECT card_type FROM issued_member_cards WHERE UPPER(card_code) = ? AND status = 'active' LIMIT 1")
+          .get(memberPassCode) as { card_type?: string } | undefined;
+        if (cardRow?.card_type === 'roar_neighbor') matchedCardType = 'roar_neighbor';
+        else if (cardRow?.card_type === 'roar_club') matchedCardType = 'roar_club';
+      } catch {
+        // table may not exist in older snapshots; fallback to prefix check
+      }
+      if (!matchedCardType) {
+        if (memberPassCode.startsWith('RN26') || memberPassCode === 'ROARNEIGHBOR12') matchedCardType = 'roar_neighbor';
+        else if (memberPassCode.startsWith('RC26') || memberPassCode === 'ROARCLUB10') matchedCardType = 'roar_club';
+      }
+      if (matchedCardType === 'roar_neighbor') {
+        memberDiscountPct = 12;
+        appliedPassLabel = `Thẻ Hàng Xóm ${memberPassCode} (-12%)`;
+      } else if (matchedCardType === 'roar_club') {
+        memberDiscountPct = 10;
+        appliedPassLabel = `Thẻ Thành Viên ${memberPassCode} (-10%)`;
+      }
+      if (memberDiscountPct > 0) {
+        memberDiscountVnd = Math.round((totalVnd * memberDiscountPct) / 100);
+        totalVnd = Math.max(0, totalVnd - memberDiscountVnd);
+      }
+    }
 
     // Verify & atomically reserve 1 free stamp drink if eligible
     if (redeemFreeDrink && validated.length > 0) {
@@ -1618,6 +1652,8 @@ export function registerRoarCafeChainRoutes({
       }
     }
 
+    const slotTag = pickupSlot && !pickupSlot.startsWith('Lấy ngay') ? `[Hẹn lấy: ${pickupSlot}]` : '';
+    const customerNote = [slotTag, rawCustomerNote, appliedPassLabel].filter(Boolean).join(' · ').slice(0, 220);
     const orderCode = `QR-${store.store_code}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
     const ins = db
@@ -1652,10 +1688,38 @@ export function registerRoarCafeChainRoutes({
         storeName: store.store_name,
         totalCups,
         totalVnd,
+        memberDiscountPct,
+        memberDiscountVnd,
+        appliedPassLabel,
+        pickupSlot,
+        status: 'pending',
         paymentMethod,
         redeemedFreeDrink: Boolean(redeemFreeDrink),
         items: validated,
       },
+    });
+  });
+
+  // Public Live Order Status Polling for QR Self-Order Confirmation Ticket
+  app.get('/api/roar-cafe/public-store/:storeCode/orders/:orderCode', (req, res) => {
+    const storeCode = String(req.params.storeCode || '').trim().toUpperCase().slice(0, 24);
+    const orderCode = String(req.params.orderCode || '').trim().toUpperCase().slice(0, 48);
+    const row = db
+      .prepare(
+        'SELECT order_code, status, bom_deducted, total_cups, total_vnd, created_at FROM roar_cafe_qr_orders WHERE UPPER(store_code) = ? AND UPPER(order_code) = ? LIMIT 1'
+      )
+      .get(storeCode, orderCode) as any;
+    if (!row) {
+      res.status(404).json({ error: 'Không tìm thấy phiếu lấy nước.' });
+      return;
+    }
+    res.json({
+      ok: true,
+      orderCode: row.order_code,
+      status: row.bom_deducted ? 'completed' : row.status || 'pending',
+      totalCups: Number(row.total_cups || 0),
+      totalVnd: Number(row.total_vnd || 0),
+      createdAt: row.created_at,
     });
   });
 

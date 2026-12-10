@@ -47,6 +47,7 @@ import {
 import { AchievementsFramesHub } from '../components/AchievementsFramesHub';
 import { PostSaleNpsWidget } from '../components/PostSaleNpsWidget';
 import { BeanDepletionTracker } from '../components/BeanDepletionTracker';
+import { RoarP2PTransferCard } from '../components/RoarP2PTransferCard';
 import { RmaTicketCenter } from '../components/RmaTicketCenter';
 import { SubscriptionSelfServicePanel } from '../components/SubscriptionSelfServicePanel';
 import { MemberAvatarUploader } from '../components/MemberAvatar';
@@ -3618,6 +3619,12 @@ export const AccountPage: React.FC = () => {
           <RoarDailyQuestPassport />
 
           <RoarMembershipCharterSection compact showCtaLinks />
+
+          <RoarP2PTransferCard
+            onTransferred={() => {
+              void Promise.all([loadDashboard(), loadWallet(), refreshUser()]);
+            }}
+          />
 
           {/* Mini-Game Arena CTA & Won Gifts / Vouchers */}
           <div className="bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-4">

@@ -27,6 +27,7 @@ interface SuspendedCup {
   messageEn: string;
   claimed: boolean;
   claimedBy?: string;
+  pickupCode?: string;
   thanksCount: number;
   createdAt: string;
 }
@@ -130,7 +131,7 @@ function loadWallCups(): SuspendedCup[] {
 
 export const SuspendedCoffeeWall: React.FC = () => {
   const { lang, t, localePath } = useI18n();
-  const { user, showToast } = useStore();
+  const { user, showToast, setPendingVoucherCode, addToCart, setCartOpen } = useStore();
   const isVi = lang === 'vi';
 
   const [cups, setCups] = useState<SuspendedCup[]>(() => loadWallCups());
@@ -143,6 +144,7 @@ export const SuspendedCoffeeWall: React.FC = () => {
   const [openedCup, setOpenedCup] = useState<SuspendedCup | null>(null);
   const [pageCopied, setPageCopied] = useState(false);
   const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -150,6 +152,26 @@ export const SuspendedCoffeeWall: React.FC = () => {
     img.crossOrigin = 'anonymous';
     img.onload = () => setLogoImg(img);
     img.src = OFFICIAL_LOGOS.horizontal;
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/community/suspended-cups')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.cups) && data.cups.length > 0) {
+          setCups(data.cups);
+          try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data.cups));
+          } catch {
+            // ignore
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const persistCups = (next: SuspendedCup[]) => {
@@ -171,7 +193,7 @@ export const SuspendedCoffeeWall: React.FC = () => {
     return `${window.location.origin}${localePath('/ca-phe-treo')}`;
   }, [localePath]);
 
-  const handleHangCup = (e: React.FormEvent) => {
+  const handleHangCup = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = message.trim();
     if (trimmed.length < 8) {
@@ -179,8 +201,7 @@ export const SuspendedCoffeeWall: React.FC = () => {
       return;
     }
     const chosenDrink = DRINK_CHOICES[drinkIdx] || DRINK_CHOICES[0];
-    const newCup: SuspendedCup = {
-      id: `cup-${Date.now()}`,
+    const payload = {
       sender: senderName.trim() || (isVi ? 'Người bạn ROAR ẩn danh' : 'Anonymous ROAR Friend'),
       city: city.trim() || 'Việt Nam',
       drinkVi: chosenDrink.vi,
@@ -188,39 +209,105 @@ export const SuspendedCoffeeWall: React.FC = () => {
       mood,
       messageVi: trimmed,
       messageEn: trimmed,
-      claimed: false,
-      thanksCount: 1,
-      createdAt: isVi ? 'Vừa xong' : 'Just now',
     };
-    persistCups([newCup, ...cups]);
-    setMessage('');
+
+    setSubmitting(true);
     try {
-      const prev = Number(window.localStorage.getItem('roar_bonus_beans_v1') || '0');
-      window.localStorage.setItem('roar_bonus_beans_v1', String(prev + 25));
-    } catch {
-      // ignore
+      let created: SuspendedCup | null = null;
+      const res = await fetch('/api/community/suspended-cups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.cup) created = data.cup;
+      }
+      const fallbackCup: SuspendedCup = created || {
+        id: `cup-${Date.now()}`,
+        ...payload,
+        claimed: false,
+        thanksCount: 1,
+        createdAt: isVi ? 'Vừa xong' : 'Just now',
+      };
+      persistCups([fallbackCup, ...cups]);
+      setMessage('');
+      try {
+        const prev = Number(window.localStorage.getItem('roar_bonus_beans_v1') || '0');
+        window.localStorage.setItem('roar_bonus_beans_v1', String(prev + 25));
+      } catch {
+        // ignore
+      }
+      showToast(
+        t(
+          'Đã treo 1 ly cà phê năng lượng lên Tường Cộng Đồng! Cảm ơn tấm lòng của bạn (+25 ROAR Bean).',
+          'Suspended coffee hung on the Community Wall! Thank you (+25 ROAR Beans).'
+        )
+      );
+    } finally {
+      setSubmitting(false);
     }
+  };
+
+  const handleSponsorRealCup = () => {
+    const chosenDrink = DRINK_CHOICES[drinkIdx] || DRINK_CHOICES[0];
+    addToCart({
+      productId: 9901,
+      slug: 'ca-phe-treo-roar',
+      sku: 'ROAR-SUSPENDED-CUP',
+      nameVi: `Tài trợ 1 Ly Cà Phê Treo · ${chosenDrink.vi}`,
+      nameEn: `Sponsor 1 Suspended Cup · ${chosenDrink.en}`,
+      variantLabel: senderName.trim() ? `Gửi từ ${senderName.trim()}` : 'Gửi tặng cộng đồng ROAR',
+      unitPriceVnd: 39000,
+      unitPriceUsd: 2,
+      quantity: 1,
+      imageKey: 'phin-den',
+      unit: 'unit',
+    });
+    setCartOpen(true);
     showToast(
       t(
-        'Đã treo 1 ly cà phê năng lượng lên Tường Cộng Đồng! Cảm ơn tấm lòng của bạn (+25 ROAR Bean).',
-        'Suspended coffee hung on the Community Wall! Thank you (+25 ROAR Beans).'
+        'Đã thêm 1 Ly Cà Phê Treo thật (39.000₫) vào giỏ hàng để trao tận tay tại quầy ROAR!',
+        'Added 1 real Suspended Coffee (39,000₫) to cart for pickup at ROAR bar!'
       )
     );
   };
 
-  const handleClaimCup = (cup: SuspendedCup) => {
+  const handleClaimCup = async (cup: SuspendedCup) => {
+    const claimer = user?.fullName || (isVi ? 'Một người bạn ghé thăm' : 'A grateful visitor');
+    let pickupCode = `ROAR-TREO-${String(Date.now()).slice(-4)}`;
+    try {
+      const res = await fetch(`/api/community/suspended-cups/${encodeURIComponent(cup.id)}/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ claimedBy: claimer }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409) {
+        showToast(data.error || t('Ly này vừa được người khác nhận rồi!', 'This cup was just claimed!'));
+        return;
+      }
+      if (res.ok && data.pickupCode) {
+        pickupCode = data.pickupCode;
+      }
+    } catch {
+      // keep fallback code
+    }
+
     const next = cups.map((c) =>
       c.id === cup.id
         ? {
             ...c,
             claimed: true,
-            claimedBy: user?.fullName || (isVi ? 'Một người bạn ghé thăm' : 'A grateful visitor'),
+            claimedBy: claimer,
+            pickupCode,
             thanksCount: c.thanksCount + 1,
           }
         : c
     );
     persistCups(next);
-    setOpenedCup({ ...cup, claimed: true, thanksCount: cup.thanksCount + 1 });
+    setOpenedCup({ ...cup, claimed: true, pickupCode, thanksCount: cup.thanksCount + 1 });
+    setPendingVoucherCode('ROARWARM10');
     try {
       const prev = Number(window.localStorage.getItem('roar_bonus_beans_v1') || '0');
       window.localStorage.setItem('roar_bonus_beans_v1', String(prev + 15));
@@ -229,8 +316,8 @@ export const SuspendedCoffeeWall: React.FC = () => {
     }
     showToast(
       t(
-        'Bạn vừa nhận 1 Ly Cà Phê Treo +15 ROAR Bean & mã ROARWARM10!',
-        'You received a Suspended Coffee +15 ROAR Beans & code ROARWARM10!'
+        `Đã nhận Ly Cà Phê Treo! Mã quầy: ${pickupCode} · Đã tự áp mã ROARWARM10 vào giỏ.`,
+        `Claimed Suspended Coffee! Counter code: ${pickupCode} · ROARWARM10 applied to cart.`
       )
     );
   };
@@ -238,6 +325,7 @@ export const SuspendedCoffeeWall: React.FC = () => {
   const handleThankCup = (id: string) => {
     const next = cups.map((c) => (c.id === id ? { ...c, thanksCount: c.thanksCount + 1 } : c));
     persistCups(next);
+    fetch(`/api/community/suspended-cups/${encodeURIComponent(id)}/thank`, { method: 'POST' }).catch(() => {});
   };
 
   const drawThankYouCard = useCallback(() => {
@@ -391,6 +479,7 @@ export const SuspendedCoffeeWall: React.FC = () => {
             </p>
             <p className="text-xs text-[#C6A667]">
               — {openedCup.sender} · {openedCup.city}
+              {openedCup.pickupCode ? ` · Mã quầy: ${openedCup.pickupCode}` : ''}
             </p>
             <div className="pt-2 flex flex-wrap items-center gap-2.5">
               <button
@@ -411,12 +500,20 @@ export const SuspendedCoffeeWall: React.FC = () => {
               <button
                 type="button"
                 onClick={async () => {
-                  await copyShareText('ROARWARM10');
-                  showToast(t('Đã chép mã ưu đãi ROARWARM10 (giảm 10%)!', 'Copied 10% gift code ROARWARM10!'));
+                  setPendingVoucherCode('ROARWARM10');
+                  await copyShareText(openedCup.pickupCode || 'ROARWARM10');
+                  showToast(
+                    t(
+                      `Đã sao chép mã ${openedCup.pickupCode || 'ROARWARM10'} & áp mã giảm 10% vào giỏ!`,
+                      `Copied ${openedCup.pickupCode || 'ROARWARM10'} & applied 10% OFF to cart!`
+                    )
+                  );
                 }}
                 className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer"
               >
-                {t('Chép mã quà: ROARWARM10', 'Copy Gift Code: ROARWARM10')}
+                {openedCup.pickupCode
+                  ? t(`Chép mã quầy: ${openedCup.pickupCode}`, `Copy Pickup: ${openedCup.pickupCode}`)
+                  : t('Chép mã quà: ROARWARM10', 'Copy Gift Code: ROARWARM10')}
               </button>
               <button
                 type="button"
@@ -544,13 +641,28 @@ export const SuspendedCoffeeWall: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="w-full py-2.5 px-4 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-          >
-            <Send className="w-3.5 h-3.5 text-[#C6A667]" />
-            <span>{t('Treo Ly Lên Tường (+25 Bean)', 'Hang Coffee on Wall (+25 Beans)')}</span>
-          </button>
+          <div className="space-y-2">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full py-2.5 px-4 rounded-xl bg-[#00552B] hover:bg-[#003D25] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Send className="w-3.5 h-3.5 text-[#C6A667]" />
+              <span>
+                {submitting
+                  ? t('Đang treo lên tường...', 'Hanging on wall...')
+                  : t('Treo Lời Nhắn Lên Tường (+25 Bean)', 'Hang Message on Wall (+25 Beans)')}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSponsorRealCup}
+              className="w-full py-2 px-4 rounded-xl border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/6 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Gift className="w-3.5 h-3.5" />
+              <span>{t('Tài trợ 1 ly thật tại quầy (39.000₫)', 'Sponsor 1 Real Bar Cup (39,000₫)')}</span>
+            </button>
+          </div>
         </form>
 
         {/* Right: Filter + Wall Cards */}

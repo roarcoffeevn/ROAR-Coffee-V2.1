@@ -1,13 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import QRCode from 'qrcode';
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   Bell,
   CheckCircle2,
   ClipboardCheck,
   Clock,
   Coffee,
+  Download,
   FileText,
   Monitor,
   Plus,
@@ -737,10 +740,12 @@ const PRACTICAL_SKILLS = [
 export const BaristaOnboardingQuizTool: React.FC = () => {
   const [subTab, setSubTab] = useState<'quiz' | 'rubric'>('quiz');
   const [candidateName, setCandidateName] = useState('Trần Bảo Long');
+  const [storeName, setStoreName] = useState('ROAR Café Flagship');
   const [evaluatorName, setEvaluatorName] = useState('Quản lý Quầy Bar');
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [submittedQuiz, setSubmittedQuiz] = useState(false);
   const [scores, setScores] = useState<number[]>(PRACTICAL_SKILLS.map(() => 4));
+  const [certQrUrl, setCertQrUrl] = useState('');
 
   const quizScore = useMemo(
     () => BARISTA_QUIZ.reduce((s, item, idx) => s + (answers[idx] === item.ans ? 1 : 0), 0),
@@ -748,13 +753,114 @@ export const BaristaOnboardingQuizTool: React.FC = () => {
   );
   const practicalTotal = useMemo(() => scores.reduce((s, v) => s + v, 0), [scores]);
   const practicalPct = Math.round((practicalTotal / (PRACTICAL_SKILLS.length * 5)) * 100);
+  const isCertified = (submittedQuiz && quizScore >= 11) || practicalPct >= 80;
+
+  const certCode = useMemo(() => {
+    const clean = candidateName.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'BARI';
+    return `ROAR-BAR-26-${clean}${String(quizScore).padStart(2, '0')}`;
+  }, [candidateName, quizScore]);
+
+  useEffect(() => {
+    if (!isCertified) {
+      setCertQrUrl('');
+      return;
+    }
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
+    const verifyUrl = `${origin}/kiem-tra-thu-viec-barista?cert=${encodeURIComponent(certCode)}&name=${encodeURIComponent(candidateName)}`;
+    QRCode.toDataURL(verifyUrl, { width: 220, margin: 1 })
+      .then((url) => setCertQrUrl(url))
+      .catch(() => setCertQrUrl(''));
+  }, [isCertified, certCode, candidateName]);
+
+  const downloadBaristaCertificatePng = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1600;
+    canvas.height = 1120;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const grad = ctx.createLinearGradient(0, 0, 1600, 1120);
+    grad.addColorStop(0, '#071710');
+    grad.addColorStop(0.55, '#003D25');
+    grad.addColorStop(1, '#12100A');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1600, 1120);
+
+    ctx.strokeStyle = '#C6A667';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(48, 48, 1504, 1024);
+    ctx.strokeStyle = 'rgba(198,166,103,0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(72, 72, 1456, 976);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#C6A667';
+    ctx.font = '600 26px monospace';
+    ctx.fillText('ROAR COFFEE ACADEMY · VERIFIED BARISTA CERTIFICATION', 800, 170);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 64px Georgia, serif';
+    ctx.fillText('CHỨNG CHỈ BARISTA CHUẨN QUẦY', 800, 275);
+
+    ctx.fillStyle = 'rgba(248,245,239,0.78)';
+    ctx.font = 'italic 30px Georgia, serif';
+    ctx.fillText(`Chứng nhận nhân sự đạt chuẩn pha chế & ATTP tại ${storeName || 'ROAR Café'}`, 800, 345);
+
+    ctx.fillStyle = '#E6CC93';
+    ctx.font = 'bold 62px Georgia, serif';
+    ctx.fillText((candidateName || 'BARISTA ROAR').toUpperCase(), 800, 490);
+
+    ctx.strokeStyle = 'rgba(198,166,103,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(420, 530);
+    ctx.lineTo(1180, 530);
+    ctx.stroke();
+
+    ctx.fillStyle = '#F8F5EF';
+    ctx.font = '500 28px sans-serif';
+    ctx.fillText(
+      `Lý thuyết SCA/ATTP: ${quizScore}/15 câu · Thực hành quầy Bar: ${practicalTotal}/${PRACTICAL_SKILLS.length * 5} (${practicalPct}%)`,
+      800,
+      620
+    );
+
+    ctx.fillStyle = '#C6A667';
+    ctx.font = 'bold 28px monospace';
+    ctx.fillText(`MÃ XÁC THỰC: ${certCode} · NGƯỜI CHẤM: ${evaluatorName.toUpperCase()}`, 800, 695);
+
+    ctx.fillStyle = 'rgba(248,245,239,0.65)';
+    ctx.font = '500 22px monospace';
+    ctx.fillText(`CẤP NGÀY ${new Date().toISOString().slice(0, 10)} · ROARCOFFEE.VN`, 800, 965);
+
+    const finalize = () => {
+      const a = document.createElement('a');
+      a.download = `ROAR-Barista-Certificate-${certCode}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    };
+
+    if (certQrUrl) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(710, 740, 180, 180);
+        ctx.drawImage(img, 720, 750, 160, 160);
+        finalize();
+      };
+      img.onerror = finalize;
+      img.src = certQrUrl;
+    } else {
+      finalize();
+    }
+  };
 
   const printEvaluationSheet = () => {
     const rows = PRACTICAL_SKILLS.map(
       (sk, idx) => `<tr><td>${idx + 1}</td><td>${escapeHtml(sk)}</td><td style="text-align:center;font-weight:700">${scores[idx]} / 5</td></tr>`
     ).join('');
     printIsolatedHtml(
-      `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Phiếu Đánh Giá Barista - ${escapeHtml(candidateName)}</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#111}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #bbb;padding:8px;font-size:12px}th{background:#f3f4f6;text-align:left}</style></head><body><h2>PHIẾU ĐÁNH GIÁ THỬ VIỆC BARISTA QUẦY BAR</h2><p>Ứng viên: <strong>${escapeHtml(candidateName)}</strong> · Người chấm: <strong>${escapeHtml(evaluatorName)}</strong> · Ngày: ${new Date().toLocaleDateString('vi-VN')}</p><p>Điểm lý thuyết (15 câu SCA/ATTP): <strong>${quizScore}/15</strong> · Điểm thực hành: <strong>${practicalTotal}/${PRACTICAL_SKILLS.length * 5} (${practicalPct}%)</strong> · Kết luận: <strong>${practicalPct >= 80 ? 'ĐẠT CHUẨN ĐỨNG CA CHÍNH' : 'CẦN ĐÀO TẠO BỔ SUNG'}</strong></p><table><thead><tr><th>#</th><th>Hạng mục kỹ năng thực hành</th><th style="text-align:center">Điểm (1–5)</th></tr></thead><tbody>${rows}</tbody></table><div style="margin-top:36px;display:flex;justify-content:space-between;font-size:12px"><div>Chữ ký Ứng viên</div><div>Chữ ký Quản lý / Chủ quán</div></div></body></html>`
+      `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Phiếu Đánh Giá Barista - ${escapeHtml(candidateName)}</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#111}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #bbb;padding:8px;font-size:12px}th{background:#f3f4f6;text-align:left}</style></head><body><h2>PHIẾU ĐÁNH GIÁ THỬ VIỆC BARISTA QUẦY BAR</h2><p>Ứng viên: <strong>${escapeHtml(candidateName)}</strong> · Quán: <strong>${escapeHtml(storeName)}</strong> · Người chấm: <strong>${escapeHtml(evaluatorName)}</strong> · Mã xác thực: <strong>${escapeHtml(certCode)}</strong> · Ngày: ${new Date().toLocaleDateString('vi-VN')}</p><p>Điểm lý thuyết (15 câu SCA/ATTP): <strong>${quizScore}/15</strong> · Điểm thực hành: <strong>${practicalTotal}/${PRACTICAL_SKILLS.length * 5} (${practicalPct}%)</strong> · Kết luận: <strong>${practicalPct >= 80 ? 'ĐẠT CHUẨN ĐỨNG CA CHÍNH' : 'CẦN ĐÀO TẠO BỔ SUNG'}</strong></p><table><thead><tr><th>#</th><th>Hạng mục kỹ năng thực hành</th><th style="text-align:center">Điểm (1–5)</th></tr></thead><tbody>${rows}</tbody></table><div style="margin-top:36px;display:flex;justify-content:space-between;font-size:12px"><div>Chữ ký Ứng viên</div><div>Chữ ký Quản lý / Chủ quán</div></div></body></html>`
     );
   };
 
@@ -918,6 +1024,58 @@ export const BaristaOnboardingQuizTool: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Verified Barista ROAR Certificate Panel with Scannable QR & PNG Export */}
+      <div className="rounded-2xl bg-[#0B2217] text-[#F8F5EF] border border-[#C6A667]/40 p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="space-y-2 flex-1 min-w-0">
+          <p className="text-xs font-mono text-[#C6A667] flex items-center gap-1.5">
+            <Award className="w-4 h-4" />
+            <span>CHỨNG CHỈ BARISTA ROAR CÓ MÃ QR XÁC THỰC · {certCode}</span>
+          </p>
+          <h3 className="text-lg font-bold text-white">
+            {isCertified
+              ? `Đủ chuẩn cấp Chứng Nhận cho ${candidateName}`
+              : 'Hoàn thành bài Test (≥11/15) hoặc Thực hành (≥80%) để mở Chứng Nhận'}
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 max-w-lg text-xs">
+            <input
+              type="text"
+              value={candidateName}
+              onChange={(e) => setCandidateName(e.target.value)}
+              placeholder="Tên Barista trên chứng chỉ"
+              className="px-3 py-2 rounded-lg bg-white/10 border border-white/15 text-white placeholder:text-white/50"
+            />
+            <input
+              type="text"
+              value={storeName}
+              onChange={(e) => setStoreName(e.target.value)}
+              placeholder="Tên quán / Điểm bán"
+              className="px-3 py-2 rounded-lg bg-white/10 border border-white/15 text-white placeholder:text-white/50"
+            />
+          </div>
+          <div className="pt-1 flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={!isCertified}
+              onClick={downloadBaristaCertificatePng}
+              className="px-4 py-2.5 rounded-xl bg-[#C6A667] hover:bg-[#b59454] disabled:opacity-45 text-[#0E1512] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-4 h-4" />
+              <span>Tải Chứng Chỉ Barista (PNG kèm QR)</span>
+            </button>
+            <span className="text-xs text-white/70 font-mono tabular-nums">
+              Lý thuyết: {quizScore}/15 · Thực hành: {practicalPct}%
+            </span>
+          </div>
+        </div>
+
+        {certQrUrl && (
+          <div className="shrink-0 bg-white rounded-xl p-2.5 text-center space-y-1 self-start md:self-center">
+            <img src={certQrUrl} alt={`QR Chứng chỉ ${certCode}`} className="w-28 h-28 mx-auto" />
+            <p className="text-[10px] font-mono font-bold text-[#111111]">{certCode}</p>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

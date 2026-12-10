@@ -21,6 +21,7 @@ import {
   subscribeHubPins,
   toggleHubPinById,
 } from '../lib/pinnedUtilities';
+import { TimeOfDayCoffeeAdvisor } from '../components/TimeOfDayCoffeeAdvisor';
 
 type ToolRole = 'all' | 'drinker' | 'barista' | 'cafe_owner' | 'b2b_partner' | 'admin';
 
@@ -41,6 +42,43 @@ interface ToolDirectoryItem {
 const PINNED_STORAGE_KEY = 'roar_pinned_tools_v1';
 
 const TOOLS_DIRECTORY: ToolDirectoryItem[] = [
+  // Mới nâng cấp
+  {
+    id: 'smart-quick-order-parser',
+    role: 'drinker',
+    titleVi: 'Đặt Hàng 1 Câu Thông Minh (Gõ / Đọc Giọng Nói)',
+    titleEn: '1-Sentence Smart Quick-Order (Text & Voice)',
+    descVi: 'Nhập hoặc đọc 1 câu ngắn (VD: "2 gói Sư Tử xay phin + 1 hộp phin giấy") để tự động nhận diện sản phẩm, cỡ xay và nạp thẳng vào giỏ.',
+    descEn: 'Type or dictate one natural sentence to auto-detect ROAR products, quantities, and grind preferences.',
+    to: '/dat-nhanh',
+    categoryVi: 'Đặt hàng siêu tốc',
+    categoryEn: 'Smart Quick Order',
+    keywords: 'dat hang 1 cau giong noi voice quick order thong minh parser',
+  },
+  {
+    id: 'roar-p2p-points-transfer',
+    role: 'drinker',
+    titleVi: 'Tặng Điểm ROAR Bean Nội Bộ (Chuyển Qua SĐT / Mã Thẻ)',
+    titleEn: 'ROAR Peer-to-Peer Points Transfer',
+    descVi: 'Chuyển điểm ROAR tức thì cho đồng nghiệp, hàng xóm qua SĐT, Email hoặc mã thẻ RC26/RN26 ngay trong mục Tài khoản.',
+    descEn: 'Send ROAR Points instantly to friends and neighbors via Phone, Email, or RC26/RN26 Card Code.',
+    to: '/tai-khoan?tab=rewards',
+    categoryVi: 'ROAR Club P2P',
+    categoryEn: 'ROAR Club P2P',
+    keywords: 'tang diem chuyen diem p2p bean moi ca phe rc26 rn26',
+  },
+  {
+    id: 'b2b-roast-coop-pool',
+    role: 'cafe_owner',
+    titleVi: 'Ghép Mẻ Rang Sỉ 30kg–50kg (Từ 2kg Hưởng Giá Xưởng)',
+    titleEn: 'Shared 30kg–50kg Wholesale Roast Batch Co-Op',
+    descVi: 'Nhiều quán nhỏ & văn phòng góp chung 1 mẻ rang tươi để khóa giá sỉ thấp hơn 20–25% mà không cần ôm tồn kho lớn.',
+    descEn: 'Pool fresh wholesale roast batches from just 2kg with fellow cafes to unlock 20–25% factory savings.',
+    to: '/lich-rang-tuan',
+    categoryVi: 'Ghép mẻ rang sỉ',
+    categoryEn: 'Roast Co-Op Pool',
+    keywords: 'ghep me rang si mua chung 30kg 50kg coop gia xuong quan nho',
+  },
   // 1. Người thưởng thức (Drinkers)
   {
     id: 'gs1-authentic-verifier',
@@ -1013,6 +1051,8 @@ export const ToolsHubPage: React.FC<{ initialRole?: ToolRole }> = ({ initialRole
           })}
         </div>
       </div>
+
+      {!search.trim() && (role === 'all' || role === 'drinker') && <TimeOfDayCoffeeAdvisor />}
 
       {pinnedTools.length > 0 && !search.trim() && (
         <section className="space-y-3 pb-6 border-b border-[#202020]/10 dark:border-white/10">

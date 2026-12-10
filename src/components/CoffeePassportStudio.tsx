@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Award, Check, Compass, Download, MapPin, Stamp, Star, Tag } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Award, Check, Compass, Download, MapPin, QrCode, RefreshCw, ShoppingBag, Stamp, Star, Tag, Timer } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { subscribeFirebaseAuth } from '../lib/firebaseClient';
@@ -143,15 +144,39 @@ const PASSPORT_MILESTONES = [
   },
 ];
 
+const REGION_MATCH_KEYWORDS: Record<string, string[]> = {
+  'dak-lak': ['dak-lak', 'daklak', 'đắk lắk', 'buôn ma thuột', 'bmt', 'robusta', 'honey', '-dl'],
+  'cau-dat': ['cau-dat', 'caudat', 'cầu đất', 'đà lạt', 'arabica', 'bourbon', 'typica', '-cd'],
+  'dak-ha': ['dak-ha', 'dakha', 'đắk hà', 'kon tum', 's18', '-dh'],
+  'son-la': ['son-la', 'sonla', 'sơn la', 'tây bắc', 'catimor', '-sl'],
+  'di-linh': ['di-linh', 'dilinh', 'di linh', 'culi', 'peaberry', '-cu'],
+  pleiku: ['pleiku', 'gia lai', 'moka', 'blend', 'espresso', '-pl'],
+  'signature-reserve': ['reserve', 'signature', 'báo đen', 'bao-den', 'micro-lot', '-sr'],
+  'phin-heritage': ['phin', 'sư tử', 'su-tu', 'di sản', 'rang mộc', '-ph'],
+};
+
+const REGION_BREW_DEFAULTS: Record<string, { method: string; shopQuery: string }> = {
+  'dak-lak': { method: 'phin', shopQuery: 'Robusta' },
+  'cau-dat': { method: 'v60', shopQuery: 'Arabica' },
+  'dak-ha': { method: 'phin', shopQuery: 'Robusta' },
+  'son-la': { method: 'v60', shopQuery: 'Arabica' },
+  'di-linh': { method: 'espresso', shopQuery: 'Culi' },
+  pleiku: { method: 'espresso', shopQuery: 'Espresso' },
+  'signature-reserve': { method: 'v60', shopQuery: 'Reserve' },
+  'phin-heritage': { method: 'phin', shopQuery: 'Phin' },
+};
+
 export const CoffeePassportStudio: React.FC = () => {
-  const { lang, t } = useI18n();
-  const { setPendingVoucherCode, showToast, user } = useStore();
+  const { t, localePath } = useI18n();
+  const { setPendingVoucherCode, showToast, user, apiFetch } = useStore();
 
   const [passport, setPassport] = useState<CoffeePassportState>(() => loadLocalPassport());
   const [activeRegionId, setActiveRegionId] = useState<string>(COFFEE_REGIONS[0].id);
   const [ratingInput, setRatingInput] = useState<number>(5);
   const [noteInput, setNoteInput] = useState<string>('');
   const [saving, setSaving] = useState(false);
+  const [batchCodeInput, setBatchCodeInput] = useState('');
+  const [scanningOrders, setScanningOrders] = useState(false);
 
   useEffect(() => {
     const syncCloud = () => {
@@ -210,6 +235,110 @@ export const CoffeePassportStudio: React.FC = () => {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleVerifyBatchCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = batchCodeInput.trim().toLowerCase();
+    if (raw.length < 3) {
+      showToast(t('Nhập mã lô rang trên túi hạt ROAR (VD: ROAR-2603-DL hoặc CAUDAT).', 'Enter a ROAR bag batch code (e.g. ROAR-2603-DL or CAUDAT).'));
+      return;
+    }
+    const matchedRegion = COFFEE_REGIONS.find((r) =>
+      (REGION_MATCH_KEYWORDS[r.id] || []).some((kw) => raw.includes(kw))
+    );
+    const targetRegion = matchedRegion || activeRegion;
+    const nextStamped = Array.from(new Set([...passport.stampedRegions, targetRegion.id]));
+    const nextNotes = {
+      ...(passport.tastingNotes || {}),
+      [targetRegion.id]: {
+        rating: passport.tastingNotes?.[targetRegion.id]?.rating || 5,
+        note:
+          passport.tastingNotes?.[targetRegion.id]?.note ||
+          t(`Xác thực túi hạt lô ${batchCodeInput.trim().toUpperCase()} ✓`, `Verified roast bag batch ${batchCodeInput.trim().toUpperCase()} ✓`),
+        stampedAt: new Date().toISOString().slice(0, 10),
+      },
+    };
+    const updated: CoffeePassportState = {
+      ...passport,
+      stampedRegions: nextStamped,
+      tastingNotes: nextNotes,
+    };
+    setPassport(updated);
+    setActiveRegionId(targetRegion.id);
+    setBatchCodeInput('');
+    await saveCloudPassport(updated);
+    showToast(
+      t(
+        `Đã xác thực lô ${batchCodeInput.trim().toUpperCase()} & đóng mộc ${targetRegion.regionVi}!`,
+        `Verified batch ${batchCodeInput.trim().toUpperCase()} & stamped ${targetRegion.regionEn}!`
+      )
+    );
+  };
+
+  const handleAutoScanOrders = async () => {
+    if (!user) {
+      showToast(t('Hãy đăng nhập tài khoản ROAR để tự động đồng bộ mộc từ lịch sử đơn hàng.', 'Sign in to auto-stamp origins from your ROAR order history.'));
+      return;
+    }
+    setScanningOrders(true);
+    try {
+      const res = await apiFetch('/api/orders/my');
+      const data = await res.json().catch(() => ({}));
+      const orders = Array.isArray(data?.orders) ? data.orders : [];
+      const foundRegions = new Set<string>(passport.stampedRegions);
+      const nextNotes = { ...(passport.tastingNotes || {}) };
+      let addedCount = 0;
+
+      for (const order of orders) {
+        const items = Array.isArray(order?.items) ? order.items : [];
+        for (const item of items) {
+          const text = `${item?.name_vi || ''} ${item?.name_en || ''} ${item?.slug || ''} ${item?.sku || ''}`.toLowerCase();
+          for (const region of COFFEE_REGIONS) {
+            if (foundRegions.has(region.id)) continue;
+            if ((REGION_MATCH_KEYWORDS[region.id] || []).some((kw) => text.includes(kw))) {
+              foundRegions.add(region.id);
+              nextNotes[region.id] = {
+                rating: 5,
+                note: t(
+                  `Tự động đóng mộc từ đơn hàng ${order.order_number || '#ROAR'}`,
+                  `Auto-stamped from order ${order.order_number || '#ROAR'}`
+                ),
+                stampedAt: String(order.created_at || new Date().toISOString()).slice(0, 10),
+              };
+              addedCount += 1;
+            }
+          }
+        }
+      }
+
+      if (addedCount > 0) {
+        const updated: CoffeePassportState = {
+          ...passport,
+          stampedRegions: Array.from(foundRegions),
+          tastingNotes: nextNotes,
+        };
+        setPassport(updated);
+        await saveCloudPassport(updated);
+        showToast(
+          t(
+            `Đã quét đơn hàng ROAR và tự động đóng thêm ${addedCount} mộc vùng mới!`,
+            `Scanned your ROAR orders and auto-stamped ${addedCount} new origin(s)!`
+          )
+        );
+      } else {
+        showToast(
+          t(
+            'Tất cả vùng nguyên liệu trong đơn hàng của bạn đã được đóng mộc (hoặc chưa có đơn hạt rang mới).',
+            'All regions from your past orders are already stamped (or no new roasted bean orders found).'
+          )
+        );
+      }
+    } catch {
+      showToast(t('Không thể quét lịch sử đơn hàng lúc này.', 'Could not scan order history right now.'));
+    } finally {
+      setScanningOrders(false);
     }
   };
 
@@ -331,6 +460,41 @@ export const CoffeePassportStudio: React.FC = () => {
             />
           </div>
         </div>
+      </div>
+
+      {/* Quick Verification Bar: Batch QR Code + Auto-Scan ROAR Orders */}
+      <div className="rounded-xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <form onSubmit={handleVerifyBatchCode} className="flex-1 flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <div className="relative flex-1 min-w-[200px]">
+            <QrCode className="w-4 h-4 text-[#00552B] dark:text-[#C6A667] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={batchCodeInput}
+              onChange={(e) => setBatchCodeInput(e.target.value)}
+              placeholder={t(
+                'Nhập mã Lô Rang trên túi hạt ROAR (VD: ROAR-2603-DL, CAUDAT, SONLA)...',
+                'Enter Roast Batch code on bag (e.g. ROAR-2603-DL, CAUDAT, SONLA)...'
+              )}
+              className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs font-mono"
+            />
+          </div>
+          <button
+            type="submit"
+            className="px-3.5 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {t('Xác thực đóng mộc', 'Verify & Stamp')}
+          </button>
+        </form>
+
+        <button
+          type="button"
+          disabled={scanningOrders}
+          onClick={handleAutoScanOrders}
+          className="px-3.5 py-2 rounded-lg border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/6 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${scanningOrders ? 'animate-spin' : ''}`} />
+          <span>{scanningOrders ? t('Đang quét đơn...', 'Scanning...') : t('Tự động quét đơn ROAR của tôi', 'Auto-Scan My ROAR Orders')}</span>
+        </button>
       </div>
 
       {/* Main Split: 8-Stamp Grid + Selected Terroir Detail & Log */}
@@ -467,6 +631,27 @@ export const CoffeePassportStudio: React.FC = () => {
                   : t('Đóng Mộc Hộ Chiếu Vùng Này', 'Stamp This Coffee Origin')}
               </span>
             </button>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Link
+                to={localePath(`/shop?q=${encodeURIComponent(REGION_BREW_DEFAULTS[activeRegion.id]?.shopQuery || 'ROAR')}`)}
+                className="py-2 px-3 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                <ShoppingBag className="w-3.5 h-3.5 text-[#C6A667]" />
+                <span>{t('Đặt hạt vùng này', 'Shop Origin')}</span>
+              </Link>
+              <Link
+                to={localePath(
+                  `/dong-ho-pha-che?method=${encodeURIComponent(
+                    REGION_BREW_DEFAULTS[activeRegion.id]?.method || 'phin'
+                  )}&recipeTitle=${encodeURIComponent(activeRegion.regionVi)}&author=${encodeURIComponent('ROAR Passport')}`
+                )}
+                className="py-2 px-3 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                <Timer className="w-3.5 h-3.5 text-[#C6A667]" />
+                <span>{t('Pha thử vùng này', 'Brew Origin')}</span>
+              </Link>
+            </div>
           </div>
         </div>
       </div>

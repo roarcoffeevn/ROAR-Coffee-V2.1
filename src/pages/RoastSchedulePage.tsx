@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Calendar, CheckCircle2, Flame, Package, RefreshCw } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useI18n } from '../i18n/I18nContext';
+import { RoastCoopPoolHub } from '../components/RoastCoopPoolHub';
 
 interface RoastSlot {
   id: number;
@@ -394,6 +395,9 @@ export function RoastSchedulePage() {
           </div>
         </div>
       )}
+
+      {/* B2B Micro-Roast Co-Op 30kg-50kg Shared Wholesale Pool */}
+      <RoastCoopPoolHub />
     </div>
   );
 }

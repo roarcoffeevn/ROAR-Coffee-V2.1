@@ -3,12 +3,16 @@ import { Link, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   CheckCircle2,
+  Clock,
   Coffee,
+  CreditCard,
   Gift,
   MapPin,
   Minus,
   Plus,
   QrCode,
+  RefreshCw,
+  RotateCcw,
   ShoppingBag,
   Sparkles,
   Store,
@@ -47,6 +51,11 @@ interface ConfirmedOrder {
   storeName: string;
   totalCups: number;
   totalVnd: number;
+  memberDiscountPct?: number;
+  memberDiscountVnd?: number;
+  appliedPassLabel?: string;
+  pickupSlot?: string;
+  status?: string;
   paymentMethod: 'vietqr' | 'cash';
   items: Array<{
     recipeId: number;
@@ -98,12 +107,17 @@ export function RoarCafeQrOrderPage() {
     total_cups_lifetime: number;
   } | null>(null);
   const [redeemFreeDrink, setRedeemFreeDrink] = useState(false);
+  const [memberPassCode, setMemberPassCode] = useState('');
+  const [pickupSlot, setPickupSlot] = useState('Lấy ngay (3–5 phút)');
   const [customerNote, setCustomerNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'vietqr' | 'cash'>('vietqr');
   const [submitting, setSubmitting] = useState(false);
+  const [lastOrderLines, setLastOrderLines] = useState<CartLine[]>([]);
 
-  // Confirmation ticket
+  // Confirmation ticket + live status polling
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrder | null>(null);
+  const [liveStatus, setLiveStatus] = useState<string>('pending');
+  const [refreshingStatus, setRefreshingStatus] = useState(false);
   const [paymentQrDataUrl, setPaymentQrDataUrl] = useState<string>('');
 
   useEffect(() => {
@@ -163,15 +177,78 @@ export function RoarCafeQrOrderPage() {
     return menu.filter((m) => m.category === selectedCategory);
   }, [menu, selectedCategory]);
 
+  useEffect(() => {
+    if (!storeCode) return;
+    try {
+      const raw = window.localStorage.getItem(`roar_qr_last_order_${storeCode.toUpperCase()}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) setLastOrderLines(parsed);
+      }
+    } catch {
+      // ignore
+    }
+  }, [storeCode]);
+
+  const pollOrderStatus = async (silent = false) => {
+    if (!confirmedOrder || !store) return;
+    if (!silent) setRefreshingStatus(true);
+    try {
+      const res = await fetch(
+        `/api/roar-cafe/public-store/${encodeURIComponent(store.storeCode)}/orders/${encodeURIComponent(confirmedOrder.orderCode)}`
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok && data.status) {
+        setLiveStatus(data.status);
+      }
+    } catch {
+      // ignore
+    } finally {
+      if (!silent) setRefreshingStatus(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!confirmedOrder || !store) return;
+    setLiveStatus(confirmedOrder.status || 'pending');
+    const id = window.setInterval(() => {
+      void pollOrderStatus(true);
+    }, 8000);
+    return () => window.clearInterval(id);
+  }, [confirmedOrder?.orderCode, store?.storeCode]);
+
+  const pickupSlotOptions = useMemo(() => {
+    const slots = ['Lấy ngay (3–5 phút)'];
+    const base = new Date();
+    const roundedMin = Math.ceil((base.getMinutes() + 10) / 15) * 15;
+    base.setMinutes(roundedMin, 0, 0);
+    for (let i = 0; i < 4; i++) {
+      const d = new Date(base.getTime() + i * 15 * 60000);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      slots.push(`${hh}:${mm}`);
+    }
+    return slots;
+  }, []);
+
+  const passDiscountPct = useMemo(() => {
+    const code = memberPassCode.trim().toUpperCase();
+    if (code.startsWith('RN26') || code === 'ROARNEIGHBOR12') return 12;
+    if (code.startsWith('RC26') || code === 'ROARCLUB10') return 10;
+    return 0;
+  }, [memberPassCode]);
+
   const cartSummary = useMemo(() => {
     let totalCups = 0;
-    let totalVnd = 0;
+    let subtotalVnd = 0;
     for (const line of cart) {
       totalCups += line.qty;
-      totalVnd += line.unitPriceVnd * line.qty;
+      subtotalVnd += line.unitPriceVnd * line.qty;
     }
-    return { totalCups, totalVnd };
-  }, [cart]);
+    const passDiscountVnd = Math.round((subtotalVnd * passDiscountPct) / 100);
+    const totalVnd = Math.max(0, subtotalVnd - passDiscountVnd);
+    return { totalCups, subtotalVnd, passDiscountVnd, totalVnd };
+  }, [cart, passDiscountPct]);
 
   const openCustomize = (item: PublicMenuItem) => {
     setCustomizingDrink(item);
@@ -247,6 +324,8 @@ export function RoarCafeQrOrderPage() {
           customerName: customerName.trim() || 'Khách tại quầy',
           customerPhone: customerPhone.replace(/[^\d]/g, ''),
           redeemFreeDrink: redeemFreeDrink && Boolean(stampCard?.free_drinks_available),
+          memberPassCode: memberPassCode.trim().toUpperCase(),
+          pickupSlot,
           customerNote: customerNote.trim(),
           paymentMethod,
           items: cart.map((c) => ({
@@ -261,6 +340,12 @@ export function RoarCafeQrOrderPage() {
       if (!res.ok || !data.ok) {
         showToast(data.error || 'Không thể gửi đơn tại quầy.');
         return;
+      }
+      try {
+        window.localStorage.setItem(`roar_qr_last_order_${store.storeCode.toUpperCase()}`, JSON.stringify(cart));
+        setLastOrderLines(cart);
+      } catch {
+        // ignore
       }
       setConfirmedOrder(data.order);
       setCart([]);
@@ -331,8 +416,52 @@ export function RoarCafeQrOrderPage() {
               </h1>
               <p className="text-xs text-[#202020]/65 dark:text-[#F4F1EA]/65 mt-1">
                 {confirmedOrder.storeName} · {confirmedOrder.totalCups} ly ·{' '}
+                {confirmedOrder.pickupSlot || 'Lấy ngay (3–5 phút)'} ·{' '}
                 {confirmedOrder.paymentMethod === 'vietqr' ? 'Thanh toán VietQR' : 'Thanh toán tiền mặt tại quầy'}
               </p>
+            </div>
+          </div>
+
+          {/* Live 3-Step Barista Prep Tracker */}
+          <div className="rounded-xl bg-[#F8F6F0] dark:bg-[#0D1511] border border-[#202020]/10 dark:border-white/10 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[#00552B] dark:text-[#C6A667] flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
+                <span>
+                  {liveStatus === 'completed'
+                    ? 'Nước đã pha xong — Mời nhận tại quầy!'
+                    : 'Barista đang tiếp nhận & pha chế (dự kiến 3–5 phút)'}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => void pollOrderStatus(false)}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#202020]/70 dark:text-[#F4F1EA]/70 hover:text-[#00552B] cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${refreshingStatus ? 'animate-spin' : ''}`} />
+                <span>Cập nhật</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 text-[11px] font-semibold text-center">
+              <div className="py-1.5 rounded-lg bg-[#00552B] text-white">1. Đã gửi quầy</div>
+              <div
+                className={`py-1.5 rounded-lg ${
+                  liveStatus === 'preparing' || liveStatus === 'completed'
+                    ? 'bg-[#00552B] text-white'
+                    : 'bg-[#00552B]/15 text-[#00552B] dark:text-[#C6A667]'
+                }`}
+              >
+                2. Đang pha chế
+              </div>
+              <div
+                className={`py-1.5 rounded-lg ${
+                  liveStatus === 'completed'
+                    ? 'bg-[#C6A667] text-[#111111]'
+                    : 'bg-[#202020]/8 dark:bg-white/8 text-[#202020]/50 dark:text-white/45'
+                }`}
+              >
+                3. Sẵn sàng nhận
+              </div>
             </div>
           </div>
 
@@ -351,6 +480,13 @@ export function RoarCafeQrOrderPage() {
               </div>
             ))}
           </div>
+
+          {confirmedOrder.appliedPassLabel && (confirmedOrder.memberDiscountVnd || 0) > 0 && (
+            <div className="flex items-center justify-between text-xs text-[#00552B] dark:text-[#C6A667] font-semibold">
+              <span>{confirmedOrder.appliedPassLabel}</span>
+              <span className="tabular-nums">-{fmtVnd(confirmedOrder.memberDiscountVnd || 0)}</span>
+            </div>
+          )}
 
           <div className="flex items-center justify-between text-base font-bold">
             <span>Tổng thanh toán</span>
@@ -425,25 +561,41 @@ export function RoarCafeQrOrderPage() {
         </div>
       </div>
 
-      {/* Category Filter */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {categories.map((cat) => {
-          const active = selectedCategory === cat;
-          return (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                active
-                  ? 'bg-[#00552B] text-white'
-                  : 'bg-white dark:bg-[#141E19] border border-[#202020]/12 dark:border-white/12 text-[#1A1F1C] dark:text-[#F4F1EA]'
-              }`}
-            >
-              {cat}
-            </button>
-          );
-        })}
+      {/* Category Filter + 1-Tap Repeat Last Order */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {categories.map((cat) => {
+            const active = selectedCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#00552B] text-white'
+                    : 'bg-white dark:bg-[#141E19] border border-[#202020]/12 dark:border-white/12 text-[#1A1F1C] dark:text-[#F4F1EA]'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
+        </div>
+
+        {lastOrderLines.length > 0 && cart.length === 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setCart(lastOrderLines);
+              showToast('Đã nạp lại đơn món quen thuộc gần nhất của bạn!');
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Gọi lại đơn gần nhất ({lastOrderLines.reduce((s, l) => s + l.qty, 0)} ly)</span>
+          </button>
+        )}
       </div>
 
       {/* Main Split: Menu + Cart */}
@@ -622,6 +774,60 @@ export function RoarCafeQrOrderPage() {
                 )}
               </div>
             )}
+            {/* Unified Member / Neighbor Pass Input */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="font-medium text-[#202020]/75 dark:text-[#F4F1EA]/75 flex items-center gap-1">
+                  <CreditCard className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                  <span>Mã Thẻ Hàng Xóm (-12%) / Thành Viên (-10%)</span>
+                </label>
+                {passDiscountPct > 0 && (
+                  <span className="font-bold text-[#00552B] dark:text-[#C6A667]">
+                    Đang giảm -{passDiscountPct}%
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-1.5">
+                <input
+                  value={memberPassCode}
+                  onChange={(e) => setMemberPassCode(e.target.value)}
+                  placeholder="VD: RN26-8821 hoặc RC26-1029"
+                  className="flex-1 px-3 py-2 rounded-lg bg-[#F8F6F0] dark:bg-[#0D1511] border border-[#202020]/12 dark:border-white/12 font-mono uppercase"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMemberPassCode(memberPassCode === 'ROARNEIGHBOR12' ? '' : 'ROARNEIGHBOR12')}
+                  className="px-2.5 py-2 rounded-lg border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667] font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  {memberPassCode === 'ROARNEIGHBOR12' ? 'Gỡ thẻ' : 'Áp Hàng Xóm'}
+                </button>
+              </div>
+            </div>
+
+            {/* Rush-Hour Pre-Order Pickup Slot Selector */}
+            <div>
+              <label className="block font-medium text-[#202020]/75 dark:text-[#F4F1EA]/75 mb-1.5 flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                <span>Hẹn giờ ghé lấy (không phải xếp hàng giờ cao điểm)</span>
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {pickupSlotOptions.map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => setPickupSlot(slot)}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
+                      pickupSlot === slot
+                        ? 'bg-[#00552B] text-white'
+                        : 'bg-[#F8F6F0] dark:bg-[#0D1511] border border-[#202020]/12 dark:border-white/12 text-[#1A1F1C] dark:text-[#F4F1EA]'
+                    }`}
+                  >
+                    {slot}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div>
               <label className="block font-medium text-[#202020]/75 dark:text-[#F4F1EA]/75 mb-1">
                 Ghi chú cho Barista (tùy chọn)
@@ -664,7 +870,13 @@ export function RoarCafeQrOrderPage() {
             </div>
           </div>
 
-          <div className="pt-2 border-t border-[#202020]/10 dark:border-white/10 space-y-3">
+          <div className="pt-2 border-t border-[#202020]/10 dark:border-white/10 space-y-2.5">
+            {cartSummary.passDiscountVnd > 0 && (
+              <div className="flex items-center justify-between text-xs text-[#00552B] dark:text-[#C6A667] font-semibold">
+                <span>Ưu đãi Quy Chế Thẻ ROAR (-{passDiscountPct}%)</span>
+                <span className="tabular-nums">-{fmtVnd(cartSummary.passDiscountVnd)}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between text-sm font-bold">
               <span>Tổng cộng</span>
               <span className="text-base text-[#00552B] dark:text-[#C6A667] tabular-nums">

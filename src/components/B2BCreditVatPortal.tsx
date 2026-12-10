@@ -1,13 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
 import {
-  Building2,
   CheckCircle2,
   Clock,
+  Copy,
+  Download,
   FileText,
   Plus,
   Printer,
+  QrCode,
   Receipt,
-  Wallet,
+  Sparkles,
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
@@ -50,6 +53,8 @@ export const B2BCreditVatPortal: React.FC = () => {
   const [ledgerRef, setLedgerRef] = useState('');
   const [ledgerNote, setLedgerNote] = useState('');
   const [ledgerType, setLedgerType] = useState<'payment' | 'invoice'>('payment');
+  const [showVietQrPay, setShowVietQrPay] = useState(false);
+  const [vietQrDataUrl, setVietQrDataUrl] = useState('');
 
   const loadData = async () => {
     setLoading(true);
@@ -75,6 +80,53 @@ export const B2BCreditVatPortal: React.FC = () => {
     () => accounts.find((a) => a.id === selectedAccountId) || accounts[0] || null,
     [accounts, selectedAccountId]
   );
+
+  useEffect(() => {
+    if (!showVietQrPay || !activeAccount || activeAccount.used_credit_vnd <= 0) {
+      setVietQrDataUrl('');
+      return;
+    }
+    const memo = `TT CONG NO ${activeAccount.account_code} MST ${activeAccount.tax_id || 'ROAR'}`.trim();
+    const payload = `ROAR-B2B-VIETQR|VCB|${activeAccount.used_credit_vnd}VND|${memo}`;
+    QRCode.toDataURL(payload, { width: 220, margin: 1 })
+      .then((url) => setVietQrDataUrl(url))
+      .catch(() => setVietQrDataUrl(''));
+  }, [showVietQrPay, activeAccount]);
+
+  const handleExportLedgerCsv = () => {
+    if (!activeAccount) return;
+    const esc = (v: string | number) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [
+      ['Tài khoản công nợ', activeAccount.account_code, 'Công ty', activeAccount.company_name],
+      ['Mã số thuế', activeAccount.tax_id || '', 'Điều khoản', activeAccount.payment_terms],
+      ['Hạn mức (VND)', activeAccount.credit_limit_vnd, 'Công nợ hiện tại (VND)', activeAccount.used_credit_vnd],
+      [],
+      ['Ngày', 'Số chứng từ', 'Diễn giải', 'Phát sinh (VND)'],
+      ...activeAccount.ledger.map((r) => [r.date, r.ref, r.note, r.amountVnd]),
+    ];
+    const csv = '\uFEFF' + rows.map((line) => line.map(esc).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ROAR-CongNo-${activeAccount.account_code}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(t(`Đã xuất sổ công nợ ${activeAccount.account_code} (.CSV cho Excel/Kế toán).`, `Exported ${activeAccount.account_code} ledger CSV.`));
+  };
+
+  const handleAutoFillVatFromAccount = () => {
+    if (!activeAccount) return;
+    setVatForm((prev) => ({
+      ...prev,
+      companyName: activeAccount.company_name || prev.companyName,
+      taxId: activeAccount.tax_id || prev.taxId,
+      recipientEmail: activeAccount.contact_email || prev.recipientEmail,
+      amountVnd: activeAccount.used_credit_vnd > 0 ? String(activeAccount.used_credit_vnd) : prev.amountVnd,
+      orderNumber: activeAccount.ledger?.[0]?.ref || prev.orderNumber,
+    }));
+    showToast(t(`Đã điền nhanh thông tin pháp nhân từ ${activeAccount.account_code}.`, `Auto-filled legal info from ${activeAccount.account_code}.`));
+  };
 
   const handleSubmitVat = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -186,7 +238,7 @@ export const B2BCreditVatPortal: React.FC = () => {
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isAdmin && activeTab === 'credit' && (
             <button
               type="button"
@@ -195,6 +247,16 @@ export const B2BCreditVatPortal: React.FC = () => {
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{t('Mở hạn mức công nợ mới', 'New Credit Line')}</span>
+            </button>
+          )}
+          {activeTab === 'credit' && activeAccount && (
+            <button
+              type="button"
+              onClick={handleExportLedgerCsv}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#202020]/15 dark:border-white/15 hover:border-[#00552B] text-[#111111] dark:text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{t('Xuất Sổ Kế Toán (.CSV)', 'Export Ledger (.CSV)')}</span>
             </button>
           )}
           <button
@@ -347,6 +409,68 @@ export const B2BCreditVatPortal: React.FC = () => {
                   </div>
                 </div>
 
+                {/* Instant VietQR Debt Settlement Drawer */}
+                {activeAccount.used_credit_vnd > 0 && (
+                  <div className="rounded-xl bg-[#F8F5EF] dark:bg-[#0E1712] border border-[#00552B]/20 dark:border-[#C6A667]/25 p-4 space-y-3 print:hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-[#00552B] dark:text-[#C6A667] flex items-center gap-1.5">
+                          <QrCode className="w-3.5 h-3.5" />
+                          <span>{t('Tất toán Công Nợ nhanh qua VietQR (Tự động đối soát)', 'Quick VietQR Balance Settlement')}</span>
+                        </p>
+                        <p className="text-[11px] text-[#202020]/65 dark:text-white/65 mt-0.5">
+                          {t('Tạo mã chuyển khoản chính xác theo dư nợ hiện tại kèm nội dung MST để kế toán gạch nợ ngay.', 'Generate exact VietQR transfer with Tax ID memo for instant reconciliation.')}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowVietQrPay((v) => !v)}
+                        className="px-3.5 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        {showVietQrPay ? t('Ẩn mã VietQR', 'Hide VietQR') : t('Tạo mã VietQR thanh toán', 'Generate VietQR')}
+                      </button>
+                    </div>
+
+                    {showVietQrPay && (
+                      <div className="pt-2 border-t border-[#202020]/10 dark:border-white/10 flex flex-col sm:flex-row items-center gap-4">
+                        {vietQrDataUrl && (
+                          <img
+                            src={vietQrDataUrl}
+                            alt={`VietQR ${activeAccount.account_code}`}
+                            className="w-36 h-36 rounded-lg bg-white p-2 border border-[#202020]/10 shrink-0"
+                          />
+                        )}
+                        <div className="space-y-1.5 text-xs flex-1 min-w-0">
+                          <p className="text-[#202020]/70 dark:text-white/70">
+                            {t('Số tiền tất toán:', 'Amount Due:')}{' '}
+                            <strong className="font-mono text-sm text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                              {formatPrice(activeAccount.used_credit_vnd)}
+                            </strong>
+                          </p>
+                          <p className="text-[#202020]/70 dark:text-white/70">
+                            {t('Nội dung chuyển khoản:', 'Transfer Memo:')}{' '}
+                            <code className="font-mono font-bold text-[#111111] dark:text-white">
+                              TT CONG NO {activeAccount.account_code} MST {activeAccount.tax_id || 'ROAR'}
+                            </code>
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const memo = `TT CONG NO ${activeAccount.account_code} MST ${activeAccount.tax_id || 'ROAR'}`;
+                              navigator.clipboard?.writeText(memo).catch(() => {});
+                              showToast(t('Đã sao chép nội dung chuyển khoản công nợ.', 'Copied transfer memo.'));
+                            }}
+                            className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667] font-semibold cursor-pointer"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>{t('Sao chép nội dung CK', 'Copy Transfer Memo')}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Admin Record Payment / Invoice */}
                 {isAdmin && (
                   <form onSubmit={handleLedgerPost} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 print:hidden">
@@ -420,11 +544,23 @@ export const B2BCreditVatPortal: React.FC = () => {
             onSubmit={handleSubmitVat}
             className="lg:col-span-5 rounded-2xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#14201A] p-5 space-y-3.5 print:hidden"
           >
-            <div className="flex items-center gap-2">
-              <Receipt className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
-              <h3 className="text-sm font-bold text-[#111111] dark:text-white">
-                {t('Đề Nghị Xuất Hóa Đơn VAT Điện Tử', 'Request VAT E-Invoice')}
-              </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Receipt className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                <h3 className="text-sm font-bold text-[#111111] dark:text-white">
+                  {t('Đề Nghị Xuất Hóa Đơn VAT Điện Tử', 'Request VAT E-Invoice')}
+                </h3>
+              </div>
+              {activeAccount && (
+                <button
+                  type="button"
+                  onClick={handleAutoFillVatFromAccount}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>{t(`Điền từ ${activeAccount.account_code}`, `Fill from ${activeAccount.account_code}`)}</span>
+                </button>
+              )}
             </div>
             <input
               required

@@ -11871,6 +11871,508 @@ app.get('/api/games/weekly-league', (_req, res) => {
   }
 });
 
+// ─── Suspended Coffee Wall ("Cà Phê Treo") Real Persistent Community API ────
+const ensureSuspendedCoffeeTable = () => {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS suspended_coffee_cups (
+      id TEXT PRIMARY KEY,
+      sender TEXT NOT NULL,
+      city TEXT NOT NULL DEFAULT 'TP. Hồ Chí Minh',
+      drink_vi TEXT NOT NULL,
+      drink_en TEXT NOT NULL,
+      mood TEXT NOT NULL DEFAULT 'cheer',
+      message_vi TEXT NOT NULL,
+      message_en TEXT NOT NULL,
+      claimed INTEGER NOT NULL DEFAULT 0,
+      claimed_by TEXT DEFAULT '',
+      pickup_code TEXT DEFAULT '',
+      thanks_count INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  const existing = db.prepare('SELECT COUNT(*) AS cnt FROM suspended_coffee_cups').get() as { cnt: number };
+  if ((existing?.cnt || 0) === 0) {
+    const seedStmt = db.prepare(`
+      INSERT INTO suspended_coffee_cups (id, sender, city, drink_vi, drink_en, mood, message_vi, message_en, claimed, thanks_count, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, datetime('now', ?))
+    `);
+    const seeds = [
+      [
+        'cup-seed-1',
+        'Minh Khôi',
+        'TP. Hồ Chí Minh',
+        'Phin Sữa Đá Bản Lĩnh',
+        'Bold Iced Milk Phin',
+        'deadline',
+        'Chúc người nhận ly này hoàn thành deadline thật gọn gàng rồi nghỉ ngơi sớm nhé. Bạn đang làm rất tốt rồi!',
+        'Wishing whoever claims this cup a smooth finish on your deadline. You are doing great!',
+        18,
+        '-2 hours',
+      ],
+      [
+        'cup-seed-2',
+        'Thảo Nguyên',
+        'Đà Lạt',
+        'Pour-Over Arabica Cầu Đất',
+        'Cau Dat Arabica Pour-Over',
+        'rainy',
+        'Ngoài trời có mưa cũng đừng buồn nhé. Uống một ngụm cà phê ấm, nghe chút nhạc Jazz và cho bản thân chậm lại 10 phút.',
+        'Rainy days are made for slowing down. Take a warm sip, put on some Jazz, and breathe.',
+        24,
+        '-5 hours',
+      ],
+      [
+        'cup-seed-3',
+        'Anh Tuấn · Roaster',
+        'Buôn Ma Thuột',
+        'Đen Đá Robusta Honey S18',
+        'Iced Black Robusta Honey S18',
+        'monday',
+        'Sáng đầu tuần nhiều việc thật, nhưng cứ đi từng bước chắc chắn như từng giọt phin rơi vậy. Cố lên nhé người bạn xa lạ!',
+        'Mondays feel heavy, but steady drops fill the cup. Wishing you strong focus all week!',
+        31,
+        '-8 hours',
+      ],
+      [
+        'cup-seed-4',
+        'Ngọc Hân',
+        'Hà Nội',
+        'Cà Phê Muối Kem Béo',
+        'Salted Cream Coffee',
+        'cheer',
+        'Hôm nay mình vừa nhận tin vui công việc, gửi tặng lại bạn một chút ngọt ngào & may mắn cho ngày mới rực rỡ!',
+        'Got good news today, so I am paying it forward. Hope this sweet cup brings luck your way!',
+        15,
+        '-12 hours',
+      ],
+      [
+        'cup-seed-5',
+        'Ẩn danh từ Đà Nẵng',
+        'Đà Nẵng',
+        'Espresso Gold Sáng Tạo',
+        'Creative Espresso Gold',
+        'deadline',
+        'Nếu bạn đang bí ý tưởng, hãy đứng dậy uống ngụm nước, hít hương cà phê và thử lại. Đột phá luôn ở ngay phía trước!',
+        'Stuck on an idea? Stand up, breathe in fresh coffee aroma, and try once more. Breakthroughs come next!',
+        12,
+        '-1 day',
+      ],
+    ];
+    for (const s of seeds) {
+      seedStmt.run(...s);
+    }
+  }
+};
+
+app.get('/api/community/suspended-cups', (_req, res) => {
+  try {
+    ensureSuspendedCoffeeTable();
+    const rows = db
+      .prepare('SELECT * FROM suspended_coffee_cups ORDER BY datetime(created_at) DESC LIMIT 60')
+      .all() as any[];
+    res.json({
+      cups: rows.map((r) => ({
+        id: r.id,
+        sender: r.sender,
+        city: r.city,
+        drinkVi: r.drink_vi,
+        drinkEn: r.drink_en,
+        mood: r.mood,
+        messageVi: r.message_vi,
+        messageEn: r.message_en,
+        claimed: Boolean(r.claimed),
+        claimedBy: r.claimed_by || undefined,
+        pickupCode: r.pickup_code || undefined,
+        thanksCount: Number(r.thanks_count || 0),
+        createdAt: String(r.created_at || '').slice(0, 10),
+      })),
+    });
+  } catch {
+    res.json({ cups: [] });
+  }
+});
+
+app.post('/api/community/suspended-cups', (req: AuthedRequest, res) => {
+  try {
+    ensureSuspendedCoffeeTable();
+    const body = req.body || {};
+    const messageVi = String(body.messageVi || body.message || '').trim().slice(0, 320);
+    if (messageVi.length < 8) {
+      res.status(400).json({ error: 'Lời nhắn cần ít nhất 8 ký tự.' });
+      return;
+    }
+    const id = `cup-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+    const sender = String(body.sender || 'Người bạn ROAR ẩn danh').trim().slice(0, 60);
+    const city = String(body.city || 'Việt Nam').trim().slice(0, 50);
+    const drinkVi = String(body.drinkVi || 'Phin Sữa Đá Bản Lĩnh').trim().slice(0, 80);
+    const drinkEn = String(body.drinkEn || drinkVi).trim().slice(0, 80);
+    const allowedMoods = new Set(['deadline', 'monday', 'rainy', 'cheer']);
+    const mood = allowedMoods.has(body.mood) ? body.mood : 'cheer';
+
+    db.prepare(`
+      INSERT INTO suspended_coffee_cups (id, sender, city, drink_vi, drink_en, mood, message_vi, message_en, claimed, thanks_count)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1)
+    `).run(id, sender, city, drinkVi, drinkEn, mood, messageVi, String(body.messageEn || messageVi).trim().slice(0, 320));
+
+    res.status(201).json({
+      ok: true,
+      cup: {
+        id,
+        sender,
+        city,
+        drinkVi,
+        drinkEn,
+        mood,
+        messageVi,
+        messageEn: String(body.messageEn || messageVi).trim().slice(0, 320),
+        claimed: false,
+        thanksCount: 1,
+        createdAt: new Date().toISOString().slice(0, 10),
+      },
+    });
+  } catch {
+    res.status(500).json({ error: 'Không thể treo ly cà phê lúc này.' });
+  }
+});
+
+app.post('/api/community/suspended-cups/:id/claim', (req: AuthedRequest, res) => {
+  try {
+    ensureSuspendedCoffeeTable();
+    const id = String(req.params.id || '').trim();
+    const claimedBy = String(req.body?.claimedBy || 'Một người bạn ROAR').trim().slice(0, 60);
+    const pickupCode = `ROAR-TREO-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+    const info = db
+      .prepare(`
+        UPDATE suspended_coffee_cups
+        SET claimed = 1, claimed_by = ?, pickup_code = ?, thanks_count = thanks_count + 1
+        WHERE id = ? AND claimed = 0
+      `)
+      .run(claimedBy, pickupCode, id);
+
+    if (info.changes === 0) {
+      res.status(409).json({ error: 'Ly cà phê này vừa được người khác nhận mất rồi! Hãy chọn ly khác nhé.' });
+      return;
+    }
+
+    res.json({ ok: true, pickupCode, voucherCode: 'ROARWARM10' });
+  } catch {
+    res.status(500).json({ error: 'Không thể nhận ly cà phê lúc này.' });
+  }
+});
+
+app.post('/api/community/suspended-cups/:id/thank', (req, res) => {
+  try {
+    ensureSuspendedCoffeeTable();
+    const id = String(req.params.id || '').trim();
+    db.prepare('UPDATE suspended_coffee_cups SET thanks_count = thanks_count + 1 WHERE id = ?').run(id);
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: 'Lỗi gửi lời cảm ơn.' });
+  }
+});
+
+// ─── ROAR Peer-to-Peer Bean Transfer API (Atomic SQLite points_ledger) ─────
+const ensureP2PTransferTable = () => {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS roar_p2p_transfers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ref_code TEXT NOT NULL,
+      sender_user_id INTEGER NOT NULL,
+      sender_name TEXT NOT NULL,
+      recipient_user_id INTEGER NOT NULL,
+      recipient_name TEXT NOT NULL,
+      recipient_hint TEXT NOT NULL DEFAULT '',
+      points INTEGER NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+};
+
+app.get('/api/account/p2p-transfers', requireAuth, (req: AuthedRequest, res) => {
+  try {
+    ensureP2PTransferTable();
+    const userId = req.authUser!.userId;
+    const summary = getPointsSummary(userId);
+    const rows = db
+      .prepare(`
+        SELECT * FROM roar_p2p_transfers
+        WHERE sender_user_id = ? OR recipient_user_id = ?
+        ORDER BY id DESC LIMIT 25
+      `)
+      .all(userId, userId) as any[];
+    res.json({
+      ok: true,
+      availablePoints: Math.max(0, Math.floor(Number(summary.available || 0))),
+      transfers: rows.map((r) => ({
+        id: r.id,
+        refCode: r.ref_code,
+        direction: r.sender_user_id === userId ? 'sent' : 'received',
+        counterpartyName: r.sender_user_id === userId ? r.recipient_name : r.sender_name,
+        points: Number(r.points || 0),
+        note: r.note || '',
+        createdAt: r.created_at,
+      })),
+    });
+  } catch {
+    res.status(500).json({ error: 'Không thể tải lịch sử tặng điểm ROAR.' });
+  }
+});
+
+app.post('/api/account/p2p-transfer', requireAuth, (req: AuthedRequest, res) => {
+  try {
+    ensureP2PTransferTable();
+    const senderId = req.authUser!.userId;
+    const rawQuery = String(req.body?.recipientQuery || '').trim();
+    const points = Math.floor(Number(req.body?.points || 0));
+    const note = String(req.body?.note || '').trim().slice(0, 140);
+
+    if (!rawQuery || rawQuery.length < 4) {
+      res.status(400).json({ error: 'Nhập SĐT, Email hoặc Mã thẻ RC26/RN26 của người nhận.' });
+      return;
+    }
+    if (!Number.isFinite(points) || points < 20 || points > 5000) {
+      res.status(400).json({ error: 'Số điểm tặng mỗi lần từ 20 đến 5.000 điểm ROAR.' });
+      return;
+    }
+
+    const qLower = rawQuery.toLowerCase();
+    const qUpper = rawQuery.toUpperCase();
+    const qDigits = rawQuery.replace(/[^\d]/g, '');
+
+    let recipient = db
+      .prepare(`
+        SELECT id, full_name, email, phone FROM users
+        WHERE LOWER(email) = ? OR UPPER(referral_code) = ? OR (? != '' AND REPLACE(REPLACE(phone, ' ', ''), '-', '') = ?)
+        LIMIT 1
+      `)
+      .get(qLower, qUpper, qDigits, qDigits) as { id: number; full_name: string; email: string; phone: string } | undefined;
+
+    if (!recipient) {
+      try {
+        const cardOwner = db
+          .prepare(`
+            SELECT u.id, u.full_name, u.email, u.phone
+            FROM issued_member_cards imc
+            JOIN users u ON u.id = imc.user_id
+            WHERE UPPER(imc.card_code) = ?
+            LIMIT 1
+          `)
+          .get(qUpper) as { id: number; full_name: string; email: string; phone: string } | undefined;
+        if (cardOwner) recipient = cardOwner;
+      } catch {
+        // ignore if table absent
+      }
+    }
+
+    if (!recipient) {
+      res.status(404).json({ error: 'Không tìm thấy thành viên ROAR tương ứng với SĐT / Email / Mã thẻ này.' });
+      return;
+    }
+    if (recipient.id === senderId) {
+      res.status(400).json({ error: 'Bạn không thể tự tặng điểm cho chính mình.' });
+      return;
+    }
+
+    const sender = db.prepare('SELECT id, full_name FROM users WHERE id = ?').get(senderId) as { id: number; full_name: string } | undefined;
+    const senderName = sender?.full_name || 'Thành viên ROAR';
+    const recipientName = recipient.full_name || 'Thành viên ROAR';
+    const refCode = `P2P-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+
+    const txResult = db.transaction(() => {
+      const summary = getPointsSummary(senderId);
+      const avail = Math.max(0, Math.floor(Number(summary.available || 0)));
+      if (avail < points) {
+        throw Object.assign(
+          new Error(`Số điểm ROAR khả dụng không đủ (hiện có ${avail.toLocaleString('vi-VN')} điểm).`),
+          { status: 400 }
+        );
+      }
+
+      const viSenderDesc = `Tặng ${points} điểm ROAR cho ${recipientName}${note ? ` (${note})` : ''}`;
+      const enSenderDesc = `Gifted ${points} ROAR Points to ${recipientName}${note ? ` (${note})` : ''}`;
+      db.prepare(`
+        INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en)
+        VALUES (?, NULL, 'redeem', ?, ?, ?)
+      `).run(senderId, -points, viSenderDesc, enSenderDesc);
+
+      const viRecipDesc = `Nhận quà ${points} điểm ROAR từ ${senderName}${note ? ` (${note})` : ''}`;
+      const enRecipDesc = `Received ${points} ROAR Points gift from ${senderName}${note ? ` (${note})` : ''}`;
+      db.prepare(`
+        INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en)
+        VALUES (?, NULL, 'earn', ?, ?, ?)
+      `).run(recipient!.id, points, viRecipDesc, enRecipDesc);
+
+      db.prepare(`
+        INSERT INTO roar_p2p_transfers (ref_code, sender_user_id, sender_name, recipient_user_id, recipient_name, recipient_hint, points, note)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(refCode, senderId, senderName, recipient!.id, recipientName, rawQuery, points, note);
+
+      return { availablePoints: avail - points };
+    })();
+
+    res.status(201).json({
+      ok: true,
+      refCode,
+      recipientName,
+      points,
+      availablePoints: txResult.availablePoints,
+    });
+  } catch (err: any) {
+    res.status(err?.status || 500).json({ error: err?.message || 'Không thể thực hiện tặng điểm lúc này.' });
+  }
+});
+
+// ─── B2B Micro-Roast Co-Op Pooling API (20kg–50kg Shared Wholesale Batches) ──
+const ensureRoastCoopTables = () => {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS roast_coop_batches (
+      id TEXT PRIMARY KEY,
+      batch_code TEXT NOT NULL,
+      title_vi TEXT NOT NULL,
+      title_en TEXT NOT NULL,
+      origin_region TEXT NOT NULL,
+      roast_profile TEXT NOT NULL,
+      target_kg INTEGER NOT NULL,
+      pledged_kg INTEGER NOT NULL DEFAULT 0,
+      retail_price_kg_vnd INTEGER NOT NULL,
+      coop_price_kg_vnd INTEGER NOT NULL,
+      roast_date TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open'
+    );
+    CREATE TABLE IF NOT EXISTS roast_coop_pledges (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      batch_id TEXT NOT NULL,
+      pledge_code TEXT NOT NULL,
+      cafe_name TEXT NOT NULL,
+      contact_phone TEXT NOT NULL,
+      kg INTEGER NOT NULL,
+      roast_note TEXT NOT NULL DEFAULT 'Medium-Dark',
+      grind_type TEXT NOT NULL DEFAULT 'Nguyên hạt',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
+  const cnt = db.prepare('SELECT COUNT(*) AS cnt FROM roast_coop_batches').get() as { cnt: number };
+  if ((cnt?.cnt || 0) === 0) {
+    const nextWed = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    const nextFri = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+    const nextMon = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+    const insBatch = db.prepare(`
+      INSERT INTO roast_coop_batches (id, batch_code, title_vi, title_en, origin_region, roast_profile, target_kg, pledged_kg, retail_price_kg_vnd, coop_price_kg_vnd, roast_date, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')
+    `);
+    insBatch.run('coop-robusta-50', 'COOP-RB50', 'Fine Robusta Honey S18 Đắk Lắk (Mẻ Sỉ 50kg)', 'Dak Lak Fine Robusta Honey S18 (50kg Pool)', 'Đắk Lắk · 750m', 'Medium-Dark · Pha Máy & Phin', 50, 32, 265000, 198000, nextWed);
+    insBatch.run('coop-arabica-30', 'COOP-AR30', 'Arabica Cầu Đất Washed 1,600m (Mẻ Sỉ 30kg)', 'Cau Dat Washed Arabica 1,600m (30kg Pool)', 'Lâm Đồng · 1,600m', 'Medium · Espresso & Pour-Over', 30, 19, 395000, 315000, nextFri);
+    insBatch.run('coop-blend-50', 'COOP-BL50', 'Espresso Blend 70/30 Sữa Đá Quán (Mẻ Sỉ 50kg)', '70/30 Cafe Milk Espresso Blend (50kg Pool)', 'Đắk Lắk × Cầu Đất', 'Medium-Dark · Crema Dày', 50, 38, 295000, 224000, nextMon);
+
+    const insPledge = db.prepare(`
+      INSERT INTO roast_coop_pledges (batch_id, pledge_code, cafe_name, contact_phone, kg, roast_note, grind_type)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
+    insPledge.run('coop-robusta-50', 'COOP-A12B', 'Mộc Corner Coffee Q.3', '0909***218', 15, 'Medium-Dark', 'Nguyên hạt');
+    insPledge.run('coop-robusta-50', 'COOP-C44D', 'Văn Phòng TechHub Thủ Đức', '0938***704', 17, 'Medium-Dark', 'Xay Phin');
+    insPledge.run('coop-arabica-30', 'COOP-E71F', 'Lumen Specialty Café', '0912***890', 12, 'Medium', 'Nguyên hạt');
+    insPledge.run('coop-arabica-30', 'COOP-G82K', 'Bếp Bánh Sourdough Q.2', '0987***115', 7, 'Medium', 'Xay Espresso');
+    insPledge.run('coop-blend-50', 'COOP-M90P', 'Chuỗi Xe Mang Đi Gò Vấp', '0903***442', 25, 'Medium-Dark', 'Nguyên hạt');
+    insPledge.run('coop-blend-50', 'COOP-R19T', 'Kiosk Chung Cư Vinhomes', '0977***611', 13, 'Medium-Dark', 'Xay Espresso');
+  }
+};
+
+app.get('/api/b2b/roast-coop', (_req, res) => {
+  try {
+    ensureRoastCoopTables();
+    const batches = db.prepare('SELECT * FROM roast_coop_batches ORDER BY rowid ASC').all() as any[];
+    const pledges = db
+      .prepare('SELECT * FROM roast_coop_pledges ORDER BY id DESC LIMIT 40')
+      .all() as any[];
+    res.json({
+      ok: true,
+      batches: batches.map((b) => {
+        const batchPledges = pledges.filter((p) => p.batch_id === b.id).slice(0, 6);
+        const remainingKg = Math.max(0, Number(b.target_kg) - Number(b.pledged_kg));
+        return {
+          id: b.id,
+          batchCode: b.batch_code,
+          titleVi: b.title_vi,
+          titleEn: b.title_en,
+          originRegion: b.origin_region,
+          roastProfile: b.roast_profile,
+          targetKg: Number(b.target_kg),
+          pledgedKg: Number(b.pledged_kg),
+          remainingKg,
+          fillPct: Math.min(100, Math.round((Number(b.pledged_kg) / Math.max(1, Number(b.target_kg))) * 100)),
+          retailPriceKgVnd: Number(b.retail_price_kg_vnd),
+          coopPriceKgVnd: Number(b.coop_price_kg_vnd),
+          roastDate: b.roast_date,
+          status: remainingKg === 0 ? 'locked' : b.status,
+          participants: batchPledges.map((p) => ({
+            pledgeCode: p.pledge_code,
+            cafeName: p.cafe_name,
+            kg: Number(p.kg),
+            grindType: p.grind_type,
+            createdAt: String(p.created_at || '').slice(0, 10),
+          })),
+        };
+      }),
+    });
+  } catch {
+    res.status(500).json({ error: 'Không thể tải danh sách mẻ rang ghép sỉ.' });
+  }
+});
+
+app.post('/api/b2b/roast-coop/:id/pledge', (req, res) => {
+  try {
+    ensureRoastCoopTables();
+    const batchId = String(req.params.id || '').trim();
+    const cafeName = String(req.body?.cafeName || '').trim().slice(0, 80);
+    const contactPhone = String(req.body?.contactPhone || '').trim().slice(0, 24);
+    const kg = Math.round(Number(req.body?.kg || 0));
+    const roastNote = String(req.body?.roastNote || 'Medium-Dark').trim().slice(0, 40);
+    const grindType = String(req.body?.grindType || 'Nguyên hạt').trim().slice(0, 40);
+
+    if (cafeName.length < 2 || contactPhone.length < 8) {
+      res.status(400).json({ error: 'Nhập tên quán / văn phòng và số điện thoại liên hệ hợp lệ.' });
+      return;
+    }
+    if (!Number.isFinite(kg) || kg < 2 || kg > 25) {
+      res.status(400).json({ error: 'Mức góp mẻ rang từ 2kg đến 25kg mỗi suất.' });
+      return;
+    }
+
+    const pledgeCode = `COOP-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const result = db.transaction(() => {
+      const batch = db.prepare('SELECT * FROM roast_coop_batches WHERE id = ?').get(batchId) as any;
+      if (!batch) throw Object.assign(new Error('Không tìm thấy mẻ rang ghép sỉ này.'), { status: 404 });
+      const remaining = Math.max(0, Number(batch.target_kg) - Number(batch.pledged_kg));
+      if (remaining <= 0) throw Object.assign(new Error('Mẻ rang này đã đủ kg và khóa sổ rang!'), { status: 409 });
+      if (kg > remaining) throw Object.assign(new Error(`Mẻ này chỉ còn trống ${remaining}kg. Vui lòng chọn ≤ ${remaining}kg.`), { status: 400 });
+
+      db.prepare('UPDATE roast_coop_batches SET pledged_kg = pledged_kg + ? WHERE id = ?').run(kg, batchId);
+      db.prepare(`
+        INSERT INTO roast_coop_pledges (batch_id, pledge_code, cafe_name, contact_phone, kg, roast_note, grind_type)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(batchId, pledgeCode, cafeName, contactPhone, kg, roastNote, grindType);
+
+      const totalVnd = kg * Number(batch.coop_price_kg_vnd);
+      const savedVnd = kg * Math.max(0, Number(batch.retail_price_kg_vnd) - Number(batch.coop_price_kg_vnd));
+      return {
+        pledgeCode,
+        batchTitle: batch.title_vi,
+        roastDate: batch.roast_date,
+        kg,
+        totalVnd,
+        savedVnd,
+      };
+    })();
+
+    res.status(201).json({ ok: true, pledge: result });
+  } catch (err: any) {
+    res.status(err?.status || 500).json({ error: err?.message || 'Không thể đăng ký góp mẻ rang lúc này.' });
+  }
+});
+
 app.post('/api/games/referral-boost', (req: AuthedRequest, res) => {
   const code = String(req.body?.referralCode || '').trim().toUpperCase();
   if (!code || code.length < 4) {

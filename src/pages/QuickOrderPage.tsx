@@ -19,6 +19,7 @@ import { MediaImage } from '../components/MediaImage';
 import { localizeVariantLabel } from '../lib/i18nHelpers';
 import { printBrandCatalogue } from '../lib/printDocuments';
 import { printThermalOrderReceipt, type ThermalPaperFormat } from '../components/fnb/fnbPrintUtils';
+import { SmartQuickOrderParser } from '../components/SmartQuickOrderParser';
 
 export const QuickOrderPage: React.FC = () => {
   const { lang, t, localePath } = useI18n();
@@ -116,6 +117,9 @@ export const QuickOrderPage: React.FC = () => {
 
   return (
     <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-4 pb-28">
+      {/* 1-Sentence Smart Quick-Order Parser (Text & Voice) */}
+      <SmartQuickOrderParser products={products} />
+
       {/* Compact Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-[#202020]/10 dark:border-white/10 pb-3.5">
         <div className="space-y-1">
