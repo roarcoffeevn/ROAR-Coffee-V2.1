@@ -301,6 +301,24 @@ export const CANONICAL_PUBLIC_STATIC_ROUTES: Array<{
     descEn: 'Issue customizable ROAR digital e-Gift Cards redeemable directly at checkout.',
   },
   {
+    path: '/nhuong-quyen-roar-cafe',
+    priority: '0.86',
+    changefreq: 'weekly',
+    titleVi: 'Nhượng Quyền ROAR Café (Xe / Kiosk / Quán) & Tính Hoàn Vốn ROI | ROAR COFFEE®',
+    titleEn: 'ROAR Café Franchise Packages & ROI Payback Calculator | ROAR COFFEE®',
+    descVi: '3 mô hình nhượng quyền ROAR Café (Xe 39tr, Kiosk 95tr, Quán 280tr) kèm công cụ tính hoàn vốn ROI và đăng ký khảo sát mặt bằng.',
+    descEn: 'Standardized ROAR Café franchise models with an interactive ROI payback calculator and site survey application.',
+  },
+  {
+    path: '/ca-phe-van-phong-su-kien',
+    priority: '0.85',
+    changefreq: 'weekly',
+    titleVi: 'Cà Phê Văn Phòng Hàng Tháng & Tiệc Hội Nghị Coffee Break | ROAR COFFEE®',
+    titleEn: 'Office Pantry Coffee & Event Coffee Break Catering | ROAR COFFEE®',
+    descVi: 'Dự toán gói cà phê văn phòng 20–500 nhân sự và tiệc Coffee Break 30–1.000 khách, in báo giá PDF chuẩn VAT.',
+    descEn: 'Estimate monthly office pantry coffee plans and conference coffee break catering with instant printable PDF quotes.',
+  },
+  {
     path: '/truy-xuat-me-rang',
     priority: '0.8',
     changefreq: 'weekly',
@@ -810,6 +828,8 @@ const SERVER_CANONICAL_ALIAS_MAP: Record<string, string> = {
   '/roast-schedule': '/lich-rang-tuan',
   '/export-fob-cif': '/xuat-khau-fob-cif',
   '/e-gift-card': '/the-qua-tang',
+  '/franchise': '/nhuong-quyen-roar-cafe',
+  '/office-catering': '/ca-phe-van-phong-su-kien',
 };
 
 /**

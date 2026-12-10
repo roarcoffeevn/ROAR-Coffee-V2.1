@@ -147,6 +147,10 @@ export default defineConfig(() => {
       },
     },
     optimizeDeps: {
+      // Prevent mid-session re-optimization from minting a second ?v= hash for react/react-router-dom
+      // when DISABLE_HMR=true prevents automatic browser reloads.
+      noDiscovery: true,
+      holdUntilCrawlEnd: true,
       include: [
         'react',
         'react-dom',
@@ -159,6 +163,10 @@ export default defineConfig(() => {
         'recharts',
         'leaflet',
         'three',
+        'three/addons/controls/OrbitControls.js',
+        'three/addons/environments/RoomEnvironment.js',
+        'three/examples/jsm/controls/OrbitControls.js',
+        'three/examples/jsm/environments/RoomEnvironment.js',
         'xlsx',
         'firebase/app',
         'firebase/auth',

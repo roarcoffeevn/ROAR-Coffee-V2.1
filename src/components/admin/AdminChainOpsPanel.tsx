@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, CheckCircle2, Flame, PackageCheck, RefreshCw, Store, Truck } from 'lucide-react';
+import { Bell, Briefcase, Building2, CheckCircle2, Flame, PackageCheck, RefreshCw, Store, Truck } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 
 function fmtVnd(v: number): string {
@@ -12,7 +12,9 @@ function fmtNum(v: number): string {
 
 export function AdminChainOpsPanel() {
   const { apiFetch, showToast } = useStore();
-  const [tab, setTab] = useState<'hq_orders' | 'branch_pos' | 'roast_preorders' | 'waitlist'>('hq_orders');
+  const [tab, setTab] = useState<
+    'hq_orders' | 'branch_pos' | 'roast_preorders' | 'waitlist' | 'franchise' | 'office_catering'
+  >('hq_orders');
   const [loading, setLoading] = useState(true);
 
   const [hqOrders, setHqOrders] = useState<any[]>([]);
@@ -26,15 +28,18 @@ export function AdminChainOpsPanel() {
 
   const [roastPreorders, setRoastPreorders] = useState<any[]>([]);
   const [waitlistRows, setWaitlistRows] = useState<any[]>([]);
+  const [franchiseApps, setFranchiseApps] = useState<any[]>([]);
+  const [cateringInquiries, setCateringInquiries] = useState<any[]>([]);
   const [batchNotifying, setBatchNotifying] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [chainRes, roastRes, waitRes] = await Promise.all([
+      const [chainRes, roastRes, waitRes, leadsRes] = await Promise.all([
         apiFetch('/api/admin/chain-ops/overview'),
         apiFetch('/api/admin/roast-schedule/overview'),
         apiFetch('/api/admin/restock-alerts'),
+        apiFetch('/api/admin/expansion-leads'),
       ]);
       if (chainRes.ok) {
         const d = await chainRes.json();
@@ -49,6 +54,11 @@ export function AdminChainOpsPanel() {
       if (waitRes.ok) {
         const d = await waitRes.json();
         setWaitlistRows(d.alerts || d || []);
+      }
+      if (leadsRes.ok) {
+        const d = await leadsRes.json();
+        setFranchiseApps(d.franchiseApps || []);
+        setCateringInquiries(d.cateringInquiries || []);
       }
     } catch {
       showToast('Không thể tải dữ liệu Trung tâm Chuỗi & Cung ứng.');
@@ -100,6 +110,30 @@ export function AdminChainOpsPanel() {
     });
     if (res.ok) {
       showToast(`Đã cập nhật đặt trước mẻ rang → ${status}`);
+      await loadAll();
+    }
+  };
+
+  const updateFranchiseStatus = async (id: number, status: string) => {
+    const res = await apiFetch(`/api/admin/franchise/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      showToast(`Đã cập nhật hồ sơ nhượng quyền → ${status}`);
+      await loadAll();
+    }
+  };
+
+  const updateCateringStatus = async (id: number, status: string) => {
+    const res = await apiFetch(`/api/admin/office-catering/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      showToast(`Đã cập nhật yêu cầu Văn phòng / Sự kiện → ${status}`);
       await loadAll();
     }
   };
@@ -172,12 +206,14 @@ export function AdminChainOpsPanel() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-[#202020]/6 dark:bg-white/6 w-fit">
+      <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-[#202020]/6 dark:bg-white/6 w-fit max-w-full">
         {[
           { id: 'hq_orders', label: `Đơn NVL Chuỗi ROAR Café (${hqOrders.length})`, icon: Store },
-          { id: 'branch_pos', label: `PO Chuỗi Chi Nhánh B2B (${branchOrders.length})`, icon: Truck },
+          { id: 'branch_pos', label: `PO Chi Nhánh B2B (${branchOrders.length})`, icon: Truck },
           { id: 'roast_preorders', label: `Đặt Trước Lịch Rang (${roastPreorders.length})`, icon: Flame },
           { id: 'waitlist', label: `Chờ Hàng Về (${pendingWaitlist.length})`, icon: Bell },
+          { id: 'franchise', label: `Hồ Sơ Nhượng Quyền (${franchiseApps.length})`, icon: Building2 },
+          { id: 'office_catering', label: `Văn Phòng & Sự Kiện (${cateringInquiries.length})`, icon: Briefcase },
         ].map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -394,6 +430,92 @@ export function AdminChainOpsPanel() {
                     </div>
                   ))}
                 </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 5: FRANCHISE APPLICATIONS */}
+          {tab === 'franchise' && (
+            <div className="space-y-3">
+              {franchiseApps.length === 0 ? (
+                <div className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-8 text-center text-sm text-[#202020]/60">
+                  Chưa có hồ sơ đăng ký nhượng quyền ROAR Café nào.
+                </div>
+              ) : (
+                franchiseApps.map((fa) => (
+                  <div
+                    key={fa.id}
+                    className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-4 flex flex-wrap items-start justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <p className="font-mono font-bold text-[#00552B] dark:text-[#C6A667]">
+                        {fa.application_code} · Gói {String(fa.package_tier || '').toUpperCase()} · {fa.city || '—'}
+                      </p>
+                      <p className="font-semibold text-[#1A1F1C] dark:text-[#F4F1EA]">
+                        {fa.full_name} · {fa.phone} {fa.email ? `· ${fa.email}` : ''}
+                      </p>
+                      <p className="text-[#202020]/65 dark:text-white/65 tabular-nums">
+                        Ngân sách: {fmtVnd(fa.expected_budget_vnd)} · Dự kiến {fa.est_daily_cups} ly/ngày · Hoàn vốn ~{fa.est_payback_months} tháng
+                      </p>
+                      {fa.notes && <p className="text-[#202020]/60 dark:text-white/60">Ghi chú: {fa.notes}</p>}
+                    </div>
+                    <select
+                      value={fa.status}
+                      onChange={(e) => updateFranchiseStatus(fa.id, e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#0D1511] text-xs font-semibold"
+                    >
+                      <option value="new">Hồ sơ mới</option>
+                      <option value="consulting">Đang tư vấn</option>
+                      <option value="site_survey">Đang khảo sát mặt bằng</option>
+                      <option value="signed">Đã ký hợp đồng</option>
+                      <option value="archived">Lưu trữ</option>
+                    </select>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* TAB 6: OFFICE PANTRY & COFFEE BREAK INQUIRIES */}
+          {tab === 'office_catering' && (
+            <div className="space-y-3">
+              {cateringInquiries.length === 0 ? (
+                <div className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-8 text-center text-sm text-[#202020]/60">
+                  Chưa có yêu cầu báo giá Cà phê Văn phòng / Tiệc Coffee Break nào.
+                </div>
+              ) : (
+                cateringInquiries.map((ci) => (
+                  <div
+                    key={ci.id}
+                    className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-4 flex flex-wrap items-start justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <p className="font-mono font-bold text-[#00552B] dark:text-[#C6A667]">
+                        {ci.inquiry_code} · {ci.service_mode === 'event_break' ? 'Tiệc Coffee Break' : 'Pantry Văn Phòng'}
+                      </p>
+                      <p className="font-semibold text-[#1A1F1C] dark:text-[#F4F1EA]">
+                        {ci.company_name} — {ci.contact_name} ({ci.phone}) {ci.email ? `· ${ci.email}` : ''}
+                      </p>
+                      <p className="text-[#202020]/65 dark:text-white/65 tabular-nums">
+                        Quy mô: {ci.headcount} người · {ci.estimated_monthly_kg} kg · Dự toán: <strong>{fmtVnd(ci.estimated_total_vnd)}</strong>
+                        {ci.event_date ? ` · Ngày: ${ci.event_date}` : ''}
+                      </p>
+                      {ci.notes && <p className="text-[#202020]/60 dark:text-white/60">Ghi chú: {ci.notes}</p>}
+                    </div>
+                    <select
+                      value={ci.status}
+                      onChange={(e) => updateCateringStatus(ci.id, e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#0D1511] text-xs font-semibold"
+                    >
+                      <option value="new">Yêu cầu mới</option>
+                      <option value="quoted">Đã gửi báo giá</option>
+                      <option value="tasting">Đang hẹn Tasting</option>
+                      <option value="confirmed">Đã chốt hợp đồng</option>
+                      <option value="completed">Đã hoàn tất</option>
+                      <option value="archived">Lưu trữ</option>
+                    </select>
+                  </div>
+                ))
               )}
             </div>
           )}

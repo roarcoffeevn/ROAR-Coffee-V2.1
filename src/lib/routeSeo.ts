@@ -59,6 +59,8 @@ const CANONICAL_ALIAS_MAP: Record<string, string> = {
   '/roast-schedule': '/lich-rang-tuan',
   '/export-fob-cif': '/xuat-khau-fob-cif',
   '/e-gift-card': '/the-qua-tang',
+  '/franchise': '/nhuong-quyen-roar-cafe',
+  '/office-catering': '/ca-phe-van-phong-su-kien',
 };
 
 function resolveCanonicalCleanPath(cleanPath: string): string {
@@ -477,6 +479,22 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
       'Phát hành thẻ quà tặng điện tử ROAR COFFEE theo mệnh giá 200k – 2 triệu đồng, tùy biến thiệp chúc mừng và đổi trực tiếp mã ROAR-GC tại trang Thanh toán.',
     descEn:
       'Issue customizable ROAR digital e-Gift Cards redeemable directly at checkout with real-time remaining balance lookup.',
+  },
+  '/nhuong-quyen-roar-cafe': {
+    titleVi: 'Nhượng Quyền ROAR Café (Xe / Kiosk / Quán) & Tính Hoàn Vốn ROI | ROAR COFFEE®',
+    titleEn: 'ROAR Café Franchise Models & Interactive ROI Payback Calculator | ROAR COFFEE®',
+    descVi:
+      'Khám phá 3 gói nhượng quyền ROAR Café (Xe 39tr, Kiosk 95tr, Quán Standard 280tr), dự toán lợi nhuận & số tháng hoàn vốn ROI, gửi hồ sơ khảo sát mặt bằng.',
+    descEn:
+      'Explore 3 standardized ROAR Café franchise packages with an interactive ROI & payback calculator and direct site survey application.',
+  },
+  '/ca-phe-van-phong-su-kien': {
+    titleVi: 'Cà Phê Văn Phòng Hàng Tháng & Tiệc Hội Nghị Coffee Break B2B | ROAR COFFEE®',
+    titleEn: 'Corporate Office Pantry Coffee & Event Coffee Break Estimator | ROAR COFFEE®',
+    descVi:
+      'Dự toán gói cà phê văn phòng định kỳ (tài trợ máy pha từ 15kg/tháng) và tiệc hội nghị Coffee Break 30–1.000 khách, xuất báo giá PDF chuẩn hóa đơn VAT.',
+    descEn:
+      'Calculate monthly office coffee pantry subscriptions and conference coffee break catering with instant printable B2B VAT quotations.',
   },
   '/truy-xuat-me-rang': {
     titleVi: 'Truy Xuất Mẻ Rang & Đường Cong Nhiệt Lô Cà Phê | ROAR COFFEE®',

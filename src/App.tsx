@@ -111,6 +111,9 @@ const RoarCafeChainPage = lazyNamedWithRetry(() => import('./pages/RoarCafeChain
 const RoastSchedulePage = lazyNamedWithRetry(() => import('./pages/RoastSchedulePage'), 'RoastSchedulePage');
 const ExportFobCalculatorPage = lazyNamedWithRetry(() => import('./pages/ExportFobCalculatorPage'), 'ExportFobCalculatorPage');
 const DigitalGiftCardPage = lazyNamedWithRetry(() => import('./pages/DigitalGiftCardPage'), 'DigitalGiftCardPage');
+const RoarCafeQrOrderPage = lazyNamedWithRetry(() => import('./pages/RoarCafeQrOrderPage'), 'RoarCafeQrOrderPage');
+const FranchisePortalPage = lazyNamedWithRetry(() => import('./pages/FranchisePortalPage'), 'FranchisePortalPage');
+const OfficeCateringPage = lazyNamedWithRetry(() => import('./pages/OfficeCateringPage'), 'OfficeCateringPage');
 
 function RouteLoadingFallback() {
   return (
@@ -558,6 +561,12 @@ function renderPublicRoutes() {
     <Route path="export-fob-cif" element={<ExportFobCalculatorPage />} />
     <Route path="the-qua-tang" element={<DigitalGiftCardPage />} />
     <Route path="e-gift-card" element={<DigitalGiftCardPage />} />
+    <Route path="dat-mon/:storeCode" element={<RoarCafeQrOrderPage />} />
+    <Route path="qr-order/:storeCode" element={<RoarCafeQrOrderPage />} />
+    <Route path="nhuong-quyen-roar-cafe" element={<FranchisePortalPage />} />
+    <Route path="franchise" element={<FranchisePortalPage />} />
+    <Route path="ca-phe-van-phong-su-kien" element={<OfficeCateringPage />} />
+    <Route path="office-catering" element={<OfficeCateringPage />} />
     <Route path="hop-dong-khoa-gia" element={<SupplyContractsPage />} />
     <Route path="supply-contracts" element={<SupplyContractsPage />} />
     <Route path="giao-nhan-pod" element={<DeliveryPodPage />} />

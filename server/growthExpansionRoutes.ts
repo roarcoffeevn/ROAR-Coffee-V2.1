@@ -454,4 +454,150 @@ export function registerGrowthExpansionRoutes({
       znsSentCount,
     });
   });
+
+  // ==================== 4. FRANCHISE APPLICATIONS & OFFICE CATERING ====================
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS franchise_applications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      application_code TEXT NOT NULL UNIQUE,
+      package_tier TEXT NOT NULL DEFAULT 'kiosk',
+      full_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      email TEXT NOT NULL DEFAULT '',
+      city TEXT NOT NULL DEFAULT '',
+      expected_budget_vnd INTEGER NOT NULL DEFAULT 0,
+      est_daily_cups INTEGER NOT NULL DEFAULT 150,
+      est_payback_months REAL NOT NULL DEFAULT 6,
+      notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'new',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS office_catering_inquiries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      inquiry_code TEXT NOT NULL UNIQUE,
+      service_mode TEXT NOT NULL DEFAULT 'office_pantry',
+      company_name TEXT NOT NULL,
+      contact_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      email TEXT NOT NULL DEFAULT '',
+      headcount INTEGER NOT NULL DEFAULT 50,
+      estimated_monthly_kg REAL NOT NULL DEFAULT 15,
+      estimated_total_vnd INTEGER NOT NULL DEFAULT 0,
+      event_date TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'new',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  app.post('/api/franchise/apply', (req, res) => {
+    const b = req.body || {};
+    const fullName = String(b.fullName || '').trim().slice(0, 100);
+    const phone = String(b.phone || '').replace(/[^\d+\s-]/g, '').trim().slice(0, 24);
+    if (!fullName || !phone) {
+      res.status(400).json({ error: 'Vui lòng nhập họ tên và số điện thoại liên hệ.' });
+      return;
+    }
+    const packageTier = ['cart', 'kiosk', 'standard'].includes(String(b.packageTier || ''))
+      ? String(b.packageTier)
+      : 'kiosk';
+    const email = String(b.email || '').trim().slice(0, 120);
+    const city = String(b.city || '').trim().slice(0, 80);
+    const expectedBudgetVnd = Math.min(5000000000, Math.max(0, Math.round(Number(b.expectedBudgetVnd || 0))));
+    const estDailyCups = Math.min(5000, Math.max(20, Math.round(Number(b.estDailyCups || 150))));
+    const estPaybackMonths = Math.min(60, Math.max(1, Number(b.estPaybackMonths || 6)));
+    const notes = String(b.notes || '').trim().slice(0, 350);
+    const applicationCode = `FRN-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+    db.prepare(`
+      INSERT INTO franchise_applications (
+        application_code, package_tier, full_name, phone, email, city,
+        expected_budget_vnd, est_daily_cups, est_payback_months, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      applicationCode,
+      packageTier,
+      fullName,
+      phone,
+      email,
+      city,
+      expectedBudgetVnd,
+      estDailyCups,
+      estPaybackMonths,
+      notes
+    );
+
+    res.status(201).json({ ok: true, applicationCode });
+  });
+
+  app.post('/api/office-catering/inquire', (req, res) => {
+    const b = req.body || {};
+    const companyName = String(b.companyName || '').trim().slice(0, 120);
+    const contactName = String(b.contactName || '').trim().slice(0, 100);
+    const phone = String(b.phone || '').replace(/[^\d+\s-]/g, '').trim().slice(0, 24);
+    if (!companyName || !contactName || !phone) {
+      res.status(400).json({ error: 'Vui lòng nhập tên công ty, người liên hệ và số điện thoại.' });
+      return;
+    }
+    const serviceMode = b.serviceMode === 'event_break' ? 'event_break' : 'office_pantry';
+    const email = String(b.email || '').trim().slice(0, 120);
+    const headcount = Math.min(5000, Math.max(10, Math.round(Number(b.headcount || 50))));
+    const estimatedMonthlyKg = Math.min(2000, Math.max(1, Number(b.estimatedMonthlyKg || 15)));
+    const estimatedTotalVnd = Math.min(2000000000, Math.max(0, Math.round(Number(b.estimatedTotalVnd || 0))));
+    const eventDate = String(b.eventDate || '').trim().slice(0, 24);
+    const notes = String(b.notes || '').trim().slice(0, 350);
+    const inquiryCode = `OFC-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+    db.prepare(`
+      INSERT INTO office_catering_inquiries (
+        inquiry_code, service_mode, company_name, contact_name, phone, email,
+        headcount, estimated_monthly_kg, estimated_total_vnd, event_date, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      inquiryCode,
+      serviceMode,
+      companyName,
+      contactName,
+      phone,
+      email,
+      headcount,
+      estimatedMonthlyKg,
+      estimatedTotalVnd,
+      eventDate,
+      notes
+    );
+
+    res.status(201).json({ ok: true, inquiryCode });
+  });
+
+  app.get('/api/admin/expansion-leads', requireOrdersPermission, (_req, res) => {
+    const franchiseApps = db.prepare('SELECT * FROM franchise_applications ORDER BY id DESC LIMIT 100').all();
+    const cateringInquiries = db.prepare('SELECT * FROM office_catering_inquiries ORDER BY id DESC LIMIT 100').all();
+    res.json({ ok: true, franchiseApps, cateringInquiries });
+  });
+
+  app.patch('/api/admin/franchise/:id', requireOrdersPermission, (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    const status = String(req.body?.status || '').trim();
+    if (!['new', 'consulting', 'site_survey', 'signed', 'archived'].includes(status)) {
+      res.status(400).json({ error: 'Trạng thái hồ sơ không hợp lệ.' });
+      return;
+    }
+    db.prepare('UPDATE franchise_applications SET status = ? WHERE id = ?').run(status, id);
+    logAudit(req.authUser!.userId, req.authUser!.email, 'update_franchise_status', 'franchise_application', id, { status });
+    res.json({ ok: true, id, status });
+  });
+
+  app.patch('/api/admin/office-catering/:id', requireOrdersPermission, (req: AuthedRequest, res) => {
+    const id = Number(req.params.id);
+    const status = String(req.body?.status || '').trim();
+    if (!['new', 'quoted', 'tasting', 'confirmed', 'completed', 'archived'].includes(status)) {
+      res.status(400).json({ error: 'Trạng thái báo giá không hợp lệ.' });
+      return;
+    }
+    db.prepare('UPDATE office_catering_inquiries SET status = ? WHERE id = ?').run(status, id);
+    logAudit(req.authUser!.userId, req.authUser!.email, 'update_catering_status', 'office_catering_inquiry', id, { status });
+    res.json({ ok: true, id, status });
+  });
 }

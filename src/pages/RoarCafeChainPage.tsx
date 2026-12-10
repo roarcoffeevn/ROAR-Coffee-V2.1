@@ -2,12 +2,16 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ArrowRightLeft,
+  BarChart3,
+  CalendarClock,
   CheckCircle2,
   ClipboardList,
   Coffee,
   PackageCheck,
   Plus,
+  QrCode,
   RefreshCw,
   ShoppingBag,
   Store,
@@ -17,6 +21,15 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useI18n } from '../i18n/I18nContext';
+import {
+  ChainRankingTab,
+  QrCounterTab,
+  QrOrderRow,
+  StoreRankingRow,
+  TransferAndAuditTab,
+  TransferRow,
+  WastageAuditRow,
+} from '../components/roar-cafe/RoarCafeErpAdvancedTabs';
 
 interface MaterialRow {
   id: number;
@@ -46,6 +59,9 @@ interface StoreInventoryItem {
   packsEquivalent: number;
   isLowStock: boolean;
   suggestedOrderPacks: number;
+  dailyBurnBase?: number;
+  daysOfCover?: number;
+  forecast7dPacks?: number;
   updatedAt: string;
 }
 
@@ -157,16 +173,24 @@ export function RoarCafeChainPage() {
   const [recipes, setRecipes] = useState<DrinkRecipe[]>([]);
   const [salesLogs, setSalesLogs] = useState<SalesLog[]>([]);
   const [hqOrders, setHqOrders] = useState<HqOrder[]>([]);
+  const [transfers, setTransfers] = useState<TransferRow[]>([]);
+  const [wastageAudits, setWastageAudits] = useState<WastageAuditRow[]>([]);
+  const [qrOrders, setQrOrders] = useState<QrOrderRow[]>([]);
+  const [storeRanking, setStoreRanking] = useState<StoreRankingRow[]>([]);
   const [summary, setSummary] = useState({
     storeCount: 0,
     lowStockAlertsCount: 0,
     totalCupsLogged: 0,
     totalRevenueLoggedVnd: 0,
     pendingHqOrdersCount: 0,
+    pendingQrOrdersCount: 0,
+    totalWastageLossVnd: 0,
   });
 
   const [selectedStoreId, setSelectedStoreId] = useState<number>(0);
-  const [activeTab, setActiveTab] = useState<'inventory' | 'sales' | 'bom' | 'hq_orders'>('inventory');
+  const [activeTab, setActiveTab] = useState<
+    'inventory' | 'sales' | 'bom' | 'hq_orders' | 'transfers_audit' | 'qr_counter' | 'chain_ranking'
+  >('inventory');
 
   // Add Store form
   const [showAddStore, setShowAddStore] = useState(false);
@@ -223,6 +247,10 @@ export function RoarCafeChainPage() {
         setRecipes(data.recipes || []);
         setSalesLogs(data.salesLogs || []);
         setHqOrders(data.hqOrders || []);
+        setTransfers(data.transfers || []);
+        setWastageAudits(data.wastageAudits || []);
+        setQrOrders(data.qrOrders || []);
+        setStoreRanking(data.storeRanking || []);
         if (data.summary) setSummary(data.summary);
         setSelectedStoreId((prev) => {
           if (prev && (data.stores || []).some((s: CafeStore) => s.id === prev)) return prev;
@@ -361,6 +389,25 @@ export function RoarCafeChainPage() {
     }
     setHqOrderPackMap(next);
     showToast(`Đã tự động quy đổi ${count} nguyên vật liệu thiếu hụt sang số gói/thùng đặt công ty.`);
+  };
+
+  const handleFillForecast7dOrder = () => {
+    if (!activeStore) return;
+    const next: Record<number, number> = {};
+    let count = 0;
+    for (const item of activeStore.inventory) {
+      const packs = Number(item.forecast7dPacks || 0);
+      if (packs > 0) {
+        next[item.materialId] = packs;
+        count += 1;
+      }
+    }
+    if (count === 0) {
+      showToast('Kho hiện đủ dùng cho ít nhất 7 ngày tới theo tốc độ bán hiện tại.');
+      return;
+    }
+    setHqOrderPackMap(next);
+    showToast(`Đã tự điền dự báo nhập kho 7 ngày cho ${count} nguyên vật liệu.`);
   };
 
   const handleSubmitHqOrder = async () => {
@@ -605,7 +652,8 @@ export function RoarCafeChainPage() {
             {summary.pendingHqOrdersCount}
           </p>
           <p className="mt-1 text-xs text-[#202020]/55 dark:text-[#F4F1EA]/55">
-            Đồng bộ trực tiếp Admin Công Ty
+            Đơn QR chờ: <strong className="tabular-nums">{summary.pendingQrOrdersCount || 0}</strong> · Hao hụt:{' '}
+            <strong className="tabular-nums">{fmtVnd(summary.totalWastageLossVnd || 0)}</strong>
           </p>
         </div>
       </div>
@@ -804,12 +852,19 @@ export function RoarCafeChainPage() {
             </div>
 
             {/* Segmented Operation Tabs */}
-            <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#202020]/6 dark:bg-white/6 w-fit">
+            <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#202020]/6 dark:bg-white/6 w-fit max-w-full">
               {[
-                { id: 'inventory', label: '1. Kho Nguyên Vật Liệu & Đặt Công Ty', icon: ArrowRightLeft },
-                { id: 'sales', label: '2. Chốt Ca Bán Hàng (Trừ BOM)', icon: ShoppingBag },
-                { id: 'bom', label: '3. Công Thức BOM & Giá Vốn', icon: UtensilsCrossed },
-                { id: 'hq_orders', label: `4. Đơn Đã Gửi Về Admin (${hqOrders.length})`, icon: Truck },
+                { id: 'inventory', label: '1. Kho BOM & Đặt Công Ty', icon: ArrowRightLeft },
+                { id: 'sales', label: '2. Chốt Ca (Trừ BOM)', icon: ShoppingBag },
+                { id: 'bom', label: '3. Công Thức BOM', icon: UtensilsCrossed },
+                { id: 'hq_orders', label: `4. Đơn Về Admin (${hqOrders.length})`, icon: Truck },
+                { id: 'transfers_audit', label: '5. Điều Chuyển & Hao Hụt', icon: ArrowLeftRight },
+                {
+                  id: 'qr_counter',
+                  label: `6. Đơn QR Quầy (${summary.pendingQrOrdersCount || 0})`,
+                  icon: QrCode,
+                },
+                { id: 'chain_ranking', label: '7. Xếp Hạng Chuỗi P&L', icon: BarChart3 },
               ].map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -818,7 +873,7 @@ export function RoarCafeChainPage() {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id as any)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       isActive
                         ? 'bg-white dark:bg-[#0E1612] text-[#00552B] dark:text-[#C6A667] shadow-sm'
                         : 'text-[#202020]/70 dark:text-[#F4F1EA]/70 hover:text-[#1A1F1C] dark:hover:text-white'
@@ -845,14 +900,24 @@ export function RoarCafeChainPage() {
                       Theo dõi chính xác đến đơn vị BOM ({'g / ml / cái'}) và quy đổi sang gói/thùng đặt hàng về công ty.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleFillSuggestedHqOrder}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C6A667]/20 hover:bg-[#C6A667]/30 text-[#5C4312] dark:text-[#F3D79B] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    Tự điền số gói cần nhập
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleFillForecast7dOrder}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#00552B]/10 hover:bg-[#00552B]/15 text-[#00552B] dark:text-[#7CE0AD] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <CalendarClock className="w-3.5 h-3.5" />
+                      Tự điền dự báo 7 ngày
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleFillSuggestedHqOrder}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#C6A667]/20 hover:bg-[#C6A667]/30 text-[#5C4312] dark:text-[#F3D79B] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      Bù định mức thiếu
+                    </button>
+                  </div>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -861,7 +926,7 @@ export function RoarCafeChainPage() {
                       <tr className="border-b border-[#202020]/10 dark:border-white/10 text-[11px] uppercase tracking-wider text-[#202020]/55 dark:text-[#F4F1EA]/55">
                         <th className="py-3 px-4">Nguyên vật liệu &amp; Quy cách công ty</th>
                         <th className="py-3 px-3 text-right">Tồn thực tế (BOM)</th>
-                        <th className="py-3 px-3 text-right">Ngưỡng cảnh báo</th>
+                        <th className="py-3 px-3 text-right">Phủ kho &amp; Dự báo 7d</th>
                         <th className="py-3 px-3">Trạng thái</th>
                         <th className="py-3 px-4 text-right">Đặt về Công Ty (Gói/Thùng)</th>
                       </tr>
@@ -915,8 +980,23 @@ export function RoarCafeChainPage() {
                                 </button>
                               )}
                             </td>
-                            <td className="py-3 px-3 text-right tabular-nums text-[#202020]/65 dark:text-[#F4F1EA]/65">
-                              {fmtNum(inv.minStockBase)} {inv.baseUnit}
+                            <td className="py-3 px-3 text-right tabular-nums">
+                              <span
+                                className={`font-semibold ${
+                                  (inv.daysOfCover ?? 30) <= 3
+                                    ? 'text-red-600 dark:text-red-400'
+                                    : (inv.daysOfCover ?? 30) <= 6
+                                    ? 'text-amber-600 dark:text-amber-400'
+                                    : 'text-[#00552B] dark:text-[#7CE0AD]'
+                                }`}
+                              >
+                                Còn {inv.daysOfCover ?? 30} ngày
+                              </span>
+                              <span className="block text-[11px] text-[#202020]/55 dark:text-white/55">
+                                {inv.forecast7dPacks && inv.forecast7dPacks > 0
+                                  ? `Dự báo 7d: +${inv.forecast7dPacks} gói`
+                                  : `Min: ${fmtNum(inv.minStockBase)} ${inv.baseUnit}`}
+                              </span>
                             </td>
                             <td className="py-3 px-3">
                               {inv.isLowStock ? (
@@ -1498,6 +1578,34 @@ export function RoarCafeChainPage() {
               )}
             </div>
           )}
+
+          {/* ==================== TAB 5: INTER-STORE TRANSFERS & BOM WASTAGE AUDIT ==================== */}
+          {activeTab === 'transfers_audit' && activeStore && (
+            <TransferAndAuditTab
+              stores={stores}
+              activeStore={activeStore}
+              materials={materials}
+              transfers={transfers}
+              wastageAudits={wastageAudits}
+              apiFetch={apiFetch}
+              showToast={showToast}
+              onReload={loadOverview}
+            />
+          )}
+
+          {/* ==================== TAB 6: QR SELF-ORDER COUNTER & STANDEE ==================== */}
+          {activeTab === 'qr_counter' && activeStore && (
+            <QrCounterTab
+              activeStore={activeStore}
+              qrOrders={qrOrders}
+              apiFetch={apiFetch}
+              showToast={showToast}
+              onReload={loadOverview}
+            />
+          )}
+
+          {/* ==================== TAB 7: CHAIN P&L STORE PERFORMANCE RANKING ==================== */}
+          {activeTab === 'chain_ranking' && <ChainRankingTab storeRanking={storeRanking} />}
         </>
       )}
     </div>

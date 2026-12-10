@@ -330,6 +330,60 @@ export function registerRoarCafeChainRoutes({
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (store_id) REFERENCES roar_cafe_stores(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS roar_cafe_transfers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_user_id INTEGER NOT NULL,
+      transfer_code TEXT NOT NULL UNIQUE,
+      from_store_id INTEGER NOT NULL,
+      from_store_name TEXT NOT NULL,
+      to_store_id INTEGER NOT NULL,
+      to_store_name TEXT NOT NULL,
+      material_id INTEGER NOT NULL,
+      material_name_vi TEXT NOT NULL,
+      base_unit TEXT NOT NULL,
+      qty_base REAL NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS roar_cafe_wastage_audits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_user_id INTEGER NOT NULL,
+      store_id INTEGER NOT NULL,
+      store_name TEXT NOT NULL,
+      material_id INTEGER NOT NULL,
+      material_name_vi TEXT NOT NULL,
+      base_unit TEXT NOT NULL,
+      theoretical_base REAL NOT NULL,
+      actual_base REAL NOT NULL,
+      variance_base REAL NOT NULL,
+      variance_pct REAL NOT NULL,
+      loss_vnd INTEGER NOT NULL DEFAULT 0,
+      reason TEXT NOT NULL DEFAULT 'test_shot',
+      notes TEXT NOT NULL DEFAULT '',
+      alert_flag INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS roar_cafe_qr_orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_user_id INTEGER NOT NULL,
+      store_id INTEGER NOT NULL,
+      store_code TEXT NOT NULL,
+      store_name TEXT NOT NULL,
+      order_code TEXT NOT NULL UNIQUE,
+      customer_name TEXT NOT NULL DEFAULT 'Khách tại quầy',
+      customer_note TEXT NOT NULL DEFAULT '',
+      payment_method TEXT NOT NULL DEFAULT 'vietqr',
+      items_json TEXT NOT NULL DEFAULT '[]',
+      total_cups INTEGER NOT NULL DEFAULT 0,
+      total_vnd INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending',
+      bom_deducted INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      completed_at TEXT
+    );
   `);
 
   // Seed default HQ raw materials idempotently
@@ -546,27 +600,132 @@ export function registerRoarCafeChainRoutes({
       return { ...o, items };
     });
 
-    const lowStockAlertsCount = Object.values(invByStore)
-      .flat()
-      .filter((i) => i.isLowStock).length;
+    const transfers = db
+      .prepare('SELECT * FROM roar_cafe_transfers WHERE owner_user_id = ? ORDER BY id DESC LIMIT 60')
+      .all(ownerId) as any[];
+
+    const wastageAudits = db
+      .prepare('SELECT * FROM roar_cafe_wastage_audits WHERE owner_user_id = ? ORDER BY id DESC LIMIT 80')
+      .all(ownerId) as any[];
+
+    const qrOrders = (
+      db
+        .prepare('SELECT * FROM roar_cafe_qr_orders WHERE owner_user_id = ? ORDER BY id DESC LIMIT 60')
+        .all(ownerId) as any[]
+    ).map((q) => {
+      let items: any[] = [];
+      try {
+        items = JSON.parse(q.items_json || '[]');
+      } catch {
+        items = [];
+      }
+      return { ...q, items };
+    });
+
+    // Compute per-store burn rate & 7-day forecast + Chain P&L comparison ranking
+    const burnByStoreMat: Record<string, number> = {};
+    const salesAggByStore: Record<number, { cups: number; revenue: number; cogs: number; shifts: number }> = {};
+    for (const log of salesLogs) {
+      if (!salesAggByStore[log.store_id]) {
+        salesAggByStore[log.store_id] = { cups: 0, revenue: 0, cogs: 0, shifts: 0 };
+      }
+      salesAggByStore[log.store_id].cups += Number(log.total_cups || 0);
+      salesAggByStore[log.store_id].revenue += Number(log.total_revenue_vnd || 0);
+      salesAggByStore[log.store_id].cogs += Number(log.total_cogs_vnd || 0);
+      salesAggByStore[log.store_id].shifts += 1;
+      for (const d of log.deductedBom || []) {
+        const key = `${log.store_id}:${d.materialId}`;
+        burnByStoreMat[key] = (burnByStoreMat[key] || 0) + Number(d.consumedBase || 0);
+      }
+    }
+
+    const wastageByStore: Record<number, { lossVnd: number; alertCount: number }> = {};
+    for (const a of wastageAudits) {
+      if (!wastageByStore[a.store_id]) wastageByStore[a.store_id] = { lossVnd: 0, alertCount: 0 };
+      wastageByStore[a.store_id].lossVnd += Number(a.loss_vnd || 0);
+      if (a.alert_flag) wastageByStore[a.store_id].alertCount += 1;
+    }
+
+    const enrichedStores = stores.map((s) => {
+      const agg = salesAggByStore[s.id] || { cups: 0, revenue: 0, cogs: 0, shifts: 0 };
+      const activeDays = Math.max(1, Math.min(7, agg.shifts || 1));
+      const invWithForecast = (invByStore[s.id] || []).map((item) => {
+        const loggedBurn = burnByStoreMat[`${s.id}:${item.materialId}`] || 0;
+        // Fallback estimated daily burn from store daily_cup_target if no shifts logged yet
+        const fallbackDaily =
+          item.category === 'packaging'
+            ? Number(s.daily_cup_target || 100)
+            : item.category === 'coffee'
+            ? Number(s.daily_cup_target || 100) * 18
+            : item.category === 'dairy'
+            ? Number(s.daily_cup_target || 100) * 55
+            : Number(s.daily_cup_target || 100) * 8;
+        const dailyBurnBase = loggedBurn > 0 ? loggedBurn / activeDays : fallbackDaily;
+        const daysOfCover =
+          dailyBurnBase > 0 ? Number((item.stockBaseQty / dailyBurnBase).toFixed(1)) : 30;
+        const need7dBase = Math.max(0, dailyBurnBase * 7 - item.stockBaseQty);
+        const forecast7dPacks =
+          need7dBase > 0 ? Math.ceil(need7dBase / Math.max(1, item.conversionFactor)) : 0;
+        return {
+          ...item,
+          dailyBurnBase: Number(dailyBurnBase.toFixed(1)),
+          daysOfCover,
+          forecast7dPacks,
+        };
+      });
+      return {
+        ...s,
+        inventory: invWithForecast,
+        lowStockCount: invWithForecast.filter((i) => i.isLowStock).length,
+      };
+    });
+
+    const storeRanking = enrichedStores
+      .map((s) => {
+        const agg = salesAggByStore[s.id] || { cups: 0, revenue: 0, cogs: 0, shifts: 0 };
+        const w = wastageByStore[s.id] || { lossVnd: 0, alertCount: 0 };
+        const grossProfit = agg.revenue - agg.cogs - w.lossVnd;
+        const marginPct = agg.revenue > 0 ? Math.round((grossProfit / agg.revenue) * 100) : 0;
+        const minCover = s.inventory.reduce((m: number, i: any) => Math.min(m, i.daysOfCover ?? 30), 30);
+        return {
+          storeId: s.id,
+          storeCode: s.store_code,
+          storeName: s.store_name,
+          storeType: s.store_type,
+          cupsSold: agg.cups,
+          revenueVnd: agg.revenue,
+          cogsVnd: agg.cogs,
+          wastageLossVnd: w.lossVnd,
+          wastageAlerts: w.alertCount,
+          grossProfitVnd: grossProfit,
+          marginPct,
+          lowStockCount: s.lowStockCount,
+          minDaysOfCover: minCover,
+        };
+      })
+      .sort((a, b) => b.revenueVnd - a.revenueVnd);
+
+    const lowStockAlertsCount = enrichedStores.reduce((acc, s) => acc + s.lowStockCount, 0);
 
     res.json({
       ok: true,
       materials,
-      stores: stores.map((s) => ({
-        ...s,
-        inventory: invByStore[s.id] || [],
-        lowStockCount: (invByStore[s.id] || []).filter((i) => i.isLowStock).length,
-      })),
+      stores: enrichedStores,
       recipes,
       salesLogs,
       hqOrders,
+      transfers,
+      wastageAudits,
+      qrOrders,
+      storeRanking,
       summary: {
         storeCount: stores.length,
         lowStockAlertsCount,
         totalCupsLogged: salesLogs.reduce((acc, s) => acc + Number(s.total_cups || 0), 0),
         totalRevenueLoggedVnd: salesLogs.reduce((acc, s) => acc + Number(s.total_revenue_vnd || 0), 0),
         pendingHqOrdersCount: hqOrders.filter((o) => !['delivered', 'cancelled'].includes(o.status)).length,
+        pendingQrOrdersCount: qrOrders.filter((q) => q.status === 'pending').length,
+        totalWastageLossVnd: wastageAudits.reduce((acc, a) => acc + Number(a.loss_vnd || 0), 0),
       },
     });
   });
@@ -1124,5 +1283,418 @@ export function registerRoarCafeChainRoutes({
     });
 
     res.json({ ok: true, id, status: nextStatus });
+  });
+
+  // ==================== 12. INTER-STORE STOCK TRANSFER ====================
+  app.post('/api/roar-cafe/transfers', requireAuth, (req: AuthedRequest, res) => {
+    const ownerId = req.authUser!.userId;
+    const body = req.body || {};
+    const fromStoreId = Number(body.fromStoreId || 0);
+    const toStoreId = Number(body.toStoreId || 0);
+    const materialId = Number(body.materialId || 0);
+    const qtyBase = Math.min(1000000, Math.max(1, Number(body.qtyBase || 0)));
+    const notes = String(body.notes || '').trim().slice(0, 240);
+
+    if (!fromStoreId || !toStoreId || fromStoreId === toStoreId) {
+      res.status(400).json({ error: 'Vui lòng chọn 2 điểm bán xuất và nhận khác nhau.' });
+      return;
+    }
+
+    const fromStore = db
+      .prepare('SELECT * FROM roar_cafe_stores WHERE id = ? AND owner_user_id = ?')
+      .get(fromStoreId, ownerId) as any;
+    const toStore = db
+      .prepare('SELECT * FROM roar_cafe_stores WHERE id = ? AND owner_user_id = ?')
+      .get(toStoreId, ownerId) as any;
+    if (!fromStore || !toStore) {
+      res.status(404).json({ error: 'Điểm bán xuất hoặc nhận không thuộc tài khoản của bạn.' });
+      return;
+    }
+
+    const mat = db.prepare('SELECT * FROM roar_cafe_materials WHERE id = ? AND is_active = 1').get(materialId) as any;
+    if (!mat) {
+      res.status(400).json({ error: 'Nguyên vật liệu không hợp lệ.' });
+      return;
+    }
+
+    const sourceInv = db
+      .prepare('SELECT stock_base_qty FROM roar_cafe_store_inventory WHERE store_id = ? AND material_id = ?')
+      .get(fromStoreId, materialId) as { stock_base_qty: number } | undefined;
+    const available = Number(sourceInv?.stock_base_qty || 0);
+    if (qtyBase > available) {
+      res.status(409).json({
+        error: `${fromStore.store_name} chỉ còn ${available.toLocaleString('vi-VN')} ${mat.base_unit}, không đủ để điều chuyển.`,
+      });
+      return;
+    }
+
+    const transferCode = `TRF-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+    const tx = db.transaction(() => {
+      db.prepare(
+        "UPDATE roar_cafe_store_inventory SET stock_base_qty = MAX(0, stock_base_qty - ?), updated_at = datetime('now') WHERE store_id = ? AND material_id = ?"
+      ).run(qtyBase, fromStoreId, materialId);
+
+      db.prepare(`
+        INSERT INTO roar_cafe_store_inventory (store_id, material_id, stock_base_qty, min_stock_base, updated_at)
+        VALUES (?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(store_id, material_id) DO UPDATE SET
+          stock_base_qty = stock_base_qty + excluded.stock_base_qty,
+          updated_at = datetime('now')
+      `).run(toStoreId, materialId, qtyBase, mat.default_min_stock_base || 1000);
+
+      db.prepare(`
+        INSERT INTO roar_cafe_transfers (
+          owner_user_id, transfer_code, from_store_id, from_store_name, to_store_id, to_store_name,
+          material_id, material_name_vi, base_unit, qty_base, notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        ownerId,
+        transferCode,
+        fromStore.id,
+        fromStore.store_name,
+        toStore.id,
+        toStore.store_name,
+        mat.id,
+        mat.name_vi,
+        mat.base_unit,
+        qtyBase,
+        notes
+      );
+    });
+    tx();
+
+    logAudit(ownerId, req.authUser!.email, 'inter_store_transfer', 'roar_cafe_transfer', transferCode, {
+      fromStoreId,
+      toStoreId,
+      materialId,
+      qtyBase,
+    });
+
+    res.status(201).json({ ok: true, transferCode });
+  });
+
+  // ==================== 13. BOM VARIANCE & WASTAGE AUDIT ====================
+  app.post('/api/roar-cafe/stores/:id/audit', requireAuth, (req: AuthedRequest, res) => {
+    const ownerId = req.authUser!.userId;
+    const storeId = Number(req.params.id);
+    const store = db
+      .prepare('SELECT * FROM roar_cafe_stores WHERE id = ? AND owner_user_id = ?')
+      .get(storeId, ownerId) as any;
+    if (!store) {
+      res.status(404).json({ error: 'Không tìm thấy điểm bán.' });
+      return;
+    }
+
+    const body = req.body || {};
+    const materialId = Number(body.materialId || 0);
+    const actualBase = Math.min(10000000, Math.max(0, Number(body.actualBase ?? 0)));
+    const reason = ['test_shot', 'spillage', 'expired', 'unexplained'].includes(String(body.reason || ''))
+      ? String(body.reason)
+      : 'test_shot';
+    const notes = String(body.notes || '').trim().slice(0, 240);
+    const applyToStock = body.applyToStock !== false;
+
+    const mat = db.prepare('SELECT * FROM roar_cafe_materials WHERE id = ?').get(materialId) as any;
+    if (!mat) {
+      res.status(400).json({ error: 'Nguyên vật liệu không tồn tại.' });
+      return;
+    }
+
+    const invRow = db
+      .prepare('SELECT stock_base_qty FROM roar_cafe_store_inventory WHERE store_id = ? AND material_id = ?')
+      .get(storeId, materialId) as { stock_base_qty: number } | undefined;
+    const theoreticalBase = Number(invRow?.stock_base_qty ?? 0);
+    const varianceBase = Number((actualBase - theoreticalBase).toFixed(1));
+    const variancePct =
+      theoreticalBase > 0 ? Number(((varianceBase / theoreticalBase) * 100).toFixed(1)) : 0;
+    const unitCost = Number(mat.pack_price_vnd || 0) / Math.max(1, Number(mat.conversion_factor || 1));
+    const lossVnd = varianceBase < 0 ? Math.round(Math.abs(varianceBase) * unitCost) : 0;
+    const alertFlag = variancePct < -3 ? 1 : 0;
+
+    const tx = db.transaction(() => {
+      db.prepare(`
+        INSERT INTO roar_cafe_wastage_audits (
+          owner_user_id, store_id, store_name, material_id, material_name_vi, base_unit,
+          theoretical_base, actual_base, variance_base, variance_pct, loss_vnd, reason, notes, alert_flag
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        ownerId,
+        store.id,
+        store.store_name,
+        mat.id,
+        mat.name_vi,
+        mat.base_unit,
+        theoreticalBase,
+        actualBase,
+        varianceBase,
+        variancePct,
+        lossVnd,
+        reason,
+        notes,
+        alertFlag
+      );
+
+      if (applyToStock) {
+        db.prepare(
+          "UPDATE roar_cafe_store_inventory SET stock_base_qty = ?, updated_at = datetime('now') WHERE store_id = ? AND material_id = ?"
+        ).run(actualBase, storeId, materialId);
+      }
+    });
+    tx();
+
+    res.status(201).json({
+      ok: true,
+      theoreticalBase,
+      actualBase,
+      varianceBase,
+      variancePct,
+      lossVnd,
+      alertFlag: Boolean(alertFlag),
+    });
+  });
+
+  // ==================== 14. PUBLIC QR SELF-ORDER → AUTO BOM DEDUCTION ====================
+
+  // Safe public menu view for customers scanning the store/cart/kiosk QR code (no owner PII or stock exposed)
+  app.get('/api/roar-cafe/public-store/:storeCode', (req, res) => {
+    const storeCode = String(req.params.storeCode || '').trim().toUpperCase().slice(0, 24);
+    const store = db
+      .prepare("SELECT id, owner_user_id, store_code, store_name, store_type, address FROM roar_cafe_stores WHERE UPPER(store_code) = ? AND status = 'active' LIMIT 1")
+      .get(storeCode) as any;
+    if (!store) {
+      res.status(404).json({ error: 'Không tìm thấy điểm bán ROAR Café cho mã QR này.' });
+      return;
+    }
+
+    ensureOwnerDefaultRecipes(store.owner_user_id);
+    const menu = db
+      .prepare('SELECT id, drink_code, name_vi, category, sell_price_vnd FROM roar_cafe_menu_recipes WHERE owner_user_id = ? AND is_active = 1 ORDER BY id ASC')
+      .all(store.owner_user_id);
+
+    res.json({
+      ok: true,
+      store: {
+        storeCode: store.store_code,
+        storeName: store.store_name,
+        storeType: store.store_type,
+        address: store.address,
+      },
+      menu,
+    });
+  });
+
+  // Public customer submits QR Self-Order (strict server-side price calculation from store owner's recipes)
+  app.post('/api/roar-cafe/public-store/:storeCode/orders', (req, res) => {
+    const storeCode = String(req.params.storeCode || '').trim().toUpperCase().slice(0, 24);
+    const store = db
+      .prepare("SELECT id, owner_user_id, store_code, store_name FROM roar_cafe_stores WHERE UPPER(store_code) = ? AND status = 'active' LIMIT 1")
+      .get(storeCode) as any;
+    if (!store) {
+      res.status(404).json({ error: 'Điểm bán không tồn tại.' });
+      return;
+    }
+
+    const body = req.body || {};
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    if (rawItems.length === 0 || rawItems.length > 20) {
+      res.status(400).json({ error: 'Vui lòng chọn ít nhất 1 món.' });
+      return;
+    }
+
+    const recipeMap = new Map<number, any>(
+      (db.prepare('SELECT * FROM roar_cafe_menu_recipes WHERE owner_user_id = ? AND is_active = 1').all(store.owner_user_id) as any[]).map(
+        (r) => [r.id, r]
+      )
+    );
+
+    const validated: Array<{
+      recipeId: number;
+      nameVi: string;
+      qty: number;
+      unitPriceVnd: number;
+      lineTotalVnd: number;
+      iceLevel: string;
+      sugarLevel: string;
+    }> = [];
+    let totalCups = 0;
+    let totalVnd = 0;
+
+    for (const entry of rawItems) {
+      const recipeId = Number(entry?.recipeId || 0);
+      const qty = Math.min(30, Math.max(1, Math.round(Number(entry?.qty || 1))));
+      const recipe = recipeMap.get(recipeId);
+      if (!recipe) continue;
+      const unitPriceVnd = Number(recipe.sell_price_vnd || 0);
+      const lineTotalVnd = unitPriceVnd * qty;
+      totalCups += qty;
+      totalVnd += lineTotalVnd;
+      validated.push({
+        recipeId,
+        nameVi: recipe.name_vi,
+        qty,
+        unitPriceVnd,
+        lineTotalVnd,
+        iceLevel: String(entry?.iceLevel || 'Đá vừa').trim().slice(0, 30),
+        sugarLevel: String(entry?.sugarLevel || '100% đường').trim().slice(0, 30),
+      });
+    }
+
+    if (validated.length === 0) {
+      res.status(400).json({ error: 'Món chọn không hợp lệ.' });
+      return;
+    }
+
+    const customerName = String(body.customerName || 'Khách tại quầy').trim().slice(0, 80);
+    const customerNote = String(body.customerNote || '').trim().slice(0, 200);
+    const paymentMethod = body.paymentMethod === 'cash' ? 'cash' : 'vietqr';
+    const orderCode = `QR-${store.store_code}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+    const ins = db
+      .prepare(`
+        INSERT INTO roar_cafe_qr_orders (
+          owner_user_id, store_id, store_code, store_name, order_code, customer_name,
+          customer_note, payment_method, items_json, total_cups, total_vnd, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+      `)
+      .run(
+        store.owner_user_id,
+        store.id,
+        store.store_code,
+        store.store_name,
+        orderCode,
+        customerName,
+        customerNote,
+        paymentMethod,
+        JSON.stringify(validated),
+        totalCups,
+        totalVnd
+      );
+
+    res.status(201).json({
+      ok: true,
+      order: {
+        id: Number(ins.lastInsertRowid),
+        orderCode,
+        storeName: store.store_name,
+        totalCups,
+        totalVnd,
+        paymentMethod,
+        items: validated,
+      },
+    });
+  });
+
+  // Store staff completes a QR Self-Order → automatically explodes BOM & deducts store inventory!
+  app.post('/api/roar-cafe/qr-orders/:id/complete', requireAuth, (req: AuthedRequest, res) => {
+    const ownerId = req.authUser!.userId;
+    const qrOrderId = Number(req.params.id);
+    const qrOrder = db
+      .prepare('SELECT * FROM roar_cafe_qr_orders WHERE id = ? AND owner_user_id = ?')
+      .get(qrOrderId, ownerId) as any;
+    if (!qrOrder) {
+      res.status(404).json({ error: 'Không tìm thấy đơn QR tại quầy.' });
+      return;
+    }
+    if (qrOrder.bom_deducted) {
+      res.json({ ok: true, alreadyDeducted: true });
+      return;
+    }
+
+    let items: any[] = [];
+    try {
+      items = JSON.parse(qrOrder.items_json || '[]');
+    } catch {
+      items = [];
+    }
+
+    const materials = db.prepare('SELECT * FROM roar_cafe_materials').all() as any[];
+    const matById = new Map<number, any>(materials.map((m) => [m.id, m]));
+    const recipeMap = new Map<number, any>(
+      (db.prepare('SELECT * FROM roar_cafe_menu_recipes WHERE owner_user_id = ?').all(ownerId) as any[]).map((r) => [
+        r.id,
+        r,
+      ])
+    );
+
+    const deductionMap = new Map<number, number>();
+    let totalCogsVnd = 0;
+    const drinksSummary: Array<{ recipeId: number; nameVi: string; qty: number; revenueVnd: number }> = [];
+
+    for (const item of items) {
+      const recipe = recipeMap.get(Number(item.recipeId));
+      const qty = Number(item.qty || 1);
+      if (!recipe || qty <= 0) continue;
+      drinksSummary.push({
+        recipeId: recipe.id,
+        nameVi: recipe.name_vi,
+        qty,
+        revenueVnd: Number(item.lineTotalVnd || recipe.sell_price_vnd * qty),
+      });
+      let bom: Array<{ materialId: number; qtyBase: number }> = [];
+      try {
+        bom = JSON.parse(recipe.bom_json || '[]');
+      } catch {
+        bom = [];
+      }
+      for (const b of bom) {
+        const consumed = Number(b.qtyBase || 0) * qty;
+        if (b.materialId > 0 && consumed > 0) {
+          deductionMap.set(b.materialId, (deductionMap.get(b.materialId) || 0) + consumed);
+          const mat = matById.get(b.materialId);
+          if (mat) {
+            totalCogsVnd += (Number(mat.pack_price_vnd) / Math.max(1, Number(mat.conversion_factor))) * consumed;
+          }
+        }
+      }
+    }
+
+    const deductedBomSummary: any[] = [];
+    const tx = db.transaction(() => {
+      for (const [materialId, consumedBase] of deductionMap.entries()) {
+        const mat = matById.get(materialId);
+        const cur = db
+          .prepare('SELECT stock_base_qty FROM roar_cafe_store_inventory WHERE store_id = ? AND material_id = ?')
+          .get(qrOrder.store_id, materialId) as { stock_base_qty: number } | undefined;
+        const nextQty = Math.max(0, Number((Number(cur?.stock_base_qty || 0) - consumedBase).toFixed(2)));
+        if (cur) {
+          db.prepare(
+            "UPDATE roar_cafe_store_inventory SET stock_base_qty = ?, updated_at = datetime('now') WHERE store_id = ? AND material_id = ?"
+          ).run(nextQty, qrOrder.store_id, materialId);
+        }
+        deductedBomSummary.push({
+          materialId,
+          materialCode: mat?.material_code || '',
+          nameVi: mat?.name_vi || '',
+          baseUnit: mat?.base_unit || 'g',
+          consumedBase: Number(consumedBase.toFixed(1)),
+          remainingBase: nextQty,
+        });
+      }
+
+      db.prepare(
+        "UPDATE roar_cafe_qr_orders SET status = 'completed', bom_deducted = 1, completed_at = datetime('now') WHERE id = ?"
+      ).run(qrOrderId);
+
+      db.prepare(`
+        INSERT INTO roar_cafe_sales_logs (
+          owner_user_id, store_id, store_name, shift_label, total_cups,
+          total_revenue_vnd, total_cogs_vnd, drinks_json, deducted_bom_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        ownerId,
+        qrOrder.store_id,
+        qrOrder.store_name,
+        `QR Self-Order ${qrOrder.order_code}`,
+        qrOrder.total_cups,
+        qrOrder.total_vnd,
+        Math.round(totalCogsVnd),
+        JSON.stringify(drinksSummary),
+        JSON.stringify(deductedBomSummary)
+      );
+    });
+    tx();
+
+    res.json({ ok: true, deductedBom: deductedBomSummary });
   });
 }

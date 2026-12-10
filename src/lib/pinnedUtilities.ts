@@ -101,6 +101,8 @@ export const PINNABLE_UTILITIES_CATALOG: PinnableUtilityItem[] = [
   { id: 'roast_schedule', path: '/lich-rang-tuan', labelVi: 'Lịch Rang & Đặt Trước', labelEn: 'Weekly Roast Calendar', category: 'user', tagVi: 'Mẻ rang', tagEn: 'Roast Slot' },
   { id: 'export_fob_cif', path: '/xuat-khau-fob-cif', labelVi: 'Xuất Khẩu FOB/CIF', labelEn: 'Export FOB/CIF Calc', category: 'b2b', tagVi: 'Xuất khẩu', tagEn: 'Export' },
   { id: 'digital_egift', path: '/the-qua-tang', labelVi: 'Thẻ Quà e-Gift Card', labelEn: 'Digital e-Gift Card', category: 'user', tagVi: 'Quà tặng', tagEn: 'e-Gift' },
+  { id: 'franchise_portal', path: '/nhuong-quyen-roar-cafe', labelVi: 'Nhượng Quyền & Tính ROI', labelEn: 'ROAR Franchise & ROI', category: 'cafe', tagVi: 'Nhượng quyền', tagEn: 'Franchise' },
+  { id: 'office_catering', path: '/ca-phe-van-phong-su-kien', labelVi: 'Cà Phê Văn Phòng & Tiệc', labelEn: 'Office Pantry & Events', category: 'b2b', tagVi: 'Văn phòng', tagEn: 'Corporate' },
   { id: 'b2b_sample_kit', path: '/mau-thu-quan-cafe', labelVi: 'Bộ 3 Mẫu Thử Quán', labelEn: 'Café Sample Kit', category: 'b2b', tagVi: 'B2B', tagEn: 'B2B' },
   { id: 'b2b_distributor', path: '/cong-dai-ly', labelVi: 'Cổng Đại Lý Giá Sỉ', labelEn: 'Distributor Portal', category: 'b2b', tagVi: 'B2B', tagEn: 'B2B' },
   { id: 'b2b_oem', path: '/oem-studio', labelVi: 'OEM Bao Bì Studio', labelEn: 'OEM Bag Studio', category: 'b2b', tagVi: 'B2B', tagEn: 'B2B' },

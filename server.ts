@@ -1454,7 +1454,9 @@ app.post('/api/ai/chat', async (req, res) => {
     `- Corporate Gifting & 3D Studio (/qua-tang-doanh-nghiep, /3d-studio): Hộp quà doanh nghiệp ép kim logo thử trực tiếp trên mô hình 3D 360° & tải ảnh mockup PNG.\n` +
     `- ROAR AI Barista Lens (/ai-barista-lens): Tải ảnh hạt rang, bột xay hoặc lớp crema để AI soi độ rang Agtron và chỉnh cỡ xay.\n` +
     `- Multi-Branch Café Chain Portal (/chuoi-quan-chi-nhanh): Chủ chuỗi quán đăng ký từng chi nhánh, đặt đơn cấp bù PO tự động áp giá sỉ theo kg và đối soát sổ tổng hợp chuỗi.\n` +
-    `- ROAR Café Chain BOM & Store Inventory (/roar-cafe-chain): Quản lý chuỗi quán / xe cà phê / kiosk ROAR Café, định mức BOM theo từng món nước, trừ tồn nguyên vật liệu tự động khi chốt ca bán và quy đổi đặt hàng nguyên vật liệu về công ty.\n` +
+    `- ROAR Café Chain BOM & Store Inventory (/roar-cafe-chain): Quản lý chuỗi quán / xe cà phê / kiosk ROAR Café, định mức BOM theo từng món nước, trừ tồn nguyên vật liệu tự động khi chốt ca bán hoặc khách quét QR tự đặt món (/dat-mon/:storeCode), dự báo tồn 7 ngày, điều chuyển kho nội bộ, đối soát hao hụt BOM >3%, xếp hạng P&L toàn chuỗi và quy đổi đặt hàng nguyên vật liệu về công ty.\n` +
+    `- ROAR Café Franchise & ROI Calculator (/nhuong-quyen-roar-cafe): 3 gói nhượng quyền (Xe Takeaway 39tr, Kiosk Văn Phòng 95tr, Quán Standard 280tr) kèm máy tính hoàn vốn ROI và đăng ký khảo sát mặt bằng.\n` +
+    `- Office Pantry & Coffee Break Catering (/ca-phe-van-phong-su-kien): Dự toán gói cà phê văn phòng 20–500 nhân sự (tài trợ máy pha từ 15kg/tháng) và tiệc hội nghị Coffee Break 30–1.000 khách kèm in báo giá PDF VAT.\n` +
     `- Weekly Roast Schedule Pre-Order (/lich-rang-tuan): Xem lịch rang từng ngày trong tuần và đặt giữ suất hạt mới rang giao trong 24h.\n` +
     `- Green Coffee Export FOB/CIF Calculator (/xuat-khau-fob-cif): Tính đóng container 20ft/40ft, phí cảng Cát Lái/Hải Phòng và in Proforma Invoice (USD) cho 27 mã nhân xanh.\n` +
     `- ROAR Digital e-Gift Card (/the-qua-tang): Phát hành thẻ quà tặng điện tử ROAR-GC dùng đổi trực tiếp khi thanh toán.\n` +
