@@ -101,7 +101,12 @@ export type GameKey =
   | 'roarpinpoint'
   | 'roarflipcard'
   | 'roarmole'
-  | 'roarvault';
+  | 'roarvault'
+  | 'roardomino'
+  | 'roarcheckers'
+  | 'roarconnect4'
+  | 'roarsimon'
+  | 'roartyping';
 
 export type GameCategoryKey =
   | 'all'
@@ -129,6 +134,11 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   roarflipcard: 'puzzle',
   roarmole: 'arcade',
   roarvault: 'brain',
+  roardomino: 'strategy',
+  roarcheckers: 'strategy',
+  roarconnect4: 'strategy',
+  roarsimon: 'brain',
+  roartyping: 'barista',
   roarcyberbeat: 'action',
   roargalaxy: 'action',
   roardrift: 'action',
@@ -332,6 +342,11 @@ export const GAME_URL_SLUGS: Record<GameKey, string> = {
   roarflipcard: 'roar-lights-out',
   roarmole: 'roar-farm-guard',
   roarvault: 'roar-roast-code',
+  roardomino: 'roar-coffee-domino',
+  roarcheckers: 'roar-highland-checkers',
+  roarconnect4: 'roar-connect-four',
+  roarsimon: 'roar-aroma-simon',
+  roartyping: 'roar-barista-order-blitz',
 };
 
 export function resolveGameKeyFromParam(raw?: string | null): GameKey | null {
@@ -365,8 +380,8 @@ export const GAME_CATEGORIES: Array<{
     labelEn: 'All Games',
     shortVi: 'Tất cả',
     shortEn: 'All',
-    descVi: 'Toàn bộ 79 mini-game săn quà & trang bị ROAR (kèm 5 game Mobile 1 tay mới)',
-    descEn: 'All 79 ROAR reward & armory mini-games (with 5 new one-hand Mobile hits)',
+    descVi: 'Toàn bộ kho mini-game săn quà & trang bị ROAR (kèm 5 game Đấu Trí & Barista mới ra mắt)',
+    descEn: 'Full ROAR reward & armory mini-games catalog (with 5 brand-new Strategy & Barista hits)',
   },
   {
     key: 'action',
@@ -1636,6 +1651,61 @@ export const DEFAULT_GAME_CONFIGS: GameConfigRecord[] = [
     daily_free_plays: 3,
     extra_play_cost_points: 15,
     min_score_to_win: 300,
+    active: 1,
+  },
+  {
+    game_key: 'roardomino',
+    title_vi: 'ROAR Cờ Đô-mi-nô Cà Phê · 28 Quân Hạt Rang',
+    title_en: 'ROAR Coffee Dominoes · 28-Tile Duel',
+    subtitle_vi: 'Đấu trí 28 quân Đô-mi-nô hạt rang 1v1 với Barista AI: ghép khớp 2 đầu bàn, rút kho hạt & về nhất mở thưởng ROAR!',
+    subtitle_en: 'Classic 28-tile roasted-bean Dominoes duel vs Barista AI with boneyard draws and instant rewards!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 250,
+    active: 1,
+  },
+  {
+    game_key: 'roarcheckers',
+    title_vi: 'ROAR Cờ Đam Cao Nguyên · Highland Checkers 8×8',
+    title_en: 'ROAR Highland Checkers · 8×8 Strategy',
+    subtitle_vi: 'Cờ Đam 8×8 chuẩn luật nhảy bắt quân liên hoàn & phong Vua Hạt Vàng di chuyển 4 hướng đối đầu AI chiến thuật!',
+    subtitle_en: '8×8 tactical Checkers vs AI featuring mandatory captures, multi-jump chains & Golden King crowns!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 300,
+    active: 1,
+  },
+  {
+    game_key: 'roarconnect4',
+    title_vi: 'ROAR Nối 4 Hạt Vàng · Golden Connect Four',
+    title_en: 'ROAR Golden Connect Four · 7×6 Drop',
+    subtitle_vi: 'Thả hạt vàng vào lưới 7×6 nối 4 hạt thẳng hàng ngang, dọc hoặc chéo trước AI Minimax chặn nước thông minh!',
+    subtitle_en: '7×6 vertical-drop Connect 4 duel vs 2-ply heuristic AI — align 4 golden beans before the bot!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 260,
+    active: 1,
+  },
+  {
+    game_key: 'roarsimon',
+    title_vi: 'ROAR Chuỗi Hương Vị · Aroma Simon Memory',
+    title_en: 'ROAR Aroma Simon · Sensory Memory',
+    subtitle_vi: 'Luyện trí nhớ 4 nốt hương cà phê phát sáng kèm giai điệu ngũ cung qua 10 vòng tăng tốc kịch tính!',
+    subtitle_en: 'Musical 4-pad coffee aroma sequence memory challenge across 10 escalating rounds!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 300,
+    active: 1,
+  },
+  {
+    game_key: 'roartyping',
+    title_vi: 'ROAR Phản Xạ Gọi Món · Barista Order Blitz',
+    title_en: 'ROAR Barista Order Blitz · 45s Rush',
+    subtitle_vi: 'Ca cao điểm 45 giây đọc order & ra món siêu tốc bằng chạm hoặc phím 1–6, kích hoạt Combo x4 & cộng giờ thưởng!',
+    subtitle_en: '45-second café rush serving signature ROAR drinks via fast taps or keys 1–6 with x4 combos!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 450,
     active: 1,
   },
 ];

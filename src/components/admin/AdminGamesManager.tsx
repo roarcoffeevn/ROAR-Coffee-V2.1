@@ -137,6 +137,11 @@ const GAME_LABELS: Record<GameKey, string> = {
   roarflipcard: 'ROAR Đảo Đèn Pha Lê · Highland Lights Out 5×5 (NEW)',
   roarmole: 'ROAR Bảo Vệ Vườn Cà Phê · Farm Guard 40s (NEW)',
   roarvault: 'ROAR Giải Mã Két Rang · Mastermind Roast Code (NEW)',
+  roardomino: 'ROAR Cờ Đô-mi-nô Cà Phê · 28 Quân Hạt Rang (NEW)',
+  roarcheckers: 'ROAR Cờ Đam Cao Nguyên · Highland Checkers 8×8 (NEW)',
+  roarconnect4: 'ROAR Nối 4 Hạt Vàng · Golden Connect Four 7×6 (NEW)',
+  roarsimon: 'ROAR Chuỗi Hương Vị · Aroma Simon Memory (NEW)',
+  roartyping: 'ROAR Phản Xạ Gọi Món · Barista Order Blitz 45s (NEW)',
 };
 
 const REWARD_TYPE_LABELS: Record<GameRewardType, string> = {

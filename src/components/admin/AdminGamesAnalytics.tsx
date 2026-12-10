@@ -118,6 +118,11 @@ const SHORT_GAME_LABELS: Record<GameKey, string> = {
   roarflipcard: 'ROAR Đảo Đèn Pha Lê · Lights Out 5×5',
   roarmole: 'ROAR Bảo Vệ Vườn Cà Phê · Farm Guard',
   roarvault: 'ROAR Giải Mã Két Rang · Roast Code',
+  roardomino: 'ROAR Cờ Đô-mi-nô Cà Phê · 28 Quân',
+  roarcheckers: 'ROAR Cờ Đam Cao Nguyên · 8×8',
+  roarconnect4: 'ROAR Nối 4 Hạt Vàng · Connect 4',
+  roarsimon: 'ROAR Chuỗi Hương Vị · Aroma Simon',
+  roartyping: 'ROAR Phản Xạ Gọi Món · Order Blitz',
 };
 
 const REWARD_BAR_COLORS = ['#00552B', '#C6A667', '#16A34A', '#0284C7', '#9333EA'];

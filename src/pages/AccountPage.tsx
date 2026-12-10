@@ -8,6 +8,7 @@ import { MembershipTierVisualizer } from '../components/MembershipTierVisualizer
 import { LoyaltyTierProgressCard } from '../components/LoyaltyTierProgressCard';
 import { DailyCheckinGame } from '../components/DailyCheckinGame';
 import { RoarDailyQuestPassport } from '../components/RoarDailyQuestPassport';
+import { RoarMembershipCharterSection } from '../components/RoarMembershipCharterSection';
 import { MyTastingNotebook } from '../components/MyTastingNotebook';
 import { PersonalizedPicksSection } from '../components/PersonalizedPicksSection';
 import { MediaImage } from '../components/MediaImage';
@@ -3615,6 +3616,8 @@ export const AccountPage: React.FC = () => {
           />
 
           <RoarDailyQuestPassport />
+
+          <RoarMembershipCharterSection compact showCtaLinks />
 
           {/* Mini-Game Arena CTA & Won Gifts / Vouchers */}
           <div className="bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-4">

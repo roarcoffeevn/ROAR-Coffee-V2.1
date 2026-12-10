@@ -24,6 +24,7 @@ import {
   RoarMemberCardVisual,
   type IssuedMemberCardRecord,
 } from '../components/RoarMemberCardVisual';
+import { RoarMembershipCharterSection } from '../components/RoarMembershipCharterSection';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { ROAR_MEMBERSHIP_TIERS } from '../lib/membershipTiers';
@@ -477,7 +478,7 @@ export const FarmMembershipPage: React.FC<{ initialTab?: HubSectionTab; initialC
       holder_name: holderName.trim() || existing?.holder_name || user?.fullName || t('TÊN CHỦ THẺ', 'YOUR NAME'),
       tier_name:
         cardType === 'roar_neighbor'
-          ? t('Hàng Xóm Thân Thiết', 'ROAR Neighbor')
+          ? existing?.tier_name || `Hàng Xóm · ${user?.tier || 'ROAR Member'}`
           : existing?.tier_name || user?.tier || 'ROAR Member',
       neighborhood_area:
         neighborhoodArea.trim() ||
@@ -523,7 +524,11 @@ export const FarmMembershipPage: React.FC<{ initialTab?: HubSectionTab; initialC
         const d = await res.json();
         if (d.card) {
           setMyCards((prev) => {
-            const next = [d.card, ...prev.filter((c) => c.card_type !== d.card.card_type)];
+            const incoming: IssuedMemberCardRecord[] = d.autoIssuedClubCard
+              ? [d.card, d.autoIssuedClubCard]
+              : [d.card];
+            const incomingTypes = new Set(incoming.map((c) => c.card_type));
+            const next = [...incoming, ...prev.filter((c) => !incomingTypes.has(c.card_type))];
             try {
               localStorage.setItem(LOCAL_CARDS_KEY, JSON.stringify(next));
             } catch {}
@@ -532,19 +537,26 @@ export const FarmMembershipPage: React.FC<{ initialTab?: HubSectionTab; initialC
           setStats((prev) => ({
             ...prev,
             totalClubCards:
-              !d.alreadyIssued && cardType === 'roar_club' ? prev.totalClubCards + 1 : prev.totalClubCards,
+              (!d.alreadyIssued && cardType === 'roar_club') || Boolean(d.autoIssuedClubCard)
+                ? prev.totalClubCards + 1
+                : prev.totalClubCards,
             totalNeighborCards:
               !d.alreadyIssued && cardType === 'roar_neighbor' ? prev.totalNeighborCards + 1 : prev.totalNeighborCards,
           }));
           showToast(
             d.alreadyIssued
               ? t(`Đã cập nhật thông tin thẻ ${d.card.card_number}`, `Updated card ${d.card.card_number}`)
-              : d.bonusPoints > 0
+              : d.autoIssuedClubCard
                 ? t(
-                    `Phát hành thành công thẻ ${d.card.card_number} (+${d.bonusPoints} điểm ROAR)!`,
-                    `Issued card ${d.card.card_number} (+${d.bonusPoints} ROAR points)!`
+                    `Đã phát hành Thẻ Hàng Xóm ${d.card.card_number} & tự động đồng bộ Thẻ ROAR Club ${d.autoIssuedClubCard.card_number}${d.bonusPoints > 0 ? ` (+${d.bonusPoints} điểm)` : ''}!`,
+                    `Issued Neighbor Pass ${d.card.card_number} & synced ROAR Club Card ${d.autoIssuedClubCard.card_number}${d.bonusPoints > 0 ? ` (+${d.bonusPoints} pts)` : ''}!`
                   )
-                : t(`Phát hành thành công thẻ ${d.card.card_number}!`, `Successfully issued card ${d.card.card_number}!`)
+                : d.bonusPoints > 0
+                  ? t(
+                      `Phát hành thành công thẻ ${d.card.card_number} (+${d.bonusPoints} điểm ROAR)!`,
+                      `Issued card ${d.card.card_number} (+${d.bonusPoints} ROAR points)!`
+                    )
+                  : t(`Phát hành thành công thẻ ${d.card.card_number}!`, `Successfully issued card ${d.card.card_number}!`)
           );
           return;
         }
@@ -564,7 +576,7 @@ export const FarmMembershipPage: React.FC<{ initialTab?: HubSectionTab; initialC
         holder_name: holderName.trim(),
         phone: phone.trim(),
         email: email.trim(),
-        tier_name: cardType === 'roar_neighbor' ? 'Hàng Xóm Thân Thiết' : user?.tier || 'ROAR Member',
+        tier_name: cardType === 'roar_neighbor' ? `Hàng Xóm · ${user?.tier || 'ROAR Member'}` : user?.tier || 'ROAR Member',
         neighborhood_area: neighborhoodArea.trim(),
         favorite_drink: favoriteDrink,
         welcome_voucher: cardType === 'roar_neighbor' ? 'ROARNEIGHBOR12' : 'ROARWELCOME10',
@@ -1087,6 +1099,9 @@ export const FarmMembershipPage: React.FC<{ initialTab?: HubSectionTab; initialC
               </div>
             </section>
           )}
+
+          {/* Unified Official Charter: ROAR Club · Member Card · Neighbor Pass · Café Stamps */}
+          <RoarMembershipCharterSection />
 
           {/* Side-by-Side Comparison: ROAR Club Tiers vs Thẻ Hàng Xóm ROAR */}
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">

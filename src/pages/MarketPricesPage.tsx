@@ -17,6 +17,7 @@ import {
 import { MarketLineChart } from '../components/market/MarketLineChart';
 import { TradingViewChartWidget } from '../components/market/TradingViewChartWidget';
 import { DailyCoffeeHistoryArchive } from '../components/market/DailyCoffeeHistoryArchive';
+import { MorningCoffeeAudioBriefing } from '../components/market/MorningCoffeeAudioBriefing';
 import { EcosystemInterlinkHub } from '../components/EcosystemInterlinkHub';
 import { useStore } from '../context/StoreContext';
 import { useI18n } from '../i18n/I18nContext';
@@ -438,6 +439,7 @@ export const MarketPricesPage: React.FC = () => {
 
       {/* Main Content */}
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        <MorningCoffeeAudioBriefing />
         {data.scenario && (
           <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-xs font-medium text-amber-900 dark:text-amber-200">
             <AlertCircle className="w-4 h-4 shrink-0" />

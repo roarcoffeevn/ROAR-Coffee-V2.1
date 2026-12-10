@@ -381,10 +381,51 @@ export function registerRoarCafeChainRoutes({
       total_vnd INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'pending',
       bom_deducted INTEGER NOT NULL DEFAULT 0,
+      customer_phone TEXT NOT NULL DEFAULT '',
+      redeem_free_drink INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       completed_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS roar_cafe_stamp_cards (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_user_id INTEGER NOT NULL,
+      phone TEXT NOT NULL,
+      customer_name TEXT NOT NULL DEFAULT 'Khách thân thiết',
+      stamps_count INTEGER NOT NULL DEFAULT 0,
+      free_drinks_available INTEGER NOT NULL DEFAULT 0,
+      total_cups_lifetime INTEGER NOT NULL DEFAULT 0,
+      total_free_redeemed INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(owner_user_id, phone)
+    );
+
+    CREATE TABLE IF NOT EXISTS roar_cafe_shift_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_user_id INTEGER NOT NULL,
+      store_id INTEGER NOT NULL,
+      store_name TEXT NOT NULL,
+      report_code TEXT NOT NULL UNIQUE,
+      shift_label TEXT NOT NULL DEFAULT 'Chốt ca cuối ngày',
+      cash_expected_vnd INTEGER NOT NULL DEFAULT 0,
+      cash_actual_vnd INTEGER NOT NULL DEFAULT 0,
+      vietqr_expected_vnd INTEGER NOT NULL DEFAULT 0,
+      cash_variance_vnd INTEGER NOT NULL DEFAULT 0,
+      total_cups INTEGER NOT NULL DEFAULT 0,
+      total_revenue_vnd INTEGER NOT NULL DEFAULT 0,
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
   `);
+
+  // Safe schema upgrade on pre-existing DBs
+  const qrCols = db.prepare('PRAGMA table_info(roar_cafe_qr_orders)').all() as Array<{ name: string }>;
+  if (!qrCols.some((c) => c.name === 'customer_phone')) {
+    db.exec("ALTER TABLE roar_cafe_qr_orders ADD COLUMN customer_phone TEXT NOT NULL DEFAULT ''");
+  }
+  if (!qrCols.some((c) => c.name === 'redeem_free_drink')) {
+    db.exec('ALTER TABLE roar_cafe_qr_orders ADD COLUMN redeem_free_drink INTEGER NOT NULL DEFAULT 0');
+  }
 
   // Seed default HQ raw materials idempotently
   const seedMat = db.prepare(`
@@ -622,6 +663,14 @@ export function registerRoarCafeChainRoutes({
       return { ...q, items };
     });
 
+    const stampCards = db
+      .prepare('SELECT * FROM roar_cafe_stamp_cards WHERE owner_user_id = ? ORDER BY updated_at DESC LIMIT 80')
+      .all(ownerId) as any[];
+
+    const shiftReports = db
+      .prepare('SELECT * FROM roar_cafe_shift_reports WHERE owner_user_id = ? ORDER BY id DESC LIMIT 50')
+      .all(ownerId) as any[];
+
     // Compute per-store burn rate & 7-day forecast + Chain P&L comparison ranking
     const burnByStoreMat: Record<string, number> = {};
     const salesAggByStore: Record<number, { cups: number; revenue: number; cogs: number; shifts: number }> = {};
@@ -717,6 +766,8 @@ export function registerRoarCafeChainRoutes({
       transfers,
       wastageAudits,
       qrOrders,
+      stampCards,
+      shiftReports,
       storeRanking,
       summary: {
         storeCount: stores.length,
@@ -1546,16 +1597,36 @@ export function registerRoarCafeChainRoutes({
     }
 
     const customerName = String(body.customerName || 'Khách tại quầy').trim().slice(0, 80);
+    const customerPhone = String(body.customerPhone || '').replace(/[^\d]/g, '').slice(0, 15);
     const customerNote = String(body.customerNote || '').trim().slice(0, 200);
     const paymentMethod = body.paymentMethod === 'cash' ? 'cash' : 'vietqr';
+    let redeemFreeDrink = Boolean(body.redeemFreeDrink) && customerPhone.length >= 9 ? 1 : 0;
+
+    // Verify & atomically reserve 1 free stamp drink if eligible
+    if (redeemFreeDrink && validated.length > 0) {
+      const card = db
+        .prepare('SELECT id, free_drinks_available FROM roar_cafe_stamp_cards WHERE owner_user_id = ? AND phone = ?')
+        .get(store.owner_user_id, customerPhone) as { id: number; free_drinks_available: number } | undefined;
+      if (card && card.free_drinks_available >= 1) {
+        const discount = Math.min(...validated.map((v) => v.unitPriceVnd));
+        totalVnd = Math.max(0, totalVnd - discount);
+        db.prepare(
+          "UPDATE roar_cafe_stamp_cards SET free_drinks_available = free_drinks_available - 1, total_free_redeemed = total_free_redeemed + 1, updated_at = datetime('now') WHERE id = ? AND free_drinks_available >= 1"
+        ).run(card.id);
+      } else {
+        redeemFreeDrink = 0;
+      }
+    }
+
     const orderCode = `QR-${store.store_code}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
     const ins = db
       .prepare(`
         INSERT INTO roar_cafe_qr_orders (
           owner_user_id, store_id, store_code, store_name, order_code, customer_name,
-          customer_note, payment_method, items_json, total_cups, total_vnd, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+          customer_note, payment_method, items_json, total_cups, total_vnd, status,
+          customer_phone, redeem_free_drink
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
       `)
       .run(
         store.owner_user_id,
@@ -1568,7 +1639,9 @@ export function registerRoarCafeChainRoutes({
         paymentMethod,
         JSON.stringify(validated),
         totalCups,
-        totalVnd
+        totalVnd,
+        customerPhone,
+        redeemFreeDrink
       );
 
     res.status(201).json({
@@ -1580,7 +1653,41 @@ export function registerRoarCafeChainRoutes({
         totalCups,
         totalVnd,
         paymentMethod,
+        redeemedFreeDrink: Boolean(redeemFreeDrink),
         items: validated,
+      },
+    });
+  });
+
+  // Public Stamp Card lookup for QR Self-Order (Buy 9 Get 1 Free)
+  app.get('/api/roar-cafe/public-store/:storeCode/stamp-card', (req, res) => {
+    const storeCode = String(req.params.storeCode || '').trim().toUpperCase().slice(0, 24);
+    const phone = String(req.query.phone || '').replace(/[^\d]/g, '').slice(0, 15);
+    if (phone.length < 9) {
+      res.status(400).json({ error: 'Nhập số điện thoại hợp lệ (9–11 số) để tra cứu thẻ tích điểm.' });
+      return;
+    }
+    const store = db
+      .prepare("SELECT owner_user_id FROM roar_cafe_stores WHERE UPPER(store_code) = ? AND status = 'active' LIMIT 1")
+      .get(storeCode) as { owner_user_id: number } | undefined;
+    if (!store) {
+      res.status(404).json({ error: 'Điểm bán không tồn tại.' });
+      return;
+    }
+    const card = db
+      .prepare(
+        'SELECT phone, customer_name, stamps_count, free_drinks_available, total_cups_lifetime, total_free_redeemed FROM roar_cafe_stamp_cards WHERE owner_user_id = ? AND phone = ?'
+      )
+      .get(store.owner_user_id, phone) as any;
+    res.json({
+      ok: true,
+      card: card || {
+        phone,
+        customer_name: 'Khách mới',
+        stamps_count: 0,
+        free_drinks_available: 0,
+        total_cups_lifetime: 0,
+        total_free_redeemed: 0,
       },
     });
   });
@@ -1692,9 +1799,140 @@ export function registerRoarCafeChainRoutes({
         JSON.stringify(drinksSummary),
         JSON.stringify(deductedBomSummary)
       );
+
+      // Auto-credit Chain Café Stamp Card (Buy 9 Get 1 Free) when customer phone provided
+      const phone = String(qrOrder.customer_phone || '').replace(/[^\d]/g, '').slice(0, 15);
+      const earnedCups = Math.max(0, Number(qrOrder.total_cups || 0) - (qrOrder.redeem_free_drink ? 1 : 0));
+      if (phone.length >= 9 && earnedCups > 0) {
+        const existing = db
+          .prepare('SELECT * FROM roar_cafe_stamp_cards WHERE owner_user_id = ? AND phone = ?')
+          .get(ownerId, phone) as any;
+        const nextTotalStamps = Number(existing?.stamps_count || 0) + earnedCups;
+        const newlyEarnedFree = Math.floor(nextTotalStamps / 9);
+        const remainderStamps = nextTotalStamps % 9;
+        if (existing) {
+          db.prepare(`
+            UPDATE roar_cafe_stamp_cards
+            SET customer_name = ?,
+                stamps_count = ?,
+                free_drinks_available = free_drinks_available + ?,
+                total_cups_lifetime = total_cups_lifetime + ?,
+                updated_at = datetime('now')
+            WHERE id = ?
+          `).run(
+            qrOrder.customer_name || existing.customer_name,
+            remainderStamps,
+            newlyEarnedFree,
+            earnedCups,
+            existing.id
+          );
+        } else {
+          db.prepare(`
+            INSERT INTO roar_cafe_stamp_cards (
+              owner_user_id, phone, customer_name, stamps_count, free_drinks_available, total_cups_lifetime
+            ) VALUES (?, ?, ?, ?, ?, ?)
+          `).run(ownerId, phone, qrOrder.customer_name || 'Khách thân thiết', remainderStamps, newlyEarnedFree, earnedCups);
+        }
+      }
     });
     tx();
 
     res.json({ ok: true, deductedBom: deductedBomSummary });
+  });
+
+  // ==================== 15. SHIFT Z-REPORT (CASH DRAWER & VIETQR RECONCILIATION) ====================
+  app.post('/api/roar-cafe/stores/:id/shift-close', requireAuth, (req: AuthedRequest, res) => {
+    const ownerId = req.authUser!.userId;
+    const storeId = Number(req.params.id);
+    const store = db
+      .prepare('SELECT * FROM roar_cafe_stores WHERE id = ? AND owner_user_id = ?')
+      .get(storeId, ownerId) as any;
+    if (!store) {
+      res.status(404).json({ error: 'Không tìm thấy điểm bán.' });
+      return;
+    }
+
+    const body = req.body || {};
+    const shiftLabel = String(body.shiftLabel || 'Chốt ca thu ngân cuối ngày').trim().slice(0, 80);
+    const cashActualVnd = Math.min(500000000, Math.max(0, Math.round(Number(body.cashActualVnd || 0))));
+    const notes = String(body.notes || '').trim().slice(0, 260);
+
+    // Aggregate today's completed QR orders by payment method + manual shift logs
+    const todayPrefix = new Date().toISOString().slice(0, 10);
+    const qrToday = db
+      .prepare(
+        "SELECT payment_method, total_cups, total_vnd FROM roar_cafe_qr_orders WHERE store_id = ? AND owner_user_id = ? AND status = 'completed' AND substr(created_at, 1, 10) = ?"
+      )
+      .all(storeId, ownerId, todayPrefix) as Array<{ payment_method: string; total_cups: number; total_vnd: number }>;
+
+    const salesToday = db
+      .prepare(
+        "SELECT shift_label, total_cups, total_revenue_vnd FROM roar_cafe_sales_logs WHERE store_id = ? AND owner_user_id = ? AND substr(created_at, 1, 10) = ?"
+      )
+      .all(storeId, ownerId, todayPrefix) as Array<{ shift_label: string; total_cups: number; total_revenue_vnd: number }>;
+
+    let cashExpectedVnd = 0;
+    let vietqrExpectedVnd = 0;
+    let totalCups = 0;
+    for (const q of qrToday) {
+      totalCups += Number(q.total_cups || 0);
+      if (q.payment_method === 'cash') cashExpectedVnd += Number(q.total_vnd || 0);
+      else vietqrExpectedVnd += Number(q.total_vnd || 0);
+    }
+    // Include manual non-QR sales logs as expected cash unless user overrides
+    for (const s of salesToday) {
+      if (!String(s.shift_label || '').startsWith('QR Self-Order')) {
+        totalCups += Number(s.total_cups || 0);
+        cashExpectedVnd += Number(s.total_revenue_vnd || 0);
+      }
+    }
+
+    const totalRevenueVnd = cashExpectedVnd + vietqrExpectedVnd;
+    const cashVarianceVnd = cashActualVnd - cashExpectedVnd;
+    const reportCode = `ZRP-${store.store_code}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+    db.prepare(`
+      INSERT INTO roar_cafe_shift_reports (
+        owner_user_id, store_id, store_name, report_code, shift_label,
+        cash_expected_vnd, cash_actual_vnd, vietqr_expected_vnd, cash_variance_vnd,
+        total_cups, total_revenue_vnd, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      ownerId,
+      store.id,
+      store.store_name,
+      reportCode,
+      shiftLabel,
+      cashExpectedVnd,
+      cashActualVnd,
+      vietqrExpectedVnd,
+      cashVarianceVnd,
+      totalCups,
+      totalRevenueVnd,
+      notes
+    );
+
+    logAudit(ownerId, req.authUser!.email, 'close_shift_z_report', 'roar_cafe_shift_report', reportCode, {
+      storeId,
+      cashExpectedVnd,
+      cashActualVnd,
+      vietqrExpectedVnd,
+      cashVarianceVnd,
+    });
+
+    res.status(201).json({
+      ok: true,
+      report: {
+        reportCode,
+        storeName: store.store_name,
+        shiftLabel,
+        cashExpectedVnd,
+        cashActualVnd,
+        vietqrExpectedVnd,
+        cashVarianceVnd,
+        totalCups,
+        totalRevenueVnd,
+      },
+    });
   });
 }

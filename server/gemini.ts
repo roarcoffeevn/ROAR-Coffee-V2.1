@@ -399,6 +399,10 @@ interface StudioTtsVoiceSpec {
   azureEn: string;
   azurePitch?: string;
   azureRate?: string;
+  googleVi: string;
+  googleEn: string;
+  googlePitch?: number;
+  googleRate?: number;
 }
 
 export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
@@ -410,6 +414,10 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
       'Warm, smooth, articulate female editorial news anchor with natural conversational phrasing, gentle breathing, and refined studio broadcast clarity',
     azureVi: 'vi-VN-HoaiMyNeural',
     azureEn: 'en-US-JennyNeural',
+    googleVi: 'vi-VN-Neural2-A',
+    googleEn: 'en-US-Neural2-F',
+    googlePitch: 0,
+    googleRate: 1.0,
   },
   zephyr_south: {
     prebuiltVoice: 'Zephyr',
@@ -421,6 +429,10 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
     azureEn: 'en-US-AriaNeural',
     azurePitch: '-2%',
     azureRate: '-3%',
+    googleVi: 'vi-VN-Neural2-A',
+    googleEn: 'en-US-Neural2-C',
+    googlePitch: -1.2,
+    googleRate: 0.96,
   },
   charon_warm: {
     prebuiltVoice: 'Charon',
@@ -430,6 +442,10 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
       'Deep, calm, authoritative male editorial narrator with rich documentary warmth, balanced pacing, and effortless studio diction',
     azureVi: 'vi-VN-NamMinhNeural',
     azureEn: 'en-US-GuyNeural',
+    googleVi: 'vi-VN-Neural2-D',
+    googleEn: 'en-US-Neural2-D',
+    googlePitch: 0,
+    googleRate: 0.98,
   },
   charon_south: {
     prebuiltVoice: 'Charon',
@@ -441,6 +457,10 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
     azureEn: 'en-US-AndrewNeural',
     azurePitch: '-3%',
     azureRate: '-2%',
+    googleVi: 'vi-VN-Neural2-D',
+    googleEn: 'en-US-Neural2-A',
+    googlePitch: -1.5,
+    googleRate: 0.96,
   },
   puck_bright: {
     prebuiltVoice: 'Puck',
@@ -452,6 +472,10 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
     azureEn: 'en-US-ChristopherNeural',
     azurePitch: '+2%',
     azureRate: '+3%',
+    googleVi: 'vi-VN-Neural2-D',
+    googleEn: 'en-US-Neural2-J',
+    googlePitch: 1.0,
+    googleRate: 1.03,
   },
   fenrir_deep: {
     prebuiltVoice: 'Fenrir',
@@ -463,6 +487,10 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
     azureEn: 'en-US-DavisNeural',
     azurePitch: '-6%',
     azureRate: '-5%',
+    googleVi: 'vi-VN-Neural2-D',
+    googleEn: 'en-US-Neural2-D',
+    googlePitch: -3.0,
+    googleRate: 0.93,
   },
 };
 
@@ -525,6 +553,49 @@ async function synthesizeViaAzureSpeech(
   }
 }
 
+async function synthesizeViaGoogleCloudTts(
+  text: string,
+  voiceSpec: StudioTtsVoiceSpec,
+  lang: 'vi' | 'en'
+): Promise<Buffer | null> {
+  const apiKey = process.env.GOOGLE_TTS_API_KEY?.trim() || '';
+  if (!apiKey) return null;
+
+  const voiceName = lang === 'en' ? voiceSpec.googleEn : voiceSpec.googleVi;
+  const languageCode = lang === 'en' ? 'en-US' : 'vi-VN';
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    const res = await fetch(
+      `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          input: { text },
+          voice: { languageCode, name: voiceName },
+          audioConfig: {
+            audioEncoding: 'MP3',
+            speakingRate: voiceSpec.googleRate ?? 1.0,
+            pitch: voiceSpec.googlePitch ?? 0,
+          },
+        }),
+        signal: controller.signal,
+      }
+    );
+    if (!res.ok) return null;
+    const payload = (await res.json()) as { audioContent?: string };
+    if (!payload?.audioContent) return null;
+    const buf = Buffer.from(payload.audioContent, 'base64');
+    return buf.length >= 256 ? buf : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 let cachedTtsClient: GoogleGenAI | null = null;
 let cachedTtsKey = '';
 
@@ -556,7 +627,7 @@ function getTtsGeminiClient(): GoogleGenAI {
 interface CachedTtsAudio {
   buffer: Buffer;
   contentType: 'audio/wav' | 'audio/mpeg';
-  provider: 'azure' | 'gemini';
+  provider: 'azure' | 'google_neural' | 'gemini';
 }
 
 const TTS_CACHE_MAX_ITEMS = 120;
@@ -699,7 +770,7 @@ export async function synthesizeArticleSpeech(params: {
   audioBuffer: Buffer;
   wavBuffer: Buffer;
   contentType: 'audio/wav' | 'audio/mpeg';
-  provider: 'azure' | 'gemini';
+  provider: 'azure' | 'google_neural' | 'gemini';
   cacheHit: boolean;
 }> {
   const cached = ttsAudioCache.get(params.cacheKey);
@@ -742,7 +813,7 @@ export async function synthesizeArticleSpeech(params: {
   const voiceSpec = STUDIO_TTS_VOICES[params.voiceId] || STUDIO_TTS_VOICES.kore_north;
 
   const runPromise = (async (): Promise<CachedTtsAudio> => {
-    // 1. Optional ultra-fast Azure Neural TTS fast-lane (~0.5s MP3) when configured
+    // 1. Optional ultra-fast Azure Neural TTS fast-lane (500k free chars/mo, ~0.4s MP3)
     const azureMp3 = await synthesizeViaAzureSpeech(params.text, voiceSpec, params.lang);
     if (azureMp3) {
       const item: CachedTtsAudio = {
@@ -754,7 +825,19 @@ export async function synthesizeArticleSpeech(params: {
       return item;
     }
 
-    // 2. Built-in Gemini 3.8 Studio TTS (Flash Lite primary -> Flash fallback)
+    // 2. Optional Google Cloud Text-to-Speech Neural2 fast-lane (1M free chars/mo, ~0.4s MP3)
+    const googleMp3 = await synthesizeViaGoogleCloudTts(params.text, voiceSpec, params.lang);
+    if (googleMp3) {
+      const item: CachedTtsAudio = {
+        buffer: googleMp3,
+        contentType: 'audio/mpeg',
+        provider: 'google_neural',
+      };
+      setCachedAudio(params.cacheKey, item);
+      return item;
+    }
+
+    // 3. Built-in Gemini 3.8 Studio TTS (Flash Lite primary -> Flash fallback)
     const ttsAi = getTtsGeminiClient();
     const modelPlan = [
       { model: 'gemini-3.8-flash-lite-tts', backoffMs: 0 },

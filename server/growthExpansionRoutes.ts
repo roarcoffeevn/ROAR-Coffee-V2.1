@@ -305,6 +305,16 @@ export function registerGrowthExpansionRoutes({
   });
 
   // ==================== 2. DIGITAL e-GIFT CARD STUDIO (ROAR-GC-XXXX-XXXX) ====================
+  const giftCols = db.prepare('PRAGMA table_info(digital_gift_cards)').all() as Array<{ name: string }>;
+  if (!giftCols.some((c) => c.name === 'voice_note_data')) {
+    db.exec("ALTER TABLE digital_gift_cards ADD COLUMN voice_note_data TEXT NOT NULL DEFAULT ''");
+  }
+  if (!giftCols.some((c) => c.name === 'voice_duration_sec')) {
+    db.exec('ALTER TABLE digital_gift_cards ADD COLUMN voice_duration_sec INTEGER NOT NULL DEFAULT 0');
+  }
+
+  const SAFE_AUDIO_DATA_URI_RE =
+    /^data:audio\/(webm|ogg|mp4|mpeg|wav)(?:;codecs=[a-zA-Z0-9._-]+)?;base64,[A-Za-z0-9+/=]+$/;
 
   app.post('/api/gift/digital-cards/issue', (req, res) => {
     const body = req.body || {};
@@ -319,6 +329,18 @@ export function registerGrowthExpansionRoutes({
     const message = String(body.message || '').trim().slice(0, 320);
     const theme = VALID_EGIFT_THEMES.includes(body.theme) ? body.theme : 'emerald_gold';
 
+    let voiceNoteData = '';
+    let voiceDurationSec = 0;
+    if (typeof body.voiceNoteData === 'string' && body.voiceNoteData.trim()) {
+      const trimmedAudio = body.voiceNoteData.trim();
+      if (trimmedAudio.length > 480_000 || !SAFE_AUDIO_DATA_URI_RE.test(trimmedAudio)) {
+        res.status(400).json({ error: 'Tệp ghi âm lời chúc không hợp lệ hoặc vượt quá 15 giây (~350KB).' });
+        return;
+      }
+      voiceNoteData = trimmedAudio;
+      voiceDurationSec = Math.min(25, Math.max(1, Math.round(Number(body.voiceDurationSec || 5))));
+    }
+
     if (!senderName || !recipientName) {
       res.status(400).json({ error: 'Vui lòng nhập tên người tặng và người nhận.' });
       return;
@@ -331,9 +353,20 @@ export function registerGrowthExpansionRoutes({
     db.prepare(`
       INSERT INTO digital_gift_cards (
         card_code, initial_balance_vnd, remaining_balance_vnd, sender_name,
-        recipient_name, recipient_contact, message, theme, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active')
-    `).run(cardCode, amountVnd, amountVnd, senderName, recipientName, recipientContact, message, theme);
+        recipient_name, recipient_contact, message, theme, status, voice_note_data, voice_duration_sec
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+    `).run(
+      cardCode,
+      amountVnd,
+      amountVnd,
+      senderName,
+      recipientName,
+      recipientContact,
+      message,
+      theme,
+      voiceNoteData,
+      voiceDurationSec
+    );
 
     res.status(201).json({
       ok: true,
@@ -346,6 +379,8 @@ export function registerGrowthExpansionRoutes({
         message,
         theme,
         status: 'active',
+        voice_note_data: voiceNoteData,
+        voice_duration_sec: voiceDurationSec,
       },
     });
   });
@@ -360,7 +395,7 @@ export function registerGrowthExpansionRoutes({
     const row = db
       .prepare(`
         SELECT card_code, initial_balance_vnd, remaining_balance_vnd, sender_name,
-               recipient_name, message, theme, status, created_at
+               recipient_name, message, theme, status, voice_note_data, voice_duration_sec, created_at
         FROM digital_gift_cards
         WHERE card_code = ?
       `)

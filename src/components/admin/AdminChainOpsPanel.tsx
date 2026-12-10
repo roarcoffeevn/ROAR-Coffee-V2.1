@@ -1,5 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, Briefcase, Building2, CheckCircle2, Flame, PackageCheck, RefreshCw, Store, Truck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import QRCode from 'qrcode';
+import {
+  Bell,
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  ClipboardList,
+  Flame,
+  PackageCheck,
+  Plus,
+  Printer,
+  QrCode,
+  RefreshCw,
+  Store,
+  Truck,
+  Wrench,
+} from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 
 function fmtVnd(v: number): string {
@@ -13,7 +30,14 @@ function fmtNum(v: number): string {
 export function AdminChainOpsPanel() {
   const { apiFetch, showToast } = useStore();
   const [tab, setTab] = useState<
-    'hq_orders' | 'branch_pos' | 'roast_preorders' | 'waitlist' | 'franchise' | 'office_catering'
+    | 'hq_orders'
+    | 'branch_pos'
+    | 'roast_preorders'
+    | 'roastery_board'
+    | 'equipment_fleet'
+    | 'waitlist'
+    | 'franchise'
+    | 'office_catering'
   >('hq_orders');
   const [loading, setLoading] = useState(true);
 
@@ -32,14 +56,51 @@ export function AdminChainOpsPanel() {
   const [cateringInquiries, setCateringInquiries] = useState<any[]>([]);
   const [batchNotifying, setBatchNotifying] = useState(false);
 
+  // Roastery Production Board state
+  const [drumSizeKg, setDrumSizeKg] = useState<number>(15);
+  const [roasteryBoard, setRoasteryBoard] = useState<any | null>(null);
+
+  // Equipment QR Service Fleet state
+  const [equipmentUnits, setEquipmentUnits] = useState<any[]>([]);
+  const [equipmentLogs, setEquipmentLogs] = useState<any[]>([]);
+  const [newEquipModel, setNewEquipModel] = useState('');
+  const [newEquipClient, setNewEquipClient] = useState('');
+  const [newEquipSerial, setNewEquipSerial] = useState('');
+  const [newEquipAddress, setNewEquipAddress] = useState('');
+  const [newEquipType, setNewEquipType] = useState('loaner');
+  const [creatingEquip, setCreatingEquip] = useState(false);
+
+  const [serviceUnitId, setServiceUnitId] = useState<number | null>(null);
+  const [serviceSummary, setServiceSummary] = useState('');
+  const [serviceParts, setServiceParts] = useState('');
+  const [serviceTech, setServiceTech] = useState('ROAR Tech Team');
+  const [savingService, setSavingService] = useState(false);
+  const [qrPrintUnit, setQrPrintUnit] = useState<{ unit: any; dataUrl: string } | null>(null);
+
+  const loadRoasteryBoard = useCallback(
+    async (drumKg: number) => {
+      try {
+        const res = await apiFetch(`/api/admin/roastery-production-board?drumKg=${drumKg}`);
+        if (res.ok) {
+          setRoasteryBoard(await res.json());
+        }
+      } catch {
+        // ignore
+      }
+    },
+    [apiFetch]
+  );
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [chainRes, roastRes, waitRes, leadsRes] = await Promise.all([
+      const [chainRes, roastRes, waitRes, leadsRes, boardRes, equipRes] = await Promise.all([
         apiFetch('/api/admin/chain-ops/overview'),
         apiFetch('/api/admin/roast-schedule/overview'),
         apiFetch('/api/admin/restock-alerts'),
         apiFetch('/api/admin/expansion-leads'),
+        apiFetch(`/api/admin/roastery-production-board?drumKg=${drumSizeKg}`),
+        apiFetch('/api/admin/equipment'),
       ]);
       if (chainRes.ok) {
         const d = await chainRes.json();
@@ -60,12 +121,20 @@ export function AdminChainOpsPanel() {
         setFranchiseApps(d.franchiseApps || []);
         setCateringInquiries(d.cateringInquiries || []);
       }
+      if (boardRes.ok) {
+        setRoasteryBoard(await boardRes.json());
+      }
+      if (equipRes.ok) {
+        const d = await equipRes.json();
+        setEquipmentUnits(d.units || []);
+        setEquipmentLogs(d.recentLogs || []);
+      }
     } catch {
       showToast('Không thể tải dữ liệu Trung tâm Chuỗi & Cung ứng.');
     } finally {
       setLoading(false);
     }
-  }, [apiFetch, showToast]);
+  }, [apiFetch, showToast, drumSizeKg]);
 
   useEffect(() => {
     loadAll();
@@ -158,6 +227,80 @@ export function AdminChainOpsPanel() {
     }
   };
 
+  const handleCreateEquipment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEquipModel.trim() || !newEquipClient.trim()) return;
+    setCreatingEquip(true);
+    try {
+      const res = await apiFetch('/api/admin/equipment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modelName: newEquipModel.trim(),
+          clientName: newEquipClient.trim(),
+          serialNumber: newEquipSerial.trim(),
+          locationAddress: newEquipAddress.trim(),
+          ownershipType: newEquipType,
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        showToast(d.error || 'Không thể đăng ký thiết bị mới.');
+        return;
+      }
+      showToast(`Đã đăng ký máy pha mã QR ${d.unitCode}.`);
+      setNewEquipModel('');
+      setNewEquipClient('');
+      setNewEquipSerial('');
+      setNewEquipAddress('');
+      await loadAll();
+    } finally {
+      setCreatingEquip(false);
+    }
+  };
+
+  const handleSaveServiceLog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!serviceUnitId || !serviceSummary.trim()) return;
+    setSavingService(true);
+    try {
+      const res = await apiFetch(`/api/admin/equipment/${serviceUnitId}/service-log`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          summary: serviceSummary.trim(),
+          partsReplaced: serviceParts.trim(),
+          technicianName: serviceTech.trim() || 'ROAR Tech Team',
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        showToast(d.error || 'Không thể lưu nhật ký bảo trì.');
+        return;
+      }
+      showToast('Đã ghi nhận bảo trì & chuyển máy về trạng thái Ổn định!');
+      setServiceUnitId(null);
+      setServiceSummary('');
+      setServiceParts('');
+      await loadAll();
+    } finally {
+      setSavingService(false);
+    }
+  };
+
+  const handleOpenQrPrint = async (unit: any) => {
+    const url =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/bao-tri-thiet-bi/${encodeURIComponent(unit.unit_code)}`
+        : `/bao-tri-thiet-bi/${unit.unit_code}`;
+    try {
+      const dataUrl = await QRCode.toDataURL(url, { width: 220, margin: 1 });
+      setQrPrintUnit({ unit, dataUrl });
+    } catch {
+      showToast('Không thể tạo mã QR.');
+    }
+  };
+
   const pendingWaitlist = waitlistRows.filter((w) => w.status === 'pending');
 
   return (
@@ -209,6 +352,8 @@ export function AdminChainOpsPanel() {
       <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-[#202020]/6 dark:bg-white/6 w-fit max-w-full">
         {[
           { id: 'hq_orders', label: `Đơn NVL Chuỗi ROAR Café (${hqOrders.length})`, icon: Store },
+          { id: 'roastery_board', label: `Điều Phối Mẻ Rang (${roasteryBoard?.totalKg || 0} kg)`, icon: ClipboardList },
+          { id: 'equipment_fleet', label: `Bảo Trì Máy Pha QR (${equipmentUnits.length})`, icon: Wrench },
           { id: 'branch_pos', label: `PO Chi Nhánh B2B (${branchOrders.length})`, icon: Truck },
           { id: 'roast_preorders', label: `Đặt Trước Lịch Rang (${roastPreorders.length})`, icon: Flame },
           { id: 'waitlist', label: `Chờ Hàng Về (${pendingWaitlist.length})`, icon: Bell },
@@ -517,6 +662,356 @@ export function AdminChainOpsPanel() {
                   </div>
                 ))
               )}
+            </div>
+          )}
+          {/* TAB 7: ROASTERY PRODUCTION BOARD (AGGREGATED DEMAND IN KG & DRUM BATCHES) */}
+          {tab === 'roastery_board' && (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-5 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-base font-bold text-[#1A1F1C] dark:text-[#F4F1EA] flex items-center gap-2">
+                    <ClipboardList className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                    Bảng Điều Phối Mẻ Rang Xưởng ROAR (Tổng hợp 4 kênh đơn chờ)
+                  </h3>
+                  <p className="text-xs text-[#202020]/65 dark:text-white/65 mt-0.5">
+                    Tự động cộng dồn số kg cần rang từ Đơn lẻ Shop + Đơn NVL Chuỗi ROAR Café + PO Chi nhánh B2B + Đặt trước Lịch rang tuần.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 print:hidden">
+                  <span className="text-xs font-medium text-[#202020]/65 dark:text-white/65">Cỡ trống rang:</span>
+                  {[10, 15, 30].map((kg) => (
+                    <button
+                      key={kg}
+                      type="button"
+                      onClick={() => {
+                        setDrumSizeKg(kg);
+                        void loadRoasteryBoard(kg);
+                      }}
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
+                        drumSizeKg === kg
+                          ? 'bg-[#00552B] text-white border-[#00552B]'
+                          : 'border-[#202020]/15 dark:border-white/15'
+                      }`}
+                    >
+                      {kg} kg/mẻ
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#C6A667] text-[#111111] text-xs font-bold cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    In Lệnh Rang
+                  </button>
+                </div>
+              </div>
+
+              {roasteryBoard && (
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-4">
+                    <p className="text-[#202020]/60 dark:text-white/60">Tổng sản lượng cần rang</p>
+                    <p className="text-2xl font-bold font-mono tabular-nums text-[#00552B] dark:text-[#C6A667] mt-1">
+                      {fmtNum(roasteryBoard.totalKg)} kg
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-4">
+                    <p className="text-[#202020]/60 dark:text-white/60">Tổng số mẻ ({roasteryBoard.drumSizeKg}kg/mẻ)</p>
+                    <p className="text-2xl font-bold font-mono tabular-nums mt-1">{roasteryBoard.totalBatches} mẻ</p>
+                  </div>
+                  <div className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-4">
+                    <p className="text-[#202020]/60 dark:text-white/60">Đơn Shop + Lịch Rang</p>
+                    <p className="text-lg font-bold font-mono tabular-nums mt-1">
+                      {roasteryBoard.counts?.retailOrdersCount || 0} + {roasteryBoard.counts?.roastPreordersCount || 0} đơn
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-4">
+                    <p className="text-[#202020]/60 dark:text-white/60">Đơn Chuỗi Café + B2B PO</p>
+                    <p className="text-lg font-bold font-mono tabular-nums mt-1">
+                      {roasteryBoard.counts?.chainHqOrdersCount || 0} + {roasteryBoard.counts?.branchPosCount || 0} đơn
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] overflow-hidden">
+                {!roasteryBoard || (roasteryBoard.lines || []).length === 0 ? (
+                  <div className="p-8 text-center text-xs text-[#202020]/60 dark:text-white/60">
+                    Hiện không có đơn hạt rang nào đang chờ xử lý. Khi có đơn Shop, đơn chuỗi ROAR Café hoặc đặt trước mẻ rang, hệ thống sẽ tự tổng hợp số mẻ cần rang tại đây.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                      <thead>
+                        <tr className="border-b border-[#202020]/10 dark:border-white/10 text-[11px] uppercase tracking-wider text-[#202020]/55 dark:text-white/55">
+                          <th className="py-3 px-4">Dòng cà phê / Hạt rang</th>
+                          <th className="py-3 px-3 text-right">Shop lẻ (kg)</th>
+                          <th className="py-3 px-3 text-right">Chuỗi Café (kg)</th>
+                          <th className="py-3 px-3 text-right">PO B2B (kg)</th>
+                          <th className="py-3 px-3 text-right">Đặt trước (kg)</th>
+                          <th className="py-3 px-3 text-right">Tổng cần rang</th>
+                          <th className="py-3 px-4 text-right">Số mẻ ({roasteryBoard.drumSizeKg}kg)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#202020]/8 dark:divide-white/8 tabular-nums">
+                        {roasteryBoard.lines.map((ln: any, idx: number) => (
+                          <tr key={idx}>
+                            <td className="py-3 px-4 font-semibold text-[#1A1F1C] dark:text-[#F4F1EA]">
+                              {ln.coffeeLine}
+                            </td>
+                            <td className="py-3 px-3 text-right">{fmtNum(ln.retailKg)}</td>
+                            <td className="py-3 px-3 text-right">{fmtNum(ln.chainHqKg)}</td>
+                            <td className="py-3 px-3 text-right">{fmtNum(ln.branchPoKg)}</td>
+                            <td className="py-3 px-3 text-right">{fmtNum(ln.roastPreorderKg)}</td>
+                            <td className="py-3 px-3 text-right font-bold text-[#00552B] dark:text-[#C6A667]">
+                              {fmtNum(ln.totalKg)} kg
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-bold">{ln.batchesNeeded} mẻ</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 8: EQUIPMENT QR MAINTENANCE & SERVICE FLEET */}
+          {tab === 'equipment_fleet' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                {/* Left: Register New Machine */}
+                <form
+                  onSubmit={handleCreateEquipment}
+                  className="xl:col-span-4 rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-5 space-y-3 text-xs"
+                >
+                  <h3 className="text-sm font-bold text-[#1A1F1C] dark:text-[#F4F1EA] flex items-center gap-1.5">
+                    <Plus className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                    Đăng Ký Máy Pha Mới &amp; Cấp Mã QR
+                  </h3>
+                  <input
+                    required
+                    value={newEquipModel}
+                    onChange={(e) => setNewEquipModel(e.target.value)}
+                    placeholder="Tên dòng máy (VD: Nuova Simonelli Appia Life) *"
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0D1511] border border-[#202020]/15 dark:border-white/15"
+                  />
+                  <input
+                    required
+                    value={newEquipClient}
+                    onChange={(e) => setNewEquipClient(e.target.value)}
+                    placeholder="Tên quán / Văn phòng lắp đặt *"
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0D1511] border border-[#202020]/15 dark:border-white/15"
+                  />
+                  <input
+                    value={newEquipSerial}
+                    onChange={(e) => setNewEquipSerial(e.target.value)}
+                    placeholder="Số Serial máy"
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0D1511] border border-[#202020]/15 dark:border-white/15 font-mono"
+                  />
+                  <input
+                    value={newEquipAddress}
+                    onChange={(e) => setNewEquipAddress(e.target.value)}
+                    placeholder="Địa chỉ lắp đặt"
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0D1511] border border-[#202020]/15 dark:border-white/15"
+                  />
+                  <select
+                    value={newEquipType}
+                    onChange={(e) => setNewEquipType(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0D1511] border border-[#202020]/15 dark:border-white/15"
+                  >
+                    <option value="loaner">Máy cho mượn văn phòng / B2B</option>
+                    <option value="franchise">Máy nhượng quyền ROAR Café</option>
+                    <option value="chain_owned">Máy nội bộ chuỗi ROAR</option>
+                    <option value="sold">Máy đã bán (Bảo hành)</option>
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={creatingEquip}
+                    className="w-full py-2.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] disabled:opacity-60 text-white font-semibold cursor-pointer"
+                  >
+                    {creatingEquip ? 'Đang tạo mã QR...' : 'Cấp Mã QR Quản Lý Thiết Bị'}
+                  </button>
+                </form>
+
+                {/* Right: Active Equipment Fleet List */}
+                <div className="xl:col-span-8 space-y-3">
+                  {equipmentUnits.map((u) => (
+                    <div
+                      key={u.id}
+                      className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-4 space-y-3 text-xs"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono font-bold text-[#00552B] dark:text-[#C6A667]">{u.unit_code}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded font-semibold text-[11px] ${
+                                u.status === 'needs_service'
+                                  ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                  : u.status === 'due_soon'
+                                  ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              }`}
+                            >
+                              {u.status === 'needs_service'
+                                ? 'Cần xử lý gấp'
+                                : u.status === 'due_soon'
+                                ? 'Sắp đến kỳ bảo trì'
+                                : 'Ổn định'}
+                            </span>
+                          </div>
+                          <p className="font-bold text-sm text-[#1A1F1C] dark:text-[#F4F1EA]">{u.model_name}</p>
+                          <p className="text-[#202020]/65 dark:text-white/65">
+                            {u.client_name} {u.location_address ? `· ${u.location_address}` : ''} · Hạn bảo trì tới:{' '}
+                            <strong className="font-mono">{u.next_service_due}</strong>
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            to={`/bao-tri-thiet-bi/${encodeURIComponent(u.unit_code)}`}
+                            className="px-2.5 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 font-semibold"
+                          >
+                            Mở hộ chiếu QR
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenQrPrint(u)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 font-semibold cursor-pointer"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                            In QR
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setServiceUnitId(serviceUnitId === u.id ? null : u.id)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#00552B] text-white font-semibold cursor-pointer"
+                          >
+                            <Wrench className="w-3.5 h-3.5" />
+                            Ghi nhận bảo trì
+                          </button>
+                        </div>
+                      </div>
+
+                      {serviceUnitId === u.id && (
+                        <form
+                          onSubmit={handleSaveServiceLog}
+                          className="rounded-lg bg-[#F7F5F0] dark:bg-[#0D1511] p-3.5 space-y-2.5 border border-[#00552B]/20"
+                        >
+                          <p className="font-bold text-[#00552B] dark:text-[#C6A667]">
+                            Cập nhật nhật ký bảo trì / đóng sự cố cho {u.unit_code}
+                          </p>
+                          <input
+                            required
+                            value={serviceSummary}
+                            onChange={(e) => setServiceSummary(e.target.value)}
+                            placeholder="Nội dung thực hiện (VD: Tẩy cặn nồi hơi, thay gioăng 8mm, kiểm tra áp suất 9 bar) *"
+                            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#141E19] border border-[#202020]/15 dark:border-white/15"
+                          />
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input
+                              value={serviceParts}
+                              onChange={(e) => setServiceParts(e.target.value)}
+                              placeholder="Linh kiện đã thay (tùy chọn)"
+                              className="px-3 py-2 rounded-lg bg-white dark:bg-[#141E19] border border-[#202020]/15 dark:border-white/15"
+                            />
+                            <input
+                              value={serviceTech}
+                              onChange={(e) => setServiceTech(e.target.value)}
+                              placeholder="Tên kỹ thuật viên"
+                              className="px-3 py-2 rounded-lg bg-white dark:bg-[#141E19] border border-[#202020]/15 dark:border-white/15"
+                            />
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setServiceUnitId(null)}
+                              className="px-3 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 cursor-pointer"
+                            >
+                              Hủy
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={savingService}
+                              className="px-4 py-1.5 rounded-lg bg-[#00552B] text-white font-semibold cursor-pointer"
+                            >
+                              {savingService ? 'Đang lưu...' : 'Lưu & Chuyển máy về Ổn định'}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Recent Equipment Service / Issue Logs */}
+              {equipmentLogs.length > 0 && (
+                <div className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-5 space-y-3">
+                  <h3 className="text-sm font-bold text-[#1A1F1C] dark:text-[#F4F1EA]">
+                    Nhật Ký Kỹ Thuật &amp; Báo Lỗi Mới Nhất Toàn Đội Máy
+                  </h3>
+                  <div className="divide-y divide-[#202020]/8 dark:divide-white/8 text-xs">
+                    {equipmentLogs.slice(0, 12).map((lg: any) => (
+                      <div key={lg.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="font-mono font-bold text-[#00552B] dark:text-[#C6A667] mr-2">
+                            {lg.unit_code}
+                          </span>
+                          <span className="text-[#1A1F1C] dark:text-[#F4F1EA]">{lg.summary}</span>
+                          {lg.reporter_phone && (
+                            <span className="ml-2 text-amber-700 dark:text-amber-400 font-mono">
+                              (LH: {lg.reporter_phone})
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] font-mono text-[#202020]/55 dark:text-white/55">
+                          {lg.created_at?.slice(0, 16)} · {lg.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Inline Printable QR Sticker Modal for Equipment */}
+          {qrPrintUnit && (
+            <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+              <div className="w-full max-w-xs rounded-2xl bg-white text-[#111111] p-6 text-center space-y-3 border border-black/15">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#00552B]">
+                  ROAR TECHNICAL CARE · QR
+                </p>
+                <p className="text-sm font-bold">{qrPrintUnit.unit.model_name}</p>
+                <img
+                  src={qrPrintUnit.dataUrl}
+                  alt={qrPrintUnit.unit.unit_code}
+                  className="w-44 h-44 mx-auto border border-black/10 rounded-lg p-1.5"
+                />
+                <p className="font-mono text-sm font-bold text-[#00552B]">{qrPrintUnit.unit.unit_code}</p>
+                <p className="text-[11px] text-black/65">{qrPrintUnit.unit.client_name}</p>
+                <div className="flex justify-center gap-2 pt-2 print:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setQrPrintUnit(null)}
+                    className="px-3.5 py-2 rounded-lg border border-black/20 text-xs font-semibold cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00552B] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    In Tem QR
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </>

@@ -30,6 +30,7 @@ import { registerLogisticsZnsRoutes, type LogisticsZnsController } from './serve
 import { registerMultiBranchRoutes } from './server/multiBranchRoutes.ts';
 import { registerRoarCafeChainRoutes } from './server/roarCafeChainRoutes.ts';
 import { registerGrowthExpansionRoutes } from './server/growthExpansionRoutes.ts';
+import { registerEcosystemExpansionRoutes } from './server/ecosystemExpansionRoutes.ts';
 import {
   buildLlmsTxt,
   buildRobotsTxt,
@@ -1454,12 +1455,15 @@ app.post('/api/ai/chat', async (req, res) => {
     `- Corporate Gifting & 3D Studio (/qua-tang-doanh-nghiep, /3d-studio): Hộp quà doanh nghiệp ép kim logo thử trực tiếp trên mô hình 3D 360° & tải ảnh mockup PNG.\n` +
     `- ROAR AI Barista Lens (/ai-barista-lens): Tải ảnh hạt rang, bột xay hoặc lớp crema để AI soi độ rang Agtron và chỉnh cỡ xay.\n` +
     `- Multi-Branch Café Chain Portal (/chuoi-quan-chi-nhanh): Chủ chuỗi quán đăng ký từng chi nhánh, đặt đơn cấp bù PO tự động áp giá sỉ theo kg và đối soát sổ tổng hợp chuỗi.\n` +
-    `- ROAR Café Chain BOM & Store Inventory (/roar-cafe-chain): Quản lý chuỗi quán / xe cà phê / kiosk ROAR Café, định mức BOM theo từng món nước, trừ tồn nguyên vật liệu tự động khi chốt ca bán hoặc khách quét QR tự đặt món (/dat-mon/:storeCode), dự báo tồn 7 ngày, điều chuyển kho nội bộ, đối soát hao hụt BOM >3%, xếp hạng P&L toàn chuỗi và quy đổi đặt hàng nguyên vật liệu về công ty.\n` +
+    `- ROAR Café Chain BOM & Store Inventory (/roar-cafe-chain): Quản lý chuỗi quán / xe cà phê / kiosk ROAR Café, định mức BOM theo từng món nước, trừ tồn nguyên vật liệu tự động khi chốt ca bán hoặc khách quét QR tự đặt món (/dat-mon/:storeCode), màn hình KDS quầy pha chế có chuông báo + in tem dán ly 50x30mm, thẻ tích điểm Mua 9 Tặng 1 toàn chuỗi, biên bản chốt ca Z-Report đối soát tiền mặt/VietQR, dự báo tồn 7 ngày, điều chuyển kho nội bộ, đối soát hao hụt BOM >3%, xếp hạng P&L và đặt hàng nguyên vật liệu về công ty.\n` +
     `- ROAR Café Franchise & ROI Calculator (/nhuong-quyen-roar-cafe): 3 gói nhượng quyền (Xe Takeaway 39tr, Kiosk Văn Phòng 95tr, Quán Standard 280tr) kèm máy tính hoàn vốn ROI và đăng ký khảo sát mặt bằng.\n` +
     `- Office Pantry & Coffee Break Catering (/ca-phe-van-phong-su-kien): Dự toán gói cà phê văn phòng 20–500 nhân sự (tài trợ máy pha từ 15kg/tháng) và tiệc hội nghị Coffee Break 30–1.000 khách kèm in báo giá PDF VAT.\n` +
+    `- Guided Coffee Brew Timer (/dong-ho-pha-che): Đồng hồ pha chế tương tác cho Phin, V60, Espresso, Cold Brew tự tính gam nước từng bước kèm chuông báo và giọng đọc hướng dẫn Studio.\n` +
+    `- Espresso Machine QR Maintenance Passport (/bao-tri-thiet-bi): Hộ chiếu bảo trì máy pha cà phê qua mã QR xem lịch tẩy cặn, thay gioăng và gọi kỹ thuật viên ROAR xử lý sự cố 1 chạm.\n` +
+    `- Morning Coffee Market Radio Briefing (/gia-ca-phe): Bản tin âm thanh Studio 60 giây cập nhật giá cà phê Tây Nguyên & sàn London/New York mỗi sáng.\n` +
     `- Weekly Roast Schedule Pre-Order (/lich-rang-tuan): Xem lịch rang từng ngày trong tuần và đặt giữ suất hạt mới rang giao trong 24h.\n` +
     `- Green Coffee Export FOB/CIF Calculator (/xuat-khau-fob-cif): Tính đóng container 20ft/40ft, phí cảng Cát Lái/Hải Phòng và in Proforma Invoice (USD) cho 27 mã nhân xanh.\n` +
-    `- ROAR Digital e-Gift Card (/the-qua-tang): Phát hành thẻ quà tặng điện tử ROAR-GC dùng đổi trực tiếp khi thanh toán.\n` +
+    `- ROAR Digital e-Gift Card (/the-qua-tang): Phát hành thẻ quà tặng điện tử ROAR-GC kèm tính năng ghi âm lời chúc giọng nói 15 giây, dùng đổi trực tiếp khi thanh toán.\n` +
     `- Side-by-Side Coffee Compare Matrix (/so-sanh-ca-phe): So sánh trực quan tối đa 3 dòng cà phê trên biểu đồ Radar 5 trục hương vị & tính giá vốn thực tế từng ly Phin, Espresso, Pour-Over.\n` +
     `- Farm-to-Cup (/farm-to-cup): Hành trình 8 bước minh bạch từ nông trại Tây Nguyên đến tách cà phê.\n\n` +
     `Products:\n${catalogLines}\n\nActive Vouchers:\n${promoLines}`;
@@ -12212,6 +12216,12 @@ registerGrowthExpansionRoutes({
   getLogisticsZnsCtrl: () => logisticsZnsCtrl,
   logAudit,
 });
+registerEcosystemExpansionRoutes({
+  app,
+  db,
+  requireOrdersPermission: requirePermission('orders'),
+  logAudit,
+});
 registerViralEngagementRoutes(app, db, {
   requireAuth,
   getVietnamDateStr,
@@ -12854,10 +12864,11 @@ app.post('/api/farm-membership/cards/issue', (req: AuthedRequest, res) => {
     return;
   }
 
+  const canonicalClubTier = String(dbUser?.tier || 'ROAR Member');
   const tierName =
     cardType === 'roar_neighbor'
-      ? 'Hàng Xóm Thân Thiết'
-      : String(dbUser?.tier || 'ROAR Member');
+      ? `Hàng Xóm · ${canonicalClubTier}`
+      : canonicalClubTier;
   const welcomeVoucher = cardType === 'roar_neighbor' ? 'ROARNEIGHBOR12' : 'ROARWELCOME10';
 
   let cardNumber = generateRoarCardSerial(cardType);
@@ -12875,6 +12886,36 @@ app.post('/api/farm-membership/cards/issue', (req: AuthedRequest, res) => {
     )
     .run(userId, cardType, cardNumber, holderName, phone, email, tierName, neighborhoodArea, favoriteDrink, welcomeVoucher);
 
+  // Unified Charter: Every ROAR Neighbor Pass holder automatically receives a synced base ROAR Club Card (RC26) if not yet issued
+  let autoIssuedClubCard: any = null;
+  if (cardType === 'roar_neighbor') {
+    const existingClub = userId
+      ? (db
+          .prepare(`SELECT * FROM issued_member_cards WHERE user_id = ? AND card_type = 'roar_club' LIMIT 1`)
+          .get(userId) as any)
+      : (db
+          .prepare(`SELECT * FROM issued_member_cards WHERE phone = ? AND card_type = 'roar_club' LIMIT 1`)
+          .get(phone) as any);
+    if (!existingClub) {
+      let clubSerial = generateRoarCardSerial('roar_club');
+      for (let i = 0; i < 6; i++) {
+        const dup = db.prepare('SELECT id FROM issued_member_cards WHERE card_number = ?').get(clubSerial);
+        if (!dup) break;
+        clubSerial = generateRoarCardSerial('roar_club');
+      }
+      const clubInfo = db
+        .prepare(
+          `INSERT INTO issued_member_cards (
+            user_id, card_type, card_number, holder_name, phone, email, tier_name, neighborhood_area, favorite_drink, welcome_voucher
+          ) VALUES (?, 'roar_club', ?, ?, ?, ?, ?, '', ?, 'ROARWELCOME10')`
+        )
+        .run(userId, clubSerial, holderName, phone, email, canonicalClubTier, favoriteDrink);
+      autoIssuedClubCard = db
+        .prepare('SELECT * FROM issued_member_cards WHERE id = ?')
+        .get(clubInfo.lastInsertRowid);
+    }
+  }
+
   let bonusPoints = 0;
   if (userId) {
     bonusPoints = 25;
@@ -12891,7 +12932,7 @@ app.post('/api/farm-membership/cards/issue', (req: AuthedRequest, res) => {
   }
 
   const card = db.prepare('SELECT * FROM issued_member_cards WHERE id = ?').get(info.lastInsertRowid);
-  res.json({ ok: true, alreadyIssued: false, bonusPoints, card });
+  res.json({ ok: true, alreadyIssued: false, bonusPoints, card, autoIssuedClubCard });
 });
 
 app.post('/api/farm-membership/trees/adopt', (req: AuthedRequest, res) => {

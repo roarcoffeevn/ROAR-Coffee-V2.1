@@ -12,6 +12,7 @@ import {
   PackageCheck,
   Plus,
   QrCode,
+  Receipt,
   RefreshCw,
   ShoppingBag,
   Store,
@@ -25,6 +26,9 @@ import {
   ChainRankingTab,
   QrCounterTab,
   QrOrderRow,
+  ShiftReportRow,
+  ShiftZReportAndLoyaltyTab,
+  StampCardRow,
   StoreRankingRow,
   TransferAndAuditTab,
   TransferRow,
@@ -176,6 +180,8 @@ export function RoarCafeChainPage() {
   const [transfers, setTransfers] = useState<TransferRow[]>([]);
   const [wastageAudits, setWastageAudits] = useState<WastageAuditRow[]>([]);
   const [qrOrders, setQrOrders] = useState<QrOrderRow[]>([]);
+  const [stampCards, setStampCards] = useState<StampCardRow[]>([]);
+  const [shiftReports, setShiftReports] = useState<ShiftReportRow[]>([]);
   const [storeRanking, setStoreRanking] = useState<StoreRankingRow[]>([]);
   const [summary, setSummary] = useState({
     storeCount: 0,
@@ -189,7 +195,7 @@ export function RoarCafeChainPage() {
 
   const [selectedStoreId, setSelectedStoreId] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<
-    'inventory' | 'sales' | 'bom' | 'hq_orders' | 'transfers_audit' | 'qr_counter' | 'chain_ranking'
+    'inventory' | 'sales' | 'bom' | 'hq_orders' | 'transfers_audit' | 'qr_counter' | 'chain_ranking' | 'shift_loyalty'
   >('inventory');
 
   // Add Store form
@@ -250,6 +256,8 @@ export function RoarCafeChainPage() {
         setTransfers(data.transfers || []);
         setWastageAudits(data.wastageAudits || []);
         setQrOrders(data.qrOrders || []);
+        setStampCards(data.stampCards || []);
+        setShiftReports(data.shiftReports || []);
         setStoreRanking(data.storeRanking || []);
         if (data.summary) setSummary(data.summary);
         setSelectedStoreId((prev) => {
@@ -861,10 +869,11 @@ export function RoarCafeChainPage() {
                 { id: 'transfers_audit', label: '5. Điều Chuyển & Hao Hụt', icon: ArrowLeftRight },
                 {
                   id: 'qr_counter',
-                  label: `6. Đơn QR Quầy (${summary.pendingQrOrdersCount || 0})`,
+                  label: `6. KDS & Đơn QR (${summary.pendingQrOrdersCount || 0})`,
                   icon: QrCode,
                 },
                 { id: 'chain_ranking', label: '7. Xếp Hạng Chuỗi P&L', icon: BarChart3 },
+                { id: 'shift_loyalty', label: '8. Chốt Ca & Tích Điểm', icon: Receipt },
               ].map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -1606,6 +1615,18 @@ export function RoarCafeChainPage() {
 
           {/* ==================== TAB 7: CHAIN P&L STORE PERFORMANCE RANKING ==================== */}
           {activeTab === 'chain_ranking' && <ChainRankingTab storeRanking={storeRanking} />}
+
+          {/* ==================== TAB 8: SHIFT Z-REPORT & STAMP CARD LOYALTY ==================== */}
+          {activeTab === 'shift_loyalty' && activeStore && (
+            <ShiftZReportAndLoyaltyTab
+              activeStore={activeStore}
+              shiftReports={shiftReports}
+              stampCards={stampCards}
+              apiFetch={apiFetch}
+              showToast={showToast}
+              onReload={loadOverview}
+            />
+          )}
         </>
       )}
     </div>

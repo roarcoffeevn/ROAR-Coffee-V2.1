@@ -319,6 +319,24 @@ export const CANONICAL_PUBLIC_STATIC_ROUTES: Array<{
     descEn: 'Estimate monthly office pantry coffee plans and conference coffee break catering with instant printable PDF quotes.',
   },
   {
+    path: '/dong-ho-pha-che',
+    priority: '0.82',
+    changefreq: 'weekly',
+    titleVi: 'Đồng Hồ Pha Chế Cà Phê Tương Tác Có Giọng Đọc Hướng Dẫn | ROAR COFFEE®',
+    titleEn: 'Interactive Guided Coffee Brew Timer with Studio Voice | ROAR COFFEE®',
+    descVi: 'Đồng hồ pha chế Phin, V60, Espresso và Cold Brew tự tính định lượng nước từng bước kèm chuông báo và giọng đọc Studio.',
+    descEn: 'Step-by-step guided coffee brew timer for Phin, V60, Espresso, and Cold Brew with dynamic water calculations and voice cues.',
+  },
+  {
+    path: '/bao-tri-thiet-bi',
+    priority: '0.8',
+    changefreq: 'weekly',
+    titleVi: 'Hộ Chiếu Bảo Trì Thiết Bị QR & Điều Phối Kỹ Thuật Máy Pha | ROAR COFFEE®',
+    titleEn: 'Espresso Machine QR Maintenance Passport & Technical Care | ROAR COFFEE®',
+    descVi: 'Tra cứu lý lịch bảo trì, lịch tẩy cặn máy pha cà phê theo mã QR và gọi kỹ thuật viên ROAR xử lý sự cố 1 chạm.',
+    descEn: 'Inspect espresso machine service logs via QR passport and dispatch ROAR technical support in one tap.',
+  },
+  {
     path: '/truy-xuat-me-rang',
     priority: '0.8',
     changefreq: 'weekly',
@@ -830,6 +848,8 @@ const SERVER_CANONICAL_ALIAS_MAP: Record<string, string> = {
   '/e-gift-card': '/the-qua-tang',
   '/franchise': '/nhuong-quyen-roar-cafe',
   '/office-catering': '/ca-phe-van-phong-su-kien',
+  '/brew-timer': '/dong-ho-pha-che',
+  '/equipment-qr': '/bao-tri-thiet-bi',
 };
 
 /**

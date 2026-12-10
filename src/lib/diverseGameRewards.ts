@@ -379,6 +379,11 @@ const EXTENDED_GAME_REWARD_PROFILES: GameFlavorMeta[] = [
   { key: 'roarflipcard', themeVi: 'Đảo Đèn Pha Lê', themeEn: 'Lights Out Matrix', archetype: 5, giftPrimaryIdx: 12, giftSecondaryIdx: 7 },
   { key: 'roarmole', themeVi: 'Bảo Vệ Vườn Cà Phê', themeEn: 'Highland Farm Guard', archetype: 2, giftPrimaryIdx: 15, giftSecondaryIdx: 3 },
   { key: 'roarvault', themeVi: 'Giải Mã Két Rang', themeEn: 'Roast Vault Code', archetype: 7, giftPrimaryIdx: 18, giftSecondaryIdx: 10 },
+  { key: 'roardomino', themeVi: 'Đô-mi-nô Cà Phê', themeEn: 'Coffee Dominoes', archetype: 0, giftPrimaryIdx: 4, giftSecondaryIdx: 12 },
+  { key: 'roarcheckers', themeVi: 'Cờ Đam Cao Nguyên', themeEn: 'Highland Checkers', archetype: 3, giftPrimaryIdx: 8, giftSecondaryIdx: 16 },
+  { key: 'roarconnect4', themeVi: 'Nối 4 Hạt Vàng', themeEn: 'Golden Connect 4', archetype: 1, giftPrimaryIdx: 1, giftSecondaryIdx: 9 },
+  { key: 'roarsimon', themeVi: 'Chuỗi Hương Vị', themeEn: 'Aroma Simon', archetype: 5, giftPrimaryIdx: 6, giftSecondaryIdx: 14 },
+  { key: 'roartyping', themeVi: 'Phản Xạ Gọi Món', themeEn: 'Barista Order Blitz', archetype: 6, giftPrimaryIdx: 3, giftSecondaryIdx: 11 },
 ];
 
 function makeGiftSlot(

@@ -200,8 +200,8 @@ function buildNaturalSpeechChunks(
     .map((p) => p.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim())
     .filter((p) => p.length > 3);
 
-  const TARGET_CHUNK = 460;
-  const HARD_CAP = 620;
+  const TARGET_CHUNK = 340;
+  const HARD_CAP = 440;
 
   const pushOversizedParagraph = (para: string) => {
     const sentences = para

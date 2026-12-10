@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import {
   CheckCircle2,
   Coffee,
+  Gift,
   MapPin,
   Minus,
   Plus,
@@ -90,6 +91,13 @@ export function RoarCafeQrOrderPage() {
   // Cart & checkout
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [stampCard, setStampCard] = useState<{
+    stamps_count: number;
+    free_drinks_available: number;
+    total_cups_lifetime: number;
+  } | null>(null);
+  const [redeemFreeDrink, setRedeemFreeDrink] = useState(false);
   const [customerNote, setCustomerNote] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'vietqr' | 'cash'>('vietqr');
   const [submitting, setSubmitting] = useState(false);
@@ -206,6 +214,27 @@ export function RoarCafeQrOrderPage() {
     );
   };
 
+  const lookupStampCard = async (rawPhone: string) => {
+    const digits = rawPhone.replace(/[^\d]/g, '');
+    if (!store || digits.length < 9) {
+      setStampCard(null);
+      setRedeemFreeDrink(false);
+      return;
+    }
+    try {
+      const res = await fetch(
+        `/api/roar-cafe/public-store/${encodeURIComponent(store.storeCode)}/stamp-card?phone=${encodeURIComponent(digits)}`
+      );
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        setStampCard(data.card);
+        if ((data.card?.free_drinks_available || 0) <= 0) setRedeemFreeDrink(false);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!store || cart.length === 0) return;
@@ -216,6 +245,8 @@ export function RoarCafeQrOrderPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customerName: customerName.trim() || 'Khách tại quầy',
+          customerPhone: customerPhone.replace(/[^\d]/g, ''),
+          redeemFreeDrink: redeemFreeDrink && Boolean(stampCard?.free_drinks_available),
           customerNote: customerNote.trim(),
           paymentMethod,
           items: cart.map((c) => ({
@@ -524,17 +555,73 @@ export function RoarCafeQrOrderPage() {
           )}
 
           <div className="space-y-3 pt-2 border-t border-[#202020]/10 dark:border-white/10 text-xs">
-            <div>
-              <label className="block font-medium text-[#202020]/75 dark:text-[#F4F1EA]/75 mb-1">
-                Tên gọi lấy nước (VD: Anh Minh · Bàn 04)
-              </label>
-              <input
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="Khách tại quầy"
-                className="w-full px-3 py-2 rounded-lg bg-[#F8F6F0] dark:bg-[#0D1511] border border-[#202020]/12 dark:border-white/12"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block font-medium text-[#202020]/75 dark:text-[#F4F1EA]/75 mb-1">
+                  Tên gọi lấy nước
+                </label>
+                <input
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Anh Minh · Bàn 04"
+                  className="w-full px-3 py-2 rounded-lg bg-[#F8F6F0] dark:bg-[#0D1511] border border-[#202020]/12 dark:border-white/12"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-[#202020]/75 dark:text-[#F4F1EA]/75 mb-1">
+                  SĐT tích điểm (Mua 9 tặng 1)
+                </label>
+                <input
+                  value={customerPhone}
+                  onChange={(e) => {
+                    setCustomerPhone(e.target.value);
+                    void lookupStampCard(e.target.value);
+                  }}
+                  placeholder="0909 123 456"
+                  className="w-full px-3 py-2 rounded-lg bg-[#F8F6F0] dark:bg-[#0D1511] border border-[#202020]/12 dark:border-white/12 font-mono"
+                />
+              </div>
             </div>
+
+            {stampCard && (
+              <div className="rounded-xl bg-[#00552B]/8 border border-[#00552B]/20 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[#00552B] dark:text-[#7CE0AD] flex items-center gap-1.5">
+                    <Gift className="w-3.5 h-3.5" />
+                    Thẻ Tích Điểm Chuỗi ROAR ({stampCard.stamps_count}/9 ly)
+                  </span>
+                  {stampCard.free_drinks_available > 0 && (
+                    <span className="font-bold text-amber-700 dark:text-amber-300">
+                      +{stampCard.free_drinks_available} ly 0₫
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-9 gap-1">
+                  {Array.from({ length: 9 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className={`h-5 rounded flex items-center justify-center text-[10px] font-bold ${
+                        idx < stampCard.stamps_count
+                          ? 'bg-[#00552B] text-white'
+                          : 'bg-white/70 dark:bg-black/25 text-[#202020]/40 dark:text-white/35'
+                      }`}
+                    >
+                      {idx + 1}
+                    </div>
+                  ))}
+                </div>
+                {stampCard.free_drinks_available > 0 && cart.length > 0 && (
+                  <label className="flex items-center gap-2 font-semibold text-[#00552B] dark:text-[#C6A667] cursor-pointer pt-0.5">
+                    <input
+                      type="checkbox"
+                      checked={redeemFreeDrink}
+                      onChange={(e) => setRedeemFreeDrink(e.target.checked)}
+                    />
+                    <span>Đổi ngay 1 ly miễn phí trong đơn này</span>
+                  </label>
+                )}
+              </div>
+            )}
             <div>
               <label className="block font-medium text-[#202020]/75 dark:text-[#F4F1EA]/75 mb-1">
                 Ghi chú cho Barista (tùy chọn)

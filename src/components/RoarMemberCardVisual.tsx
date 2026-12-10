@@ -28,6 +28,14 @@ interface RoarMemberCardVisualProps {
 
 function getTierPalette(card: IssuedMemberCardRecord) {
   if (card.card_type === 'roar_neighbor') {
+    const cleanTier = (card.tier_name || '')
+      .replace(/^hàng xóm\s*[·\-–]\s*/i, '')
+      .replace(/^roar neighbor\s*[·\-–]\s*/i, '')
+      .trim();
+    const clubTierLabel =
+      cleanTier && !cleanTier.toLowerCase().includes('hàng xóm') && !cleanTier.toLowerCase().includes('neighbor')
+        ? cleanTier.toUpperCase()
+        : 'ROAR MEMBER';
     return {
       bg: 'from-[#2A1D15] via-[#3B261A] to-[#1D130E]',
       accent: '#E3B873',
@@ -35,10 +43,10 @@ function getTierPalette(card: IssuedMemberCardRecord) {
       canvasStart: '#2A1D15',
       canvasMid: '#3B261A',
       canvasEnd: '#1D130E',
-      labelVi: 'THẺ HÀNG XÓM ROAR',
-      labelEn: 'ROAR NEIGHBOR PASS',
-      subVi: 'ĐẶC QUYỀN CƯ DÂN & VĂN PHÒNG LÂN CẬN',
-      subEn: 'LOCAL NEIGHBORHOOD & OFFICE PRIVILEGE',
+      labelVi: 'THẺ HÀNG XÓM · ROAR CLUB',
+      labelEn: 'ROAR NEIGHBOR · CLUB PASS',
+      subVi: `ĐẶC QUYỀN NỘI KHU · HẠNG ${clubTierLabel}`,
+      subEn: `LOCAL ADD-ON · ${clubTierLabel}`,
       multiplier: '-12% · 0Đ SHIP',
     };
   }

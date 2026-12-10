@@ -1,15 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   AlertTriangle,
   ArrowLeftRight,
   BarChart3,
+  Bell,
+  BellOff,
   CheckCircle2,
+  Clock,
   ExternalLink,
+  Gift,
   Printer,
   QrCode,
+  Receipt,
   Scale,
+  Tag,
   X,
 } from 'lucide-react';
 
@@ -94,6 +100,8 @@ export interface QrOrderRow {
   total_vnd: number;
   status: string;
   bom_deducted: number;
+  customer_phone?: string;
+  redeem_free_drink?: number;
   created_at: string;
   completed_at: string | null;
   items: Array<{
@@ -105,6 +113,33 @@ export interface QrOrderRow {
     iceLevel?: string;
     sugarLevel?: string;
   }>;
+}
+
+export interface StampCardRow {
+  id: number;
+  phone: string;
+  customer_name: string;
+  stamps_count: number;
+  free_drinks_available: number;
+  total_cups_lifetime: number;
+  total_free_redeemed: number;
+  updated_at: string;
+}
+
+export interface ShiftReportRow {
+  id: number;
+  store_id: number;
+  store_name: string;
+  report_code: string;
+  shift_label: string;
+  cash_expected_vnd: number;
+  cash_actual_vnd: number;
+  vietqr_expected_vnd: number;
+  cash_variance_vnd: number;
+  total_cups: number;
+  total_revenue_vnd: number;
+  notes: string;
+  created_at: string;
 }
 
 export interface StoreRankingRow {
@@ -694,11 +729,47 @@ interface QrCounterProps {
   onReload: () => Promise<void>;
 }
 
+function playBaristaBellChime(): void {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const notes = [880, 1174.66];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const start = ctx.currentTime + idx * 0.14;
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.36);
+    });
+  } catch {
+    // ignore Web Audio restriction before gesture
+  }
+}
+
+function getWaitMinutes(createdAt: string): number {
+  const ts = Date.parse(createdAt.includes('T') ? createdAt : `${createdAt.replace(' ', 'T')}Z`);
+  if (!Number.isFinite(ts)) return 0;
+  return Math.max(0, Math.floor((Date.now() - ts) / 60_000));
+}
+
 export function QrCounterTab({ activeStore, qrOrders, apiFetch, showToast, onReload }: QrCounterProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [filterOnlyActiveStore, setFilterOnlyActiveStore] = useState(false);
   const [completingId, setCompletingId] = useState<number | null>(null);
   const [showStandeeModal, setShowStandeeModal] = useState(false);
+  const [stickerOrder, setStickerOrder] = useState<QrOrderRow | null>(null);
+  const [kdsBellEnabled, setKdsBellEnabled] = useState(true);
+  const [autoPollKds, setAutoPollKds] = useState(false);
+  const [nowTick, setNowTick] = useState(0);
+  const prevPendingIdsRef = useRef<Set<number>>(new Set(qrOrders.filter((q) => q.status === 'pending').map((q) => q.id)));
 
   const qrPublicPath = `/dat-mon/${encodeURIComponent(activeStore.store_code)}`;
   const qrFullUrl =
@@ -710,9 +781,33 @@ export function QrCounterTab({ activeStore, qrOrders, apiFetch, showToast, onRel
       .catch(() => setQrDataUrl(''));
   }, [qrFullUrl]);
 
+  // Chime when a new pending QR order arrives
+  useEffect(() => {
+    const pendingNow = qrOrders.filter((q) => q.status === 'pending' && !q.bom_deducted);
+    const hasNew = pendingNow.some((q) => !prevPendingIdsRef.current.has(q.id));
+    if (hasNew && kdsBellEnabled) {
+      playBaristaBellChime();
+    }
+    prevPendingIdsRef.current = new Set(pendingNow.map((q) => q.id));
+  }, [qrOrders, kdsBellEnabled]);
+
+  // Optional KDS 15s auto-refresh + 30s wait-timer tick
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick((n) => n + 1), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!autoPollKds) return;
+    const poller = window.setInterval(() => {
+      void onReload();
+    }, 15_000);
+    return () => window.clearInterval(poller);
+  }, [autoPollKds, onReload]);
+
   const visibleOrders = useMemo(
     () => (filterOnlyActiveStore ? qrOrders.filter((q) => q.store_id === activeStore.id) : qrOrders),
-    [qrOrders, filterOnlyActiveStore, activeStore.id]
+    [qrOrders, filterOnlyActiveStore, activeStore.id, nowTick]
   );
 
   const handleCompleteQrOrder = async (orderId: number) => {
@@ -780,25 +875,53 @@ export function QrCounterTab({ activeStore, qrOrders, apiFetch, showToast, onRel
         </div>
       </div>
 
-      {/* Right: Live QR Orders Queue */}
+      {/* Right: Live QR Orders KDS Queue */}
       <div className="xl:col-span-8 rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] overflow-hidden">
         <div className="px-5 py-4 border-b border-[#202020]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-[#1A1F1C] dark:text-[#F4F1EA]">
-              Hàng Đợi Đơn Khách Quét QR ({visibleOrders.length})
+              Màn Hình KDS Quầy Pha Chế · Đơn QR ({visibleOrders.length})
             </h2>
             <p className="text-xs text-[#202020]/60 dark:text-[#F4F1EA]/60">
-              Bấm "Hoàn tất &amp; Trừ kho BOM" khi giao nước để tự động ghi nhận doanh thu và trừ tồn nguyên vật liệu.
+              In tem dán ly (50×30mm), đếm thời gian chờ pha và bấm "Hoàn tất &amp; Trừ kho BOM" khi giao nước.
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
-            <input
-              type="checkbox"
-              checked={filterOnlyActiveStore}
-              onChange={(e) => setFilterOnlyActiveStore(e.target.checked)}
-            />
-            <span>Chỉ xem {activeStore.store_code}</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setKdsBellEnabled((v) => !v);
+                if (!kdsBellEnabled) playBaristaBellChime();
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-semibold cursor-pointer whitespace-nowrap ${
+                kdsBellEnabled
+                  ? 'border-[#00552B] text-[#00552B] dark:text-[#7CE0AD]'
+                  : 'border-[#202020]/15 dark:border-white/15 text-[#202020]/60'
+              }`}
+            >
+              {kdsBellEnabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+              {kdsBellEnabled ? 'Chuông báo: BẬT' : 'Chuông: TẮT'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAutoPollKds((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-lg border font-semibold cursor-pointer whitespace-nowrap ${
+                autoPollKds
+                  ? 'bg-[#00552B] text-white border-[#00552B]'
+                  : 'border-[#202020]/15 dark:border-white/15 text-[#202020]/70 dark:text-white/70'
+              }`}
+            >
+              {autoPollKds ? 'KDS Live 15s: ON' : 'KDS Tự Làm Mới'}
+            </button>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer pl-1">
+              <input
+                type="checkbox"
+                checked={filterOnlyActiveStore}
+                onChange={(e) => setFilterOnlyActiveStore(e.target.checked)}
+              />
+              <span>Chỉ {activeStore.store_code}</span>
+            </label>
+          </div>
         </div>
 
         {visibleOrders.length === 0 ? (
@@ -812,6 +935,7 @@ export function QrCounterTab({ activeStore, qrOrders, apiFetch, showToast, onRel
           <div className="divide-y divide-[#202020]/8 dark:divide-white/8">
             {visibleOrders.map((ord) => {
               const isPending = ord.status === 'pending' && !ord.bom_deducted;
+              const waitMin = isPending ? getWaitMinutes(ord.created_at) : 0;
               return (
                 <div key={ord.id} className="p-4 sm:p-5 space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -827,6 +951,7 @@ export function QrCounterTab({ activeStore, qrOrders, apiFetch, showToast, onRel
                         <span>·</span>
                         <span className="text-[#202020]/70 dark:text-[#F4F1EA]/70">
                           Khách: <strong>{ord.customer_name}</strong>
+                          {ord.customer_phone ? ` (${ord.customer_phone})` : ''}
                         </span>
                         <span>·</span>
                         <span
@@ -836,19 +961,42 @@ export function QrCounterTab({ activeStore, qrOrders, apiFetch, showToast, onRel
                         >
                           {isPending ? 'Chờ pha chế' : 'Đã xong · Đã trừ BOM'}
                         </span>
+                        {isPending && (
+                          <span
+                            className={`inline-flex items-center gap-1 font-mono font-bold tabular-nums ${
+                              waitMin >= 5
+                                ? 'text-red-600 dark:text-red-400'
+                                : waitMin >= 3
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-[#202020]/55 dark:text-white/55'
+                            }`}
+                          >
+                            <Clock className="w-3 h-3" />
+                            {waitMin}p
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] text-[#202020]/55 dark:text-white/55 mt-1 tabular-nums">
                         {ord.created_at?.slice(0, 16)} · {ord.payment_method === 'vietqr' ? 'VietQR' : 'Tiền mặt'}
+                        {ord.redeem_free_drink ? ' · Đổi 1 ly Tích Điểm 0₫' : ''}
                         {ord.customer_note ? ` · Ghi chú: ${ord.customer_note}` : ''}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-right tabular-nums">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="text-right tabular-nums pr-1">
                         <p className="text-sm font-bold text-[#1A1F1C] dark:text-[#F4F1EA]">
                           {fmtVnd(ord.total_vnd)}
                         </p>
                         <p className="text-[11px] text-[#202020]/55 dark:text-white/55">{ord.total_cups} ly</p>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setStickerOrder(ord)}
+                        className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 hover:border-[#00552B] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Tag className="w-3.5 h-3.5" />
+                        In Tem Ly
+                      </button>
                       {isPending ? (
                         <button
                           type="button"
@@ -916,6 +1064,90 @@ export function QrCounterTab({ activeStore, qrOrders, apiFetch, showToast, onRel
               >
                 <Printer className="w-3.5 h-3.5" />
                 In Standee QR
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Inline Printable 50x30mm Cup Stickers Modal */}
+      {stickerOrder && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#141E19] text-[#1A1F1C] dark:text-[#F4F1EA] p-5 space-y-4 border border-[#202020]/15 dark:border-white/15 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2 print:hidden">
+              <div>
+                <h3 className="text-sm font-bold flex items-center gap-1.5">
+                  <Tag className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                  Tem Dán Ly Barista (Khổ 50×30mm)
+                </h3>
+                <p className="text-[11px] text-[#202020]/60 dark:text-white/60">
+                  Đơn {stickerOrder.order_code} · Tổng {stickerOrder.total_cups} tem dán ly
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStickerOrder(null)}
+                className="p-1.5 rounded-lg hover:bg-[#202020]/5 dark:hover:bg-white/10 cursor-pointer"
+                aria-label="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {stickerOrder.items.flatMap((it, itemIdx) =>
+                Array.from({ length: Math.max(1, it.qty) }).map((_, cupIdx) => {
+                  const priorCups = stickerOrder.items
+                    .slice(0, itemIdx)
+                    .reduce((s, prev) => s + Math.max(1, prev.qty), 0);
+                  const seq = priorCups + cupIdx + 1;
+                  return (
+                    <div
+                      key={`${itemIdx}-${cupIdx}`}
+                      className="mx-auto w-[220px] min-h-[120px] rounded-lg border-2 border-dashed border-[#202020]/35 dark:border-white/30 bg-white text-[#111111] p-2.5 flex flex-col justify-between text-[11px] leading-tight"
+                    >
+                      <div className="flex items-center justify-between font-mono text-[10px] border-b border-black/15 pb-1">
+                        <span className="font-bold">{stickerOrder.store_code}</span>
+                        <span className="font-bold">
+                          {seq}/{stickerOrder.total_cups} · {stickerOrder.order_code.slice(-6)}
+                        </span>
+                      </div>
+                      <div className="py-1.5">
+                        <p className="font-bold text-xs uppercase">{it.nameVi}</p>
+                        <p className="text-[10px] text-black/75 mt-0.5">
+                          Đá: {it.iceLevel || 'Vừa'} · Đường: {it.sugarLevel || '100%'}
+                        </p>
+                        {stickerOrder.customer_note && (
+                          <p className="text-[10px] italic text-black/70 mt-0.5 truncate">
+                            Note: {stickerOrder.customer_note}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between text-[9px] text-black/65 border-t border-black/15 pt-1 font-mono">
+                        <span>KH: {stickerOrder.customer_name}</span>
+                        <span>{stickerOrder.created_at?.slice(11, 16) || 'NOW'}</span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#202020]/10 dark:border-white/10 print:hidden">
+              <button
+                type="button"
+                onClick={() => setStickerOrder(null)}
+                className="px-3.5 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-semibold cursor-pointer"
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                In Tem Dán Ly
               </button>
             </div>
           </div>
@@ -1037,6 +1269,391 @@ export function ChainRankingTab({ storeRanking }: { storeRanking: StoreRankingRo
           </tfoot>
         </table>
       </div>
+    </div>
+  );
+}
+
+/* ==================== TAB 8: SHIFT Z-REPORT CASH RECONCILIATION & STAMP CARD LOYALTY ==================== */
+interface ShiftZReportProps {
+  activeStore: ErpCafeStore;
+  shiftReports: ShiftReportRow[];
+  stampCards: StampCardRow[];
+  apiFetch: (url: string, init?: RequestInit) => Promise<Response>;
+  showToast: (msg: string) => void;
+  onReload: () => Promise<void>;
+}
+
+export function ShiftZReportAndLoyaltyTab({
+  activeStore,
+  shiftReports,
+  stampCards,
+  apiFetch,
+  showToast,
+  onReload,
+}: ShiftZReportProps) {
+  const [shiftLabel, setShiftLabel] = useState('Ca Sáng (06:30 – 14:00)');
+  const [cashActualStr, setCashActualStr] = useState('');
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [printReport, setPrintReport] = useState<ShiftReportRow | null>(null);
+  const [stampSearch, setStampSearch] = useState('');
+
+  const filteredStamps = useMemo(() => {
+    const q = stampSearch.trim().toLowerCase();
+    if (!q) return stampCards;
+    return stampCards.filter(
+      (c) => c.phone.toLowerCase().includes(q) || (c.customer_name || '').toLowerCase().includes(q)
+    );
+  }, [stampCards, stampSearch]);
+
+  const handleCloseShift = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cashActualVnd = Math.max(0, Math.round(Number(cashActualStr) || 0));
+    setSubmitting(true);
+    try {
+      const res = await apiFetch(`/api/roar-cafe/stores/${activeStore.id}/shift-close`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          shiftLabel: shiftLabel.trim() || 'Ca Trong Ngày',
+          cashActualVnd,
+          notes: notes.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Không thể lập biên bản chốt ca Z-Report.');
+        return;
+      }
+      const r = data.report;
+      showToast(`Đã lập Z-Report ${r?.reportCode || r?.report_code || ''} cho ${activeStore.store_name}.`);
+      setCashActualStr('');
+      setNotes('');
+      if (r) {
+        setPrintReport({
+          id: Number(r.id || Date.now()),
+          store_id: activeStore.id,
+          store_name: r.storeName || r.store_name || activeStore.store_name,
+          report_code: r.reportCode || r.report_code || 'ZRP',
+          shift_label: r.shiftLabel || r.shift_label || shiftLabel,
+          cash_expected_vnd: Number(r.cashExpectedVnd ?? r.cash_expected_vnd ?? 0),
+          cash_actual_vnd: Number(r.cashActualVnd ?? r.cash_actual_vnd ?? cashActualVnd),
+          vietqr_expected_vnd: Number(r.vietqrExpectedVnd ?? r.vietqr_expected_vnd ?? 0),
+          cash_variance_vnd: Number(r.cashVarianceVnd ?? r.cash_variance_vnd ?? 0),
+          total_cups: Number(r.totalCups ?? r.total_cups ?? 0),
+          total_revenue_vnd: Number(r.totalRevenueVnd ?? r.total_revenue_vnd ?? 0),
+          notes: notes.trim(),
+          created_at: new Date().toISOString().slice(0, 16).replace('T', ' '),
+        });
+      }
+      await onReload();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* Left: Shift Z-Report Submission Form */}
+        <form
+          onSubmit={handleCloseShift}
+          className="xl:col-span-5 rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] p-5 space-y-4"
+        >
+          <div>
+            <p className="text-xs font-medium text-[#00552B] dark:text-[#C6A667] flex items-center gap-1.5">
+              <Receipt className="w-3.5 h-3.5" />
+              Đối Soát Két Tiền &amp; VietQR Cuối Ca (Z-Report)
+            </p>
+            <h2 className="text-base font-bold text-[#1A1F1C] dark:text-[#F4F1EA] mt-0.5">
+              Chốt Ca Quầy: {activeStore.store_name}
+            </h2>
+            <p className="text-xs text-[#202020]/60 dark:text-[#F4F1EA]/60 mt-1">
+              Hệ thống tự động tổng hợp doanh thu Tiền mặt &amp; VietQR của ca hôm nay tại điểm bán này để đối chiếu với số tiền thực tế thu ngân đếm trong két.
+            </p>
+          </div>
+
+          <div className="space-y-3 text-sm">
+            <div>
+              <label className="block text-xs font-medium text-[#202020]/70 dark:text-white/70 mb-1">
+                Tên ca giao nhận
+              </label>
+              <select
+                value={shiftLabel}
+                onChange={(e) => setShiftLabel(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0D1511] border border-[#202020]/15 dark:border-white/15"
+              >
+                <option value="Ca Sáng (06:30 – 14:00)">Ca Sáng (06:30 – 14:00)</option>
+                <option value="Ca Chiều (14:00 – 22:00)">Ca Chiều (14:00 – 22:00)</option>
+                <option value="Cả Ngày (Full Day)">Cả Ngày (Full Day)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#202020]/70 dark:text-white/70 mb-1">
+                Tiền mặt thực đếm trong két (VND) *
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={1000}
+                required
+                value={cashActualStr}
+                onChange={(e) => setCashActualStr(e.target.value)}
+                placeholder="VD: 1250000"
+                className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0D1511] border border-[#202020]/15 dark:border-white/15 font-mono tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#202020]/70 dark:text-white/70 mb-1">
+                Ghi chú bàn giao (chi lặt vặt, đá viên, tiền lẻ...)
+              </label>
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="VD: Đã trích 40.000đ mua đá bi giao ca chiều..."
+                className="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#0D1511] border border-[#202020]/15 dark:border-white/15"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#00552B] hover:bg-[#003D25] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+          >
+            <Receipt className="w-4 h-4" />
+            {submitting ? 'Đang đối soát & lập phiếu...' : 'Lập Biên Bản Chốt Ca Z-Report'}
+          </button>
+        </form>
+
+        {/* Right: Z-Report History Table */}
+        <div className="xl:col-span-7 rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#202020]/10 dark:border-white/10 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-[#1A1F1C] dark:text-[#F4F1EA]">
+                Lịch Sử Chốt Ca &amp; Két Tiền Toàn Chuỗi ({shiftReports.length})
+              </h2>
+              <p className="text-xs text-[#202020]/60 dark:text-[#F4F1EA]/60">
+                Theo dõi chênh lệch két tiền mặt &amp; chuyển khoản VietQR theo từng ca, hỗ trợ in phiếu bàn giao.
+              </p>
+            </div>
+          </div>
+
+          {shiftReports.length === 0 ? (
+            <div className="p-8 text-center text-xs text-[#202020]/60 dark:text-white/60">
+              Chưa có biên bản chốt ca Z-Report nào. Điền tiền mặt thực đếm bên trái để lập biên bản đầu tiên.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#202020]/10 dark:border-white/10 text-[11px] uppercase tracking-wider text-[#202020]/55 dark:text-white/55">
+                    <th className="py-2.5 px-4">Mã / Điểm bán</th>
+                    <th className="py-2.5 px-3 text-right">TM sổ sách</th>
+                    <th className="py-2.5 px-3 text-right">TM thực đếm</th>
+                    <th className="py-2.5 px-3 text-right">VietQR</th>
+                    <th className="py-2.5 px-3 text-right">Chênh lệch</th>
+                    <th className="py-2.5 px-4 text-right">In phiếu</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#202020]/8 dark:divide-white/8 tabular-nums">
+                  {shiftReports.map((rep) => (
+                    <tr key={rep.id} className="hover:bg-[#202020]/[0.02] dark:hover:bg-white/[0.02]">
+                      <td className="py-3 px-4">
+                        <p className="font-mono font-bold text-[#00552B] dark:text-[#C6A667]">{rep.report_code}</p>
+                        <p className="font-semibold text-[#1A1F1C] dark:text-[#F4F1EA]">
+                          {rep.store_name} · {rep.shift_label}
+                        </p>
+                        <p className="text-[11px] text-[#202020]/55 dark:text-white/55">
+                          {rep.created_at?.slice(0, 16)} · {rep.total_cups} ly
+                        </p>
+                      </td>
+                      <td className="py-3 px-3 text-right">{fmtVnd(rep.cash_expected_vnd)}</td>
+                      <td className="py-3 px-3 text-right font-semibold">{fmtVnd(rep.cash_actual_vnd)}</td>
+                      <td className="py-3 px-3 text-right">{fmtVnd(rep.vietqr_expected_vnd)}</td>
+                      <td className="py-3 px-3 text-right font-bold">
+                        <span
+                          className={
+                            rep.cash_variance_vnd < 0
+                              ? 'text-red-600 dark:text-red-400'
+                              : rep.cash_variance_vnd > 0
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-[#00552B] dark:text-[#7CE0AD]'
+                          }
+                        >
+                          {rep.cash_variance_vnd > 0 ? '+' : ''}
+                          {fmtVnd(rep.cash_variance_vnd)}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setPrintReport(rep)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 hover:border-[#00552B] text-[11px] font-semibold cursor-pointer"
+                        >
+                          <Printer className="w-3 h-3" />
+                          In Z
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Bottom: Chain-Wide Stamp Card Loyalty Ledger (Mua 9 Tặng 1) */}
+      <div className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#141E19] overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#202020]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-[#1A1F1C] dark:text-[#F4F1EA] flex items-center gap-2">
+              <Gift className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+              Sổ Thẻ Tích Điểm Khách Quen Toàn Chuỗi · Mua 9 Ly Tặng 1 Ly ({stampCards.length} khách)
+            </h2>
+            <p className="text-xs text-[#202020]/60 dark:text-[#F4F1EA]/60 mt-0.5">
+              Khách nhập SĐT khi đặt món QR sẽ tự động tích tem sau khi Barista hoàn tất đơn. Đủ 9 tem hệ thống tự mở 1 ly miễn phí 0₫ dùng tại bất kỳ quán/xe nào thuộc chuỗi.
+            </p>
+          </div>
+          <input
+            value={stampSearch}
+            onChange={(e) => setStampSearch(e.target.value)}
+            placeholder="Tìm theo SĐT hoặc tên khách..."
+            className="px-3 py-1.5 rounded-lg bg-[#F8F6F0] dark:bg-[#0D1511] border border-[#202020]/15 dark:border-white/15 text-xs w-56"
+          />
+        </div>
+
+        {filteredStamps.length === 0 ? (
+          <div className="p-8 text-center text-xs text-[#202020]/60 dark:text-white/60">
+            Chưa có khách tích điểm nào. Hãy thử nhập SĐT ở trang QR Đặt Món để xem thẻ tích tem hoạt động ngay.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-[#202020]/10 dark:border-white/10 text-[11px] uppercase tracking-wider text-[#202020]/55 dark:text-white/55">
+                  <th className="py-2.5 px-4">Số điện thoại</th>
+                  <th className="py-2.5 px-3">Khách hàng</th>
+                  <th className="py-2.5 px-3 text-right">Tem hiện tại</th>
+                  <th className="py-2.5 px-3 text-right">Ly 0₫ khả dụng</th>
+                  <th className="py-2.5 px-3 text-right">Tổng ly đã mua</th>
+                  <th className="py-2.5 px-4 text-right">Đã đổi thưởng</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#202020]/8 dark:divide-white/8 tabular-nums">
+                {filteredStamps.map((card) => (
+                  <tr key={card.id} className="hover:bg-[#202020]/[0.02] dark:hover:bg-white/[0.02]">
+                    <td className="py-3 px-4 font-mono font-bold text-[#00552B] dark:text-[#C6A667]">
+                      {card.phone}
+                    </td>
+                    <td className="py-3 px-3 font-medium text-[#1A1F1C] dark:text-[#F4F1EA]">
+                      {card.customer_name || 'Khách quen ROAR'}
+                    </td>
+                    <td className="py-3 px-3 text-right font-semibold">{card.stamps_count} / 9 tem</td>
+                    <td className="py-3 px-3 text-right">
+                      <span
+                        className={`font-bold ${
+                          card.free_drinks_available > 0
+                            ? 'text-[#00552B] dark:text-[#7CE0AD]'
+                            : 'text-[#202020]/50 dark:text-white/50'
+                        }`}
+                      >
+                        {card.free_drinks_available} ly miễn phí
+                      </span>
+                    </td>
+                    <td className="py-3 px-3 text-right">{fmtNum(card.total_cups_lifetime)} ly</td>
+                    <td className="py-3 px-4 text-right">{fmtNum(card.total_free_redeemed)} ly</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Inline Printable Z-Report Handover Slip Modal */}
+      {printReport && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white text-[#111111] p-6 space-y-4 border border-black/15">
+            <div className="text-center border-b border-dashed border-black/25 pb-3 space-y-1">
+              <p className="text-[11px] font-bold tracking-widest uppercase">ROAR CAFÉ CHAIN · Z-REPORT</p>
+              <h3 className="text-base font-bold">{printReport.store_name}</h3>
+              <p className="text-xs font-mono">
+                {printReport.report_code} · {printReport.shift_label}
+              </p>
+              <p className="text-[11px] text-black/60">{printReport.created_at?.slice(0, 16)}</p>
+            </div>
+
+            <div className="space-y-1.5 text-xs tabular-nums">
+              <div className="flex justify-between">
+                <span>Tổng số ly trong ca:</span>
+                <strong>{printReport.total_cups} ly</strong>
+              </div>
+              <div className="flex justify-between">
+                <span>Tổng doanh thu ghi nhận:</span>
+                <strong>{fmtVnd(printReport.total_revenue_vnd)}</strong>
+              </div>
+              <div className="flex justify-between pt-2 border-t border-black/10">
+                <span>Tiền mặt theo sổ sách:</span>
+                <span>{fmtVnd(printReport.cash_expected_vnd)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Tiền mặt thực đếm tại két:</span>
+                <strong>{fmtVnd(printReport.cash_actual_vnd)}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span>Chuyển khoản VietQR:</span>
+                <span>{fmtVnd(printReport.vietqr_expected_vnd)}</span>
+              </div>
+              <div className="flex justify-between pt-2 border-t border-black/15 text-sm font-bold">
+                <span>Chênh lệch két tiền mặt:</span>
+                <span>
+                  {printReport.cash_variance_vnd > 0 ? '+' : ''}
+                  {fmtVnd(printReport.cash_variance_vnd)}
+                </span>
+              </div>
+              {printReport.notes && (
+                <p className="text-[11px] italic text-black/75 pt-2 border-t border-dashed border-black/20">
+                  Ghi chú: {printReport.notes}
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 pt-4 text-center text-[11px] text-black/70">
+              <div>
+                <p className="font-semibold">Thu ngân giao ca</p>
+                <p className="mt-6 border-t border-black/25 pt-1">Ký &amp; ghi rõ họ tên</p>
+              </div>
+              <div>
+                <p className="font-semibold">Quản lý nhận ca</p>
+                <p className="mt-6 border-t border-black/25 pt-1">Ký &amp; xác nhận</p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 print:hidden">
+              <button
+                type="button"
+                onClick={() => setPrintReport(null)}
+                className="px-3.5 py-2 rounded-lg border border-black/20 text-xs font-semibold cursor-pointer"
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00552B] text-white text-xs font-semibold cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                In Phiếu Bàn Giao
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

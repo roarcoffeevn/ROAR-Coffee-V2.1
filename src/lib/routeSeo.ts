@@ -61,6 +61,8 @@ const CANONICAL_ALIAS_MAP: Record<string, string> = {
   '/e-gift-card': '/the-qua-tang',
   '/franchise': '/nhuong-quyen-roar-cafe',
   '/office-catering': '/ca-phe-van-phong-su-kien',
+  '/brew-timer': '/dong-ho-pha-che',
+  '/equipment-qr': '/bao-tri-thiet-bi',
 };
 
 function resolveCanonicalCleanPath(cleanPath: string): string {
@@ -495,6 +497,22 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
       'Dự toán gói cà phê văn phòng định kỳ (tài trợ máy pha từ 15kg/tháng) và tiệc hội nghị Coffee Break 30–1.000 khách, xuất báo giá PDF chuẩn hóa đơn VAT.',
     descEn:
       'Calculate monthly office coffee pantry subscriptions and conference coffee break catering with instant printable B2B VAT quotations.',
+  },
+  '/dong-ho-pha-che': {
+    titleVi: 'Đồng Hồ Pha Chế Cà Phê Có Giọng Đọc Hướng Dẫn (Phin, V60, Espresso) | ROAR COFFEE®',
+    titleEn: 'Interactive Guided Coffee Brew Timer with Studio Voice Cues | ROAR COFFEE®',
+    descVi:
+      'Đồng hồ pha chế tương tác cho Phin truyền thống, V60 Pour-Over, Espresso và Cold Brew — tự tính gam nước theo tỷ lệ, phát chuông báo và đọc hướng dẫn Studio.',
+    descEn:
+      'Interactive coffee brew timer for Vietnamese Phin, V60, Espresso, and Cold Brew with dynamic pour weights and optional Studio voice guidance.',
+  },
+  '/bao-tri-thiet-bi': {
+    titleVi: 'Hộ Chiếu Bảo Trì Thiết Bị QR & Gọi Kỹ Thuật Viên Máy Pha | ROAR COFFEE®',
+    titleEn: 'Espresso Machine QR Maintenance Passport & 1-Tap Technician Dispatch | ROAR COFFEE®',
+    descVi:
+      'Quét mã QR dán trên thân máy pha cà phê để xem lịch sử tẩy cặn, thay gioăng, hạn bảo trì định kỳ và gọi kỹ thuật viên ROAR chỉ với 1 chạm.',
+    descEn:
+      'Scan machine QR labels to inspect descaling & maintenance history, next service dates, and dispatch ROAR technicians in one tap.',
   },
   '/truy-xuat-me-rang': {
     titleVi: 'Truy Xuất Mẻ Rang & Đường Cong Nhiệt Lô Cà Phê | ROAR COFFEE®',

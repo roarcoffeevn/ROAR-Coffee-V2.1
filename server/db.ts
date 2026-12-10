@@ -700,6 +700,7 @@ export function initDatabase(): void {
       summary_vi TEXT NOT NULL,
       summary_en TEXT NOT NULL DEFAULT '',
       moisture_note TEXT NOT NULL DEFAULT 'Độ ẩm 11.4%',
+      published INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -3384,6 +3385,16 @@ function seedInitialData(): void {
   }
   if (!journalCols.includes('cms_edited')) {
     db.exec('ALTER TABLE journal_articles ADD COLUMN cms_edited INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!journalCols.includes('published')) {
+    db.exec('ALTER TABLE journal_articles ADD COLUMN published INTEGER NOT NULL DEFAULT 1');
+  }
+
+  const dispatchCols = (db.prepare('PRAGMA table_info(farm_seasonal_dispatches)').all() as Array<{ name: string }>).map(
+    (c) => c.name
+  );
+  if (dispatchCols.length > 0 && !dispatchCols.includes('published')) {
+    db.exec('ALTER TABLE farm_seasonal_dispatches ADD COLUMN published INTEGER NOT NULL DEFAULT 1');
   }
 
   // Idempotent full 80-node Journal Curriculum (B001–B080) from Batch A, B, C1 & C2 seeds

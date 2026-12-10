@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Copy, CreditCard, Gift, Search } from 'lucide-react';
+import { Check, Copy, CreditCard, Gift, Mic, Search, Square, Trash2, Volume2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useI18n } from '../i18n/I18nContext';
 
@@ -51,6 +51,15 @@ export function DigitalGiftCardPage() {
   const [issuedCard, setIssuedCard] = useState<any | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
+  // 15-second Voice Greeting Recorder
+  const [voiceNoteData, setVoiceNoteData] = useState<string>('');
+  const [voiceDurationSec, setVoiceDurationSec] = useState<number>(0);
+  const [recording, setRecording] = useState(false);
+  const [recordElapsed, setRecordElapsed] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number | null>(null);
+
   // Balance lookup state
   const [lookupCode, setLookupCode] = useState('');
   const [lookupResult, setLookupResult] = useState<any | null>(null);
@@ -58,6 +67,81 @@ export function DigitalGiftCardPage() {
   const [lookingUp, setLookingUp] = useState(false);
 
   const activeTheme = THEMES.find((th) => th.id === themeId) || THEMES[0];
+
+  const stopRecording = () => {
+    if (recordTimerRef.current) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+    setRecording(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (recordTimerRef.current) window.clearInterval(recordTimerRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+    };
+  }, []);
+
+  const startRecording = async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      showToast('Trình duyệt của bạn không hỗ trợ ghi âm trực tiếp.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/mp4')
+        ? 'audio/mp4'
+        : '';
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime, audioBitsPerSecond: 32000 })
+        : new MediaRecorder(stream);
+
+      chunksRef.current = [];
+      let sec = 0;
+      setRecordElapsed(0);
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+          if (dataUrl.length > 475_000) {
+            showToast('Đoạn ghi âm hơi lớn, vui lòng thu ngắn dưới 15 giây.');
+            return;
+          }
+          setVoiceNoteData(dataUrl);
+          setVoiceDurationSec(Math.max(1, Math.min(15, sec)));
+          showToast('Đã lưu lời chúc giọng nói đính kèm vào thiệp e-Gift.');
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+      recordTimerRef.current = window.setInterval(() => {
+        sec += 1;
+        setRecordElapsed(sec);
+        if (sec >= 15) {
+          stopRecording();
+        }
+      }, 1000);
+    } catch {
+      showToast('Vui lòng cấp quyền Micro để ghi âm lời chúc tặng kèm thiệp.');
+    }
+  };
 
   const handleIssue = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,6 +157,8 @@ export function DigitalGiftCardPage() {
           recipientName,
           recipientContact,
           message,
+          voiceNoteData: voiceNoteData || undefined,
+          voiceDurationSec: voiceNoteData ? voiceDurationSec : 0,
         }),
       });
       const data = await res.json();
@@ -204,6 +290,18 @@ export function DigitalGiftCardPage() {
                 <p className="text-[#202020]/65 dark:text-white/65">
                   Tặng {lookupResult.recipient_name} · Từ {lookupResult.sender_name}
                 </p>
+                {lookupResult.message && (
+                  <p className="italic text-[#202020]/80 dark:text-white/80 pt-1">“{lookupResult.message}”</p>
+                )}
+                {lookupResult.voice_note_data && (
+                  <div className="pt-2 space-y-1.5">
+                    <p className="text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667] flex items-center gap-1">
+                      <Volume2 className="w-3.5 h-3.5" />
+                      Lời chúc giọng nói đính kèm ({lookupResult.voice_duration_sec || 0}s)
+                    </p>
+                    <audio controls src={lookupResult.voice_note_data} className="w-full h-9" />
+                  </div>
+                )}
               </div>
             )}
           </form>
@@ -236,6 +334,15 @@ export function DigitalGiftCardPage() {
               <p className="text-xs text-[#202020]/70 dark:text-[#F4F1EA]/70">
                 Người nhận chỉ cần nhập mã <strong>{issuedCard.card_code}</strong> vào ô Mã giảm giá / Thẻ quà tặng ở trang Thanh toán để trừ trực tiếp {fmtVnd(issuedCard.initial_balance_vnd)}.
               </p>
+              {issuedCard.voice_note_data && (
+                <div className="rounded-xl bg-[#F8F6F0] dark:bg-[#0D1511] p-3.5 space-y-1.5 border border-[#00552B]/20">
+                  <p className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667] flex items-center gap-1.5">
+                    <Volume2 className="w-4 h-4" />
+                    Lời chúc giọng nói đã gắn vào thẻ ({issuedCard.voice_duration_sec || voiceDurationSec}s)
+                  </p>
+                  <audio controls src={issuedCard.voice_note_data} className="w-full h-9" />
+                </div>
+              )}
               <div className="flex flex-wrap gap-3 pt-2">
                 <Link
                   to="/checkout"
@@ -245,7 +352,11 @@ export function DigitalGiftCardPage() {
                 </Link>
                 <button
                   type="button"
-                  onClick={() => setIssuedCard(null)}
+                  onClick={() => {
+                    setIssuedCard(null);
+                    setVoiceNoteData('');
+                    setVoiceDurationSec(0);
+                  }}
                   className="px-4 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-semibold cursor-pointer"
                 >
                   Tạo thêm thẻ mới
@@ -349,9 +460,60 @@ export function DigitalGiftCardPage() {
                 />
               </div>
 
+              {/* 15-Second Voice Greeting Recorder */}
+              <div className="rounded-xl border border-[#202020]/12 dark:border-white/12 bg-[#F8F6F0] dark:bg-[#0D1511] p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-[#1A1F1C] dark:text-[#F4F1EA] flex items-center gap-1.5">
+                      <Mic className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                      Đính kèm lời chúc giọng nói (tối đa 15 giây · tùy chọn)
+                    </p>
+                    <p className="text-[11px] text-[#202020]/60 dark:text-white/60">
+                      Người nhận sẽ nghe được giọng nói của bạn ngay khi tra cứu mã thẻ ROAR-GC.
+                    </p>
+                  </div>
+                  {!recording ? (
+                    <button
+                      type="button"
+                      onClick={startRecording}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00552B] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Mic className="w-3.5 h-3.5" />
+                      {voiceNoteData ? 'Thu lại' : 'Ghi âm 15s'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={stopRecording}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Square className="w-3 h-3" />
+                      Dừng ({recordElapsed}s / 15s)
+                    </button>
+                  )}
+                </div>
+
+                {voiceNoteData && !recording && (
+                  <div className="flex items-center gap-2">
+                    <audio controls src={voiceNoteData} className="flex-1 h-9" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVoiceNoteData('');
+                        setVoiceDurationSec(0);
+                      }}
+                      className="p-2 rounded-lg border border-[#202020]/15 dark:border-white/15 hover:text-red-600 cursor-pointer"
+                      title="Xóa bản ghi âm"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <button
                 type="submit"
-                disabled={issuing}
+                disabled={issuing || recording}
                 className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#00552B] hover:bg-[#003D25] disabled:opacity-50 text-white text-sm font-semibold cursor-pointer"
               >
                 <CreditCard className="w-4 h-4" />
