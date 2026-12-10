@@ -107,6 +107,10 @@ const BaristaLensPage = lazyNamedWithRetry(() => import('./pages/BaristaLensPage
 const PackagingStudio3DPage = lazyNamedWithRetry(() => import('./pages/PackagingStudio3DPage'), 'PackagingStudio3DPage');
 const MultiBranchCafePage = lazyNamedWithRetry(() => import('./pages/MultiBranchCafePage'), 'MultiBranchCafePage');
 const CoffeeComparePage = lazyNamedWithRetry(() => import('./pages/CoffeeComparePage'), 'CoffeeComparePage');
+const RoarCafeChainPage = lazyNamedWithRetry(() => import('./pages/RoarCafeChainPage'), 'RoarCafeChainPage');
+const RoastSchedulePage = lazyNamedWithRetry(() => import('./pages/RoastSchedulePage'), 'RoastSchedulePage');
+const ExportFobCalculatorPage = lazyNamedWithRetry(() => import('./pages/ExportFobCalculatorPage'), 'ExportFobCalculatorPage');
+const DigitalGiftCardPage = lazyNamedWithRetry(() => import('./pages/DigitalGiftCardPage'), 'DigitalGiftCardPage');
 
 function RouteLoadingFallback() {
   return (
@@ -543,8 +547,17 @@ function renderPublicRoutes() {
     <Route path="xem-3d" element={<PackagingStudio3DPage />} />
     <Route path="chuoi-quan-chi-nhanh" element={<MultiBranchCafePage />} />
     <Route path="multi-branch-cafe" element={<MultiBranchCafePage />} />
+    <Route path="roar-cafe-chain" element={<RoarCafeChainPage />} />
+    <Route path="quan-ly-chuoi-roar-cafe" element={<RoarCafeChainPage />} />
+    <Route path="chuoi-roar-cafe-bom" element={<RoarCafeChainPage />} />
     <Route path="so-sanh-ca-phe" element={<CoffeeComparePage />} />
     <Route path="compare-coffee" element={<CoffeeComparePage />} />
+    <Route path="lich-rang-tuan" element={<RoastSchedulePage />} />
+    <Route path="roast-schedule" element={<RoastSchedulePage />} />
+    <Route path="xuat-khau-fob-cif" element={<ExportFobCalculatorPage />} />
+    <Route path="export-fob-cif" element={<ExportFobCalculatorPage />} />
+    <Route path="the-qua-tang" element={<DigitalGiftCardPage />} />
+    <Route path="e-gift-card" element={<DigitalGiftCardPage />} />
     <Route path="hop-dong-khoa-gia" element={<SupplyContractsPage />} />
     <Route path="supply-contracts" element={<SupplyContractsPage />} />
     <Route path="giao-nhan-pod" element={<DeliveryPodPage />} />

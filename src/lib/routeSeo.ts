@@ -54,6 +54,11 @@ const CANONICAL_ALIAS_MAP: Record<string, string> = {
   '/xem-3d': '/3d-studio',
   '/multi-branch-cafe': '/chuoi-quan-chi-nhanh',
   '/compare-coffee': '/so-sanh-ca-phe',
+  '/quan-ly-chuoi-roar-cafe': '/roar-cafe-chain',
+  '/chuoi-roar-cafe-bom': '/roar-cafe-chain',
+  '/roast-schedule': '/lich-rang-tuan',
+  '/export-fob-cif': '/xuat-khau-fob-cif',
+  '/e-gift-card': '/the-qua-tang',
 };
 
 function resolveCanonicalCleanPath(cleanPath: string): string {
@@ -440,6 +445,38 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
       'So sánh trực quan tối đa 3 dòng cà phê ROAR trên biểu đồ Radar 5 trục hương vị, tính giá vốn thực tế từng ly Phin, Espresso, Pour-Over & biên lợi nhuận quán.',
     descEn:
       'Compare up to 3 ROAR coffees on a 5-axis sensory radar with real cost-per-cup math for Phin, Espresso, Pour-Over, and café gross margin.',
+  },
+  '/roar-cafe-chain': {
+    titleVi: 'Quản Lý Chuỗi Cửa Hàng ROAR Café · Kho BOM & Đặt Hàng Về Công Ty | ROAR COFFEE®',
+    titleEn: 'ROAR Café Chain Management · BOM Inventory & HQ Supply Ordering | ROAR COFFEE®',
+    descVi:
+      'Hệ thống quản lý chuỗi quán café, xe cà phê mang đi và kiosk ROAR: tự động quy đổi công thức BOM trừ tồn nguyên vật liệu khi bán hàng và đặt đơn quy đổi về Admin công ty.',
+    descEn:
+      'Manage ROAR Café shops, coffee carts, and kiosks with automated BOM stock deduction on sales and converted HQ supply ordering.',
+  },
+  '/lich-rang-tuan': {
+    titleVi: 'Lịch Rang Tuần Này & Đặt Trước Mẻ Rang Mới (Giao Trong 24h) | ROAR COFFEE®',
+    titleEn: 'Weekly Roastery Calendar & Fresh-off-Roaster Pre-Order | ROAR COFFEE®',
+    descVi:
+      'Xem lịch rang dự kiến từng ngày trong tuần và khóa khối lượng hạt mới rang đóng gói túi van 1 chiều giao trong 24 giờ sau khi hạ mẻ.',
+    descEn:
+      'View weekly roast schedules and reserve freshly roasted batches sealed in one-way valve bags and dispatched within 24 hours.',
+  },
+  '/xuat-khau-fob-cif': {
+    titleVi: 'Máy Tính Xuất Khẩu Nhân Xanh FOB / CIF & Đóng Container 20ft/40ft | ROAR COFFEE®',
+    titleEn: 'Vietnam Green Coffee Export FOB / CIF & Container Calculator | ROAR COFFEE®',
+    descVi:
+      'Tính trọng lượng đóng container 20ft/40ft, bao 60kg/GrainPro, phí cảng Cát Lái/Hải Phòng, cước tàu biển CIF và in Proforma Invoice (USD) cho 27 mã nhân xanh.',
+    descEn:
+      'Calculate 20ft/40ft FCL container loads, GrainPro packaging, Cat Lai/Hai Phong FOB & CIF costs, and print an English Proforma Invoice.',
+  },
+  '/the-qua-tang': {
+    titleVi: 'Thẻ Quà Tặng Điện Tử ROAR e-Gift Card — Mã Đổi Trực Tiếp | ROAR COFFEE®',
+    titleEn: 'ROAR Digital e-Gift Card Studio — Instant Checkout Redemption | ROAR COFFEE®',
+    descVi:
+      'Phát hành thẻ quà tặng điện tử ROAR COFFEE theo mệnh giá 200k – 2 triệu đồng, tùy biến thiệp chúc mừng và đổi trực tiếp mã ROAR-GC tại trang Thanh toán.',
+    descEn:
+      'Issue customizable ROAR digital e-Gift Cards redeemable directly at checkout with real-time remaining balance lookup.',
   },
   '/truy-xuat-me-rang': {
     titleVi: 'Truy Xuất Mẻ Rang & Đường Cong Nhiệt Lô Cà Phê | ROAR COFFEE®',

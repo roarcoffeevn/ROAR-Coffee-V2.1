@@ -28,6 +28,8 @@ import { registerBaristaLensRoutes } from './server/baristaLensRoutes.ts';
 import { registerRecoveryEngineRoutes } from './server/recoveryEngineRoutes.ts';
 import { registerLogisticsZnsRoutes, type LogisticsZnsController } from './server/logisticsZnsRoutes.ts';
 import { registerMultiBranchRoutes } from './server/multiBranchRoutes.ts';
+import { registerRoarCafeChainRoutes } from './server/roarCafeChainRoutes.ts';
+import { registerGrowthExpansionRoutes } from './server/growthExpansionRoutes.ts';
 import {
   buildLlmsTxt,
   buildRobotsTxt,
@@ -1452,6 +1454,10 @@ app.post('/api/ai/chat', async (req, res) => {
     `- Corporate Gifting & 3D Studio (/qua-tang-doanh-nghiep, /3d-studio): Hộp quà doanh nghiệp ép kim logo thử trực tiếp trên mô hình 3D 360° & tải ảnh mockup PNG.\n` +
     `- ROAR AI Barista Lens (/ai-barista-lens): Tải ảnh hạt rang, bột xay hoặc lớp crema để AI soi độ rang Agtron và chỉnh cỡ xay.\n` +
     `- Multi-Branch Café Chain Portal (/chuoi-quan-chi-nhanh): Chủ chuỗi quán đăng ký từng chi nhánh, đặt đơn cấp bù PO tự động áp giá sỉ theo kg và đối soát sổ tổng hợp chuỗi.\n` +
+    `- ROAR Café Chain BOM & Store Inventory (/roar-cafe-chain): Quản lý chuỗi quán / xe cà phê / kiosk ROAR Café, định mức BOM theo từng món nước, trừ tồn nguyên vật liệu tự động khi chốt ca bán và quy đổi đặt hàng nguyên vật liệu về công ty.\n` +
+    `- Weekly Roast Schedule Pre-Order (/lich-rang-tuan): Xem lịch rang từng ngày trong tuần và đặt giữ suất hạt mới rang giao trong 24h.\n` +
+    `- Green Coffee Export FOB/CIF Calculator (/xuat-khau-fob-cif): Tính đóng container 20ft/40ft, phí cảng Cát Lái/Hải Phòng và in Proforma Invoice (USD) cho 27 mã nhân xanh.\n` +
+    `- ROAR Digital e-Gift Card (/the-qua-tang): Phát hành thẻ quà tặng điện tử ROAR-GC dùng đổi trực tiếp khi thanh toán.\n` +
     `- Side-by-Side Coffee Compare Matrix (/so-sanh-ca-phe): So sánh trực quan tối đa 3 dòng cà phê trên biểu đồ Radar 5 trục hương vị & tính giá vốn thực tế từng ly Phin, Espresso, Pour-Over.\n` +
     `- Farm-to-Cup (/farm-to-cup): Hành trình 8 bước minh bạch từ nông trại Tây Nguyên đến tách cà phê.\n\n` +
     `Products:\n${catalogLines}\n\nActive Vouchers:\n${promoLines}`;
@@ -3830,6 +3836,27 @@ app.post('/api/orders', (req: AuthedRequest, res) => {
         appliedVoucher = giftDispatch.voucher_code;
         discountAmount = Math.min(subtotal, Number(giftDispatch.face_value_vnd || 0));
         redeemedGiftDispatchId = Number(giftDispatch.id);
+      } else if (normalizedCode.startsWith('ROAR-GC-')) {
+        const dgc = db
+          .prepare("SELECT * FROM digital_gift_cards WHERE UPPER(card_code) = ? AND status = 'active' AND remaining_balance_vnd > 0")
+          .get(normalizedCode) as any;
+        if (dgc) {
+          const usable = Math.min(subtotal, Number(dgc.remaining_balance_vnd || 0));
+          const upd = db
+            .prepare(`
+              UPDATE digital_gift_cards
+              SET remaining_balance_vnd = remaining_balance_vnd - ?,
+                  status = CASE WHEN remaining_balance_vnd - ? <= 0 THEN 'redeemed' ELSE 'active' END,
+                  updated_at = datetime('now')
+              WHERE id = ? AND status = 'active' AND remaining_balance_vnd >= ?
+            `)
+            .run(usable, usable, dgc.id, usable);
+          if (upd.changes !== 1) {
+            throw new Error('Thẻ quà tặng vừa được sử dụng hoặc không đủ số dư.');
+          }
+          appliedVoucher = dgc.card_code;
+          discountAmount = usable;
+        }
       } else {
         const gameGiftClaim = db
           .prepare("SELECT * FROM game_reward_claims WHERE UPPER(claim_code) = ? AND reward_type = 'product_gift' AND status = 'active' AND expires_at >= datetime('now')")
@@ -12167,6 +12194,20 @@ registerMultiBranchRoutes({
   app,
   db,
   requireAuth,
+  logAudit,
+});
+registerRoarCafeChainRoutes({
+  app,
+  db,
+  requireAuth,
+  requireOrdersPermission: requirePermission('orders'),
+  logAudit,
+});
+registerGrowthExpansionRoutes({
+  app,
+  db,
+  requireOrdersPermission: requirePermission('orders'),
+  getLogisticsZnsCtrl: () => logisticsZnsCtrl,
   logAudit,
 });
 registerViralEngagementRoutes(app, db, {

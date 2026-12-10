@@ -1585,6 +1585,10 @@ export const CheckoutPage: React.FC = () => {
   const [notes, setNotes] = useState('');
   const [preferredDeliveryDate, setPreferredDeliveryDate] = useState('');
   const [deliveryTimeSlot, setDeliveryTimeSlot] = useState<'' | 'morning' | 'afternoon' | 'evening'>('');
+  const [selectedCarrier, setSelectedCarrier] = useState<'ghn' | 'ghtk' | 'viettelpost'>('ghn');
+  const [carrierQuotes, setCarrierQuotes] = useState<
+    Array<{ carrier: 'ghn' | 'ghtk' | 'viettelpost'; name: string; feeVnd: number; etaDays: string; zone: string }>
+  >([]);
   const savedVatProfile = useMemo(() => readSavedVatProfile(user?.id), [user?.id]);
   const [requireInvoice, setRequireInvoice] = useState(false);
   const [invoiceCompanyName, setInvoiceCompanyName] = useState(savedVatProfile?.companyName || user?.companyName || '');
@@ -1705,6 +1709,35 @@ export const CheckoutPage: React.FC = () => {
     hasNeighborPass ||
     appliedPromoMeta?.code === 'ROARNEIGHBOR12' ||
     voucherCode.trim().toUpperCase() === 'ROARNEIGHBOR12';
+
+  useEffect(() => {
+    if (isVoucherOnlyCart) {
+      setCarrierQuotes([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const estimatedGrams = Math.max(500, cart.reduce((sum, item) => sum + Number(item.quantity || 1) * 500, 0));
+      apiFetch('/api/shipping/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          province: shippingAddress.trim() || 'TP. Hồ Chí Minh',
+          weightGrams: estimatedGrams,
+          codAmountVnd: paymentMethod === 'cod' ? cartSubtotalVnd : 0,
+        }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.ok && Array.isArray(d.quotes)) {
+            setCarrierQuotes(d.quotes);
+          }
+        })
+        .catch(() => {});
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [apiFetch, cart, cartSubtotalVnd, isVoucherOnlyCart, paymentMethod, shippingAddress]);
+
+  const activeCarrierQuote = carrierQuotes.find((q) => q.carrier === selectedCarrier);
   const shippingFee = isVoucherOnlyCart || appliedVoucherType === 'free_shipping' || neighborFreeshipActive ? 0 : shippingCalc.feeVnd;
   const effectiveVoucherDiscount =
     appliedVoucherType === 'free_shipping' || appliedVoucherType === 'product_gift' ? 0 : voucherDiscount;
@@ -1878,7 +1911,8 @@ export const CheckoutPage: React.FC = () => {
         deliveryTimeSlot ? slotLabelMap[deliveryTimeSlot] : '',
       ].filter(Boolean);
       const scheduleNote = scheduleParts.length > 0 ? `[Hẹn giao: ${scheduleParts.join(' · ')}]` : '';
-      const submittedNotes = [notes.trim(), scheduleNote, planNote].filter(Boolean).join(' | ');
+      const carrierNote = !isVoucherOnlyCart && activeCarrierQuote ? `[ĐVVC khách chọn: ${activeCarrierQuote.name} · ${activeCarrierQuote.etaDays}]` : '';
+      const submittedNotes = [notes.trim(), carrierNote, scheduleNote, planNote].filter(Boolean).join(' | ');
       const res = await apiFetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2361,6 +2395,45 @@ export const CheckoutPage: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {/* Live Carrier Selector (GHN / GHTK / Viettel Post) */}
+            {!isVoucherOnlyCart && carrierQuotes.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#202020]/75 dark:text-[#F1EFEA]/75 inline-flex items-center gap-1.5">
+                    <Truck className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                    {t('Chọn đơn vị vận chuyển ưu tiên', 'Preferred Delivery Carrier')}
+                  </span>
+                  {shippingFee === 0 && (
+                    <span className="text-[11px] font-semibold text-[#00552B] dark:text-[#7CE0AD]">
+                      {t('Đơn đủ chuẩn Freeship 0 ₫', 'Eligible for Free Shipping')}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {carrierQuotes.map((q) => {
+                    const active = selectedCarrier === q.carrier;
+                    return (
+                      <button
+                        key={q.carrier}
+                        type="button"
+                        onClick={() => setSelectedCarrier(q.carrier)}
+                        className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[#00552B] bg-[#00552B]/8 dark:bg-[#C6A667]/12'
+                            : 'border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#0E1512] hover:border-[#00552B]/50'
+                        }`}
+                      >
+                        <p className="text-xs font-bold text-[#202020] dark:text-[#F1EFEA]">{q.name}</p>
+                        <p className="text-[11px] text-[#202020]/60 dark:text-[#F1EFEA]/60 mt-0.5 tabular-nums">
+                          {q.etaDays} · {shippingFee === 0 ? '0 ₫ (Freeship)' : formatPrice(q.feeVnd)}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="text-sm">
               <label className="block text-xs font-medium text-[#202020]/70 dark:text-[#F1EFEA]/70 mb-1">{t('Ghi chú đơn hàng', 'Order Notes')}</label>
