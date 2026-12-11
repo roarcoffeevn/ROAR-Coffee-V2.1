@@ -7,6 +7,7 @@ import {
   Coffee,
   CreditCard,
   Gift,
+  Heart,
   MapPin,
   Minus,
   Plus,
@@ -83,7 +84,8 @@ function fmtVnd(v: number): string {
 
 export function RoarCafeQrOrderPage() {
   const { storeCode = '' } = useParams<{ storeCode: string }>();
-  const { showToast } = useStore();
+  const { user, showToast } = useStore();
+  const canManageChain = user?.role === 'admin' || user?.role === 'b2b_partner';
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -110,6 +112,15 @@ export function RoarCafeQrOrderPage() {
   const [memberPassCode, setMemberPassCode] = useState('');
   const [pickupSlot, setPickupSlot] = useState('Lấy ngay (3–5 phút)');
   const [customerNote, setCustomerNote] = useState('');
+  const [treatEnabled, setTreatEnabled] = useState(false);
+  const [treatTable, setTreatTable] = useState('Bàn 02');
+  const [treatAnonymous, setTreatAnonymous] = useState(false);
+  const [treatMessage, setTreatMessage] = useState('Chúc bạn một ngày nhiều năng lượng cùng ROAR!');
+  const [confirmedTreat, setConfirmedTreat] = useState<{
+    table: string;
+    sender: string;
+    message: string;
+  } | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'vietqr' | 'cash'>('vietqr');
   const [submitting, setSubmitting] = useState(false);
   const [lastOrderLines, setLastOrderLines] = useState<CartLine[]>([]);
@@ -317,6 +328,12 @@ export function RoarCafeQrOrderPage() {
     if (!store || cart.length === 0) return;
     setSubmitting(true);
     try {
+      const treatSenderLabel = treatAnonymous ? 'Người bí mật cùng quán' : customerName.trim() || 'Khách cùng quán';
+      const treatNoteClean = treatMessage.trim() || 'Mời bạn một ly ROAR thật ngon!';
+      const composedNote = treatEnabled
+        ? `[MỜI LIÊN BÀN -> ${treatTable} (${treatSenderLabel}): "${treatNoteClean}"]${customerNote.trim() ? ` | ${customerNote.trim()}` : ''}`
+        : customerNote.trim();
+
       const res = await fetch(`/api/roar-cafe/public-store/${encodeURIComponent(store.storeCode)}/orders`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -326,7 +343,7 @@ export function RoarCafeQrOrderPage() {
           redeemFreeDrink: redeemFreeDrink && Boolean(stampCard?.free_drinks_available),
           memberPassCode: memberPassCode.trim().toUpperCase(),
           pickupSlot,
-          customerNote: customerNote.trim(),
+          customerNote: composedNote,
           paymentMethod,
           items: cart.map((c) => ({
             recipeId: c.recipeId,
@@ -348,9 +365,19 @@ export function RoarCafeQrOrderPage() {
         // ignore
       }
       setConfirmedOrder(data.order);
+      setConfirmedTreat(
+        treatEnabled
+          ? { table: treatTable, sender: treatSenderLabel, message: treatNoteClean }
+          : null
+      );
       setCart([]);
       setCustomerNote('');
-      showToast(`Đã gửi đơn ${data.order.orderCode} tới quầy pha chế.`);
+      setTreatEnabled(false);
+      showToast(
+        treatEnabled
+          ? `Đã gửi ly cà phê mời tới ${treatTable} (Phiếu #${data.order.orderCode})!`
+          : `Đã gửi đơn ${data.order.orderCode} tới quầy pha chế.`
+      );
     } catch {
       showToast('Lỗi kết nối khi gửi đơn. Vui lòng thử lại.');
     } finally {
@@ -382,12 +409,14 @@ export function RoarCafeQrOrderPage() {
         </h1>
         <p className="text-sm text-[#202020]/70 dark:text-[#F4F1EA]/70">{errorMsg}</p>
         <div className="pt-2 flex justify-center gap-3">
-          <Link
-            to="/roar-cafe-chain"
-            className="px-4 py-2.5 rounded-lg bg-[#00552B] text-white text-xs font-semibold whitespace-nowrap"
-          >
-            Về quản lý chuỗi ROAR Café
-          </Link>
+          {canManageChain && (
+            <Link
+              to="/roar-cafe-chain"
+              className="px-4 py-2.5 rounded-lg bg-[#00552B] text-white text-xs font-semibold whitespace-nowrap"
+            >
+              Về quản lý chuỗi ROAR Café
+            </Link>
+          )}
           <Link
             to="/"
             className="px-4 py-2.5 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-semibold whitespace-nowrap"
@@ -421,6 +450,25 @@ export function RoarCafeQrOrderPage() {
               </p>
             </div>
           </div>
+
+          {confirmedTreat && (
+            <div className="rounded-xl bg-[#C6A667]/15 border border-[#C6A667]/40 p-3.5 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-lg bg-[#00552B] text-[#E6C57F] flex items-center justify-center shrink-0">
+                <Heart className="w-4 h-4" />
+              </div>
+              <div className="text-xs space-y-0.5">
+                <p className="font-bold text-[#1A1F1C] dark:text-[#F4F1EA]">
+                  Đơn Mời Cà Phê Liên Bàn → {confirmedTreat.table}
+                </p>
+                <p className="text-[#202020]/75 dark:text-[#F4F1EA]/75">
+                  Từ: <strong>{confirmedTreat.sender}</strong> · Thiệp đính kèm: “{confirmedTreat.message}”
+                </p>
+                <p className="text-[11px] text-[#00552B] dark:text-[#C6A667] font-medium">
+                  Barista sẽ kẹp thiệp lời nhắn và phục vụ trực tiếp tới {confirmedTreat.table}.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Live 3-Step Barista Prep Tracker */}
           <div className="rounded-xl bg-[#F8F6F0] dark:bg-[#0D1511] border border-[#202020]/10 dark:border-white/10 p-3.5 space-y-2.5">
@@ -519,12 +567,14 @@ export function RoarCafeQrOrderPage() {
             >
               Đặt thêm món mới
             </button>
-            <Link
-              to="/roar-cafe-chain"
-              className="px-4 py-2.5 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-semibold text-[#1A1F1C] dark:text-[#F4F1EA] whitespace-nowrap"
-            >
-              Mở màn hình Quầy Barista
-            </Link>
+            {canManageChain && (
+              <Link
+                to="/roar-cafe-chain"
+                className="px-4 py-2.5 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-semibold text-[#1A1F1C] dark:text-[#F4F1EA] whitespace-nowrap"
+              >
+                Mở màn hình Quầy Barista
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -826,6 +876,99 @@ export function RoarCafeQrOrderPage() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Table-to-Table Treat (Mời Cà Phê Liên Bàn) */}
+            <div className="rounded-xl border border-[#C6A667]/35 bg-[#FAF7F0] dark:bg-[#101914] p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-[#00552B] dark:text-[#C6A667] shrink-0" />
+                  <div>
+                    <p className="text-xs font-bold text-[#1A1F1C] dark:text-[#F4F1EA]">
+                      Mời Cà Phê Liên Bàn (Table-to-Table Treat)
+                    </p>
+                    <p className="text-[11px] text-[#202020]/65 dark:text-[#F4F1EA]/65">
+                      Gửi ly nước &amp; thiệp bất ngờ sang một bàn khác trong quán
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTreatEnabled((v) => !v)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                    treatEnabled
+                      ? 'bg-[#00552B] text-white'
+                      : 'border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667]'
+                  }`}
+                >
+                  {treatEnabled ? 'Đang bật' : 'Bật mời bàn'}
+                </button>
+              </div>
+
+              {treatEnabled && (
+                <div className="space-y-2 pt-2 border-t border-[#202020]/10 dark:border-white/10">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-semibold mb-1 text-[#202020]/75 dark:text-[#F4F1EA]/75">
+                        Bàn nhận đồ uống
+                      </label>
+                      <select
+                        value={treatTable}
+                        onChange={(e) => setTreatTable(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0D1511] border border-[#202020]/15 dark:border-white/15 text-xs font-mono"
+                      >
+                        {['Bàn 01', 'Bàn 02', 'Bàn 03', 'Bàn 04', 'Bàn 05', 'Bàn 06', 'Bàn 07', 'Bàn 08', 'Bàn 09', 'Bàn 10', 'Quầy Bar'].map(
+                          (tb) => (
+                            <option key={tb} value={tb}>
+                              {tb}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </div>
+                    <div className="flex items-end">
+                      <label className="flex items-center gap-2 text-[11px] font-semibold cursor-pointer py-1.5 text-[#1A1F1C] dark:text-[#F4F1EA]">
+                        <input
+                          type="checkbox"
+                          checked={treatAnonymous}
+                          onChange={(e) => setTreatAnonymous(e.target.checked)}
+                          className="accent-[#00552B]"
+                        />
+                        <span>Gửi ẩn danh bí mật</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold mb-1 text-[#202020]/75 dark:text-[#F4F1EA]/75">
+                      Lời nhắn kẹp trên ly
+                    </label>
+                    <input
+                      value={treatMessage}
+                      onChange={(e) => setTreatMessage(e.target.value)}
+                      maxLength={120}
+                      placeholder="Nhập lời chúc ngắn..."
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0D1511] border border-[#202020]/15 dark:border-white/15 text-xs"
+                    />
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      {[
+                        'Chúc bạn một ngày nhiều năng lượng!',
+                        'Gửi chút cà phê ngon cho deadline nhẹ nhàng',
+                        'Mời bàn kế bên làm quen nhé!',
+                      ].map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => setTreatMessage(chip)}
+                          className="text-[10px] px-2 py-0.5 rounded bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#C6A667] font-medium cursor-pointer hover:opacity-80"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>

@@ -25,10 +25,10 @@ import { completeQuestStep } from '../lib/dailyQuestEngine';
 import {
   ALL_DAYS,
   downloadRemindersIcs,
-  getAvailableSpeechVoices,
   getNextUpcomingReminder,
   loadSmartReminderStore,
   playReminderChime,
+  REMINDER_STUDIO_VOICES,
   ROUTINE_PACKS,
   saveSmartReminderStore,
   speakReminderText,
@@ -41,6 +41,7 @@ import {
   type SmartReminderStore,
   type VoiceTonePreset,
 } from '../lib/smartReminderEngine';
+import type { SpeechLangMode } from '../lib/speechLanguage';
 
 const DAY_LABELS: Array<{ day: number; vi: string; en: string }> = [
   { day: 1, vi: 'T2', en: 'Mo' },
@@ -127,8 +128,8 @@ export const SmartVoiceReminderHub: React.FC = () => {
 
   const [store, setStore] = useState<SmartReminderStore>(() => loadSmartReminderStore());
   const [now, setNow] = useState<Date>(() => new Date());
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [loadingVoiceId, setLoadingVoiceId] = useState<string | null>(null);
   const [demoCountdown, setDemoCountdown] = useState<number | null>(null);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
@@ -150,16 +151,6 @@ export const SmartVoiceReminderHub: React.FC = () => {
   useEffect(() => {
     const clock = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(clock);
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const refreshVoices = () => setVoices(getAvailableSpeechVoices());
-    refreshVoices();
-    window.speechSynthesis.onvoiceschanged = refreshVoices;
-    return () => {
-      window.speechSynthesis.onvoiceschanged = null;
-    };
   }, []);
 
   // 5-second live alarm countdown tester
@@ -217,22 +208,45 @@ export const SmartVoiceReminderHub: React.FC = () => {
   };
 
   const handlePreviewVoice = (id: string, text: string) => {
-    if (speakingId === id) {
+    if (speakingId === id || loadingVoiceId === id) {
       stopSpeakingReminder();
       setSpeakingId(null);
+      setLoadingVoiceId(null);
       return;
     }
     completeQuestStep('brew_or_read');
     const ok = speakReminderText(text, lang, store.voice, {
-      onStart: () => setSpeakingId(id),
-      onEnd: () => setSpeakingId(null),
+      onLoading: () => {
+        setLoadingVoiceId(id);
+        setSpeakingId(null);
+      },
+      onStart: () => {
+        setLoadingVoiceId(null);
+        setSpeakingId(id);
+      },
+      onEnd: () => {
+        setLoadingVoiceId(null);
+        setSpeakingId(null);
+      },
+      onError: (reason) => {
+        setLoadingVoiceId(null);
+        setSpeakingId(null);
+        if (reason === 'autoplay') {
+          showToast(
+            t(
+              'Trình duyệt đang chặn phát âm thanh tự động — bấm lại nút Đọc thử để nghe giọng AI ROAR.',
+              'Browser blocked audio playback — tap Speak again to hear ROAR Studio AI voice.'
+            )
+          );
+        }
+      },
     });
     if (!ok) {
       playReminderChime(store.voice.tone);
       showToast(
         t(
-          'Trình duyệt hiện chưa hỗ trợ đọc giọng nói TTS — đã phát chuông ROAR thay thế.',
-          'Speech synthesis unavailable in this browser — played ROAR chime instead.'
+          'Không thể phát giọng đọc lúc này — đã phát chuông ROAR thay thế.',
+          'Unable to play speech right now — played ROAR chime instead.'
         )
       );
     }
@@ -309,7 +323,6 @@ export const SmartVoiceReminderHub: React.FC = () => {
   };
 
   const clockStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-  const speechSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
   return (
     <section className="space-y-6">
@@ -371,15 +384,17 @@ export const SmartVoiceReminderHub: React.FC = () => {
             }}
             className="px-4 py-2 rounded-lg bg-[#C6A667] hover:bg-[#d5b77b] text-[#111111] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
           >
-            {speakingId === 'hero-sample' ? (
+            {speakingId === 'hero-sample' || loadingVoiceId === 'hero-sample' ? (
               <Square className="w-3.5 h-3.5" />
             ) : (
               <Volume2 className="w-3.5 h-3.5" />
             )}
             <span>
-              {speakingId === 'hero-sample'
-                ? t('Dừng đọc thử', 'Stop Voice')
-                : t('Nghe thử giọng ROAR', 'Test ROAR Voice')}
+              {loadingVoiceId === 'hero-sample'
+                ? t('Đang tạo giọng AI...', 'Generating AI voice...')
+                : speakingId === 'hero-sample'
+                  ? t('Dừng đọc thử', 'Stop Voice')
+                  : t('Nghe thử giọng AI ROAR', 'Test ROAR AI Voice')}
             </span>
           </button>
 
@@ -569,14 +584,20 @@ export const SmartVoiceReminderHub: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handlePreviewVoice(r.id, script)}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                                isSpeaking
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+                                isSpeaking || loadingVoiceId === r.id
                                   ? 'bg-[#C6A667] text-[#111111]'
                                   : 'bg-[#F8F5EF] dark:bg-[#0E1512] hover:bg-[#00552B] hover:text-white text-[#202020] dark:text-[#F1EFEA]'
                               }`}
                             >
-                              {isSpeaking ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                              <span>{isSpeaking ? t('Dừng', 'Stop') : t('Đọc thử', 'Speak')}</span>
+                              {isSpeaking || loadingVoiceId === r.id ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                              <span>
+                                {loadingVoiceId === r.id
+                                  ? t('Đang tải...', 'Loading...')
+                                  : isSpeaking
+                                    ? t('Dừng', 'Stop')
+                                    : t('Đọc thử', 'Speak')}
+                              </span>
                             </button>
 
                             <button
@@ -827,59 +848,82 @@ export const SmartVoiceReminderHub: React.FC = () => {
               ))}
             </div>
 
-            {/* System Voice Selector (Strictly filtered by active language) */}
-            {speechSupported && (() => {
-              const langVoices = voices.filter((v) => {
-                const c = (v.lang || '').toLowerCase();
-                const n = (v.name || '').toLowerCase();
-                return isVi
-                  ? c.startsWith('vi') || c.includes('-vn') || n.includes('vietnam') || n.includes('hoaimy') || n.includes('namminh') || n.includes('linh')
-                  : c.startsWith('en');
-              });
-              const activeUri = langVoices.some((v) => v.voiceURI === store.voice.voiceUri)
-                ? store.voice.voiceUri
-                : '';
-              return (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="block text-xs font-semibold">
-                      {isVi
-                        ? 'Giọng đọc Tiếng Việt (vi-VN)'
-                        : 'English Speech Voice (en-US/GB)'}
-                    </label>
-                    <span className="text-[10px] font-mono text-[#00552B] dark:text-[#C6A667]">
-                      {isVi ? `${langVoices.length} giọng VI` : `${langVoices.length} EN voices`}
-                    </span>
-                  </div>
-                  <select
-                    value={activeUri}
-                    onChange={(e) =>
-                      updateStore({
-                        ...store,
-                        voice: { ...store.voice, voiceUri: e.target.value },
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs"
-                  >
-                    <option value="">
-                      {isVi
-                        ? 'Tự động chọn giọng Tiếng Việt chuẩn nhất (vi-VN)'
-                        : 'Auto-select best English voice (en-US)'}
-                    </option>
-                    {langVoices.map((v) => (
-                      <option key={v.voiceURI} value={v.voiceURI}>
-                        {v.name} ({v.lang})
-                      </option>
-                    ))}
-                  </select>
-                  {isVi && langVoices.length === 0 && (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-300 leading-snug">
-                      Trình duyệt trên máy hiện chưa cài gói giọng Tiếng Việt (vi-VN). Hệ thống vẫn ép chuẩn đọc vi-VN; khuyên dùng Chrome/Edge hoặc cài gói Tiếng Việt trong OS để giọng tự nhiên nhất.
-                    </p>
-                  )}
+            {/* ROAR Studio AI Voice Selector + Auto Language Detection Mode */}
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold">
+                    {t('Giọng đọc Studio AI ROAR', 'ROAR Studio AI Voice')}
+                  </label>
+                  <span className="text-[10px] font-mono text-[#00552B] dark:text-[#C6A667]">
+                    {t('Gemini Neural TTS', 'Gemini Neural TTS')}
+                  </span>
                 </div>
-              );
-            })()}
+                <select
+                  value={store.voice.studioVoiceId || ''}
+                  onChange={(e) =>
+                    updateStore({
+                      ...store,
+                      voice: { ...store.voice, studioVoiceId: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF] dark:bg-[#0E1512] text-xs"
+                >
+                  <option value="">
+                    {t(
+                      'Tự động chọn giọng AI theo phong cách trên',
+                      'Auto-match AI voice to tone preset above'
+                    )}
+                  </option>
+                  {REMINDER_STUDIO_VOICES.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {isVi ? `${v.nameVi} — ${v.descVi}` : `${v.nameEn} — ${v.descEn}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold">
+                    {t('Ngôn ngữ phát âm', 'Spoken Language')}
+                  </label>
+                  <span className="text-[10px] text-[#202020]/60 dark:text-[#F1EFEA]/60">
+                    {t('Tự phân biệt Tiếng Việt & English', 'Auto-detects VI & EN')}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'auto', vi: 'Tự động VI/EN', en: 'Auto VI/EN' },
+                      { id: 'vi', vi: 'Tiếng Việt', en: 'Vietnamese' },
+                      { id: 'en', vi: 'Tiếng Anh', en: 'English' },
+                    ] as Array<{ id: SpeechLangMode; vi: string; en: string }>
+                  ).map((opt) => {
+                    const active = (store.voice.langMode || 'auto') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          updateStore({
+                            ...store,
+                            voice: { ...store.voice, langMode: opt.id },
+                          })
+                        }
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-[#00552B] text-white'
+                            : 'bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020]/75 dark:text-[#F1EFEA]/75 border border-[#202020]/10 dark:border-white/10'
+                        }`}
+                      >
+                        {isVi ? opt.vi : opt.en}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
 
             {/* Speed / Pitch / Volume Sliders */}
             <div className="space-y-3 text-xs">

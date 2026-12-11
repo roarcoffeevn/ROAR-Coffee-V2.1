@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
+  Globe,
   ListVideo,
   Loader2,
   Moon,
@@ -14,6 +15,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { ensureLoudspeakerAudioSession } from '../lib/mobileLoudspeakerAudio';
+import { detectSpeechLanguage, type SpeechLang, type SpeechLangMode } from '../lib/speechLanguage';
 
 export interface ArticleAudioReaderProps {
   articleId: string;
@@ -49,6 +51,7 @@ interface StudioVoiceOption {
 interface AudioChunk {
   text: string;
   estSeconds: number;
+  detectedLang: SpeechLang;
 }
 
 const SPEED_OPTIONS = [0.85, 1, 1.15, 1.3, 1.5] as const;
@@ -173,13 +176,14 @@ function buildNaturalSpeechChunks(
   title: string,
   excerpt: string | undefined,
   content: string,
-  lang: 'vi' | 'en'
+  fallbackLang: 'vi' | 'en'
 ): AudioChunk[] {
   const chunksText: string[] = [];
+  const docLang = detectSpeechLanguage(`${title || ''} ${excerpt || ''} ${(content || '').slice(0, 1200)}`, fallbackLang);
 
   // Chunk 0: Headline + brief Sapo for rapid first-audio start
-  const cleanTitle = cleanMarkdownForNaturalSpeech(title, lang).replace(/\s+/g, ' ').trim();
-  const cleanExcerpt = cleanMarkdownForNaturalSpeech(excerpt || '', lang).replace(/\s+/g, ' ').trim();
+  const cleanTitle = cleanMarkdownForNaturalSpeech(title, docLang).replace(/\s+/g, ' ').trim();
+  const cleanExcerpt = cleanMarkdownForNaturalSpeech(excerpt || '', docLang).replace(/\s+/g, ' ').trim();
   const intro = [cleanTitle, cleanExcerpt]
     .filter(Boolean)
     .map((s) => (/[.!?]$/.test(s) ? s : `${s}.`))
@@ -193,8 +197,8 @@ function buildNaturalSpeechChunks(
     }
   }
 
-  // Body paragraphs grouped into smooth ~460-char studio blocks (~18-24s spoken audio each)
-  const cleanBody = cleanMarkdownForNaturalSpeech(content, lang);
+  // Body paragraphs grouped into smooth ~340-char studio blocks (~14-18s spoken audio each)
+  const cleanBody = cleanMarkdownForNaturalSpeech(content, docLang);
   const paragraphs = cleanBody
     .split(/\n{2,}/)
     .map((p) => p.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim())
@@ -258,13 +262,15 @@ function buildNaturalSpeechChunks(
   }
   if (acc.trim()) chunksText.push(acc.trim());
 
-  const wps = lang === 'vi' ? 2.65 : 2.75;
   return chunksText.map((text) => {
     const safeText = text.slice(0, HARD_CAP);
+    const chunkLang = detectSpeechLanguage(safeText, docLang);
+    const wps = chunkLang === 'vi' ? 2.65 : 2.75;
     const words = Math.max(1, safeText.split(/\s+/).length);
     return {
       text: safeText,
       estSeconds: Math.max(2.0, words / wps),
+      detectedLang: chunkLang,
     };
   });
 }
@@ -286,12 +292,20 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
   onAutoNext,
   autoPlayOnMount = false,
 }) => {
-  const chunks = useMemo(
-    () => buildNaturalSpeechChunks(title, excerpt, content, lang),
+  const articleDetectedLang = useMemo<SpeechLang>(
+    () => detectSpeechLanguage(`${title || ''} ${excerpt || ''} ${(content || '').slice(0, 1500)}`, lang),
     [title, excerpt, content, lang]
   );
 
+  const chunks = useMemo(
+    () => buildNaturalSpeechChunks(title, excerpt, content, articleDetectedLang),
+    [title, excerpt, content, articleDetectedLang]
+  );
+
   const [voiceId, setVoiceId] = useState<StudioVoiceId>('kore_north');
+  const [langMode, setLangMode] = useState<SpeechLangMode>('auto');
+  const [activeSpeechLang, setActiveSpeechLang] = useState<SpeechLang>(articleDetectedLang);
+  const [activeTtsProvider, setActiveTtsProvider] = useState<string>('Studio AI');
   const [speed, setSpeed] = useState<number>(1);
   const [muted, setMuted] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -324,12 +338,13 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUnlockedRef = useRef<boolean>(false);
   const blobUrlCacheRef = useRef<Map<string, string>>(new Map());
-  const inFlightFetchRef = useRef<Map<string, Promise<string>>>(new Map());
+  const inFlightFetchRef = useRef<Map<string, Promise<{ url: string; detectedLang: SpeechLang; provider: string }>>>(new Map());
   const abortControllerRef = useRef<AbortController | null>(null);
   const sessionGenRef = useRef<number>(0);
   const speedRef = useRef<number>(speed);
   const mutedRef = useRef<boolean>(muted);
   const voiceIdRef = useRef<StudioVoiceId>(voiceId);
+  const langModeRef = useRef<SpeechLangMode>(langMode);
   const currentIdxRef = useRef<number>(currentChunkIdx);
   const isPlayingRef = useRef<boolean>(isPlaying);
   const isPausedRef = useRef<boolean>(isPaused);
@@ -339,6 +354,7 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
   speedRef.current = speed;
   mutedRef.current = muted;
   voiceIdRef.current = voiceId;
+  langModeRef.current = langMode;
   currentIdxRef.current = currentChunkIdx;
   isPlayingRef.current = isPlaying;
   isPausedRef.current = isPaused;
@@ -352,6 +368,10 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
     () => STUDIO_VOICES.find((v) => v.id === voiceId) || STUDIO_VOICES[0],
     [voiceId]
   );
+
+  useEffect(() => {
+    setActiveSpeechLang(langMode === 'auto' ? articleDetectedLang : langMode);
+  }, [articleDetectedLang, langMode]);
 
   // Compute cumulative timeline using exact WAV durations where known, estimated elsewhere
   const timeline = useMemo(() => {
@@ -509,25 +529,39 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
     el.muted = muted;
   }, [speed, muted]);
 
+  const resolveChunkSpeechLang = useCallback(
+    (chunk: AudioChunk, overrideMode?: SpeechLangMode): SpeechLang => {
+      const mode = overrideMode ?? langModeRef.current;
+      if (mode === 'vi' || mode === 'en') return mode;
+      return chunk.detectedLang || articleDetectedLang;
+    },
+    [articleDetectedLang]
+  );
+
   const fetchChunkAudioUrl = useCallback(
     async (
       idx: number,
       targetVoice: StudioVoiceId,
       signal?: AbortSignal,
-      allowRetry = true
-    ): Promise<string> => {
+      allowRetry = true,
+      overrideLangMode?: SpeechLangMode
+    ): Promise<{ url: string; detectedLang: SpeechLang; provider: string }> => {
       const chunk = chunks[idx];
       if (!chunk) throw new Error('CHUNK_OUT_OF_RANGE');
 
-      const cacheKey = `${lang}|${targetVoice}|${idx}|${chunk.text.slice(0, 48)}`;
+      const mode = overrideLangMode ?? langModeRef.current;
+      const effectiveLang = resolveChunkSpeechLang(chunk, mode);
+      const cacheKey = `${mode}|${effectiveLang}|${targetVoice}|${idx}|${chunk.text.slice(0, 48)}`;
       const cached = blobUrlCacheRef.current.get(cacheKey);
-      if (cached) return cached;
+      if (cached) {
+        return { url: cached, detectedLang: effectiveLang, provider: 'Studio AI' };
+      }
 
       const inFlight = inFlightFetchRef.current.get(cacheKey);
       if (inFlight) return inFlight;
 
       const reqPromise = (async () => {
-        const maxAttempts = allowRetry ? 2 : 1;
+        const maxAttempts = allowRetry ? 3 : 1;
         let lastError: (Error & { status?: number }) | null = null;
 
         for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -537,7 +571,8 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
             body: JSON.stringify({
               text: chunk.text,
               voiceId: targetVoice,
-              lang,
+              lang: mode === 'auto' ? 'auto' : effectiveLang,
+              forceLang: mode !== 'auto',
             }),
             signal,
           });
@@ -557,10 +592,10 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
             err.status = res.status;
             lastError = err;
 
-            const isTransient = res.status === 429 || res.status === 503 || res.status === 504;
+            const isTransient = res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504;
             if (isTransient && attempt < maxAttempts) {
               const retryAfterSec = Number(res.headers.get('retry-after') || '0');
-              const delayMs = Math.min(3000, Math.max(1400, retryAfterSec * 1000));
+              const delayMs = Math.min(3500, Math.max(900 * attempt, retryAfterSec * 1000));
               await new Promise<void>((resolve, reject) => {
                 const timer = window.setTimeout(resolve, delayMs);
                 if (signal) {
@@ -590,10 +625,21 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
             throw err;
           }
 
+          const headerLang = res.headers.get('x-tts-detected-lang');
+          const detectedLang: SpeechLang =
+            headerLang === 'en' ? 'en' : headerLang === 'vi' ? 'vi' : effectiveLang;
+          const providerHeader = res.headers.get('x-tts-provider') || 'gemini';
+          const provider =
+            providerHeader === 'azure'
+              ? 'Azure Neural'
+              : providerHeader === 'google_neural'
+              ? 'Google Neural'
+              : 'Gemini Studio AI';
+
           const blob = await res.blob();
           const objectUrl = URL.createObjectURL(blob);
           blobUrlCacheRef.current.set(cacheKey, objectUrl);
-          return objectUrl;
+          return { url: objectUrl, detectedLang, provider };
         }
 
         throw lastError || new Error('TTS_FETCH_FAILED');
@@ -606,7 +652,7 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
         inFlightFetchRef.current.delete(cacheKey);
       }
     },
-    [chunks, lang]
+    [chunks, lang, resolveChunkSpeechLang]
   );
 
   // Prefetch next paragraph silently once current chunk is midway (never retries to protect quota)
@@ -620,11 +666,11 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
     [chunks.length, fetchChunkAudioUrl]
   );
 
-  // Pick the most natural available device voice matching selected gender for seamless fallback
-  const pickBestBrowserVoice = useCallback((): SpeechSynthesisVoice | null => {
+  // Pick the most natural available device voice matching the exact chunk language & gender
+  const pickBestBrowserVoice = useCallback((targetLang: SpeechLang): SpeechSynthesisVoice | null => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
     const voices = window.speechSynthesis.getVoices() || [];
-    const targetPrefix = lang === 'vi' ? 'vi' : 'en';
+    const targetPrefix = targetLang === 'vi' ? 'vi' : 'en';
     const matching = voices.filter((v) => v.lang.toLowerCase().startsWith(targetPrefix));
     if (matching.length === 0) return null;
     const currentSpec = STUDIO_VOICES.find((v) => v.id === voiceIdRef.current) || STUDIO_VOICES[0];
@@ -638,9 +684,9 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
       /natural|neural|google|enhanced|hoaimy|namminh|linh|samantha|aria|jenny/i.test(v.name)
     );
     return preferred || matching[0];
-  }, [lang]);
+  }, []);
 
-  // Browser Web Speech API fallback (auto-engaged seamlessly if Studio TTS is temporarily saturated)
+  // Browser Web Speech API fallback (last resort only; respects per-chunk auto-detected VI/EN language)
   const playBrowserFallbackFrom = useCallback(
     (startIdx: number, noticeText?: string) => {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -656,18 +702,17 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
       sessionGenRef.current = myGen;
       window.speechSynthesis.cancel();
       setBrowserFallbackMode(true);
+      setActiveTtsProvider(lang === 'vi' ? 'Dự phòng trình duyệt' : 'Device Fallback');
       setErrorMsg('');
       setFallbackNotice(
         noticeText ||
           (lang === 'vi'
-            ? 'Đang phát bằng giọng đọc dự phòng mượt mà để không gián đoạn.'
-            : 'Playing smoothly via fallback device voice without interruption.')
+            ? 'Đang phát bằng giọng đọc dự phòng tự động theo ngôn ngữ bài viết.'
+            : 'Playing via language-matched device fallback voice.')
       );
       setIsLoading(false);
       setIsPlaying(true);
       setIsPaused(false);
-
-      const bestVoice = pickBestBrowserVoice();
 
       const speakIdx = (idx: number) => {
         if (sessionGenRef.current !== myGen) return;
@@ -681,10 +726,13 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
           }
           return;
         }
+        const chunkLang = resolveChunkSpeechLang(chunks[idx]);
         setCurrentChunkIdx(idx);
+        setActiveSpeechLang(chunkLang);
         setChunkCurrentTime(0);
         const u = new SpeechSynthesisUtterance(chunks[idx].text);
-        u.lang = lang === 'vi' ? 'vi-VN' : 'en-US';
+        u.lang = chunkLang === 'vi' ? 'vi-VN' : 'en-US';
+        const bestVoice = pickBestBrowserVoice(chunkLang);
         if (bestVoice) u.voice = bestVoice;
         u.rate = speedRef.current;
         u.volume = mutedRef.current ? 0 : 1;
@@ -700,7 +748,7 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
       };
       speakIdx(clamped);
     },
-    [chunks, lang, pickBestBrowserVoice]
+    [chunks, lang, pickBestBrowserVoice, resolveChunkSpeechLang]
   );
 
   // Synchronously create & unlock a single reusable <audio> element inside user tap gestures
@@ -742,10 +790,17 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
   }, []);
 
   const playStudioChunk = useCallback(
-    async (idx: number, seekFractionWithinChunk = 0, explicitVoice?: StudioVoiceId) => {
+    async (
+      idx: number,
+      seekFractionWithinChunk = 0,
+      explicitVoice?: StudioVoiceId,
+      explicitLangMode?: SpeechLangMode
+    ) => {
       if (chunks.length === 0) return;
       const clampedIdx = Math.max(0, Math.min(chunks.length - 1, idx));
       const targetVoice = explicitVoice || voiceIdRef.current;
+      const targetLangMode = explicitLangMode || langModeRef.current;
+      const effectiveChunkLang = resolveChunkSpeechLang(chunks[clampedIdx], targetLangMode);
 
       // Increment generation to invalidate any prior playback callbacks
       const myGen = sessionGenRef.current + 1;
@@ -782,23 +837,32 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
         }
       }
 
-      const currentCacheKey = `${lang}|${targetVoice}|${clampedIdx}|${chunks[clampedIdx].text.slice(0, 48)}`;
+      const currentCacheKey = `${targetLangMode}|${effectiveChunkLang}|${targetVoice}|${clampedIdx}|${chunks[clampedIdx].text.slice(0, 48)}`;
       const alreadyBuffered = blobUrlCacheRef.current.has(currentCacheKey);
 
       setCurrentChunkIdx(clampedIdx);
+      setActiveSpeechLang(effectiveChunkLang);
       setChunkCurrentTime(0);
       setErrorMsg('');
       setFallbackNotice('');
       setBrowserFallbackMode(false);
-      // Avoid flashing a spinner on instant gapless transitions when next chunk is already in RAM
       setIsLoading(!alreadyBuffered);
       setIsPaused(false);
 
       let prefetchedSecond = false;
 
       try {
-        const audioUrl = await fetchChunkAudioUrl(clampedIdx, targetVoice, controller.signal, true);
+        const fetched = await fetchChunkAudioUrl(
+          clampedIdx,
+          targetVoice,
+          controller.signal,
+          true,
+          targetLangMode
+        );
         if (sessionGenRef.current !== myGen) return;
+
+        setActiveSpeechLang(fetched.detectedLang);
+        setActiveTtsProvider(fetched.provider);
 
         el.onloadedmetadata = () => {
           if (sessionGenRef.current !== myGen) return;
@@ -813,7 +877,6 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
           if (sessionGenRef.current !== myGen) return;
           const t = el.currentTime || 0;
           setChunkCurrentTime(t);
-          // Secondary lookahead (i + 2) at 35% so mobile connections always hold a 2-chunk buffer
           if (!prefetchedSecond && clampedIdx + 2 < chunks.length) {
             const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : chunks[clampedIdx].estSeconds;
             if (t >= Math.min(6, dur * 0.35)) {
@@ -826,7 +889,7 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
         el.onended = () => {
           if (sessionGenRef.current !== myGen) return;
           if (clampedIdx + 1 < chunks.length) {
-            void playStudioChunk(clampedIdx + 1, 0, targetVoice);
+            void playStudioChunk(clampedIdx + 1, 0, targetVoice, targetLangMode);
           } else {
             setIsPlaying(false);
             setIsPaused(false);
@@ -841,18 +904,23 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
 
         el.onerror = () => {
           if (sessionGenRef.current !== myGen) return;
-          // Ignore spurious errors while resetting silent unlock clip
           if (!el.src || el.src === SILENT_UNLOCK_WAV) return;
           setIsLoading(false);
           setIsPlaying(false);
           setErrorMsg(
             lang === 'vi'
-              ? 'Không phát được đoạn âm thanh này, vui lòng thử lại.'
-              : 'Could not play this audio segment, please retry.'
+              ? 'Không phát được đoạn âm thanh studio này, bấm Thử lại Studio.'
+              : 'Could not play this studio audio segment — click Retry Studio.'
           );
         };
 
-        el.src = audioUrl;
+        try {
+          el.pause();
+        } catch {
+          // ignore
+        }
+        el.src = fetched.url;
+        el.load();
         el.playbackRate = speedRef.current;
         if ('preservesPitch' in el) {
           (el as any).preservesPitch = true;
@@ -864,7 +932,6 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
         } catch (playErr: any) {
           if (sessionGenRef.current !== myGen) return;
           if (playErr?.name === 'NotAllowedError') {
-            // Audio is already downloaded & loaded in el.src — pause cleanly so 1 tap starts in 0ms
             setIsLoading(false);
             setIsPlaying(false);
             setIsPaused(true);
@@ -873,6 +940,9 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
                 ? 'Đã tải xong giọng Studio — chạm nút Phát để tiếp tục nghe.'
                 : 'Studio audio ready — tap Play to continue.'
             );
+            return;
+          }
+          if (playErr?.name === 'AbortError') {
             return;
           }
           throw playErr;
@@ -885,20 +955,17 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
         setIsPlaying(true);
         setIsPaused(false);
 
-        // Immediately start background lookahead prefetch for the very next chunk (i + 1)
-        // so it finishes downloading (~3-4s) long before the current ~18-24s chunk ends!
         if (clampedIdx + 1 < chunks.length) {
           prefetchChunk(clampedIdx + 1, targetVoice);
         }
 
-        // Update OS / Lock-Screen Media Session controls on mobile & desktop
         if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
           try {
             const voiceLabel = STUDIO_VOICES.find((v) => v.id === targetVoice);
             navigator.mediaSession.metadata = new MediaMetadata({
               title: title || 'ROAR COFFEE Journal',
               artist: voiceLabel
-                ? `ROAR Studio · ${lang === 'vi' ? voiceLabel.shortVi : voiceLabel.shortEn}`
+                ? `ROAR Studio (${fetched.detectedLang.toUpperCase()}) · ${lang === 'vi' ? voiceLabel.shortVi : voiceLabel.shortEn}`
                 : 'ROAR COFFEE Studio',
               album: lang === 'vi' ? 'Tạp chí ROAR COFFEE' : 'ROAR COFFEE Journal',
             });
@@ -910,17 +977,18 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
       } catch (err: any) {
         if (sessionGenRef.current !== myGen || err?.name === 'AbortError') return;
         const status = typeof err?.status === 'number' ? err.status : 0;
+        // Only engage browser fallback if the Studio TTS server explicitly reports unavailability/rate-limit
         const canAutoFallback =
           typeof window !== 'undefined' &&
           'speechSynthesis' in window &&
-          (status === 429 || status === 503 || status === 504 || status === 502 || status === 404 || status === 0);
+          (status === 429 || status === 503 || status === 404);
 
         if (canAutoFallback) {
           playBrowserFallbackFrom(
             clampedIdx,
             lang === 'vi'
-              ? 'Phòng thu AI đang cao điểm — đã tự động chuyển sang giọng dự phòng để bạn nghe liên tục.'
-              : 'Studio AI voice is busy — automatically switched to fallback voice for uninterrupted listening.'
+              ? 'Phòng thu Studio AI đang tạm bận — đã tự động chuyển sang giọng dự phòng đúng ngôn ngữ bài viết.'
+              : 'Studio AI voice is temporarily busy — switched to language-matched fallback voice.'
           );
           return;
         }
@@ -931,12 +999,21 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
         setErrorMsg(
           err?.message ||
             (lang === 'vi'
-              ? 'Không thể kết nối giọng đọc studio AI lúc này.'
-              : 'Unable to reach studio AI voice right now.')
+              ? 'Không thể kết nối giọng đọc studio AI lúc này. Nhấn Thử lại Studio.'
+              : 'Unable to reach studio AI voice right now. Click Retry Studio.')
         );
       }
     },
-    [chunks, fetchChunkAudioUrl, prefetchChunk, playBrowserFallbackFrom, primeAudioElementForGesture, lang, title]
+    [
+      chunks,
+      fetchChunkAudioUrl,
+      prefetchChunk,
+      playBrowserFallbackFrom,
+      primeAudioElementForGesture,
+      resolveChunkSpeechLang,
+      lang,
+      title,
+    ]
   );
 
   // Seamless Podcast Auto-Play when navigated from previous article via Auto-Next
@@ -1040,6 +1117,17 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
     },
     [activeVoice.gender, handleSelectVoice]
   );
+
+  const handleCycleLangMode = useCallback(() => {
+    const order: SpeechLangMode[] = ['auto', 'vi', 'en'];
+    const nextMode = order[(order.indexOf(langModeRef.current) + 1) % order.length];
+    setLangMode(nextMode);
+    langModeRef.current = nextMode;
+    setRealDurations({});
+    if (isPlayingRef.current || isPausedRef.current) {
+      void playStudioChunk(currentIdxRef.current, 0, voiceIdRef.current, nextMode);
+    }
+  }, [playStudioChunk]);
 
   const handleToggleMute = useCallback(() => {
     const nextMuted = !mutedRef.current;
@@ -1162,19 +1250,17 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
                 <span className="text-xs font-semibold text-[#202020] dark:text-[#F1EFEA] whitespace-nowrap">
                   {isLoading
                     ? lang === 'vi'
-                      ? 'Đang khởi tạo giọng studio...'
-                      : 'Synthesizing studio voice...'
+                      ? `Đang tạo giọng ${activeSpeechLang === 'vi' ? 'Việt' : 'Anh'} Studio...`
+                      : `Synthesizing ${activeSpeechLang === 'vi' ? 'Vietnamese' : 'English'} Studio...`
                     : isPlaying
-                    ? lang === 'vi'
-                      ? 'Đang đọc bài viết'
-                      : 'Reading article'
+                    ? `${activeTtsProvider} · ${activeSpeechLang === 'vi' ? 'Tiếng Việt' : 'English'}`
                     : isPaused
                     ? lang === 'vi'
-                      ? 'Đã tạm dừng'
-                      : 'Paused'
+                      ? `Đã tạm dừng · ${activeSpeechLang === 'vi' ? 'Tiếng Việt' : 'English'}`
+                      : `Paused · ${activeSpeechLang === 'vi' ? 'Vietnamese' : 'English'}`
                     : lang === 'vi'
-                    ? 'Đọc bài audio · Giọng Studio'
-                    : 'Listen · Studio Voice'}
+                    ? `Đọc báo Studio AI · Tự động (${activeSpeechLang === 'vi' ? 'VI' : 'EN'})`
+                    : `Listen · Studio AI (${activeSpeechLang === 'vi' ? 'VI' : 'EN'})`}
                 </span>
 
                 {/* Subtle animated waveform strictly while audio is actively playing */}
@@ -1273,6 +1359,25 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Auto / VI / EN Speech Language Detection Toggle */}
+            <button
+              type="button"
+              onClick={handleCycleLangMode}
+              className="h-8 px-2 rounded-lg border border-[#202020]/12 dark:border-white/15 bg-white dark:bg-[#192820] text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:border-[#00552B] dark:hover:border-[#C6A667] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              title={
+                lang === 'vi'
+                  ? 'Chế độ ngôn ngữ đọc: Tự động phát hiện Tiếng Việt / Tiếng Anh (nhấn để đổi)'
+                  : 'Speech language mode: Auto-detect Vietnamese / English (click to switch)'
+              }
+            >
+              <Globe className="w-3 h-3" />
+              <span>
+                {langMode === 'auto'
+                  ? `Auto·${activeSpeechLang.toUpperCase()}`
+                  : langMode.toUpperCase()}
+              </span>
+            </button>
 
             {/* Quick Female / Male Voice Toggle (Default: Female kore_north) */}
             <div

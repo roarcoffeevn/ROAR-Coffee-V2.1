@@ -39,6 +39,7 @@ interface SearchShortcut {
   subtitleEn: string;
   path: string;
   keywords: string;
+  minRole?: 'admin' | 'manager';
 }
 
 const BREW_AND_FEATURE_SHORTCUTS: SearchShortcut[] = [
@@ -71,6 +72,7 @@ const BREW_AND_FEATURE_SHORTCUTS: SearchShortcut[] = [
     subtitleEn: 'Manage multiple café locations, submit tiered wholesale POs & print unified chain ledger',
     path: '/chuoi-quan-chi-nhanh',
     keywords: 'chuoi quan chi nhanh multi branch cafe po don si b2b dai ly cap bu so tong hop',
+    minRole: 'manager',
   },
   {
     id: 'coffee-compare-matrix',
@@ -91,6 +93,7 @@ const BREW_AND_FEATURE_SHORTCUTS: SearchShortcut[] = [
     subtitleEn: 'Automatic BOM raw material deduction from shift sales & converted supply orders to ROAR HQ',
     path: '/roar-cafe-chain',
     keywords: 'roar cafe chain chuoi cua hang xe ca phe kiosk bom dinh muc nguyen vat lieu ton kho dat hang cong ty',
+    minRole: 'manager',
   },
   {
     id: 'weekly-roast-schedule',
@@ -1034,7 +1037,9 @@ function parseSearchIntent(q: string): ParsedSearchIntent {
 
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ open, onClose }) => {
   const { lang, t, localePath } = useI18n();
-  const { formatPrice, addToCart, showToast } = useStore();
+  const { user, formatPrice, addToCart, showToast } = useStore();
+  const isAdmin = user?.role === 'admin';
+  const isManager = user?.role === 'admin' || user?.role === 'b2b_partner';
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<any>(null);
@@ -1293,12 +1298,17 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ open, onCl
   }, [normalizedQ]);
 
   const matchedShortcuts = useMemo(() => {
-    if (!normalizedQ) return BREW_AND_FEATURE_SHORTCUTS.slice(0, 5);
-    return BREW_AND_FEATURE_SHORTCUTS.filter((s) => {
+    const allowed = BREW_AND_FEATURE_SHORTCUTS.filter((s) => {
+      if (s.minRole === 'admin') return isAdmin;
+      if (s.minRole === 'manager') return isManager;
+      return true;
+    });
+    if (!normalizedQ) return allowed.slice(0, 5);
+    return allowed.filter((s) => {
       const hay = foldText(`${s.titleVi} ${s.titleEn} ${s.subtitleVi} ${s.subtitleEn} ${s.keywords}`);
       return hay.includes(normalizedQ);
     }).slice(0, 5);
-  }, [normalizedQ]);
+  }, [normalizedQ, isAdmin, isManager]);
 
   const flatDestinations = useMemo(() => {
     const list: Array<{ key: string; path: string }> = [];

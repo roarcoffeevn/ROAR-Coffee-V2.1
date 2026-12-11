@@ -18,6 +18,19 @@ interface MultiBranchDeps {
 }
 
 export function registerMultiBranchRoutes({ app, db, requireAuth, logAudit }: MultiBranchDeps) {
+  const requireBranchManager: express.RequestHandler = (req, res, next) => {
+    requireAuth(req, res, () => {
+      const role = (req as AuthedRequest).authUser?.role;
+      if (role !== 'admin' && role !== 'b2b_partner') {
+        res.status(403).json({
+          error: 'Chỉ Quản trị viên hoặc Đối tác B2B mới có quyền quản lý chuỗi chi nhánh.',
+        });
+        return;
+      }
+      next();
+    });
+  };
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS cafe_chain_branches (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -53,7 +66,7 @@ export function registerMultiBranchRoutes({ app, db, requireAuth, logAudit }: Mu
   `);
 
   // Get all branches + consolidated orders & ledger summary strictly scoped to the signed-in owner
-  app.get('/api/branches/overview', requireAuth, (req: AuthedRequest, res) => {
+  app.get('/api/branches/overview', requireBranchManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const branches = db
       .prepare('SELECT * FROM cafe_chain_branches WHERE owner_user_id = ? ORDER BY id ASC')
@@ -107,7 +120,7 @@ export function registerMultiBranchRoutes({ app, db, requireAuth, logAudit }: Mu
   });
 
   // Create a new café branch under the authenticated owner
-  app.post('/api/branches', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/branches', requireBranchManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const body = req.body || {};
     const branchName = String(body.branchName || '').trim().slice(0, 100);
@@ -158,7 +171,7 @@ export function registerMultiBranchRoutes({ app, db, requireAuth, logAudit }: Mu
   });
 
   // Delete a branch owned by the signed-in user
-  app.delete('/api/branches/:id', requireAuth, (req: AuthedRequest, res) => {
+  app.delete('/api/branches/:id', requireBranchManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const id = Number(req.params.id);
     const existing = db
@@ -173,7 +186,7 @@ export function registerMultiBranchRoutes({ app, db, requireAuth, logAudit }: Mu
   });
 
   // Submit a branch restock PO that consolidates into the master chain ledger
-  app.post('/api/branches/:id/orders', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/branches/:id/orders', requireBranchManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const branchId = Number(req.params.id);
     const branch = db

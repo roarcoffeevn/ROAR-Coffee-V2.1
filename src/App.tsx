@@ -116,6 +116,11 @@ const FranchisePortalPage = lazyNamedWithRetry(() => import('./pages/FranchisePo
 const OfficeCateringPage = lazyNamedWithRetry(() => import('./pages/OfficeCateringPage'), 'OfficeCateringPage');
 const GuidedBrewTimerPage = lazyNamedWithRetry(() => import('./pages/GuidedBrewTimerPage'), 'GuidedBrewTimerPage');
 const EquipmentQrServicePage = lazyNamedWithRetry(() => import('./pages/EquipmentQrServicePage'), 'EquipmentQrServicePage');
+const PointsFlashStorePage = lazyNamedWithRetry(() => import('./pages/PointsFlashStorePage'), 'PointsFlashStorePage');
+const BrewJournalPage = lazyNamedWithRetry(() => import('./pages/BrewJournalPage'), 'BrewJournalPage');
+const CoffeeConverterPage = lazyNamedWithRetry(() => import('./pages/CoffeeConverterPage'), 'CoffeeConverterPage');
+const BeanStorageAdvisorPage = lazyNamedWithRetry(() => import('./pages/BeanStorageAdvisorPage'), 'BeanStorageAdvisorPage');
+const SeasonalRdLabPage = lazyNamedWithRetry(() => import('./pages/SeasonalRdLabPage'), 'SeasonalRdLabPage');
 
 function RouteLoadingFallback() {
   return (
@@ -526,6 +531,16 @@ function renderPublicRoutes() {
     <Route path="hop-qua-tang" element={<CoffeeLabPage defaultTab="giftbox" />} />
     <Route path="dong-ho-pha-che" element={<GuidedBrewTimerPage />} />
     <Route path="brew-timer" element={<GuidedBrewTimerPage />} />
+    <Route path="doi-diem-flash" element={<PointsFlashStorePage />} />
+    <Route path="points-flash-store" element={<PointsFlashStorePage />} />
+    <Route path="nhat-ky-pha-che" element={<BrewJournalPage />} />
+    <Route path="brew-journal" element={<BrewJournalPage />} />
+    <Route path="quy-doi-pha-che" element={<CoffeeConverterPage />} />
+    <Route path="coffee-converter" element={<CoffeeConverterPage />} />
+    <Route path="bao-quan-ca-phe" element={<BeanStorageAdvisorPage />} />
+    <Route path="bean-storage" element={<BeanStorageAdvisorPage />} />
+    <Route path="rd-cong-thuc-mua" element={<SeasonalRdLabPage />} />
+    <Route path="seasonal-rd-lab" element={<SeasonalRdLabPage />} />
     <Route path="rut-gon-link" element={<ShortUrlPage />} />
     <Route path="shorten" element={<ShortUrlPage />} />
     <Route path="s/:slug" element={<ShortLinkRedirectPage />} />

@@ -230,7 +230,10 @@ export const FloatingAssistDock: React.FC = () => {
     showToast(t(`Đã áp dụng bộ ghim "${label}"!`, `Applied "${label}" pin preset!`));
   };
 
+  const isManager = user?.role === 'admin' || user?.role === 'b2b_partner';
+
   const filteredPinnableTools = PINNABLE_UTILITIES_CATALOG.filter((item) => {
+    if (item.managerOnly && !isManager) return false;
     if (pinCatFilter !== 'all' && item.category !== pinCatFilter) return false;
     const q = pinSearch.trim().toLowerCase();
     if (!q) return true;
@@ -892,7 +895,7 @@ export const FloatingAssistDock: React.FC = () => {
                           <div className="grid grid-cols-2 gap-1.5">
                             {pinnedHubIds.map((pid) => {
                               const item = PINNABLE_UTILITIES_CATALOG.find((x) => x.id === pid);
-                              if (!item) return null;
+                              if (!item || (item.managerOnly && !isManager)) return null;
                               return (
                                 <Link
                                   key={item.id}
@@ -933,7 +936,7 @@ export const FloatingAssistDock: React.FC = () => {
                               </div>
                               {pinnedHubIds.map((pid, idx) => {
                                 const item = PINNABLE_UTILITIES_CATALOG.find((x) => x.id === pid);
-                                if (!item) return null;
+                                if (!item || (item.managerOnly && !isManager)) return null;
                                 return (
                                   <div
                                     key={`ord-${pid}`}

@@ -5,6 +5,7 @@ import { AdminProductionVaultPanel } from '../components/admin/AdminProductionVa
 import { lazyNamedWithRetry } from '../lib/lazyWithRetry';
 import { getProductCategoryLabel, productHasCategory, resolveProductCategories } from '../lib/productCategories';
 import { parsePackaging3DConfig } from '../lib/packaging3dConfig';
+import { downloadSitemapExcel, ROAR_SITEMAP_ROUTES } from '../lib/sitemapRoutesCatalog';
 import { AdminOrderReceiptModal, type PrintableOrder } from '../components/admin/AdminOrderReceiptModal';
 import {
   Archive,
@@ -1594,6 +1595,21 @@ export const AdminCmsPage: React.FC = () => {
               <Search className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
               <span>{t('Tìm nhanh', 'Search')}</span>
               <kbd className="rounded bg-slate-100 dark:bg-[#0E1512] px-1.5 py-0.5 text-[10px] font-mono text-slate-500 dark:text-slate-300">⌘K</kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => downloadSitemapExcel()}
+              title={t(
+                `Xuất danh sách ${ROAR_SITEMAP_ROUTES.length} trang & đường dẫn hệ thống ra file Excel (Chỉ Admin)`,
+                `Export all ${ROAR_SITEMAP_ROUTES.length} system pages & routes to Excel (Admin Only)`
+              )}
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-lg border border-[#C6A667]/50 bg-[#C6A667]/15 hover:bg-[#C6A667]/25 text-xs font-bold text-[#141A16] dark:text-[#E6C57F] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+              <span className="hidden xl:inline">
+                {t(`Excel ${ROAR_SITEMAP_ROUTES.length} trang`, `Excel (${ROAR_SITEMAP_ROUTES.length})`)}
+              </span>
             </button>
 
             <button

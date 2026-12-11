@@ -294,7 +294,7 @@ export const CoffeePassportStudio: React.FC = () => {
       for (const order of orders) {
         const items = Array.isArray(order?.items) ? order.items : [];
         for (const item of items) {
-          const text = `${item?.name_vi || ''} ${item?.name_en || ''} ${item?.slug || ''} ${item?.sku || ''}`.toLowerCase();
+          const text = `${item?.product_name_vi || item?.name_vi || ''} ${item?.product_name_en || item?.name_en || ''} ${item?.slug || ''} ${item?.sku || ''}`.toLowerCase();
           for (const region of COFFEE_REGIONS) {
             if (foundRegions.has(region.id)) continue;
             if ((REGION_MATCH_KEYWORDS[region.id] || []).some((kw) => text.includes(kw))) {

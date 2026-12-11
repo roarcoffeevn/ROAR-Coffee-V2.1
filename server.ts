@@ -90,6 +90,7 @@ import {
 import {
   chatWithRoarBarista,
   GeminiTranslationError,
+  resolveTtsLanguage,
   STUDIO_TTS_VOICES,
   type StudioTtsVoiceId,
   synthesizeArticleSpeech,
@@ -1339,7 +1340,10 @@ app.post('/api/tts', async (req, res) => {
     return;
   }
 
-  const rawLang = req.body?.lang === 'en' ? 'en' : 'vi';
+  const requestedLang =
+    req.body?.lang === 'en' ? 'en' : req.body?.lang === 'vi' ? 'vi' : 'auto';
+  const forceLang = Boolean(req.body?.forceLang);
+  const resolvedLang = resolveTtsLanguage(cleanText, requestedLang, forceLang);
   const rawVoiceId = String(req.body?.voiceId || 'kore_north');
   const voiceId: StudioTtsVoiceId = Object.prototype.hasOwnProperty.call(STUDIO_TTS_VOICES, rawVoiceId)
     ? (rawVoiceId as StudioTtsVoiceId)
@@ -1347,14 +1351,14 @@ app.post('/api/tts', async (req, res) => {
 
   const cacheKey = crypto
     .createHash('sha256')
-    .update(`${rawLang}|${voiceId}|${cleanText}`)
+    .update(`v2|${resolvedLang}|${voiceId}|${cleanText}`)
     .digest('hex');
 
   try {
     const { audioBuffer, contentType, provider, cacheHit } = await synthesizeArticleSpeech({
       text: cleanText,
       voiceId,
-      lang: rawLang,
+      lang: resolvedLang,
       cacheKey,
     });
     res.setHeader('Content-Type', contentType);
@@ -1362,6 +1366,8 @@ app.post('/api/tts', async (req, res) => {
     res.setHeader('Cache-Control', 'private, max-age=3600');
     res.setHeader('X-TTS-Cache', cacheHit ? 'HIT' : 'MISS');
     res.setHeader('X-TTS-Provider', provider);
+    res.setHeader('X-TTS-Detected-Lang', resolvedLang);
+    res.setHeader('Access-Control-Expose-Headers', 'X-TTS-Provider, X-TTS-Detected-Lang, X-TTS-Cache');
     res.status(200).send(audioBuffer);
   } catch (err: any) {
     const status = err instanceof GeminiTranslationError ? err.status : 502;
@@ -10585,7 +10591,7 @@ app.get('/api/admin/ops/analytics', requirePermission('overview'), (req, res) =>
   // Category revenue & top-selling products/variants in selected range
   const orderItemsRows = db
     .prepare(`
-      SELECT oi.product_id, oi.sku, oi.name_vi, oi.name_en, oi.variant_label,
+      SELECT oi.product_id, oi.sku, oi.product_name_vi AS name_vi, oi.product_name_en AS name_en, oi.variant_label,
              oi.quantity, oi.line_total_vnd, p.category, p.sub_category
       FROM order_items oi
       JOIN orders o ON o.id = oi.order_id
@@ -12201,7 +12207,7 @@ app.post('/api/account/p2p-transfer', requireAuth, (req: AuthedRequest, res) => 
       const enRecipDesc = `Received ${points} ROAR Points gift from ${senderName}${note ? ` (${note})` : ''}`;
       db.prepare(`
         INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en)
-        VALUES (?, NULL, 'earn', ?, ?, ?)
+        VALUES (?, NULL, 'earn_available', ?, ?, ?)
       `).run(recipient!.id, points, viRecipDesc, enRecipDesc);
 
       db.prepare(`
@@ -12221,6 +12227,206 @@ app.post('/api/account/p2p-transfer', requireAuth, (req: AuthedRequest, res) => 
     });
   } catch (err: any) {
     res.status(err?.status || 500).json({ error: err?.message || 'Không thể thực hiện tặng điểm lúc này.' });
+  }
+});
+
+// ─── ROAR Points Flash Store (Đổi Điểm Săn Quà 0₫ Theo Khung Giờ) ───────────
+const ensureFlashStoreTable = () => {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS roar_flash_redemptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      voucher_code TEXT NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL DEFAULT '',
+      item_key TEXT NOT NULL,
+      item_title_vi TEXT NOT NULL,
+      item_title_en TEXT NOT NULL DEFAULT '',
+      points_spent INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+};
+
+const FLASH_STORE_CATALOG = [
+  {
+    key: 'drip-bag-5pack',
+    titleVi: 'Hộp 5 Gói Cà Phê Phin Giấy Cầu Đất',
+    titleEn: '5-Pack Cau Dat Drip Bag Coffee',
+    subtitleVi: 'Pha nhanh 90 giây tại văn phòng · Rang mộc 100%',
+    subtitleEn: '90-second office pour-over · 100% pure roast',
+    retailVnd: 85000,
+    pointsCost: 150,
+    totalStock: 40,
+    category: 'Cà phê nhanh',
+  },
+  {
+    key: 'nuts-cacao-duo',
+    titleVi: 'Combo Hạt Điều Rang Củi & Cacao 150g',
+    titleEn: 'Roasted Cashew & Pure Cacao 150g Duo',
+    subtitleVi: 'Bữa phụ chuẩn eat-clean hợp mọi gu cà phê',
+    subtitleEn: 'Clean snack pairing for any ROAR brew',
+    retailVnd: 135000,
+    pointsCost: 260,
+    totalStock: 25,
+    category: 'Hạt & Cacao',
+  },
+  {
+    key: 'fine-robusta-250g',
+    titleVi: 'Túi 250g Fine Robusta Đắk Lắk Rang Mới',
+    titleEn: '250g Freshly Roasted Dak Lak Fine Robusta',
+    subtitleVi: 'Chọn nguyên hạt hoặc xay Phin/Espresso theo yêu cầu',
+    subtitleEn: 'Whole bean or custom Phin/Espresso grind',
+    retailVnd: 165000,
+    pointsCost: 320,
+    totalStock: 30,
+    category: 'Hạt rang mới',
+  },
+  {
+    key: 'arabica-caudat-250g',
+    titleVi: 'Túi 250g Arabica Cầu Đất 1.500m Honey',
+    titleEn: '250g Cau Dat 1,500m Honey Arabica',
+    subtitleVi: 'Hương hoa cam, mật ong rừng & hậu vị ngọt thanh',
+    subtitleEn: 'Citrus blossom, wild honey & clean sweet finish',
+    retailVnd: 210000,
+    pointsCost: 380,
+    totalStock: 20,
+    category: 'Specialty',
+  },
+  {
+    key: 'voucher-100k-order',
+    titleVi: 'Voucher Giảm Trực Tiếp 100.000₫ (Đơn Từ 300K)',
+    titleEn: '100,000 VND Instant Voucher (Orders 300K+)',
+    subtitleVi: 'Dùng ngay tại giỏ hàng hoặc quầy ROAR Café',
+    subtitleEn: 'Apply instantly at checkout or ROAR Café bar',
+    retailVnd: 100000,
+    pointsCost: 420,
+    totalStock: 35,
+    category: 'Voucher tiền mặt',
+  },
+  {
+    key: 'roar-tumbler-pro',
+    titleVi: 'Ly Giữ Nhiệt ROAR Matte Olive 500ml',
+    titleEn: 'ROAR Matte Olive Insulated Tumbler 500ml',
+    subtitleVi: 'Inox 304 giữ đá 12h · Phiên bản giới hạn ROAR Club',
+    subtitleEn: '304 steel 12h ice retention · ROAR Club edition',
+    retailVnd: 320000,
+    pointsCost: 550,
+    totalStock: 12,
+    category: 'Phụ kiện giới hạn',
+  },
+] as const;
+
+app.get('/api/points-flash-store', (req: AuthedRequest, res) => {
+  try {
+    ensureFlashStoreTable();
+    const countsRows = db
+      .prepare('SELECT item_key, COUNT(*) as cnt FROM roar_flash_redemptions GROUP BY item_key')
+      .all() as Array<{ item_key: string; cnt: number }>;
+    const countMap = new Map(countsRows.map((r) => [r.item_key, Number(r.cnt || 0)]));
+
+    const items = FLASH_STORE_CATALOG.map((item) => {
+      const claimed = countMap.get(item.key) || 0;
+      const remaining = Math.max(0, item.totalStock - claimed);
+      return { ...item, claimed, remaining };
+    });
+
+    let availablePoints = 0;
+    let myClaims: any[] = [];
+    if (req.authUser?.userId) {
+      const summary = getPointsSummary(req.authUser.userId);
+      availablePoints = Math.max(0, Math.floor(Number(summary.available || 0)));
+      myClaims = db
+        .prepare(`
+          SELECT id, voucher_code, item_key, item_title_vi, item_title_en, points_spent, status, created_at
+          FROM roar_flash_redemptions
+          WHERE user_id = ?
+          ORDER BY id DESC LIMIT 20
+        `)
+        .all(req.authUser.userId) as any[];
+    }
+
+    res.json({ ok: true, availablePoints, items, myClaims });
+  } catch {
+    res.status(500).json({ error: 'Không thể tải gian hàng đổi điểm Flash lúc này.' });
+  }
+});
+
+app.post('/api/points-flash-store/redeem', requireAuth, (req: AuthedRequest, res) => {
+  try {
+    ensureFlashStoreTable();
+    const userId = req.authUser!.userId;
+    const itemKey = String(req.body?.itemKey || '').trim();
+    const catalogItem = FLASH_STORE_CATALOG.find((i) => i.key === itemKey);
+    if (!catalogItem) {
+      res.status(400).json({ error: 'Món quà đổi điểm không hợp lệ.' });
+      return;
+    }
+
+    const userRow = db.prepare('SELECT id, full_name FROM users WHERE id = ?').get(userId) as
+      | { id: number; full_name: string }
+      | undefined;
+    const userName = userRow?.full_name || 'Thành viên ROAR';
+    const voucherCode = `ROAR-FL-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+
+    const result = db.transaction(() => {
+      const claimedRow = db
+        .prepare('SELECT COUNT(*) as cnt FROM roar_flash_redemptions WHERE item_key = ?')
+        .get(catalogItem.key) as { cnt: number };
+      const claimedCount = Number(claimedRow?.cnt || 0);
+      if (claimedCount >= catalogItem.totalStock) {
+        throw Object.assign(new Error('Suất đổi điểm Flash cho món này đã hết. Hẹn bạn khung giờ tiếp theo!'), { status: 409 });
+      }
+
+      const todayUserRow = db
+        .prepare(`
+          SELECT COUNT(*) as cnt FROM roar_flash_redemptions
+          WHERE user_id = ? AND item_key = ? AND date(created_at) = date('now')
+        `)
+        .get(userId, catalogItem.key) as { cnt: number };
+      if (Number(todayUserRow?.cnt || 0) >= 2) {
+        throw Object.assign(new Error('Mỗi thành viên đổi tối đa 2 suất/món trong cùng ngày.'), { status: 429 });
+      }
+
+      const summary = getPointsSummary(userId);
+      const avail = Math.max(0, Math.floor(Number(summary.available || 0)));
+      if (avail < catalogItem.pointsCost) {
+        throw Object.assign(
+          new Error(`Bạn cần ${catalogItem.pointsCost.toLocaleString('vi-VN')} điểm ROAR (hiện có ${avail.toLocaleString('vi-VN')} điểm).`),
+          { status: 400 }
+        );
+      }
+
+      db.prepare(`
+        INSERT INTO points_ledger (user_id, order_id, entry_type, points, description_vi, description_en)
+        VALUES (?, NULL, 'redeem', ?, ?, ?)
+      `).run(
+        userId,
+        -catalogItem.pointsCost,
+        `Đổi điểm Flash 0₫: ${catalogItem.titleVi} (${voucherCode})`,
+        `Flash Points Redeem: ${catalogItem.titleEn} (${voucherCode})`
+      );
+
+      db.prepare(`
+        INSERT INTO roar_flash_redemptions (voucher_code, user_id, user_name, item_key, item_title_vi, item_title_en, points_spent, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'active')
+      `).run(voucherCode, userId, userName, catalogItem.key, catalogItem.titleVi, catalogItem.titleEn, catalogItem.pointsCost);
+
+      return { availablePoints: avail - catalogItem.pointsCost, remaining: Math.max(0, catalogItem.totalStock - claimedCount - 1) };
+    })();
+
+    res.status(201).json({
+      ok: true,
+      voucherCode,
+      itemTitleVi: catalogItem.titleVi,
+      pointsSpent: catalogItem.pointsCost,
+      availablePoints: result.availablePoints,
+      remaining: result.remaining,
+    });
+  } catch (err: any) {
+    const status = typeof err?.status === 'number' ? err.status : 500;
+    const message = status < 500 && err?.message ? err.message : 'Không thể đổi điểm lúc này. Vui lòng thử lại sau.';
+    res.status(status).json({ error: message });
   }
 });
 

@@ -106,7 +106,18 @@ export type GameKey =
   | 'roarcheckers'
   | 'roarconnect4'
   | 'roarsimon'
-  | 'roartyping';
+  | 'roartyping'
+  | 'roarmancala'
+  | 'roarsliding15'
+  | 'roarkingdom'
+  | 'roarscale'
+  | 'roartrivia'
+  | 'roarbattleship'
+  | 'roarwordle'
+  | 'roaryatzy'
+  | 'roarstroop'
+  | 'roarkakuro'
+  | 'roardashserve';
 
 export type GameCategoryKey =
   | 'all'
@@ -139,6 +150,17 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   roarconnect4: 'strategy',
   roarsimon: 'brain',
   roartyping: 'barista',
+  roarmancala: 'strategy',
+  roarsliding15: 'puzzle',
+  roarkingdom: 'strategy',
+  roarscale: 'barista',
+  roartrivia: 'brain',
+  roarbattleship: 'strategy',
+  roarwordle: 'brain',
+  roaryatzy: 'lucky',
+  roarstroop: 'brain',
+  roarkakuro: 'puzzle',
+  roardashserve: 'arcade',
   roarcyberbeat: 'action',
   roargalaxy: 'action',
   roardrift: 'action',
@@ -347,6 +369,17 @@ export const GAME_URL_SLUGS: Record<GameKey, string> = {
   roarconnect4: 'roar-connect-four',
   roarsimon: 'roar-aroma-simon',
   roartyping: 'roar-barista-order-blitz',
+  roarmancala: 'roar-coffee-mancala',
+  roarsliding15: 'roar-roast-sliding-15',
+  roarkingdom: 'roar-roastery-reign',
+  roarscale: 'roar-pourover-scale',
+  roartrivia: 'roar-qgrader-duel',
+  roarbattleship: 'roar-coffee-fleet',
+  roarwordle: 'roar-coffee-wordle',
+  roaryatzy: 'roar-coffee-yatzy',
+  roarstroop: 'roar-aroma-stroop',
+  roarkakuro: 'roar-brew-sum',
+  roardashserve: 'roar-bean-conveyor',
 };
 
 export function resolveGameKeyFromParam(raw?: string | null): GameKey | null {
@@ -1703,6 +1736,127 @@ export const DEFAULT_GAME_CONFIGS: GameConfigRecord[] = [
     title_en: 'ROAR Barista Order Blitz · 45s Rush',
     subtitle_vi: 'Ca cao điểm 45 giây đọc order & ra món siêu tốc bằng chạm hoặc phím 1–6, kích hoạt Combo x4 & cộng giờ thưởng!',
     subtitle_en: '45-second café rush serving signature ROAR drinks via fast taps or keys 1–6 with x4 combos!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 450,
+    active: 1,
+  },
+  {
+    game_key: 'roarmancala',
+    title_vi: 'ROAR Gieo Hạt Cao Nguyên · Coffee Mancala',
+    title_en: 'ROAR Coffee Mancala · 48-Bean Strategy',
+    subtitle_vi: 'Đấu trí gieo 48 hạt cà phê rang 1v1 vs Barista AI: rơi đúng Khay Rang đi thêm lượt, rơi hũ trống bắt trọn hạt đối diện!',
+    subtitle_en: 'Classic 48-bean Kalah Mancala vs Barista AI with bonus store turns & opposite-pit captures!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 420,
+    active: 1,
+  },
+  {
+    game_key: 'roarsliding15',
+    title_vi: 'ROAR Xếp Hình Hạt Rang · Sliding Roast 15',
+    title_en: 'ROAR 15-Tile Sliding Roast Puzzle',
+    subtitle_vi: 'Xếp trượt 3×3 & 4×4 khôi phục dải màu hạt rang từ Hạt Xanh tới Crema Vàng, hỗ trợ trượt cả hàng & phím mũi tên!',
+    subtitle_en: '3×3 & 4×4 solvable sliding roast puzzle with multi-tile slide, arrow/WASD keys & smart hints!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 400,
+    active: 1,
+  },
+  {
+    game_key: 'roarkingdom',
+    title_vi: 'ROAR Vua Rang Cà Phê · Roastery Reign',
+    title_en: 'ROAR Roastery Reign · 12-Season Balance',
+    subtitle_vi: 'Mô phỏng điều hành xưởng rang qua 12 tình huống cân não — giữ cân bằng 4 trụ cột Chất Lượng · Khách Quen · Ngân Quỹ · Nông Trại!',
+    subtitle_en: 'Lead ROAR Coffee across 12 high-stakes dilemmas while balancing Quality, Community, Treasury & Farms!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 400,
+    active: 1,
+  },
+  {
+    game_key: 'roarscale',
+    title_vi: 'ROAR Cân V60 Chuẩn Vị · Pour-Over Precision',
+    title_en: 'ROAR V60 Pour-Over Precision Scale',
+    subtitle_vi: 'Nhấn giữ rót nước 93°C bằng ấm cổ ngỗng trên cân điện tử V60 qua 6 công thức chuẩn gram theo vật lý quán tính!',
+    subtitle_en: 'Hold-to-pour gooseneck V60 precision game with realistic drip inertia across 6 specialty recipes!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 420,
+    active: 1,
+  },
+  {
+    game_key: 'roartrivia',
+    title_vi: 'ROAR Đấu Trường Tri Thức · Q-Grader Duel',
+    title_en: 'ROAR Q-Grader Coffee Trivia Duel',
+    subtitle_vi: '8 câu hỏi tốc độ 15 giây về đặc sản Tây Nguyên & pha chế chuẩn SCA, kèm 50:50, +8s & giải thích vị giác tức thì!',
+    subtitle_en: '8 rapid-fire 15s specialty coffee questions with 50:50, +8s lifelines & instant tasting facts!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 450,
+    active: 1,
+  },
+  {
+    game_key: 'roarbattleship',
+    title_vi: 'ROAR Hải Chiến Cà Phê · Coffee Fleet 7×7',
+    title_en: 'ROAR Coffee Fleet · 7×7 Naval Duel',
+    subtitle_vi: 'Truy tìm & đánh chìm 4 chiến hạm hạt rang trong 26 phát pháo kèm 2 lần quét Radar 3×3 chiến thuật!',
+    subtitle_en: 'Hunt & sink 4 hidden coffee vessels on a 7×7 ocean grid within 26 shots using 3×3 Sonar scans!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 420,
+    active: 1,
+  },
+  {
+    game_key: 'roarwordle',
+    title_vi: 'ROAR Đoán Từ Cà Phê · Coffee Wordle 5 Chữ',
+    title_en: 'ROAR Coffee Wordle · 5-Letter Deduction',
+    subtitle_vi: 'Giải mã từ khóa cà phê 5 chữ cái trong 6 lượt đoán kèm gợi ý tiếng Việt & bàn phím trực quan!',
+    subtitle_en: 'Crack the 5-letter specialty coffee word within 6 tries with Barista tasting clues!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 380,
+    active: 1,
+  },
+  {
+    game_key: 'roaryatzy',
+    title_vi: 'ROAR Xúc Xắc Hạt Rang · Coffee Yatzy',
+    title_en: 'ROAR Coffee Yatzy · 5-Dice Combos',
+    subtitle_vi: 'Tung 5 viên xúc xắc vàng, khóa giữ chiến thuật săn Cù Lũ, Sảnh Lớn & Ngũ Quý ROAR 50 điểm!',
+    subtitle_en: 'Roll 5 golden dice with hold locks to score Full House, Large Straight & 50-pt ROAR Yatzy!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 420,
+    active: 1,
+  },
+  {
+    game_key: 'roarstroop',
+    title_vi: 'ROAR Bẫy Sắc Màu Hương Vị · Aroma Stroop 45s',
+    title_en: 'ROAR Aroma Stroop · 45s Cognitive Reflex',
+    subtitle_vi: 'Phản xạ não bộ 45 giây phân biệt Màu Mực vs Ý Nghĩa Từ ngữ đảo luật liên tục, nhân Combo ×4!',
+    subtitle_en: '45-second Stroop reflex challenge switching between Ink Color and Word Meaning with ×4 combos!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 450,
+    active: 1,
+  },
+  {
+    game_key: 'roarkakuro',
+    title_vi: 'ROAR Ma Trận Pha Chế · Brew Sum 4×4',
+    title_en: 'ROAR Brew Sum 4×4 · Cross-Sum Logic',
+    subtitle_vi: 'Điền số gram (1–9) khớp chính xác tổng mọi hàng & cột qua 3 màn cân công thức đầy thử thách!',
+    subtitle_en: 'Fill missing coffee gram weights (1–9) to match every row & column target across 3 stages!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 400,
+    active: 1,
+  },
+  {
+    game_key: 'roardashserve',
+    title_vi: 'ROAR Dây Chuyền Rang Xay · Bean Conveyor 50s',
+    title_en: 'ROAR Bean Conveyor · 60fps 3-Lane Sorter',
+    subtitle_vi: 'Arcade 60fps điều khiển 3 cửa gạt khí nén (A/S/D) thu hạt Arabica & Hạt Vàng, loại đá lỗi trong 50 giây!',
+    subtitle_en: '60fps 3-lane conveyor sorter: flip gates (A/S/D) to collect golden beans & eject defect stones!',
     daily_free_plays: 3,
     extra_play_cost_points: 15,
     min_score_to_win: 450,

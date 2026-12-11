@@ -97,6 +97,8 @@ export const MultiBranchCafePage: React.FC = () => {
   const [poNotes, setPoNotes] = useState('');
   const [submittingPo, setSubmittingPo] = useState(false);
 
+  const canManageBranches = Boolean(user && (user.role === 'admin' || user.role === 'b2b_partner'));
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -111,7 +113,7 @@ export const MultiBranchCafePage: React.FC = () => {
         setPoProductId((prev) => prev || coffeeProds[0].id);
       }
 
-      if (user) {
+      if (canManageBranches) {
         const res = await apiFetch('/api/branches/overview');
         if (res.ok) {
           const data = await res.json();
@@ -253,7 +255,7 @@ export const MultiBranchCafePage: React.FC = () => {
               )}
             </p>
           </div>
-          {user && (
+          {canManageBranches && (
             <button
               type="button"
               onClick={() => window.print()}
@@ -265,27 +267,32 @@ export const MultiBranchCafePage: React.FC = () => {
           )}
         </div>
 
-        {/* Auth Gate for non-logged-in users */}
-        {!user ? (
+        {/* Auth Gate for non-manager users */}
+        {!canManageBranches ? (
           <div className="rounded-2xl bg-white dark:bg-[#15201B] border border-[#1A1A1A]/10 dark:border-white/10 p-8 sm:p-12 text-center max-w-xl mx-auto space-y-4">
             <div className="w-12 h-12 rounded-xl bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#C6A667] flex items-center justify-center mx-auto">
               <Building2 className="w-6 h-6" />
             </div>
             <h2 className="font-serif text-xl font-bold">
-              {t('Đăng nhập Tài khoản Chủ Chuỗi / B2B', 'Sign In to Access Your Chain Portal')}
+              {t('Chỉ Dành Cho Tài Khoản Quản Lý Chuỗi / Đối Tác B2B', 'Chain Managers & B2B Partners Only')}
             </h2>
             <p className="text-xs sm:text-sm text-[#1A1A1A]/70 dark:text-[#F2EFE9]/70">
-              {t(
-                'Dữ liệu chi nhánh, định mức kg và bảng công nợ tổng được bảo vệ riêng tư theo tài khoản của bạn.',
-                'Your branches, monthly quotas, and consolidated PO ledger are privately scoped to your account.'
-              )}
+              {user
+                ? t(
+                    'Tài khoản khách hàng cá nhân không có quyền truy cập cổng đặt hàng PO chuỗi đa chi nhánh. Vui lòng sử dụng tài khoản Đối tác B2B hoặc Quản trị viên ROAR.',
+                    'Standard customer accounts cannot access the multi-branch B2B PO portal. Please sign in with an authorized B2B Partner or Admin account.'
+                  )
+                : t(
+                    'Dữ liệu chi nhánh, định mức kg và bảng công nợ tổng được bảo vệ riêng tư theo tài khoản Đối tác B2B / Quản trị viên.',
+                    'Your branches, monthly quotas, and consolidated PO ledger are restricted to authorized B2B Partner and Admin accounts.'
+                  )}
             </p>
             <Link
-              to={localePath('/account')}
+              to={localePath(user ? '/shop' : '/account')}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-sm font-semibold transition-colors"
             >
               <LogIn className="w-4 h-4" />
-              <span>{t('Đăng nhập ngay', 'Sign In')}</span>
+              <span>{user ? t('Về Cửa hàng', 'Back to Shop') : t('Đăng nhập tài khoản quản lý', 'Sign In as Manager')}</span>
             </Link>
           </div>
         ) : (

@@ -1,5 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Coffee, Flame, Gift, Play, RotateCcw, Sparkles, Timer, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
+import {
+  Coffee,
+  Crown,
+  Flame,
+  Gift,
+  Heart,
+  Play,
+  RotateCcw,
+  Snowflake,
+  Sparkles,
+  Timer,
+  Trophy,
+  Volume2,
+  VolumeX,
+  Zap,
+} from 'lucide-react';
 import type { GameConfigRecord, GameRewardRecord } from '../../lib/gamesCatalog';
 import { FireworksOverlay } from './FireworksOverlay';
 
@@ -39,12 +54,15 @@ const MENU_DRINKS: MenuDrink[] = [
 
 interface OrderTicket {
   id: number;
-  drinkId: number;
+  drinks: number[]; // Single drink or 2-3 drink VIP Boss Tray!
+  completedSteps: number;
   customerVi: string;
   customerEn: string;
   noteVi: string;
   noteEn: string;
-  rushBonus: boolean;
+  isVipBoss: boolean;
+  patienceMax: number;
+  patienceLeft: number;
 }
 
 const CUSTOMERS = [
@@ -52,8 +70,12 @@ const CUSTOMERS = [
   { vi: 'Chị Lan · Mang đi', en: 'Lan · Takeaway' },
   { vi: 'Bạn Huy · Quầy Bar', en: 'Huy · Bar Counter' },
   { vi: 'Cô Thảo · Hàng Xóm', en: 'Thao · Neighbor' },
-  { vi: 'Team Văn Phòng · 3 ly', en: 'Office Desk · Quick' },
-  { vi: 'Khách VIP · ROAR Gold', en: 'VIP · ROAR Gold' },
+  { vi: 'Team Văn Phòng · Gấp', en: 'Office Team · Express' },
+];
+
+const BOSS_CUSTOMERS = [
+  { vi: 'GIÁM KHẢO ẨM THỰC VIP', en: 'VIP FOOD CRITIC BOSS' },
+  { vi: 'ĐOÀN KHÁCH ROAR GOLD', en: 'ROAR GOLD EXECUTIVE TRAY' },
 ];
 
 const NOTES = [
@@ -63,17 +85,30 @@ const NOTES = [
   { vi: 'Chuẩn vị ROAR', en: 'ROAR signature' },
 ];
 
-function createTicket(seqId: number): OrderTicket {
-  const cust = CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)];
+function createTicket(seqId: number, shift: number): OrderTicket {
+  const isVipBoss = seqId % 5 === 0;
+  const trayCount = isVipBoss ? (shift >= 3 ? 3 : 2) : shift >= 3 && Math.random() < 0.3 ? 2 : 1;
+  const drinks: number[] = [];
+  for (let i = 0; i < trayCount; i++) {
+    drinks.push(Math.floor(Math.random() * MENU_DRINKS.length));
+  }
+  const cust = isVipBoss
+    ? BOSS_CUSTOMERS[Math.floor(Math.random() * BOSS_CUSTOMERS.length)]
+    : CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)];
   const note = NOTES[Math.floor(Math.random() * NOTES.length)];
+  const basePatience = isVipBoss ? 12 : shift === 1 ? 10 : shift === 2 ? 8.5 : 7.5;
+
   return {
     id: seqId,
-    drinkId: Math.floor(Math.random() * MENU_DRINKS.length),
+    drinks,
+    completedSteps: 0,
     customerVi: cust.vi,
     customerEn: cust.en,
-    noteVi: note.vi,
-    noteEn: note.en,
-    rushBonus: Math.random() < 0.24,
+    noteVi: isVipBoss ? `Khay VIP ${trayCount} ly liên tiếp` : note.vi,
+    noteEn: isVipBoss ? `VIP ${trayCount}-drink combo tray` : note.en,
+    isVipBoss,
+    patienceMax: basePatience,
+    patienceLeft: basePatience,
   };
 }
 
@@ -97,7 +132,7 @@ function playBeep(freq: number, dur = 0.08, type: OscillatorType = 'triangle', m
   } catch {}
 }
 
-const MATCH_SECONDS = 45;
+const MATCH_SECONDS = 60;
 
 export const RoarBaristaOrderRushGame: React.FC<GameProps> = ({
   lang,
@@ -118,12 +153,21 @@ export const RoarBaristaOrderRushGame: React.FC<GameProps> = ({
   const [muted, setMuted] = useState(false);
 
   const [timeLeft, setTimeLeft] = useState(MATCH_SECONDS);
+  const [lives, setLives] = useState(3);
+  const [shift, setShift] = useState(1);
   const [queue, setQueue] = useState<OrderTicket[]>([]);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   const [served, setServed] = useState(0);
+  const [vipCleared, setVipCleared] = useState(0);
   const [mistakes, setMistakes] = useState(0);
+  const [feverGauge, setFeverGauge] = useState(0);
+  const [freezeSec, setFreezeSec] = useState(0);
+  const [goldenSec, setGoldenSec] = useState(0);
+  const [freezeUses, setFreezeUses] = useState(1);
+  const [turboUses, setTurboUses] = useState(1);
+  const [goldenUses, setGoldenUses] = useState(1);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
   const [claiming, setClaiming] = useState(false);
   const [rewardClaimed, setRewardClaimed] = useState(false);
@@ -132,6 +176,7 @@ export const RoarBaristaOrderRushGame: React.FC<GameProps> = ({
   const nextTicketIdRef = useRef(1);
   const scoreRef = useRef(0);
   const servedRef = useRef(0);
+  const shiftRef = useRef(1);
 
   const minWin = config?.min_score_to_win ?? 450;
   const extraCost = config?.extra_play_cost_points ?? 15;
@@ -148,27 +193,57 @@ export const RoarBaristaOrderRushGame: React.FC<GameProps> = ({
       playBeep(220, 0.2, 'sawtooth', muted);
     }
     onSaveProgress?.({
-      currentLevel: Math.max(1, Math.floor(servedRef.current / 8)),
-      maxLevel: Math.max(savedProgress?.max_level ?? 1, Math.floor(servedRef.current / 8) + 1),
+      currentLevel: Math.max(1, shiftRef.current),
+      maxLevel: Math.max(savedProgress?.max_level ?? 1, shiftRef.current),
       bestScore: Math.max(savedProgress?.best_score ?? 0, finalScore),
       incrementPlay: true,
     });
   }, [minWin, muted, onSaveProgress, savedProgress]);
 
+  // 200ms smooth game loop for shift clock, skill buffs, and live customer patience bars
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const id = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          window.setTimeout(finishMatch, 0);
-          return 0;
-        }
-        return prev - 1;
+      setGoldenSec((g) => Math.max(0, Number((g - 0.2).toFixed(1))));
+      setFreezeSec((f) => {
+        if (f > 0) return Math.max(0, Number((f - 0.2).toFixed(1)));
+        // Clock & patience tick only when not frozen
+        setTimeLeft((prev) => {
+          const next = Number((prev - 0.2).toFixed(1));
+          if (next <= 0) {
+            window.setTimeout(finishMatch, 0);
+            return 0;
+          }
+          return next;
+        });
+
+        setQueue((prev) => {
+          if (prev.length === 0) return prev;
+          const head = prev[0];
+          const nextPatience = Number((head.patienceLeft - 0.2).toFixed(1));
+          if (nextPatience <= 0) {
+            // Customer lost patience!
+            setCombo(0);
+            setMistakes((m) => m + 1);
+            setFeedback({
+              text: vi ? 'Khách hết kiên nhẫn! -1 Sao quán' : 'Customer walked out! -1 Star',
+              ok: false,
+            });
+            playBeep(165, 0.18, 'sawtooth', muted);
+            setLives((lv) => {
+              const rem = lv - 1;
+              if (rem <= 0) window.setTimeout(finishMatch, 0);
+              return Math.max(0, rem);
+            });
+            return [...prev.slice(1), createTicket(nextTicketIdRef.current++, shiftRef.current)];
+          }
+          return [{ ...head, patienceLeft: nextPatience }, ...prev.slice(1)];
+        });
+        return 0;
       });
-    }, 1000);
+    }, 200);
     return () => window.clearInterval(id);
-  }, [phase, finishMatch]);
+  }, [phase, finishMatch, muted, vi]);
 
   const startGame = (playMode: 'demo' | 'real') => {
     if (playMode === 'real' && !isSignedIn) {
@@ -176,21 +251,31 @@ export const RoarBaristaOrderRushGame: React.FC<GameProps> = ({
       return;
     }
     nextTicketIdRef.current = 1;
+    shiftRef.current = 1;
     const initialQueue = [
-      createTicket(nextTicketIdRef.current++),
-      createTicket(nextTicketIdRef.current++),
-      createTicket(nextTicketIdRef.current++),
+      createTicket(nextTicketIdRef.current++, 1),
+      createTicket(nextTicketIdRef.current++, 1),
+      createTicket(nextTicketIdRef.current++, 1),
     ];
     scoreRef.current = 0;
     servedRef.current = 0;
     setMode(playMode);
     setQueue(initialQueue);
     setTimeLeft(MATCH_SECONDS);
+    setLives(3);
+    setShift(1);
     setScore(0);
     setCombo(0);
     setMaxCombo(0);
     setServed(0);
+    setVipCleared(0);
     setMistakes(0);
+    setFeverGauge(0);
+    setFreezeSec(0);
+    setGoldenSec(0);
+    setFreezeUses(1);
+    setTurboUses(1);
+    setGoldenUses(1);
     setFeedback(null);
     setRewardClaimed(false);
     setShowFireworks(false);
@@ -198,54 +283,129 @@ export const RoarBaristaOrderRushGame: React.FC<GameProps> = ({
     playBeep(523, 0.08, 'triangle', muted);
   };
 
+  const completeActiveTicket = useCallback(
+    (active: OrderTicket, bonusMult = 1) => {
+      const nextCombo = combo + 1;
+      const comboMult = nextCombo >= 12 ? 4 : nextCombo >= 7 ? 3 : nextCombo >= 3 ? 2 : 1;
+      const goldenMult = goldenSec > 0 ? 2 : 1;
+      const basePts = active.isVipBoss ? 85 * active.drinks.length : 25 * active.drinks.length;
+      const patienceBonus = Math.round((active.patienceLeft / active.patienceMax) * 20);
+      const earned = (basePts + patienceBonus) * comboMult * goldenMult * bonusMult;
+
+      scoreRef.current += earned;
+      servedRef.current += 1;
+      setScore(scoreRef.current);
+      setServed(servedRef.current);
+      setCombo(nextCombo);
+      setMaxCombo((m) => Math.max(m, nextCombo));
+      if (active.isVipBoss) {
+        setVipCleared((v) => v + 1);
+      }
+
+      // Escalate shift every 7 served orders (Shift 1 -> Shift 2 -> Shift 3 Boss Rush)
+      const nextShift = servedRef.current >= 14 ? 3 : servedRef.current >= 7 ? 2 : 1;
+      if (nextShift > shiftRef.current) {
+        shiftRef.current = nextShift;
+        setShift(nextShift);
+        setTimeLeft((t) => Math.min(MATCH_SECONDS, t + 6));
+        setFreezeUses((u) => u + 1);
+      }
+
+      // Recharge Fever Gauge -> grants +1 Turbo skill when hitting 100%!
+      setFeverGauge((g) => {
+        const nextG = g + (active.isVipBoss ? 35 : 20);
+        if (nextG >= 100) {
+          setTurboUses((u) => u + 1);
+          return 0;
+        }
+        return nextG;
+      });
+
+      setFeedback({
+        text: `+${earned}đ${active.isVipBoss ? ' ★ VIP BOSS!' : ''}${goldenMult > 1 ? ' · ×2 GOLD' : ''}`,
+        ok: true,
+      });
+      playBeep(active.isVipBoss ? 784 : 520 + Math.min(nextCombo, 10) * 30, 0.09, 'triangle', muted);
+      setQueue((prev) => [...prev.slice(1), createTicket(nextTicketIdRef.current++, shiftRef.current)]);
+    },
+    [combo, goldenSec, muted]
+  );
+
   const handleServeDrink = useCallback(
     (drinkId: number) => {
       if (phase !== 'PLAYING' || queue.length === 0) return;
       const active = queue[0];
-      if (active.drinkId === drinkId) {
-        const nextCombo = combo + 1;
-        const mult = nextCombo >= 12 ? 4 : nextCombo >= 7 ? 3 : nextCombo >= 3 ? 2 : 1;
-        const basePts = active.rushBonus ? 35 : 20;
-        const earned = basePts * mult;
-        scoreRef.current += earned;
-        servedRef.current += 1;
+      const expectedDrinkId = active.drinks[active.completedSteps];
 
-        setScore(scoreRef.current);
-        setServed(servedRef.current);
-        setCombo(nextCombo);
-        setMaxCombo((m) => Math.max(m, nextCombo));
-
-        let timeMsg = '';
-        if (nextCombo % 6 === 0) {
-          setTimeLeft((t) => Math.min(MATCH_SECONDS, t + 2));
-          timeMsg = ' · +2s!';
+      if (expectedDrinkId === drinkId) {
+        const nextStep = active.completedSteps + 1;
+        if (nextStep >= active.drinks.length) {
+          completeActiveTicket(active, 1);
+        } else {
+          // Multi-drink tray step completed!
+          playBeep(580, 0.06, 'triangle', muted);
+          setQueue((prev) => [{ ...prev[0], completedSteps: nextStep }, ...prev.slice(1)]);
+          setFeedback({
+            text: vi
+              ? `Xong ly ${nextStep}/${active.drinks.length} — tiếp ly kế!`
+              : `Cup ${nextStep}/${active.drinks.length} ready — next cup!`,
+            ok: true,
+          });
         }
-
-        setFeedback({
-          text: `+${earned}đ${mult > 1 ? ` (x${mult})` : ''}${timeMsg}`,
-          ok: true,
-        });
-        playBeep(520 + Math.min(nextCombo, 12) * 32, 0.07, 'triangle', muted);
-        setQueue((prev) => [...prev.slice(1), createTicket(nextTicketIdRef.current++)]);
       } else {
         setCombo(0);
         setMistakes((m) => m + 1);
         scoreRef.current = Math.max(0, scoreRef.current - 15);
         setScore(scoreRef.current);
         setFeedback({
-          text: vi ? 'Nhầm món! -15đ & mất combo' : 'Wrong drink! -15 pts & combo reset',
+          text: vi ? 'Nhầm món! -15đ & mất chuỗi combo' : 'Wrong drink! -15 pts & combo reset',
           ok: false,
         });
         playBeep(175, 0.14, 'sawtooth', muted);
       }
     },
-    [phase, queue, combo, muted, vi]
+    [phase, queue, completeActiveTicket, muted, vi]
   );
 
-  // Keyboard 1-6 shortcuts
+  // Active Barista Skills (Q / W / E)
+  const triggerFreezeSkill = useCallback(() => {
+    if (phase !== 'PLAYING' || freezeUses <= 0) return;
+    setFreezeUses((u) => u - 1);
+    setFreezeSec(6);
+    setFeedback({ text: vi ? 'Đóng băng thời gian & kiên nhẫn 6 giây!' : 'Clock & patience frozen for 6s!', ok: true });
+    playBeep(880, 0.15, 'sine', muted);
+  }, [phase, freezeUses, muted, vi]);
+
+  const triggerTurboSkill = useCallback(() => {
+    if (phase !== 'PLAYING' || turboUses <= 0 || queue.length === 0) return;
+    setTurboUses((u) => u - 1);
+    completeActiveTicket(queue[0], 2);
+  }, [phase, turboUses, queue, completeActiveTicket]);
+
+  const triggerGoldenSkill = useCallback(() => {
+    if (phase !== 'PLAYING' || goldenUses <= 0) return;
+    setGoldenUses((u) => u - 1);
+    setGoldenSec(8);
+    setFeedback({ text: vi ? 'Kích hoạt Giờ Vàng ×2 điểm trong 8 giây!' : 'Golden Hour ×2 Score for 8s!', ok: true });
+    playBeep(700, 0.14, 'triangle', muted);
+  }, [phase, goldenUses, muted, vi]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (phase !== 'PLAYING') return;
+      const lower = e.key.toLowerCase();
+      if (lower === 'q') {
+        triggerFreezeSkill();
+        return;
+      }
+      if (lower === 'w') {
+        triggerTurboSkill();
+        return;
+      }
+      if (lower === 'e') {
+        triggerGoldenSkill();
+        return;
+      }
       const idx = Number(e.key) - 1;
       if (idx >= 0 && idx < MENU_DRINKS.length) {
         handleServeDrink(idx);
@@ -253,7 +413,7 @@ export const RoarBaristaOrderRushGame: React.FC<GameProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, handleServeDrink]);
+  }, [phase, handleServeDrink, triggerFreezeSkill, triggerTurboSkill, triggerGoldenSkill]);
 
   const handleClaimReward = async () => {
     if (claiming || rewardClaimed) return;
@@ -274,40 +434,52 @@ export const RoarBaristaOrderRushGame: React.FC<GameProps> = ({
 
   const activeTicket = queue[0];
   const nextTicket = queue[1];
-  const activeDrink = activeTicket ? MENU_DRINKS[activeTicket.drinkId] : null;
   const accuracy = served + mistakes > 0 ? Math.round((served / (served + mistakes)) * 100) : 100;
-  const multiplier = combo >= 12 ? 4 : combo >= 7 ? 3 : combo >= 3 ? 2 : 1;
+  const multiplier = (combo >= 12 ? 4 : combo >= 7 ? 3 : combo >= 3 ? 2 : 1) * (goldenSec > 0 ? 2 : 1);
+  const shiftLabel =
+    shift === 1
+      ? vi
+        ? 'Ca 1 · Sáng Sớm'
+        : 'Shift 1 · Morning'
+      : shift === 2
+      ? vi
+        ? 'Ca 2 · Cao Điểm Trưa'
+        : 'Shift 2 · Lunch Peak'
+      : vi
+        ? 'Ca 3 · VIP & Giám Khảo'
+        : 'Shift 3 · VIP Critic Rush';
 
   return (
-    <div className="relative rounded-2xl overflow-hidden bg-gradient-to-b from-[#1A130D] via-[#261B13] to-[#120D09] border border-[#C6A667]/35 text-[#F8F5EF] p-4 sm:p-6 min-h-[530px] flex flex-col justify-between gap-4">
+    <div className="relative rounded-2xl overflow-hidden bg-gradient-to-b from-[#1A130D] via-[#261B13] to-[#120D09] border border-[#C6A667]/35 text-[#F8F5EF] p-4 sm:p-6 min-h-[550px] flex flex-col justify-between gap-4">
       <FireworksOverlay active={showFireworks} />
 
+      {/* Top HUD */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
         <div>
-          <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#E3B873]">
-            {vi ? 'CAFÉ RUSH 45S · CHẠM HOẶC PHÍM 1–6' : '45S CAFÉ ORDER BLITZ · TAP OR KEYS 1–6'}
+          <p className="text-xs text-[#E3B873] font-medium">
+            {vi
+              ? `${shiftLabel} · Phím 1–6 Ra Món · Q/W/E Kỹ Năng Barista`
+              : `${shiftLabel} · Keys 1–6 Serve · Q/W/E Barista Skills`}
           </p>
           <h3 className="text-lg sm:text-xl font-bold">
-            {vi ? 'ROAR Phản Xạ Gọi Món (Order Blitz)' : 'ROAR Barista Order Blitz'}
+            {vi ? 'ROAR Barista 3 Ca Cao Điểm (Order Rush RPG)' : 'ROAR Barista 3-Shift Rush RPG'}
           </h3>
         </div>
-        <div className="flex items-center gap-2 text-xs font-mono tabular-nums">
-          <div
-            className={`px-2.5 py-1.5 rounded-lg border flex items-center gap-1 ${
-              timeLeft <= 10 && phase === 'PLAYING'
-                ? 'bg-red-500/25 border-red-400 text-red-200 animate-pulse'
-                : 'bg-white/8 border-white/10'
-            }`}
-          >
+        <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums">
+          <span className="inline-flex items-center gap-0.5 text-rose-400">
+            {[0, 1, 2].map((i) => (
+              <Heart key={i} className={`w-3.5 h-3.5 ${i < lives ? 'fill-rose-400' : 'opacity-25'}`} />
+            ))}
+          </span>
+          <span aria-hidden="true" className="text-white/25">·</span>
+          <span className={`inline-flex items-center gap-1 ${freezeSec > 0 ? 'text-sky-300 font-bold' : timeLeft <= 12 ? 'text-rose-300 font-bold' : 'text-white'}`}>
             <Timer className="w-3.5 h-3.5" />
-            <strong>{timeLeft}s</strong>
-          </div>
-          <div className="px-2.5 py-1.5 rounded-lg bg-white/8 border border-white/10">
+            {Math.ceil(timeLeft)}s
+          </span>
+          <span aria-hidden="true" className="text-white/25">·</span>
+          <span>
             {vi ? 'Điểm' : 'Score'}: <strong className="text-[#E3B873]">{score}</strong>
-          </div>
-          <div className="px-2.5 py-1.5 rounded-lg bg-white/8 border border-white/10">
-            {vi ? 'Kỷ lục' : 'Best'}: <strong className="text-emerald-300">{bestScore}</strong>
-          </div>
+          </span>
           <button
             type="button"
             onClick={() => setMuted((m) => !m)}
@@ -324,14 +496,16 @@ export const RoarBaristaOrderRushGame: React.FC<GameProps> = ({
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#C6A667] to-[#8C6A29] text-[#18110B] flex items-center justify-center shadow-xl">
             <Coffee className="w-8 h-8" />
           </div>
-          <div className="max-w-md space-y-1.5">
+          <div className="max-w-xl space-y-2">
             <h4 className="text-xl font-bold text-[#F3D79B]">
-              {vi ? 'Ca Cao Điểm Quầy ROAR — Ra Món Thần Tốc Trong 45 Giây!' : 'ROAR Morning Rush — Serve Orders Fast in 45s!'}
+              {vi
+                ? 'Vượt 3 Ca Cao Điểm · Phục Vụ Khay VIP & Kích Hoạt 3 Kỹ Năng Barista'
+                : 'Conquer 3 Café Shifts · Serve VIP Trays & Master 3 Active Barista Skills'}
             </h4>
             <p className="text-xs sm:text-sm text-white/75 leading-relaxed">
               {vi
-                ? `Đọc phiếu order của khách và bấm đúng nút món (hoặc nhấn phím 1–6) thật nhanh để kích hoạt Combo x4 & cộng +2s mỗi 6 đơn chuẩn. Đạt ${minWin}+ điểm mở quà!`
-                : `Read incoming café tickets and tap the matching drink (or press 1–6) fast to build x4 Fever combos and +2s bonuses every 6 orders. Score ${minWin}+ for ROAR rewards!`}
+                ? `Mỗi khách có thanh kiên nhẫn giảm dần; cứ 5 đơn sẽ xuất hiện Khay Giám Khảo VIP 2–3 ly thưởng điểm cực lớn! Sử dụng 3 tuyệt kỹ: [Q] Đóng Băng 6s · [W] Ra Món Thần Tốc ×2 · [E] Giờ Vàng ×2. Đạt ${minWin}+ điểm nhận quà!`
+                : `Every ticket has a live patience bar, and every 5th order spawns a multi-drink VIP Critic Boss tray! Trigger [Q] Ice Freeze, [W] Turbo Brew ×2, and [E] Golden Hour ×2. Score ${minWin}+ to claim rewards!`}
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -357,80 +531,159 @@ export const RoarBaristaOrderRushGame: React.FC<GameProps> = ({
               className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm cursor-pointer border border-white/15"
             >
               <Sparkles className="w-4 h-4 text-[#C6A667]" />
-              <span>{vi ? 'Luyện Tay Miễn Phí' : 'Free Practice'}</span>
+              <span>{vi ? 'Luyện Ca Miễn Phí' : 'Free Practice'}</span>
             </button>
           </div>
         </div>
       )}
 
-      {phase === 'PLAYING' && activeTicket && activeDrink && (
-        <div className="flex-1 flex flex-col justify-between gap-4">
-          {/* Combo & Live Feedback Strip */}
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2">
-              <span
-                className={`px-2.5 py-1 rounded-lg font-mono font-bold tabular-nums inline-flex items-center gap-1 ${
-                  multiplier >= 3
-                    ? 'bg-amber-500/25 text-amber-300 border border-amber-400/50'
-                    : 'bg-white/8 text-white/85 border border-white/10'
-                }`}
-              >
+      {phase === 'PLAYING' && activeTicket && (
+        <div className="flex-1 flex flex-col justify-between gap-3.5">
+          {/* Combo + Fever Gauge + Feedback */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-3 font-mono tabular-nums">
+              <span className="inline-flex items-center gap-1 font-bold text-amber-300">
                 <Flame className="w-3.5 h-3.5" />
-                <span>
-                  Combo {combo} · x{multiplier}
+                Combo {combo} · ×{multiplier}
+              </span>
+              <span className="text-white/70">
+                {vi ? 'Nạp Turbo' : 'Turbo Charge'}: <strong className="text-emerald-300">{feverGauge}%</strong>
+              </span>
+              {goldenSec > 0 && (
+                <span className="text-[#FDE68A] font-bold">
+                  {vi ? `GIỜ VÀNG ${Math.ceil(goldenSec)}s` : `GOLDEN ${Math.ceil(goldenSec)}s`}
                 </span>
-              </span>
-              <span className="font-mono text-white/70 tabular-nums">
-                {vi ? 'Đã ra' : 'Served'}: <strong>{served}</strong>
-              </span>
+              )}
             </div>
             {feedback && (
-              <span className={`font-bold ${feedback.ok ? 'text-emerald-300' : 'text-red-300'}`}>
+              <span className={`font-bold ${feedback.ok ? 'text-emerald-300' : 'text-rose-300'}`}>
                 {feedback.text}
               </span>
             )}
           </div>
 
-          {/* Active Order Ticket + Up Next Preview */}
+          {/* 3 Active Barista Skills Bar */}
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              disabled={freezeUses <= 0}
+              onClick={triggerFreezeSkill}
+              className="px-2.5 py-2 rounded-xl border border-sky-400/35 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-35 text-xs font-bold text-sky-100 flex items-center justify-between gap-1 cursor-pointer transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Snowflake className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                <span className="truncate">{vi ? '[Q] Đóng Băng' : '[Q] Freeze'}</span>
+              </span>
+              <span className="font-mono text-sky-200">{freezeUses}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={turboUses <= 0}
+              onClick={triggerTurboSkill}
+              className="px-2.5 py-2 rounded-xl border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-35 text-xs font-bold text-emerald-100 flex items-center justify-between gap-1 cursor-pointer transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Zap className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                <span className="truncate">{vi ? '[W] Turbo ×2' : '[W] Turbo ×2'}</span>
+              </span>
+              <span className="font-mono text-emerald-200">{turboUses}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={goldenUses <= 0}
+              onClick={triggerGoldenSkill}
+              className="px-2.5 py-2 rounded-xl border border-amber-400/35 bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-35 text-xs font-bold text-amber-100 flex items-center justify-between gap-1 cursor-pointer transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className="truncate">{vi ? '[E] Giờ Vàng' : '[E] Golden ×2'}</span>
+              </span>
+              <span className="font-mono text-amber-200">{goldenUses}</span>
+            </button>
+          </div>
+
+          {/* Active Order Ticket (Supports Multi-Drink VIP Trays + Live Patience Bar) */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch">
             <div
-              className={`sm:col-span-8 rounded-2xl p-4 sm:p-5 border-2 flex flex-col justify-between gap-2 shadow-xl ${
-                activeTicket.rushBonus
-                  ? 'bg-gradient-to-br from-[#3D250F] to-[#261608] border-[#F59E0B]'
+              className={`sm:col-span-8 rounded-2xl p-4 border-2 flex flex-col justify-between gap-3 shadow-xl ${
+                activeTicket.isVipBoss
+                  ? 'bg-gradient-to-br from-[#3D250F] via-[#2B1707] to-[#1D0F04] border-[#F59E0B]'
                   : 'bg-[#FAF5E8] text-[#1A130D] border-[#C6A667]'
               }`}
             >
               <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-wider">
-                <span className={activeTicket.rushBonus ? 'text-[#FCD34D]' : 'text-[#00552B]'}>
-                  {activeTicket.rushBonus
+                <span className={activeTicket.isVipBoss ? 'text-[#FCD34D]' : 'text-[#00552B]'}>
+                  {activeTicket.isVipBoss
                     ? vi
-                      ? '⚡ ĐƠN GẤP VIP (+35đ × COMBO)'
-                      : '⚡ VIP RUSH ORDER (+35 × COMBO)'
+                      ? `★ KHAY VIP BOSS (${activeTicket.drinks.length} LY)`
+                      : `★ VIP BOSS TRAY (${activeTicket.drinks.length} CUPS)`
                     : vi
-                      ? 'ORDER ĐANG CHỜ PHỤC VỤ'
+                      ? 'PHIẾU ORDER HIỆN TẠI'
                       : 'ACTIVE ORDER TICKET'}
                 </span>
-                <span className={activeTicket.rushBonus ? 'text-white/75' : 'text-[#1A130D]/60'}>
-                  #{activeTicket.id}
+                <span className={activeTicket.isVipBoss ? 'text-white/75' : 'text-[#1A130D]/60'}>
+                  #{activeTicket.id} · {Math.ceil(activeTicket.patienceLeft)}s
                 </span>
               </div>
-              <div>
-                <p className={`text-2xl sm:text-3xl font-black tracking-tight ${activeTicket.rushBonus ? 'text-white' : 'text-[#1A130D]'}`}>
-                  {vi ? activeDrink.nameVi : activeDrink.nameEn}
-                </p>
-                <p className={`text-xs mt-1 font-medium ${activeTicket.rushBonus ? 'text-white/80' : 'text-[#1A130D]/70'}`}>
+
+              {/* Drink Sequence Chips */}
+              <div className="flex flex-wrap items-center gap-2">
+                {activeTicket.drinks.map((dId, stepIdx) => {
+                  const drink = MENU_DRINKS[dId];
+                  const done = stepIdx < activeTicket.completedSteps;
+                  const current = stepIdx === activeTicket.completedSteps;
+                  return (
+                    <div
+                      key={stepIdx}
+                      className={`px-3 py-2 rounded-xl border text-sm font-black transition-all ${
+                        done
+                          ? 'bg-emerald-600/25 border-emerald-500 text-emerald-600 dark:text-emerald-300 line-through opacity-70'
+                          : current
+                          ? activeTicket.isVipBoss
+                            ? 'bg-[#C6A667] text-[#111] border-[#FDE68A] scale-[1.03]'
+                            : 'bg-[#00552B] text-white border-[#00552B] scale-[1.03]'
+                          : activeTicket.isVipBoss
+                          ? 'bg-white/10 text-white/75 border-white/15'
+                          : 'bg-black/5 text-[#1A130D]/60 border-black/10'
+                      }`}
+                    >
+                      [{drink.keyHint}] {vi ? drink.nameVi : drink.nameEn}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-1.5">
+                <p className={`text-xs font-medium ${activeTicket.isVipBoss ? 'text-white/80' : 'text-[#1A130D]/70'}`}>
                   {vi ? activeTicket.customerVi : activeTicket.customerEn} · {vi ? activeTicket.noteVi : activeTicket.noteEn}
                 </p>
+                {/* Live Patience Bar */}
+                <div className="h-2 rounded-full bg-black/15 overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-150 ${
+                      freezeSec > 0
+                        ? 'bg-sky-400'
+                        : activeTicket.patienceLeft / activeTicket.patienceMax < 0.3
+                        ? 'bg-rose-500'
+                        : activeTicket.patienceLeft / activeTicket.patienceMax < 0.6
+                        ? 'bg-amber-400'
+                        : 'bg-emerald-500'
+                    }`}
+                    style={{ width: `${Math.max(0, Math.min(100, (activeTicket.patienceLeft / activeTicket.patienceMax) * 100))}%` }}
+                  />
+                </div>
               </div>
             </div>
 
             {nextTicket && (
               <div className="sm:col-span-4 rounded-2xl p-3.5 bg-white/6 border border-white/12 flex flex-col justify-center gap-1">
                 <span className="text-[10px] font-mono uppercase tracking-wider text-white/55">
-                  {vi ? 'Kế tiếp trong hàng chờ' : 'Up Next'}
+                  {nextTicket.isVipBoss ? (vi ? '★ Kế tiếp: KHAY VIP!' : '★ Next: VIP BOSS!') : vi ? 'Kế tiếp trong hàng chờ' : 'Up Next'}
                 </span>
                 <p className="text-sm font-bold text-[#F3D79B]">
-                  {vi ? MENU_DRINKS[nextTicket.drinkId].nameVi : MENU_DRINKS[nextTicket.drinkId].nameEn}
+                  {nextTicket.drinks.map((d) => (vi ? MENU_DRINKS[d].nameVi : MENU_DRINKS[d].nameEn)).join(' + ')}
                 </p>
                 <p className="text-[11px] text-white/60">
                   {vi ? nextTicket.customerVi : nextTicket.customerEn}
@@ -446,7 +699,7 @@ export const RoarBaristaOrderRushGame: React.FC<GameProps> = ({
                 key={drink.id}
                 type="button"
                 onClick={() => handleServeDrink(drink.id)}
-                className={`min-h-[68px] rounded-xl border-2 px-3 py-2.5 text-left transition-transform active:scale-95 hover:brightness-115 cursor-pointer flex flex-col justify-between ${drink.accent}`}
+                className={`min-h-[66px] rounded-xl border-2 px-3 py-2.5 text-left transition-transform active:scale-95 hover:brightness-115 cursor-pointer flex flex-col justify-between ${drink.accent}`}
               >
                 <div className="flex items-center justify-between text-[10px] font-mono text-white/75">
                   <span>{drink.code}</span>
@@ -470,19 +723,19 @@ export const RoarBaristaOrderRushGame: React.FC<GameProps> = ({
             <h4 className="text-2xl font-bold text-[#F3D79B]">
               {score >= minWin
                 ? vi
-                  ? 'Barista Tốc Độ Hoàng Kim!'
-                  : 'Speed Barista Champion!'
+                  ? 'Bậc Thầy Quầy Bar 3 Ca Cao Điểm!'
+                  : '3-Shift Master Barista!'
                 : vi
-                  ? 'Hết Giờ Ca Cao Điểm!'
+                  ? 'Kết Thúc Ca Làm Việc!'
                   : 'Rush Shift Complete!'}
             </h4>
             <p className="text-sm text-white/80 font-mono tabular-nums">
               {vi
-                ? `Phục vụ ${served} ly · Chính xác ${accuracy}% · Combo tối đa x${maxCombo}`
-                : `Served ${served} drinks · ${accuracy}% accuracy · Best Combo ${maxCombo}`}
+                ? `Phục vụ ${served} đơn · ${vipCleared} khay VIP · Chính xác ${accuracy}% · Combo ×${maxCombo}`
+                : `Served ${served} orders · ${vipCleared} VIP trays · ${accuracy}% accuracy · Best Combo ×${maxCombo}`}
             </p>
             <p className="text-xl font-mono font-bold text-[#C6A667] tabular-nums pt-1">
-              {vi ? 'Tổng điểm' : 'Total Score'}: {score}
+              {vi ? 'Tổng điểm' : 'Total Score'}: {score} ({vi ? `Kỷ lục ${bestScore}` : `Best ${bestScore}`})
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">

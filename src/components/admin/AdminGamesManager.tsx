@@ -142,6 +142,17 @@ const GAME_LABELS: Record<GameKey, string> = {
   roarconnect4: 'ROAR Nối 4 Hạt Vàng · Golden Connect Four 7×6 (NEW)',
   roarsimon: 'ROAR Chuỗi Hương Vị · Aroma Simon Memory (NEW)',
   roartyping: 'ROAR Phản Xạ Gọi Món · Barista Order Blitz 45s (NEW)',
+  roarmancala: 'ROAR Gieo Hạt Cao Nguyên · Coffee Mancala 48 Hạt (NEW)',
+  roarsliding15: 'ROAR Xếp Hình Hạt Rang · Sliding Roast 15 (NEW)',
+  roarkingdom: 'ROAR Vua Rang Cà Phê · Roastery Reign 12 Mùa (NEW)',
+  roarscale: 'ROAR Cân V60 Chuẩn Vị · Pour-Over Precision (NEW)',
+  roartrivia: 'ROAR Đấu Trường Tri Thức · Q-Grader Trivia Duel (NEW)',
+  roarbattleship: 'ROAR Hải Chiến Cà Phê · Coffee Fleet 7×7 (NEW)',
+  roarwordle: 'ROAR Đoán Từ Cà Phê · Coffee Wordle 5 Chữ (NEW)',
+  roaryatzy: 'ROAR Xúc Xắc Hạt Rang · Coffee Yatzy 5 Viên (NEW)',
+  roarstroop: 'ROAR Bẫy Sắc Màu Hương Vị · Aroma Stroop 45s (NEW)',
+  roarkakuro: 'ROAR Ma Trận Pha Chế · Brew Sum 4×4 (NEW)',
+  roardashserve: 'ROAR Dây Chuyền Rang Xay · Bean Conveyor 50s (NEW)',
 };
 
 const REWARD_TYPE_LABELS: Record<GameRewardType, string> = {

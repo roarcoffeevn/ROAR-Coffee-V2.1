@@ -4,7 +4,9 @@ import {
   ArrowRight,
   Building2,
   Coffee,
+  Download,
   Flame,
+  Lock,
   Pin,
   PinOff,
   Search,
@@ -22,6 +24,7 @@ import {
   toggleHubPinById,
 } from '../lib/pinnedUtilities';
 import { TimeOfDayCoffeeAdvisor } from '../components/TimeOfDayCoffeeAdvisor';
+import { downloadSitemapExcel, ROAR_SITEMAP_ROUTES } from '../lib/sitemapRoutesCatalog';
 
 type ToolRole = 'all' | 'drinker' | 'barista' | 'cafe_owner' | 'b2b_partner' | 'admin';
 
@@ -42,6 +45,67 @@ interface ToolDirectoryItem {
 const PINNED_STORAGE_KEY = 'roar_pinned_tools_v1';
 
 const TOOLS_DIRECTORY: ToolDirectoryItem[] = [
+  // Mới ra mắt (Đợt mới nhất — Zero Duplicate)
+  {
+    id: 'points-flash-store',
+    role: 'drinker',
+    titleVi: 'Gian Hàng Đổi Điểm Flash (ROAR Points Flash Store)',
+    titleEn: 'ROAR Points Flash Store (Limited Point Drops)',
+    descVi: 'Đổi điểm ROAR tích lũy lấy túi hạt mini, phin giấy, ly ROAR, freeship và mã giảm 50K–100K với số lượng giới hạn cập nhật thật từng giây.',
+    descEn: 'Redeem ROAR Points for limited-stock coffee packs, drip bags, freeship passes, and 50K–100K vouchers.',
+    to: '/doi-diem-flash',
+    categoryVi: 'Đổi điểm Flash',
+    categoryEn: 'Points Flash Store',
+    keywords: 'doi diem flash store voucher qua tang roar bean points redeem mien phi ship',
+  },
+  {
+    id: 'brew-journal-sca',
+    role: 'barista',
+    titleVi: 'Sổ Nhật Ký Chiết Xuất & Bản Đồ SCA Brewing Control Chart',
+    titleEn: 'Brew Extraction Journal & SCA Brewing Control Chart',
+    descVi: 'Ghi chép tỷ lệ pha, độ mịn, nhiệt độ, vẽ chấm tọa độ trực tiếp lên biểu đồ SCA (TDS vs EY%), chẩn đoán vị & xuất CSV.',
+    descEn: 'Log dose, grind, yield, and plot extraction directly on the interactive SCA Brewing Control Chart with CSV export.',
+    to: '/nhat-ky-pha-che',
+    categoryVi: 'Nhật ký chiết xuất SCA',
+    categoryEn: 'SCA Brew Journal',
+    keywords: 'nhat ky pha che brew journal sca brewing control chart tds extraction yield v60 espresso phin csv',
+  },
+  {
+    id: 'coffee-converter-studio',
+    role: 'barista',
+    titleVi: 'Bộ Quy Đổi Pha Chế & Pha Loãng Cold Brew Concentrate',
+    titleEn: 'Coffee Brew Converter & Cold Brew Dilution Studio',
+    descVi: 'Quy đổi nhanh Oz/ml/Gram, °C/°F, tỷ lệ pha nước nóng/đá, pha loãng cốt Cold Brew theo mục tiêu TDS% và quy đổi 175ml nước đá tan.',
+    descEn: 'Convert Oz/ml/Grams, °C/°F, hot/iced brew ratios, Cold Brew concentrate dilution to target TDS%, and ice-melt offsets.',
+    to: '/quy-doi-pha-che',
+    categoryVi: 'Quy đổi pha chế',
+    categoryEn: 'Brew Converter',
+    keywords: 'quy doi pha che coffee converter cold brew concentrate pha loang tds oz ml do c do f ty le da',
+  },
+  {
+    id: 'bean-storage-advisor',
+    role: 'drinker',
+    titleVi: 'Tư Vấn Bảo Quản Hạt Theo Khí Hậu & Trữ Đông Specialty',
+    titleEn: 'Climate Bean Storage & Specialty Freezing Advisor',
+    descVi: 'Tính hạn đỉnh hương vị theo vùng khí hậu Việt Nam (Hà Nội nồm ẩm, Sài Gòn nóng, Đà Lạt mát), lịch degas và quy trình trữ đông ống -18°C.',
+    descEn: 'Calculate peak freshness window by Vietnam climate zone, degas schedule, and single-dose -18°C freezing protocol.',
+    to: '/bao-quan-ca-phe',
+    categoryVi: 'Bảo quản & Trữ đông hạt',
+    categoryEn: 'Bean Storage Lab',
+    keywords: 'bao quan ca phe hat specialty tru dong freezing degas khi hau do am nom am ha noi sai gon da lat',
+  },
+  {
+    id: 'seasonal-rd-lab',
+    role: 'cafe_owner',
+    titleVi: 'Phòng R&D Món Mới Theo Mùa & Thẻ Công Thức Quầy Bar PNG',
+    titleEn: 'Seasonal Drink R&D Lab & Printable Bar Recipe Card PNG',
+    descVi: 'Thiết kế món signature theo mùa (Hè, Thu-Đông, Tết), tính chuẩn giá vốn ly, biên lợi nhuận, hàm lượng caffein/calo & tải Thẻ Công Thức PNG cho Barista.',
+    descEn: 'Design seasonal signature drinks with live COGS, profit margin, nutrition estimates, and export printable PNG Bar Recipe Cards.',
+    to: '/rd-cong-thuc-mua',
+    categoryVi: 'Phòng R&D món mới',
+    categoryEn: 'Seasonal R&D Lab',
+    keywords: 'rd cong thuc mua seasonal drink lab menu moi gia von cogs png recipe card barista signature',
+  },
   // Mới nâng cấp
   {
     id: 'smart-quick-order-parser',
@@ -799,6 +863,19 @@ const TOOLS_DIRECTORY: ToolDirectoryItem[] = [
     adminOnly: true,
   },
   {
+    id: 'admin-ops-center',
+    role: 'admin',
+    titleVi: 'Trung Tâm Vận Hành Tồn Kho, Doanh Thu & MiniPOS (/ops)',
+    titleEn: 'Real-Time Inventory, Revenue & MiniPOS Ops Center (/ops)',
+    descVi: 'Theo dõi tồn kho trực tiếp, doanh thu theo giờ, bán hàng MiniPOS và kiểm tra thẻ thành viên tại quầy.',
+    descEn: 'Monitor real-time stock, hourly revenue, counter MiniPOS sales, and member card check-ins.',
+    to: '/ops',
+    categoryVi: 'Trung tâm vận hành',
+    categoryEn: 'Ops Center',
+    keywords: 'ops center ton kho doanh thu mini pos van hanh showroom',
+    adminOnly: true,
+  },
+  {
     id: 'admin-batch-labels',
     role: 'admin',
     titleVi: 'In Tem Nhãn Lô Rang & Mã Vạch Túi',
@@ -889,19 +966,21 @@ export const ToolsHubPage: React.FC<{ initialRole?: ToolRole }> = ({ initialRole
   const { user, showToast } = useStore();
   const navigate = useNavigate();
   const isAdmin = user?.role === 'admin';
+  const isManager = user?.role === 'admin' || user?.role === 'b2b_partner';
 
-  const [role, setRole] = useState<ToolRole>(initialRole);
+  const [role, setRole] = useState<ToolRole>(initialRole === 'admin' && !isAdmin ? 'all' : initialRole);
   const [search, setSearch] = useState('');
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => loadPinnedIds());
   const [hubPinnedIds, setHubPinnedIds] = useState<string[]>(() => loadHubPinnedIds());
 
   useEffect(() => {
-    setRole(initialRole);
-  }, [initialRole]);
+    setRole(initialRole === 'admin' && !isAdmin ? 'all' : initialRole);
+  }, [initialRole, isAdmin]);
 
   useEffect(() => subscribeHubPins(setHubPinnedIds), []);
 
   const handleSelectRole = (nextRole: ToolRole) => {
+    if (nextRole === 'admin' && !isAdmin) return;
     setRole(nextRole);
     navigate(localePath(ROLE_ROUTE_MAP[nextRole]));
   };
@@ -964,6 +1043,7 @@ export const ToolsHubPage: React.FC<{ initialRole?: ToolRole }> = ({ initialRole
     const fromHub = hubPinnedIds
       .map((hid) => PINNABLE_UTILITIES_CATALOG.find((c) => c.id === hid))
       .filter((c): c is NonNullable<typeof c> => Boolean(c))
+      .filter((c) => !c.managerOnly || isManager)
       .filter((c) => !seenPaths.has(c.path))
       .map((c) => {
         const matched = TOOLS_DIRECTORY.find((d) => d.to === c.path && (!d.adminOnly || isAdmin));
@@ -982,7 +1062,7 @@ export const ToolsHubPage: React.FC<{ initialRole?: ToolRole }> = ({ initialRole
         };
       });
     return [...fromDirectory, ...fromHub];
-  }, [pinnedIds, hubPinnedIds, isAdmin]);
+  }, [pinnedIds, hubPinnedIds, isAdmin, isManager]);
 
   const roleTabs: Array<{ id: ToolRole; vi: string; en: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'all', vi: 'Tất cả tiện ích', en: 'All Tools', icon: Coffee },
@@ -994,6 +1074,46 @@ export const ToolsHubPage: React.FC<{ initialRole?: ToolRole }> = ({ initialRole
   ];
 
   const headerCopy = ROLE_HEADER_COPY[role] ?? ROLE_HEADER_COPY.all;
+
+  if (initialRole === 'admin' && !isAdmin) {
+    return (
+      <div className="max-w-lg mx-auto px-4 py-16">
+        <div className="bg-white dark:bg-[#16221C] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-6 sm:p-8 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#C6A667] mx-auto flex items-center justify-center">
+            <Lock className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#00552B] dark:text-[#C6A667]">
+              ROAR COFFEE® ADMIN HUB
+            </p>
+            <h1 className="text-xl font-bold text-[#202020] dark:text-[#F1EFEA]">
+              {t('Khu vực chỉ dành cho Quản trị viên', 'Administrator Access Only')}
+            </h1>
+            <p className="text-xs text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-relaxed">
+              {t(
+                'Các công cụ vận hành xưởng rang, Mini POS Showroom, đối soát tự động và danh mục toàn bộ trang hệ thống chỉ hiển thị với tài khoản Quản trị viên ROAR COFFEE®.',
+                'Roastery operations, Showroom Mini POS, automation controls, and the full system sitemap are restricted to authorized ROAR COFFEE® administrators.'
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            <Link
+              to={localePath('/tien-ich')}
+              className="px-4 py-2.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold"
+            >
+              {t('Về Trung tâm Tiện ích', 'Back to Tools Hub')}
+            </Link>
+            <Link
+              to={localePath('/shop')}
+              className="px-4 py-2.5 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-semibold text-[#202020] dark:text-[#F1EFEA]"
+            >
+              {t('Về Cửa hàng', 'Back to Shop')}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-4 sm:py-7 space-y-5">
@@ -1017,15 +1137,27 @@ export const ToolsHubPage: React.FC<{ initialRole?: ToolRole }> = ({ initialRole
             </p>
           </div>
 
-          <div className="relative w-full md:w-80 shrink-0">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#F8F5EF]/55" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('Tìm công cụ: GS1, cỡ xay, chia tiền, cost ly...', 'Search: GS1, grind ruler, bill split, cost...')}
-              className="w-full min-h-[38px] pl-9 pr-3.5 py-2 text-xs sm:text-sm rounded-xl bg-white/10 border border-white/18 text-white placeholder:text-[#F8F5EF]/55 focus:outline-none focus:border-[#C6A667] focus:bg-white/15 transition-colors"
-            />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto shrink-0">
+            <div className="relative w-full md:w-72 shrink-0">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#F8F5EF]/55" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('Tìm công cụ: GS1, cỡ xay, chia tiền, cost ly...', 'Search: GS1, grind ruler, bill split, cost...')}
+                className="w-full min-h-[38px] pl-9 pr-3.5 py-2 text-xs sm:text-sm rounded-xl bg-white/10 border border-white/18 text-white placeholder:text-[#F8F5EF]/55 focus:outline-none focus:border-[#C6A667] focus:bg-white/15 transition-colors"
+              />
+            </div>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => downloadSitemapExcel()}
+                className="min-h-[38px] px-3.5 py-2 rounded-xl bg-[#C6A667] hover:bg-[#b59454] text-[#111111] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{t(`Xuất Excel (${ROAR_SITEMAP_ROUTES.length} trang)`, `Export Excel (${ROAR_SITEMAP_ROUTES.length} pages)`)}</span>
+              </button>
+            )}
           </div>
         </div>
 

@@ -123,6 +123,17 @@ const SHORT_GAME_LABELS: Record<GameKey, string> = {
   roarconnect4: 'ROAR Nối 4 Hạt Vàng · Connect 4',
   roarsimon: 'ROAR Chuỗi Hương Vị · Aroma Simon',
   roartyping: 'ROAR Phản Xạ Gọi Món · Order Blitz',
+  roarmancala: 'ROAR Gieo Hạt Cao Nguyên · Mancala',
+  roarsliding15: 'ROAR Xếp Hình Hạt Rang · Sliding 15',
+  roarkingdom: 'ROAR Vua Rang Cà Phê · Roastery Reign',
+  roarscale: 'ROAR Cân V60 Chuẩn Vị · Pour-Over',
+  roartrivia: 'ROAR Đấu Trường Tri Thức · Q-Grader',
+  roarbattleship: 'ROAR Hải Chiến Cà Phê · 7×7',
+  roarwordle: 'ROAR Đoán Từ Cà Phê · Wordle',
+  roaryatzy: 'ROAR Xúc Xắc Hạt Rang · Yatzy',
+  roarstroop: 'ROAR Bẫy Sắc Màu · Stroop 45s',
+  roarkakuro: 'ROAR Ma Trận Pha Chế · Sum 4×4',
+  roardashserve: 'ROAR Dây Chuyền Rang Xay · 50s',
 };
 
 const REWARD_BAR_COLORS = ['#00552B', '#C6A667', '#16A34A', '#0284C7', '#9333EA'];

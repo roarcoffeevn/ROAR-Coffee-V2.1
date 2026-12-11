@@ -435,8 +435,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
         const ct = res.headers.get('content-type') || '';
         const isJson = ct.includes('application/json');
+        const isBinaryMedia = ct.includes('audio/') || ct.includes('application/octet-stream');
         // On static deployments (e.g. Vercel/Cloudflare/Netlify), /api/* returns HTML or 405
-        if (!isJson || res.status === 405) {
+        if ((!isJson && !isBinaryMedia) || res.status === 405) {
           const fallback = await handleStaticApiFallback(input, { ...init, headers });
           if (fallback) {
             if (fallback.ok && shouldTriggerAutoVaultSync(urlStr, method) && apiFetchRef.current) {

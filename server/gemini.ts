@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { detectSpeechLanguageDetailed } from '../src/lib/speechLanguage.ts';
 
 export interface ProductTranslationRequest {
   name_vi?: string;
@@ -405,13 +406,60 @@ interface StudioTtsVoiceSpec {
   googleRate?: number;
 }
 
+export function resolveTtsLanguage(
+  text: string,
+  requestedLang?: string,
+  forceLang = false
+): 'vi' | 'en' {
+  const normalizedReq = requestedLang === 'en' ? 'en' : requestedLang === 'vi' ? 'vi' : 'auto';
+  if (forceLang && (normalizedReq === 'vi' || normalizedReq === 'en')) {
+    return normalizedReq;
+  }
+  const fallback: 'vi' | 'en' = normalizedReq === 'en' ? 'en' : 'vi';
+  const detected = detectSpeechLanguageDetailed(text, fallback);
+  if (normalizedReq === 'auto') {
+    return detected.lang;
+  }
+  // Auto-correct mismatched UI language whenever text clearly belongs to Vietnamese or English
+  if (detected.confidence === 'high' || detected.confidence === 'medium') {
+    return detected.lang;
+  }
+  return fallback;
+}
+
+function ensureValidWavBuffer(rawBuf: Buffer, sampleRate = 24000): Buffer {
+  if (rawBuf.length >= 12 && rawBuf.subarray(0, 4).toString('ascii') === 'RIFF') {
+    return rawBuf;
+  }
+  const numChannels = 1;
+  const bitsPerSample = 16;
+  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+  const blockAlign = (numChannels * bitsPerSample) / 8;
+  const dataSize = rawBuf.length;
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + dataSize, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(dataSize, 40);
+  return Buffer.concat([header, rawBuf]);
+}
+
 export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
   kore_north: {
     prebuiltVoice: 'Kore',
     styleVi:
-      'Warm, smooth, articulate Vietnamese female editorial news anchor speaking natural standard Northern Vietnamese with gentle breathing, fluid phrasing, and calm radio studio clarity',
+      'Speak strictly in natural standard Northern Vietnamese (vi-VN). Warm, smooth, articulate Vietnamese female editorial news anchor with gentle breathing, fluid phrasing, and calm radio studio clarity',
     styleEn:
-      'Warm, smooth, articulate female editorial news anchor with natural conversational phrasing, gentle breathing, and refined studio broadcast clarity',
+      'Speak strictly in natural fluent English (en-US). Warm, smooth, articulate female editorial news anchor with natural conversational phrasing, gentle breathing, and refined studio broadcast clarity',
     azureVi: 'vi-VN-HoaiMyNeural',
     azureEn: 'en-US-JennyNeural',
     googleVi: 'vi-VN-Neural2-A',
@@ -422,9 +470,9 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
   zephyr_south: {
     prebuiltVoice: 'Zephyr',
     styleVi:
-      'Gentle, expressive, melodic Vietnamese female coffee podcast narrator with warm Southern Saigon tone, natural pauses, and intimate studio microphone presence',
+      'Speak strictly in natural Southern Saigon Vietnamese (vi-VN). Gentle, expressive, melodic Vietnamese female coffee podcast narrator with natural pauses and intimate studio microphone presence',
     styleEn:
-      'Gentle, melodic, expressive female lifestyle and coffee podcast narrator with effortless natural cadence and warm studio presence',
+      'Speak strictly in natural fluent English (en-US). Gentle, melodic, expressive female lifestyle and coffee podcast narrator with effortless natural cadence and warm studio presence',
     azureVi: 'vi-VN-HoaiMyNeural',
     azureEn: 'en-US-AriaNeural',
     azurePitch: '-2%',
@@ -437,9 +485,9 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
   charon_warm: {
     prebuiltVoice: 'Charon',
     styleVi:
-      'Deep, calm, dignified Vietnamese male news broadcaster speaking natural standard Northern Vietnamese with rich studio warmth, steady unhurried cadence, and crystal-clear pronunciation',
+      'Speak strictly in natural standard Northern Vietnamese (vi-VN). Deep, calm, dignified Vietnamese male news broadcaster with rich studio warmth, steady unhurried cadence, and crystal-clear pronunciation',
     styleEn:
-      'Deep, calm, authoritative male editorial narrator with rich documentary warmth, balanced pacing, and effortless studio diction',
+      'Speak strictly in natural fluent English (en-US). Deep, calm, authoritative male editorial narrator with rich documentary warmth, balanced pacing, and effortless studio diction',
     azureVi: 'vi-VN-NamMinhNeural',
     azureEn: 'en-US-GuyNeural',
     googleVi: 'vi-VN-Neural2-D',
@@ -450,9 +498,9 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
   charon_south: {
     prebuiltVoice: 'Charon',
     styleVi:
-      'Warm, friendly, mellow Vietnamese male coffee podcast host speaking natural Southern Saigon Vietnamese with relaxed breathing, gentle warmth, and clear studio resonance',
+      'Speak strictly in natural Southern Saigon Vietnamese (vi-VN). Warm, friendly, mellow Vietnamese male coffee podcast host with relaxed breathing, gentle warmth, and clear studio resonance',
     styleEn:
-      'Warm, friendly, relaxed male coffee podcast host with inviting acoustic warmth and natural studio phrasing',
+      'Speak strictly in natural fluent English (en-US). Warm, friendly, relaxed male coffee podcast host with inviting acoustic warmth and natural studio phrasing',
     azureVi: 'vi-VN-NamMinhNeural',
     azureEn: 'en-US-AndrewNeural',
     azurePitch: '-3%',
@@ -465,9 +513,9 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
   puck_bright: {
     prebuiltVoice: 'Puck',
     styleVi:
-      'Clear, engaging, natural Vietnamese male storyteller and cultural host speaking fluently with lively warmth and smooth transitions',
+      'Speak strictly in natural fluent Vietnamese (vi-VN). Clear, engaging Vietnamese male storyteller and cultural host with lively warmth and smooth transitions',
     styleEn:
-      'Clear, engaging, conversational male documentary host with crisp articulation, lively warmth, and natural storytelling flow',
+      'Speak strictly in natural fluent English (en-US). Clear, engaging, conversational male documentary host with crisp articulation, lively warmth, and natural storytelling flow',
     azureVi: 'vi-VN-NamMinhNeural',
     azureEn: 'en-US-ChristopherNeural',
     azurePitch: '+2%',
@@ -480,9 +528,9 @@ export const STUDIO_TTS_VOICES: Record<StudioTtsVoiceId, StudioTtsVoiceSpec> = {
   fenrir_deep: {
     prebuiltVoice: 'Fenrir',
     styleVi:
-      'Rich, resonant, relaxing late-night Vietnamese male storytelling voice, unhurried, soothing, and deeply natural like an audio book studio recording',
+      'Speak strictly in natural fluent Vietnamese (vi-VN). Rich, resonant, relaxing late-night Vietnamese male storytelling voice, unhurried, soothing, and deeply natural like an audio book studio recording',
     styleEn:
-      'Rich, resonant, relaxing male audiobook narrator, unhurried and velvety with natural studio intimacy',
+      'Speak strictly in natural fluent English (en-US). Rich, resonant, relaxing male audiobook narrator, unhurried and velvety with natural studio intimacy',
     azureVi: 'vi-VN-NamMinhNeural',
     azureEn: 'en-US-DavisNeural',
     azurePitch: '-6%',
@@ -898,8 +946,8 @@ export async function synthesizeArticleSpeech(params: {
             );
           }
 
-          // Unary Gemini 3.8 TTS returns a complete 24kHz 16-bit mono WAV buffer directly
-          return Buffer.from(base64Audio, 'base64');
+          // Unary Gemini 3.8 TTS returns a complete 24kHz 16-bit mono WAV buffer; safeguard RIFF header
+          return ensureValidWavBuffer(Buffer.from(base64Audio, 'base64'));
         });
 
         const item: CachedTtsAudio = {

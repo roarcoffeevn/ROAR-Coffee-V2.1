@@ -1,4 +1,5 @@
-// Smart Coffee & Wellness Reminder Scheduler + Web Speech Voice Synthesis Engine for ROAR COFFEE®
+// Smart Coffee & Wellness Reminder Scheduler + Gemini Studio AI Voice Engine for ROAR COFFEE®
+import { detectSpeechLanguage, type SpeechLang, type SpeechLangMode } from './speechLanguage';
 
 export type ReminderCategory =
   | 'morning_brew'
@@ -16,6 +17,23 @@ export type ReminderActionType =
   | 'shop';
 
 export type VoiceTonePreset = 'warm_barista' | 'bright_morning' | 'calm_chill';
+
+export interface ReminderStudioVoiceOption {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  descVi: string;
+  descEn: string;
+}
+
+export const REMINDER_STUDIO_VOICES: ReminderStudioVoiceOption[] = [
+  { id: 'aoede_south', nameVi: 'Thảo Vy (Nữ Miền Nam)', nameEn: 'Thao Vy (Warm Female)', descVi: 'Ấm áp · Thân thiện', descEn: 'Warm · Friendly' },
+  { id: 'kore_north', nameVi: 'Minh Anh (Nữ Miền Bắc)', nameEn: 'Minh Anh (Calm Female)', descVi: 'Êm dịu · Tinh tế', descEn: 'Calm · Refined' },
+  { id: 'puck_barista', nameVi: 'Gia Huy (Nam Trẻ)', nameEn: 'Gia Huy (Bright Male)', descVi: 'Năng lượng · Barista', descEn: 'Upbeat · Barista' },
+  { id: 'charon_male', nameVi: 'Quốc Bảo (Nam Trầm)', nameEn: 'Quoc Bao (Deep Male)', descVi: 'Điềm tĩnh · Phát thanh', descEn: 'Steady · Broadcast' },
+  { id: 'fenrir_deep', nameVi: 'Hoàng Dũng (Nam Khàn)', nameEn: 'Hoang Dung (Chill Male)', descVi: 'Trầm ấm · Thư giãn', descEn: 'Rich · Relaxing' },
+  { id: 'zephyr_light', nameVi: 'Linh Chi (Nữ Nhẹ)', nameEn: 'Linh Chi (Light Female)', descVi: 'Thanh thoát · Nhẹ nhàng', descEn: 'Airy · Gentle' },
+];
 
 export interface SmartReminder {
   id: string;
@@ -36,7 +54,9 @@ export interface SmartReminder {
 
 export interface VoiceSettings {
   masterEnabled: boolean;
-  voiceUri: string; // '' = auto-select best Vietnamese/English voice
+  voiceUri: string; // legacy browser fallback URI
+  studioVoiceId?: string; // '' = auto-pick by tone preset, or one of REMINDER_STUDIO_VOICES
+  langMode?: SpeechLangMode; // 'auto' | 'vi' | 'en'
   tone: VoiceTonePreset;
   rate: number; // 0.75..1.3
   pitch: number; // 0.8..1.25
@@ -56,8 +76,10 @@ export const TRIGGER_TEST_EVENT = 'roar-trigger-voice-reminder-test';
 export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   masterEnabled: true,
   voiceUri: '',
+  studioVoiceId: '',
+  langMode: 'auto',
   tone: 'warm_barista',
-  rate: 0.98,
+  rate: 1.0,
   pitch: 1.0,
   volume: 0.95,
   chimeBeforeSpeech: true,
@@ -428,7 +450,40 @@ export function getAvailableSpeechVoices(): SpeechSynthesisVoice[] {
   });
 }
 
+let activeAudioEl: HTMLAudioElement | null = null;
+let activeFetchCtrl: AbortController | null = null;
+let activePlaybackToken = 0;
+const reminderAudioCache = new Map<string, { url: string; detectedLang: SpeechLang }>();
+
+function resolveReminderStudioVoice(settings: VoiceSettings): string {
+  if (settings.studioVoiceId && REMINDER_STUDIO_VOICES.some((v) => v.id === settings.studioVoiceId)) {
+    return settings.studioVoiceId;
+  }
+  if (settings.tone === 'bright_morning') return 'puck_barista';
+  if (settings.tone === 'calm_chill') return 'kore_north';
+  return 'aoede_south';
+}
+
 export function stopSpeakingReminder(): void {
+  activePlaybackToken += 1;
+  if (activeFetchCtrl) {
+    try {
+      activeFetchCtrl.abort();
+    } catch {
+      // ignore
+    }
+    activeFetchCtrl = null;
+  }
+  if (activeAudioEl) {
+    try {
+      activeAudioEl.pause();
+      activeAudioEl.onended = null;
+      activeAudioEl.onerror = null;
+      activeAudioEl.currentTime = 0;
+    } catch {
+      // ignore
+    }
+  }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();
@@ -438,11 +493,8 @@ export function stopSpeakingReminder(): void {
   }
 }
 
-const VIETNAMESE_DIACRITIC_RE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
-
 export function resolveSpeechLanguage(text: string, fallbackLang: 'vi' | 'en'): 'vi' | 'en' {
-  if (VIETNAMESE_DIACRITIC_RE.test(text)) return 'vi';
-  return fallbackLang;
+  return detectSpeechLanguage(text, fallbackLang);
 }
 
 export function pickVoiceForLanguage(
@@ -454,7 +506,14 @@ export function pickVoiceForLanguage(
     const code = (v.lang || '').toLowerCase();
     const name = (v.name || '').toLowerCase();
     if (targetLang === 'vi') {
-      return code.startsWith('vi') || code.includes('-vn') || name.includes('vietnam') || name.includes('hoaimy') || name.includes('namminh') || name.includes('linh');
+      return (
+        code.startsWith('vi') ||
+        code.includes('-vn') ||
+        name.includes('vietnam') ||
+        name.includes('hoaimy') ||
+        name.includes('namminh') ||
+        name.includes('linh')
+      );
     }
     return code.startsWith('en');
   };
@@ -482,36 +541,39 @@ export function pickVoiceForLanguage(
   );
 }
 
-export function speakReminderText(
+export interface SpeakReminderCallbacks {
+  onLoading?: () => void;
+  onStart?: (provider?: 'gemini' | 'browser', detectedLang?: SpeechLang) => void;
+  onEnd?: () => void;
+  onError?: (reason: 'autoplay' | 'unavailable') => void;
+}
+
+function speakBrowserFallback(
   text: string,
-  lang: 'vi' | 'en',
+  targetLang: SpeechLang,
   settings: VoiceSettings,
-  callbacks?: { onStart?: () => void; onEnd?: () => void }
+  token: number,
+  callbacks?: SpeakReminderCallbacks
 ): boolean {
-  if (typeof window === 'undefined') return false;
-  if (settings.chimeBeforeSpeech) {
-    playReminderChime(settings.tone);
-  }
-  if (!('speechSynthesis' in window)) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    callbacks?.onError?.('unavailable');
     callbacks?.onEnd?.();
     return false;
   }
 
-  const effectiveLang = resolveSpeechLanguage(text, lang);
-
   const runSpeak = () => {
+    if (token !== activePlaybackToken) return;
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       const voices = getAvailableSpeechVoices();
-      const chosen = pickVoiceForLanguage(voices, effectiveLang, settings.voiceUri);
+      const chosen = pickVoiceForLanguage(voices, targetLang, settings.voiceUri);
 
       if (chosen) {
         utter.voice = chosen;
-        utter.lang = chosen.lang || (effectiveLang === 'vi' ? 'vi-VN' : 'en-US');
+        utter.lang = chosen.lang || (targetLang === 'vi' ? 'vi-VN' : 'en-US');
       } else {
-        // Strictly set BCP-47 language tag without binding a mismatched voice
-        utter.lang = effectiveLang === 'vi' ? 'vi-VN' : 'en-US';
+        utter.lang = targetLang === 'vi' ? 'vi-VN' : 'en-US';
       }
 
       const toneRateBias =
@@ -523,36 +585,190 @@ export function speakReminderText(
       utter.pitch = Math.max(0.6, Math.min(1.4, settings.pitch + tonePitchBias));
       utter.volume = Math.max(0.1, Math.min(1, settings.volume));
 
-      utter.onstart = () => callbacks?.onStart?.();
-      utter.onend = () => callbacks?.onEnd?.();
-      utter.onerror = () => callbacks?.onEnd?.();
+      utter.onstart = () => {
+        if (token === activePlaybackToken) callbacks?.onStart?.('browser', targetLang);
+      };
+      utter.onend = () => {
+        if (token === activePlaybackToken) callbacks?.onEnd?.();
+      };
+      utter.onerror = () => {
+        if (token === activePlaybackToken) callbacks?.onEnd?.();
+      };
 
       window.speechSynthesis.speak(utter);
     } catch {
-      callbacks?.onEnd?.();
+      if (token === activePlaybackToken) callbacks?.onEnd?.();
     }
   };
 
-  try {
-    const speakDelay = settings.chimeBeforeSpeech ? 380 : 0;
-    const voicesNow = getAvailableSpeechVoices();
-    if (voicesNow.length === 0) {
-      let triggered = false;
-      const triggerOnce = () => {
-        if (triggered) return;
-        triggered = true;
-        window.setTimeout(runSpeak, speakDelay);
-      };
-      window.speechSynthesis.addEventListener('voiceschanged', triggerOnce, { once: true });
-      window.setTimeout(triggerOnce, 350);
-    } else {
-      window.setTimeout(runSpeak, speakDelay);
-    }
-    return true;
-  } catch {
+  const voicesNow = getAvailableSpeechVoices();
+  if (voicesNow.length === 0) {
+    let triggered = false;
+    const triggerOnce = () => {
+      if (triggered) return;
+      triggered = true;
+      runSpeak();
+    };
+    window.speechSynthesis.addEventListener('voiceschanged', triggerOnce, { once: true });
+    window.setTimeout(triggerOnce, 300);
+  } else {
+    runSpeak();
+  }
+  return true;
+}
+
+export function speakReminderText(
+  text: string,
+  lang: 'vi' | 'en',
+  settings: VoiceSettings,
+  callbacks?: SpeakReminderCallbacks
+): boolean {
+  if (typeof window === 'undefined') return false;
+  const cleanText = String(text || '').trim();
+  if (!cleanText) {
     callbacks?.onEnd?.();
     return false;
   }
+
+  stopSpeakingReminder();
+  const token = activePlaybackToken;
+
+  const chimeStartedAt = Date.now();
+  if (settings.chimeBeforeSpeech) {
+    playReminderChime(settings.tone);
+  }
+
+  const langMode: SpeechLangMode = settings.langMode || 'auto';
+  const detectedLang: SpeechLang =
+    langMode === 'auto' ? detectSpeechLanguage(cleanText, lang) : langMode;
+  const voiceId = resolveReminderStudioVoice(settings);
+  const cacheKey = `${voiceId}|${detectedLang}|${cleanText}`;
+
+  // Prepare singleton Audio element immediately within user gesture
+  if (!activeAudioEl) {
+    activeAudioEl = new Audio();
+    activeAudioEl.preload = 'auto';
+  }
+  const audioEl = activeAudioEl;
+
+  const playUrl = async (url: string, resolvedLang: SpeechLang) => {
+    if (token !== activePlaybackToken) return;
+    if (settings.chimeBeforeSpeech) {
+      const elapsed = Date.now() - chimeStartedAt;
+      const waitMs = Math.max(0, 340 - elapsed);
+      if (waitMs > 0) {
+        await new Promise((r) => window.setTimeout(r, waitMs));
+      }
+    }
+    if (token !== activePlaybackToken) return;
+
+    const toneRateBias =
+      settings.tone === 'bright_morning' ? 0.04 : settings.tone === 'calm_chill' ? -0.05 : 0;
+
+    audioEl.pause();
+    audioEl.src = url;
+    audioEl.volume = Math.max(0.1, Math.min(1, settings.volume));
+    audioEl.playbackRate = Math.max(0.75, Math.min(1.4, settings.rate + toneRateBias));
+    audioEl.load();
+
+    audioEl.onended = () => {
+      if (token === activePlaybackToken) callbacks?.onEnd?.();
+    };
+    audioEl.onerror = () => {
+      if (token !== activePlaybackToken) return;
+      speakBrowserFallback(cleanText, resolvedLang, settings, token, callbacks);
+    };
+
+    try {
+      await audioEl.play();
+      if (token === activePlaybackToken) {
+        callbacks?.onStart?.('gemini', resolvedLang);
+      }
+    } catch (err: any) {
+      if (token !== activePlaybackToken) return;
+      if (err?.name === 'NotAllowedError') {
+        callbacks?.onError?.('autoplay');
+        callbacks?.onEnd?.();
+      } else {
+        speakBrowserFallback(cleanText, resolvedLang, settings, token, callbacks);
+      }
+    }
+  };
+
+  // Serve instantly from in-memory cache if available
+  const cached = reminderAudioCache.get(cacheKey);
+  if (cached) {
+    void playUrl(cached.url, cached.detectedLang);
+    return true;
+  }
+
+  callbacks?.onLoading?.();
+  const ctrl = new AbortController();
+  activeFetchCtrl = ctrl;
+
+  const fetchStudioAudio = async () => {
+    const maxAttempts = 2;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (token !== activePlaybackToken) return;
+      try {
+        const res = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            text: cleanText,
+            lang: langMode === 'auto' ? 'auto' : detectedLang,
+            forceLang: langMode !== 'auto',
+            voiceId,
+          }),
+        });
+
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && (ct.includes('audio/') || ct.includes('application/octet-stream'))) {
+          const blob = await res.blob();
+          if (token !== activePlaybackToken) return;
+          if (blob.size > 44) {
+            const url = URL.createObjectURL(blob);
+            const serverLang = res.headers.get('x-tts-detected-lang');
+            const finalLang: SpeechLang =
+              serverLang === 'vi' || serverLang === 'en' ? serverLang : detectedLang;
+            // Keep cache bounded to 40 reminder clips
+            if (reminderAudioCache.size >= 40) {
+              const firstKey = reminderAudioCache.keys().next().value;
+              if (firstKey) {
+                const old = reminderAudioCache.get(firstKey);
+                if (old) URL.revokeObjectURL(old.url);
+                reminderAudioCache.delete(firstKey);
+              }
+            }
+            reminderAudioCache.set(cacheKey, { url, detectedLang: finalLang });
+            await playUrl(url, finalLang);
+            return;
+          }
+        }
+
+        if ((res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxAttempts) {
+          await new Promise((r) => window.setTimeout(r, 600));
+          continue;
+        }
+        break;
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || token !== activePlaybackToken) return;
+        if (attempt < maxAttempts) {
+          await new Promise((r) => window.setTimeout(r, 500));
+          continue;
+        }
+        break;
+      }
+    }
+
+    if (token !== activePlaybackToken) return;
+    // Last-resort browser speech fallback with matching detected language
+    speakBrowserFallback(cleanText, detectedLang, settings, token, callbacks);
+  };
+
+  void fetchStudioAudio();
+  return true;
 }
 
 export function getNextUpcomingReminder(

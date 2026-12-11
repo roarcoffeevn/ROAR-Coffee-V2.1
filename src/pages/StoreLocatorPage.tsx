@@ -1,14 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Activity,
+  Check,
   Clock,
   Coffee,
   Compass,
+  Copy,
   CreditCard,
   ExternalLink,
   Flame,
   MapPin,
   Navigation,
+  Percent,
   Phone,
   Search,
   Sparkles,
@@ -319,6 +323,61 @@ export const StoreLocatorPage: React.FC = () => {
     return list;
   }, [cityFilter, kindFilter, onlyNeighbor, onlyCupping, searchQuery, userCoords]);
 
+  const [copiedChillStore, setCopiedChillStore] = useState<string | null>(null);
+
+  const CROWD_SLOTS = [7, 9, 11, 13, 15, 17, 19, 21];
+
+  const getStoreCrowdCurve = (storeId: string): number[] => {
+    // Deterministic realistic Vietnam specialty café curve: morning rush (8-10h), lunch bump, calm 14-16:30 happy hour, evening social
+    const seed = storeId.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % 13;
+    const base = [58, 88, 66, 48, 32, 54, 78, 62];
+    return base.map((val, idx) => Math.max(20, Math.min(96, val + (((seed + idx * 5) % 11) - 5))));
+  };
+
+  const getCurrentCrowdStatus = (curve: number[]) => {
+    const nearestIdx = CROWD_SLOTS.reduce(
+      (bestIdx, hr, i) => (Math.abs(hr - currentHour) < Math.abs(CROWD_SLOTS[bestIdx] - currentHour) ? i : bestIdx),
+      0
+    );
+    const load = curve[nearestIdx] ?? 45;
+    if (load <= 42) {
+      return {
+        load,
+        labelVi: 'Thấp điểm · Yên tĩnh, dễ chọn bàn',
+        labelEn: 'Low crowd · Quiet & plenty of seats',
+        tone: 'text-[#00552B] dark:text-[#7CE0AD]',
+        isHappyHour: currentHour >= 14 && currentHour < 17,
+      };
+    }
+    if (load <= 72) {
+      return {
+        load,
+        labelVi: 'Độ đông vừa phải · Chờ 3–5 phút',
+        labelEn: 'Moderate · 3–5 min wait',
+        tone: 'text-[#9A6B16] dark:text-[#E6C57F]',
+        isHappyHour: currentHour >= 14 && currentHour < 17,
+      };
+    }
+    return {
+      load,
+      labelVi: 'Cao điểm · Nên đặt trước qua QR',
+      labelEn: 'Peak hours · Pre-order via QR recommended',
+      tone: 'text-rose-700 dark:text-rose-400',
+      isHappyHour: false,
+    };
+  };
+
+  const copyChillCode = (storeCode: string) => {
+    try {
+      navigator.clipboard?.writeText('ROARCHILL15');
+    } catch {
+      // ignore clipboard restriction
+    }
+    setCopiedChillStore(storeCode);
+    showToast(t('Đã sao chép mã giờ trầm ROARCHILL15 (-15% khung 14:00–16:30)!', 'Copied Happy Hour code ROARCHILL15 (-15% 14:00–16:30)!'));
+    window.setTimeout(() => setCopiedChillStore(null), 2200);
+  };
+
   const kindLabel = (kind: StoreKind) => {
     switch (kind) {
       case 'flagship':
@@ -555,6 +614,77 @@ export const StoreLocatorPage: React.FC = () => {
                         </span>
                       )}
                     </div>
+
+                    {/* Crowd Forecast & Happy Hour -15% Block */}
+                    {(() => {
+                      const curve = getStoreCrowdCurve(store.id);
+                      const crowd = getCurrentCrowdStatus(curve);
+                      const isCopied = copiedChillStore === store.code;
+                      return (
+                        <div className="rounded-xl bg-[#FAF8F4] dark:bg-[#0D1511] border border-[#202020]/8 dark:border-white/10 p-3 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className={`inline-flex items-center gap-1.5 font-semibold ${crowd.tone}`}>
+                              <Activity className="w-3.5 h-3.5 shrink-0" />
+                              <span>{lang === 'vi' ? crowd.labelVi : crowd.labelEn}</span>
+                            </span>
+                            <span className="font-mono tabular-nums text-[#202020]/55 dark:text-[#F1EFEA]/55">
+                              {t('Ước tính', 'Est.')} ~{crowd.load}%
+                            </span>
+                          </div>
+
+                          {/* 8-slot hourly crowd bar chart */}
+                          <div className="grid grid-cols-8 gap-1 items-end h-11 pt-1">
+                            {CROWD_SLOTS.map((hr, idx) => {
+                              const pct = curve[idx];
+                              const isCurrentSlot = Math.abs(hr - currentHour) <= 1;
+                              const isChillSlot = hr === 15;
+                              return (
+                                <div key={hr} className="flex flex-col items-center gap-1 h-full justify-end">
+                                  <div
+                                    title={`${hr}:00 — ${pct}%`}
+                                    className={`w-full rounded-t transition-all ${
+                                      isCurrentSlot
+                                        ? 'bg-[#C6A667]'
+                                        : isChillSlot
+                                          ? 'bg-[#00552B]'
+                                          : 'bg-[#202020]/18 dark:bg-white/20'
+                                    }`}
+                                    style={{ height: `${Math.max(18, Math.round(pct * 0.36))}px` }}
+                                  />
+                                  <span
+                                    className={`text-[9px] font-mono tabular-nums leading-none ${
+                                      isCurrentSlot
+                                        ? 'font-bold text-[#00552B] dark:text-[#C6A667]'
+                                        : 'text-[#202020]/50 dark:text-[#F1EFEA]/50'
+                                    }`}
+                                  >
+                                    {hr}h
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* Off-peak Happy Hour strip */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#202020]/8 dark:border-white/8 text-[11px]">
+                            <span className="inline-flex items-center gap-1.5 text-[#00552B] dark:text-[#C6A667] font-semibold">
+                              <Percent className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                {t('Giờ Trầm 14:00–16:30 · Giảm 15%', 'Off-Peak 14:00–16:30 · -15%')}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => copyChillCode(store.code)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#C6A667] font-mono font-bold hover:opacity-80 cursor-pointer"
+                            >
+                              {isCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                              <span>{isCopied ? t('Đã chép', 'Copied') : 'ROARCHILL15'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="pt-3 border-t border-[#202020]/8 dark:border-white/8 flex flex-wrap items-center gap-2">
@@ -568,6 +698,13 @@ export const StoreLocatorPage: React.FC = () => {
                       <span>{t('Chỉ đường Maps', 'Directions')}</span>
                       <ExternalLink className="w-3 h-3 opacity-75" />
                     </a>
+                    <Link
+                      to={localePath(`/dat-mon/${store.code}`)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#C6A667]/20 text-[#1A1F1C] dark:text-[#F4F1EA] border border-[#C6A667]/40 text-xs font-semibold hover:bg-[#C6A667]/30 transition-colors"
+                    >
+                      <Coffee className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                      <span>{t('Đặt nước tại quán', 'Order Ahead')}</span>
+                    </Link>
                     {store.hasSaturdayCupping && (
                       <Link
                         to={localePath('/farm-membership?tab=experiences')}

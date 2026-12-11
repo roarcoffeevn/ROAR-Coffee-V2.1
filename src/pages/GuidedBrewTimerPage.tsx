@@ -366,25 +366,33 @@ export function GuidedBrewTimerPage() {
       stopAudio();
       setSpeaking(true);
       try {
-        const res = await apiFetch('/api/tts', {
+        const res = await fetch('/api/tts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             text,
-            voiceId: 'roar-studio-warm',
-            lang: lang === 'en' ? 'en' : 'vi',
+            voiceId: 'kore_north',
+            lang: 'auto',
           }),
         });
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.audioBase64 && data?.mimeType) {
-            const audio = new Audio(`data:${data.mimeType};base64,${data.audioBase64}`);
-            audioElRef.current = audio;
-            audio.onended = () => setSpeaking(false);
-            audio.onerror = () => setSpeaking(false);
-            await audio.play();
-            return;
-          }
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('audio')) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const audio = new Audio(url);
+          audioElRef.current = audio;
+          const cleanup = () => {
+            setSpeaking(false);
+            try {
+              URL.revokeObjectURL(url);
+            } catch {
+              // ignore
+            }
+          };
+          audio.onended = cleanup;
+          audio.onerror = cleanup;
+          await audio.play();
+          return;
         }
       } catch {
         // fallback to Web Speech
@@ -393,7 +401,11 @@ export function GuidedBrewTimerPage() {
       try {
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
           const utter = new SpeechSynthesisUtterance(text);
-          utter.lang = lang === 'en' ? 'en-US' : 'vi-VN';
+          const hasViDiacritics = /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]/i.test(text);
+          utter.lang = hasViDiacritics ? 'vi-VN' : 'en-US';
+          const voices = window.speechSynthesis.getVoices() || [];
+          const matched = voices.find((v) => v.lang.toLowerCase().startsWith(utter.lang.slice(0, 2)));
+          if (matched) utter.voice = matched;
           utter.onend = () => setSpeaking(false);
           utter.onerror = () => setSpeaking(false);
           window.speechSynthesis.speak(utter);
@@ -404,7 +416,7 @@ export function GuidedBrewTimerPage() {
       }
       setSpeaking(false);
     },
-    [voiceEnabled, stopAudio, apiFetch, lang]
+    [voiceEnabled, stopAudio]
   );
 
   // Switch brew method resets parameters & timer cleanly

@@ -47,6 +47,7 @@ import {
 import { AchievementsFramesHub } from '../components/AchievementsFramesHub';
 import { PostSaleNpsWidget } from '../components/PostSaleNpsWidget';
 import { BeanDepletionTracker } from '../components/BeanDepletionTracker';
+import { QuickReorderLockerCard } from '../components/QuickReorderLockerCard';
 import { RoarP2PTransferCard } from '../components/RoarP2PTransferCard';
 import { RmaTicketCenter } from '../components/RmaTicketCenter';
 import { SubscriptionSelfServicePanel } from '../components/SubscriptionSelfServicePanel';
@@ -1909,8 +1910,9 @@ export const AccountPage: React.FC = () => {
             );
           })()}
 
-          {/* Smart Bean Depletion Tracker & 1-Click Reorder */}
+          {/* Smart Bean Depletion Tracker & 1-Tap Reorder Locker */}
           <BeanDepletionTracker recentOrders={dash.orders} />
+          <QuickReorderLockerCard orders={dash.orders} />
 
           {/* 4. Taste DNA & ROAR Play Achievements */}
           <TasteDnaAndGameBadgesCard
@@ -2929,6 +2931,7 @@ export const AccountPage: React.FC = () => {
 
       {tab === 'orders' && dash && (
         <div className="space-y-4">
+          <QuickReorderLockerCard orders={dash.orders} />
           {dash.orders.length === 0 ? (
             <div className="bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-10 text-center text-sm text-[#202020]/65 dark:text-[#F1EFEA]/65">
               {t('Chưa có lịch sử đơn hàng.', 'No order history found.')}
@@ -3641,12 +3644,20 @@ export const AccountPage: React.FC = () => {
                   )}
                 </p>
               </div>
-              <Link
-                to={localePath('/play')}
-                className="px-4 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold whitespace-nowrap"
-              >
-                {t('Vào Đấu Trường ROAR Play →', 'Open ROAR Play Arena →')}
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  to={localePath('/doi-diem-flash')}
+                  className="px-4 py-2 rounded-lg bg-[#C6A667] hover:bg-[#B89452] text-[#141A16] text-xs font-bold whitespace-nowrap"
+                >
+                  {t('Gian Hàng Đổi Điểm Flash →', 'Points Flash Store →')}
+                </Link>
+                <Link
+                  to={localePath('/play')}
+                  className="px-4 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold whitespace-nowrap"
+                >
+                  {t('Vào Đấu Trường ROAR Play →', 'Open ROAR Play Arena →')}
+                </Link>
+              </div>
             </div>
 
             {Array.isArray(dash.gameClaims) && dash.gameClaims.length > 0 ? (

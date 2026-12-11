@@ -240,6 +240,19 @@ export function registerRoarCafeChainRoutes({
   requireOrdersPermission,
   logAudit,
 }: RoarCafeChainDeps): void {
+  const requireChainManager: express.RequestHandler = (req, res, next) => {
+    requireAuth(req, res, () => {
+      const role = (req as AuthedRequest).authUser?.role;
+      if (role !== 'admin' && role !== 'b2b_partner') {
+        res.status(403).json({
+          error: 'Chỉ Quản trị viên hoặc Đối tác Quản lý Chuỗi ROAR mới có quyền truy cập chức năng này.',
+        });
+        return;
+      }
+      next();
+    });
+  };
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS roar_cafe_materials (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -518,7 +531,7 @@ export function registerRoarCafeChainRoutes({
   }
 
   // 1) Overview for authenticated F&B Chain Owner (stores, materials, recipes, inventory, sales logs, HQ orders)
-  app.get('/api/roar-cafe/overview', requireAuth, (req: AuthedRequest, res) => {
+  app.get('/api/roar-cafe/overview', requireChainManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     ensureOwnerDefaultRecipes(ownerId);
 
@@ -782,7 +795,7 @@ export function registerRoarCafeChainRoutes({
   });
 
   // 2) Create a new ROAR Café Store / Coffee Cart / Kiosk (auto-seeds starter inventory)
-  app.post('/api/roar-cafe/stores', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/roar-cafe/stores', requireChainManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const body = req.body || {};
     const storeName = String(body.storeName || '').trim().slice(0, 110);
@@ -834,7 +847,7 @@ export function registerRoarCafeChainRoutes({
   });
 
   // 3) Delete store strictly scoped to owner
-  app.delete('/api/roar-cafe/stores/:id', requireAuth, (req: AuthedRequest, res) => {
+  app.delete('/api/roar-cafe/stores/:id', requireChainManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const storeId = Number(req.params.id);
     const row = db
@@ -849,7 +862,7 @@ export function registerRoarCafeChainRoutes({
   });
 
   // 4) Create or update a Drink BOM Recipe for the owner's chain
-  app.post('/api/roar-cafe/recipes', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/roar-cafe/recipes', requireChainManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const body = req.body || {};
     const nameVi = String(body.nameVi || '').trim().slice(0, 100);
@@ -904,7 +917,7 @@ export function registerRoarCafeChainRoutes({
   });
 
   // 5) Manual stocktake / adjustment for a store's material inventory
-  app.patch('/api/roar-cafe/stores/:id/inventory', requireAuth, (req: AuthedRequest, res) => {
+  app.patch('/api/roar-cafe/stores/:id/inventory', requireChainManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const storeId = Number(req.params.id);
     const store = db
@@ -934,7 +947,7 @@ export function registerRoarCafeChainRoutes({
   });
 
   // 6) Record Drink Sales → Explode BOM Recipes → Automatically Deduct Store Raw Material Inventory
-  app.post('/api/roar-cafe/stores/:id/sales', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/roar-cafe/stores/:id/sales', requireChainManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const storeId = Number(req.params.id);
     const store = db
@@ -1079,7 +1092,7 @@ export function registerRoarCafeChainRoutes({
   });
 
   // 7) Submit Converted Raw Material Supply Order from Store/Cart/Kiosk → Admin HQ
-  app.post('/api/roar-cafe/stores/:id/hq-orders', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/roar-cafe/stores/:id/hq-orders', requireChainManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const storeId = Number(req.params.id);
     const store = db
@@ -1190,7 +1203,7 @@ export function registerRoarCafeChainRoutes({
   });
 
   // 8) Store owner confirms receipt of a shipped HQ order → automatically credits converted BOM units into store stock
-  app.post('/api/roar-cafe/hq-orders/:id/confirm-received', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/roar-cafe/hq-orders/:id/confirm-received', requireChainManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const orderId = Number(req.params.id);
     const order = db
@@ -1337,7 +1350,7 @@ export function registerRoarCafeChainRoutes({
   });
 
   // ==================== 12. INTER-STORE STOCK TRANSFER ====================
-  app.post('/api/roar-cafe/transfers', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/roar-cafe/transfers', requireChainManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const body = req.body || {};
     const fromStoreId = Number(body.fromStoreId || 0);
@@ -1426,7 +1439,7 @@ export function registerRoarCafeChainRoutes({
   });
 
   // ==================== 13. BOM VARIANCE & WASTAGE AUDIT ====================
-  app.post('/api/roar-cafe/stores/:id/audit', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/roar-cafe/stores/:id/audit', requireChainManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const storeId = Number(req.params.id);
     const store = db
@@ -1757,7 +1770,7 @@ export function registerRoarCafeChainRoutes({
   });
 
   // Store staff completes a QR Self-Order → automatically explodes BOM & deducts store inventory!
-  app.post('/api/roar-cafe/qr-orders/:id/complete', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/roar-cafe/qr-orders/:id/complete', requireChainManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const qrOrderId = Number(req.params.id);
     const qrOrder = db
@@ -1905,7 +1918,7 @@ export function registerRoarCafeChainRoutes({
   });
 
   // ==================== 15. SHIFT Z-REPORT (CASH DRAWER & VIETQR RECONCILIATION) ====================
-  app.post('/api/roar-cafe/stores/:id/shift-close', requireAuth, (req: AuthedRequest, res) => {
+  app.post('/api/roar-cafe/stores/:id/shift-close', requireChainManager, (req: AuthedRequest, res) => {
     const ownerId = req.authUser!.userId;
     const storeId = Number(req.params.id);
     const store = db

@@ -384,6 +384,17 @@ const EXTENDED_GAME_REWARD_PROFILES: GameFlavorMeta[] = [
   { key: 'roarconnect4', themeVi: 'Nối 4 Hạt Vàng', themeEn: 'Golden Connect 4', archetype: 1, giftPrimaryIdx: 1, giftSecondaryIdx: 9 },
   { key: 'roarsimon', themeVi: 'Chuỗi Hương Vị', themeEn: 'Aroma Simon', archetype: 5, giftPrimaryIdx: 6, giftSecondaryIdx: 14 },
   { key: 'roartyping', themeVi: 'Phản Xạ Gọi Món', themeEn: 'Barista Order Blitz', archetype: 6, giftPrimaryIdx: 3, giftSecondaryIdx: 11 },
+  { key: 'roarmancala', themeVi: 'Gieo Hạt Cao Nguyên', themeEn: 'Coffee Mancala', archetype: 0, giftPrimaryIdx: 5, giftSecondaryIdx: 13 },
+  { key: 'roarsliding15', themeVi: 'Xếp Hình Hạt Rang', themeEn: 'Sliding Roast 15', archetype: 2, giftPrimaryIdx: 7, giftSecondaryIdx: 15 },
+  { key: 'roarkingdom', themeVi: 'Vua Rang Cà Phê', themeEn: 'Roastery Reign', archetype: 4, giftPrimaryIdx: 10, giftSecondaryIdx: 18 },
+  { key: 'roarscale', themeVi: 'Cân V60 Chuẩn Vị', themeEn: 'V60 Pour-Over Scale', archetype: 1, giftPrimaryIdx: 2, giftSecondaryIdx: 12 },
+  { key: 'roartrivia', themeVi: 'Đấu Trường Q-Grader', themeEn: 'Q-Grader Trivia', archetype: 7, giftPrimaryIdx: 9, giftSecondaryIdx: 17 },
+  { key: 'roarbattleship', themeVi: 'Hải Chiến Cà Phê', themeEn: 'Coffee Fleet 7×7', archetype: 3, giftPrimaryIdx: 4, giftSecondaryIdx: 14 },
+  { key: 'roarwordle', themeVi: 'Đoán Từ Cà Phê', themeEn: 'Coffee Wordle', archetype: 5, giftPrimaryIdx: 8, giftSecondaryIdx: 16 },
+  { key: 'roaryatzy', themeVi: 'Xúc Xắc Hạt Rang', themeEn: 'Coffee Yatzy', archetype: 0, giftPrimaryIdx: 1, giftSecondaryIdx: 11 },
+  { key: 'roarstroop', themeVi: 'Bẫy Sắc Màu Hương Vị', themeEn: 'Aroma Stroop', archetype: 6, giftPrimaryIdx: 6, giftSecondaryIdx: 15 },
+  { key: 'roarkakuro', themeVi: 'Ma Trận Pha Chế', themeEn: 'Brew Sum 4×4', archetype: 2, giftPrimaryIdx: 12, giftSecondaryIdx: 19 },
+  { key: 'roardashserve', themeVi: 'Dây Chuyền Rang Xay', themeEn: 'Bean Conveyor 50s', archetype: 4, giftPrimaryIdx: 3, giftSecondaryIdx: 13 },
 ];
 
 function makeGiftSlot(

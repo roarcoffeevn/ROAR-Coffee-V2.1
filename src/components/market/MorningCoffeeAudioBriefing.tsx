@@ -112,39 +112,45 @@ export function MorningCoffeeAudioBriefing() {
 
     setLoadingAudio(true);
     try {
-      const res = await apiFetch('/api/tts', {
+      const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text: scriptText.slice(0, 440),
+          text: scriptText.slice(0, 600),
           voiceId,
-          lang: targetLang,
+          lang: 'auto',
         }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.audioBase64 && data?.mimeType) {
-          const dataUrl = `data:${data.mimeType};base64,${data.audioBase64}`;
-          const provider = String(data.provider || 'Studio Neural');
-          audioUrlCacheRef.current.set(cacheKey, { url: dataUrl, provider });
-          setProviderLabel(provider);
-          const audio = new Audio(dataUrl);
-          audioRef.current = audio;
-          audio.onended = () => {
-            setPlaying(false);
-            setPaused(false);
-          };
-          audio.onerror = () => {
-            setPlaying(false);
-            setPaused(false);
-          };
-          await audio.play();
-          setPlaying(true);
-          return;
-        }
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('audio')) {
+        const blob = await res.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const providerRaw = res.headers.get('x-tts-provider') || 'gemini';
+        const detectedLang = res.headers.get('x-tts-detected-lang') || targetLang;
+        const provider =
+          providerRaw === 'azure'
+            ? `Azure Neural (${detectedLang.toUpperCase()})`
+            : providerRaw === 'google_neural'
+            ? `Google Neural (${detectedLang.toUpperCase()})`
+            : `Gemini Studio (${detectedLang.toUpperCase()})`;
+        audioUrlCacheRef.current.set(cacheKey, { url: objectUrl, provider });
+        setProviderLabel(provider);
+        const audio = new Audio(objectUrl);
+        audioRef.current = audio;
+        audio.onended = () => {
+          setPlaying(false);
+          setPaused(false);
+        };
+        audio.onerror = () => {
+          setPlaying(false);
+          setPaused(false);
+        };
+        await audio.play();
+        setPlaying(true);
+        return;
       }
     } catch {
-      // fall through to Web Speech fallback
+      // fall through to Web Speech fallback only if Studio TTS server is unreachable
     } finally {
       setLoadingAudio(false);
     }
@@ -152,7 +158,12 @@ export function MorningCoffeeAudioBriefing() {
     // Graceful browser Web Speech fallback if server TTS key is not configured yet
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       const utter = new SpeechSynthesisUtterance(scriptText);
-      utter.lang = targetLang === 'en' ? 'en-US' : 'vi-VN';
+      const hasViDiacritics = /[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]/i.test(scriptText);
+      const fallbackLang = hasViDiacritics ? 'vi-VN' : 'en-US';
+      utter.lang = fallbackLang;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const matched = voices.find((v) => v.lang.toLowerCase().startsWith(fallbackLang.slice(0, 2)));
+      if (matched) utter.voice = matched;
       utter.onend = () => {
         setPlaying(false);
         setPaused(false);

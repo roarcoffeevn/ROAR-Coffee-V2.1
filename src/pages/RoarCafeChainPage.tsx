@@ -238,8 +238,10 @@ export function RoarCafeChainPage() {
   const [stockEditVal, setStockEditVal] = useState<number>(0);
   const [stockEditMin, setStockEditMin] = useState<number>(1000);
 
+  const canManageChain = Boolean(user && (user.role === 'admin' || user.role === 'b2b_partner'));
+
   const loadOverview = useCallback(async () => {
-    if (!user) {
+    if (!canManageChain) {
       setLoading(false);
       return;
     }
@@ -550,33 +552,47 @@ export function RoarCafeChainPage() {
     }
   };
 
-  if (!user) {
+  if (!canManageChain) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16 text-center space-y-5">
         <div className="w-12 h-12 mx-auto rounded-xl bg-[#00552B]/10 text-[#00552B] dark:text-[#C6A667] flex items-center justify-center">
           <Store className="w-6 h-6" />
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#1A1F1C] dark:text-[#F4F1EA]">
-          {t('Quản Lý Chuỗi ROAR Café · Kho BOM & Đặt Hàng Về Công Ty', 'ROAR Café Chain Management · BOM & HQ Supply')}
+          {t('Quản Lý Chuỗi ROAR Café · Chỉ Dành Cho Quản Lý & Đối Tác', 'ROAR Café Chain Management · Managers & Partners Only')}
         </h1>
         <p className="text-sm sm:text-base text-[#202020]/70 dark:text-[#F4F1EA]/70 max-w-xl mx-auto">
-          {t(
-            'Đăng nhập tài khoản vận hành để quản lý quán café, xe cà phê mang đi, kiosk ROAR, tự động trừ tồn kho theo công thức BOM khi bán hàng và quy đổi đơn nguyên vật liệu gửi trực tiếp về Admin Công Ty.',
-            'Sign in to manage ROAR Café shops, coffee carts, and kiosks with automatic BOM inventory deduction and HQ supply ordering.'
-          )}
+          {user
+            ? t(
+                'Tài khoản khách hàng cá nhân không có quyền truy cập hệ thống quản trị kho BOM, chốt ca Z-Report và đặt hàng chuỗi. Vui lòng dùng tài khoản Quản trị viên hoặc Đối tác B2B được cấp quyền.',
+                'Standard customer accounts cannot access the internal BOM inventory, Z-Report, and chain operations console. Please sign in with an authorized Admin or B2B Partner account.'
+              )
+            : t(
+                'Đăng nhập tài khoản Quản trị viên hoặc Đối tác Chuỗi ROAR để quản lý điểm bán, kho nguyên vật liệu BOM và đặt hàng về công ty.',
+                'Sign in with an authorized Admin or ROAR Chain Partner account to manage stores, BOM inventory, and HQ supply orders.'
+              )}
         </p>
         <div className="flex justify-center gap-3 pt-2">
+          {!user ? (
+            <Link
+              to="/tai-khoan"
+              className="px-5 py-2.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-sm font-semibold whitespace-nowrap"
+            >
+              {t('Đăng nhập tài khoản quản lý', 'Sign In as Manager')}
+            </Link>
+          ) : (
+            <Link
+              to="/shop"
+              className="px-5 py-2.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-sm font-semibold whitespace-nowrap"
+            >
+              {t('Về Cửa hàng ROAR', 'Back to ROAR Shop')}
+            </Link>
+          )}
           <Link
-            to="/login"
-            className="px-5 py-2.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-sm font-semibold whitespace-nowrap"
-          >
-            {t('Đăng nhập vận hành chuỗi', 'Sign In to Chain Portal')}
-          </Link>
-          <Link
-            to="/chuoi-quan-chi-nhanh"
+            to="/tien-ich"
             className="px-5 py-2.5 rounded-lg border border-[#202020]/15 dark:border-white/15 text-sm font-semibold text-[#1A1F1C] dark:text-[#F4F1EA] whitespace-nowrap"
           >
-            {t('Cổng PO Đại Lý B2B', 'B2B Multi-Branch PO')}
+            {t('Về Trung tâm Tiện ích', 'Back to Tools Hub')}
           </Link>
         </div>
       </div>

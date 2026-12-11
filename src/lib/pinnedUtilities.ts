@@ -10,6 +10,7 @@ export interface PinnableUtilityItem {
   category: PinnableCategory;
   tagVi: string;
   tagEn: string;
+  managerOnly?: boolean;
 }
 
 export const ROAR_HUB_PINS_STORAGE_KEY = 'roar_hub_quick_pins_v1';
@@ -20,7 +21,7 @@ export const DEFAULT_HUB_PINS: string[] = [
   'caffeine_budget',
   'focus_cafe',
   'community_feed',
-  'mini_pos',
+  'combo_builder',
 ];
 
 export const PIN_PRESET_PACKS: Array<{
@@ -96,8 +97,8 @@ export const PINNABLE_UTILITIES_CATALOG: PinnableUtilityItem[] = [
   { id: 'ai_barista_lens', path: '/ai-barista-lens', labelVi: 'AI Soi Hạt & Crema', labelEn: 'AI Barista Lens', category: 'b2b', tagVi: 'AI Barista', tagEn: 'AI Vision' },
   { id: 'studio_3d', path: '/3d-studio', labelVi: 'Studio Bao Bì 3D 360°', labelEn: '3D Packaging Studio', category: 'b2b', tagVi: '3D 360°', tagEn: '3D 360°' },
   { id: 'coffee_compare', path: '/so-sanh-ca-phe', labelVi: 'So Sánh Hạt & Cost Ly', labelEn: 'Coffee Compare Matrix', category: 'user', tagVi: 'So sánh', tagEn: 'Compare' },
-  { id: 'multi_branch_cafe', path: '/chuoi-quan-chi-nhanh', labelVi: 'Chuỗi Quán Đa Chi Nhánh', labelEn: 'Multi-Branch Portal', category: 'cafe', tagVi: 'Chuỗi quán', tagEn: 'Chain PO' },
-  { id: 'roar_cafe_chain_bom', path: '/roar-cafe-chain', labelVi: 'Chuỗi ROAR Café · BOM', labelEn: 'ROAR Café Chain BOM', category: 'cafe', tagVi: 'F&B BOM', tagEn: 'Chain BOM' },
+  { id: 'multi_branch_cafe', path: '/chuoi-quan-chi-nhanh', labelVi: 'Chuỗi Quán Đa Chi Nhánh', labelEn: 'Multi-Branch Portal', category: 'cafe', tagVi: 'Chuỗi quán', tagEn: 'Chain PO', managerOnly: true },
+  { id: 'roar_cafe_chain_bom', path: '/roar-cafe-chain', labelVi: 'Chuỗi ROAR Café · BOM', labelEn: 'ROAR Café Chain BOM', category: 'cafe', tagVi: 'F&B BOM', tagEn: 'Chain BOM', managerOnly: true },
   { id: 'roast_schedule', path: '/lich-rang-tuan', labelVi: 'Lịch Rang & Đặt Trước', labelEn: 'Weekly Roast Calendar', category: 'user', tagVi: 'Mẻ rang', tagEn: 'Roast Slot' },
   { id: 'export_fob_cif', path: '/xuat-khau-fob-cif', labelVi: 'Xuất Khẩu FOB/CIF', labelEn: 'Export FOB/CIF Calc', category: 'b2b', tagVi: 'Xuất khẩu', tagEn: 'Export' },
   { id: 'digital_egift', path: '/the-qua-tang', labelVi: 'Thẻ Quà e-Gift Card', labelEn: 'Digital e-Gift Card', category: 'user', tagVi: 'Quà tặng', tagEn: 'e-Gift' },
