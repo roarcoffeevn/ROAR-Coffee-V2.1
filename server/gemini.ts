@@ -647,15 +647,14 @@ async function synthesizeViaGoogleCloudTts(
 let cachedTtsClient: GoogleGenAI | null = null;
 let cachedTtsKey = '';
 
-function getTtsGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
-  if (!apiKey) {
-    throw new GeminiTranslationError(
-      'Chưa cấu hình GEMINI_API_KEY trên máy chủ để tạo giọng đọc studio AI.',
-      503,
-      'MISSING_API_KEY'
-    );
-  }
+function getTtsGeminiClient(): GoogleGenAI | null {
+  const apiKey = (
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+    ''
+  ).trim();
+  if (!apiKey) return null;
   if (!cachedTtsClient || cachedTtsKey !== apiKey) {
     // Dedicated v1beta client required for speechMetadata & speechConfig in @google/genai 3.x
     cachedTtsClient = new GoogleGenAI({
@@ -672,10 +671,75 @@ function getTtsGeminiClient(): GoogleGenAI {
   return cachedTtsClient;
 }
 
+function splitForPublicTts(text: string, maxLen = 180): string[] {
+  const sentences = text
+    .split(/(?<=[.!?…;:\n])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const chunks: string[] = [];
+  for (const s of sentences) {
+    if (s.length <= maxLen) {
+      const prev = chunks[chunks.length - 1];
+      if (prev && prev.length + 1 + s.length <= maxLen) {
+        chunks[chunks.length - 1] = `${prev} ${s}`;
+      } else {
+        chunks.push(s);
+      }
+      continue;
+    }
+    const words = s.split(/\s+/);
+    let cur = '';
+    for (const w of words) {
+      if (cur && cur.length + 1 + w.length > maxLen) {
+        chunks.push(cur);
+        cur = w;
+      } else {
+        cur = cur ? `${cur} ${w}` : w;
+      }
+    }
+    if (cur) chunks.push(cur);
+  }
+  return chunks.length > 0 ? chunks : [text.slice(0, maxLen)];
+}
+
+async function synthesizeViaGooglePublicTts(
+  text: string,
+  lang: 'vi' | 'en'
+): Promise<Buffer | null> {
+  const chunks = splitForPublicTts(text, 180).slice(0, 14);
+  const tl = lang === 'en' ? 'en' : 'vi';
+  const buffers: Buffer[] = [];
+  for (const chunk of chunks) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(chunk)}`;
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          Referer: 'https://translate.google.com/',
+        },
+        signal: controller.signal,
+      });
+      if (!res.ok) return null;
+      const arr = await res.arrayBuffer();
+      if (arr.byteLength < 128) return null;
+      buffers.push(Buffer.from(arr));
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return buffers.length > 0 ? Buffer.concat(buffers) : null;
+}
+
 interface CachedTtsAudio {
   buffer: Buffer;
   contentType: 'audio/wav' | 'audio/mpeg';
-  provider: 'azure' | 'google_neural' | 'gemini';
+  provider: 'azure' | 'google_neural' | 'gemini' | 'google_tts';
 }
 
 const TTS_CACHE_MAX_ITEMS = 120;
@@ -818,7 +882,7 @@ export async function synthesizeArticleSpeech(params: {
   audioBuffer: Buffer;
   wavBuffer: Buffer;
   contentType: 'audio/wav' | 'audio/mpeg';
-  provider: 'azure' | 'google_neural' | 'gemini';
+  provider: 'azure' | 'google_neural' | 'gemini' | 'google_tts';
   cacheHit: boolean;
 }> {
   const cached = ttsAudioCache.get(params.cacheKey);
@@ -885,88 +949,86 @@ export async function synthesizeArticleSpeech(params: {
       return item;
     }
 
-    // 3. Built-in Gemini 3.8 Studio TTS (Flash Lite primary -> Flash fallback)
+    // 3. Built-in Gemini Studio TTS (Flash Lite -> 2.5 Flash Preview -> 3.8 Flash)
     const ttsAi = getTtsGeminiClient();
     const modelPlan = [
-      { model: 'gemini-3.8-flash-lite-tts', backoffMs: 0 },
-      { model: 'gemini-3.8-flash-tts', backoffMs: 800 },
-      { model: 'gemini-3.8-flash-lite-tts', backoffMs: 1800 },
+      { model: 'gemini-3.8-flash-lite-tts', backoffMs: 0, useSpeechMetadata: true },
+      { model: 'gemini-2.5-flash-preview-tts', backoffMs: 400, useSpeechMetadata: false },
+      { model: 'gemini-3.8-flash-tts', backoffMs: 800, useSpeechMetadata: true },
     ] as const;
 
     let lastErr: any = null;
+    const stylePrompt = params.lang === 'en' ? voiceSpec.styleEn : voiceSpec.styleVi;
 
-    for (let i = 0; i < modelPlan.length; i += 1) {
-      const step = modelPlan[i];
-      if (step.backoffMs > 0) {
-        const jitter = Math.floor(Math.random() * 250);
-        await new Promise((r) => setTimeout(r, step.backoffMs + jitter));
-      }
+    if (ttsAi) {
+      for (let i = 0; i < modelPlan.length; i += 1) {
+        const step = modelPlan[i];
+        if (step.backoffMs > 0) {
+          const jitter = Math.floor(Math.random() * 200);
+          await new Promise((r) => setTimeout(r, step.backoffMs + jitter));
+        }
 
-      try {
-        const wavBuffer = await enqueueUpstreamTts(async () => {
-          const response = await Promise.race([
-            ttsAi.models.generateContent({
-              model: step.model,
-              contents: [
-                {
-                  role: 'user',
-                  parts: [
-                    {
-                      text: params.text,
-                      speechMetadata: {
-                        style: params.lang === 'en' ? voiceSpec.styleEn : voiceSpec.styleVi,
+        try {
+          const wavBuffer = await enqueueUpstreamTts(async () => {
+            const part: any = step.useSpeechMetadata
+              ? { text: params.text, speechMetadata: { style: stylePrompt } }
+              : { text: `${stylePrompt}:\n\n${params.text}` };
+            const response = await Promise.race([
+              ttsAi.models.generateContent({
+                model: step.model,
+                contents: [{ role: 'user', parts: [part] }],
+                config: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: {
+                    voiceConfig: {
+                      prebuiltVoiceConfig: {
+                        voiceName: voiceSpec.prebuiltVoice,
                       },
-                    } as any,
-                  ],
-                },
-              ],
-              config: {
-                responseModalities: ['AUDIO'],
-                speechConfig: {
-                  voiceConfig: {
-                    prebuiltVoiceConfig: {
-                      voiceName: voiceSpec.prebuiltVoice,
                     },
                   },
                 },
-              },
-            }),
-            new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('GEMINI_TTS_TIMEOUT')), 25000)
-            ),
-          ]);
+              }),
+              new Promise<never>((_, reject) =>
+                setTimeout(() => reject(new Error('GEMINI_TTS_TIMEOUT')), 20000)
+              ),
+            ]);
 
-          const base64Audio =
-            response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-          if (!base64Audio) {
-            throw new GeminiTranslationError(
-              'Không nhận được dữ liệu âm thanh từ máy chủ giọng đọc AI.',
-              502,
-              'EMPTY_AUDIO'
-            );
-          }
+            const base64Audio =
+              response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+            if (!base64Audio) {
+              throw new GeminiTranslationError(
+                'Không nhận được dữ liệu âm thanh từ máy chủ giọng đọc AI.',
+                502,
+                'EMPTY_AUDIO'
+              );
+            }
 
-          // Unary Gemini 3.8 TTS returns a complete 24kHz 16-bit mono WAV buffer; safeguard RIFF header
-          return ensureValidWavBuffer(Buffer.from(base64Audio, 'base64'));
-        });
+            return ensureValidWavBuffer(Buffer.from(base64Audio, 'base64'));
+          });
 
-        const item: CachedTtsAudio = {
-          buffer: wavBuffer,
-          contentType: 'audio/wav',
-          provider: 'gemini',
-        };
-        setCachedAudio(params.cacheKey, item);
-        return item;
-      } catch (err: any) {
-        lastErr = err;
-        const status = extractGeminiStatus(err);
-        const isTransient =
-          status === 429 || status === 503 || status === 500 || status === 502 || status === 504;
-        if (isTransient && i < modelPlan.length - 1) {
-          continue;
+          const item: CachedTtsAudio = {
+            buffer: wavBuffer,
+            contentType: 'audio/wav',
+            provider: 'gemini',
+          };
+          setCachedAudio(params.cacheKey, item);
+          return item;
+        } catch (err: any) {
+          lastErr = err;
         }
-        break;
       }
+    }
+
+    // 4. Zero-key Native Vietnamese/English Cloud MP3 safety net
+    const publicMp3 = await synthesizeViaGooglePublicTts(params.text, params.lang);
+    if (publicMp3) {
+      const item: CachedTtsAudio = {
+        buffer: publicMp3,
+        contentType: 'audio/mpeg',
+        provider: 'google_tts',
+      };
+      setCachedAudio(params.cacheKey, item);
+      return item;
     }
 
     if (lastErr instanceof GeminiTranslationError) throw lastErr;

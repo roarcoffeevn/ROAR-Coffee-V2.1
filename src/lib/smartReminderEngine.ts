@@ -27,12 +27,12 @@ export interface ReminderStudioVoiceOption {
 }
 
 export const REMINDER_STUDIO_VOICES: ReminderStudioVoiceOption[] = [
-  { id: 'aoede_south', nameVi: 'Thảo Vy (Nữ Miền Nam)', nameEn: 'Thao Vy (Warm Female)', descVi: 'Ấm áp · Thân thiện', descEn: 'Warm · Friendly' },
+  { id: 'zephyr_south', nameVi: 'Thảo Vy (Nữ Miền Nam)', nameEn: 'Thao Vy (Warm Female)', descVi: 'Ấm áp · Thân thiện', descEn: 'Warm · Friendly' },
   { id: 'kore_north', nameVi: 'Minh Anh (Nữ Miền Bắc)', nameEn: 'Minh Anh (Calm Female)', descVi: 'Êm dịu · Tinh tế', descEn: 'Calm · Refined' },
-  { id: 'puck_barista', nameVi: 'Gia Huy (Nam Trẻ)', nameEn: 'Gia Huy (Bright Male)', descVi: 'Năng lượng · Barista', descEn: 'Upbeat · Barista' },
-  { id: 'charon_male', nameVi: 'Quốc Bảo (Nam Trầm)', nameEn: 'Quoc Bao (Deep Male)', descVi: 'Điềm tĩnh · Phát thanh', descEn: 'Steady · Broadcast' },
-  { id: 'fenrir_deep', nameVi: 'Hoàng Dũng (Nam Khàn)', nameEn: 'Hoang Dung (Chill Male)', descVi: 'Trầm ấm · Thư giãn', descEn: 'Rich · Relaxing' },
-  { id: 'zephyr_light', nameVi: 'Linh Chi (Nữ Nhẹ)', nameEn: 'Linh Chi (Light Female)', descVi: 'Thanh thoát · Nhẹ nhàng', descEn: 'Airy · Gentle' },
+  { id: 'puck_bright', nameVi: 'Gia Huy (Nam Trẻ)', nameEn: 'Gia Huy (Bright Male)', descVi: 'Năng lượng · Barista', descEn: 'Upbeat · Barista' },
+  { id: 'charon_warm', nameVi: 'Quốc Bảo (Nam Miền Bắc)', nameEn: 'Quoc Bao (Deep Male)', descVi: 'Điềm tĩnh · Phát thanh', descEn: 'Steady · Broadcast' },
+  { id: 'charon_south', nameVi: 'Hoàng Nam (Nam Miền Nam)', nameEn: 'Hoang Nam (Mellow Male)', descVi: 'Gần gũi · Podcast', descEn: 'Friendly · Podcast' },
+  { id: 'fenrir_deep', nameVi: 'Trần Minh (Nam Trầm)', nameEn: 'Tran Minh (Chill Male)', descVi: 'Trầm ấm · Thư giãn', descEn: 'Rich · Relaxing' },
 ];
 
 export interface SmartReminder {
@@ -455,13 +455,22 @@ let activeFetchCtrl: AbortController | null = null;
 let activePlaybackToken = 0;
 const reminderAudioCache = new Map<string, { url: string; detectedLang: SpeechLang }>();
 
+const LEGACY_VOICE_ALIASES: Record<string, string> = {
+  aoede_south: 'zephyr_south',
+  zephyr_light: 'zephyr_south',
+  puck_barista: 'puck_bright',
+  charon_male: 'charon_warm',
+};
+
 function resolveReminderStudioVoice(settings: VoiceSettings): string {
-  if (settings.studioVoiceId && REMINDER_STUDIO_VOICES.some((v) => v.id === settings.studioVoiceId)) {
-    return settings.studioVoiceId;
+  const raw = settings.studioVoiceId || '';
+  const mapped = LEGACY_VOICE_ALIASES[raw] || raw;
+  if (mapped && REMINDER_STUDIO_VOICES.some((v) => v.id === mapped)) {
+    return mapped;
   }
-  if (settings.tone === 'bright_morning') return 'puck_barista';
+  if (settings.tone === 'bright_morning') return 'puck_bright';
   if (settings.tone === 'calm_chill') return 'kore_north';
-  return 'aoede_south';
+  return 'zephyr_south';
 }
 
 export function stopSpeakingReminder(): void {
@@ -644,10 +653,25 @@ export function speakReminderText(
   const voiceId = resolveReminderStudioVoice(settings);
   const cacheKey = `${voiceId}|${detectedLang}|${cleanText}`;
 
-  // Prepare singleton Audio element immediately within user gesture
+  // Prepare & unlock singleton Audio element immediately within user gesture (iOS Safari safe)
   if (!activeAudioEl) {
     activeAudioEl = new Audio();
     activeAudioEl.preload = 'auto';
+    activeAudioEl.setAttribute('playsinline', '');
+    activeAudioEl.setAttribute('webkit-playsinline', '');
+    try {
+      activeAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+      const unlockP = activeAudioEl.play();
+      if (unlockP && typeof unlockP.then === 'function') {
+        unlockP.then(() => {
+          if (activeAudioEl && activeAudioEl.src.startsWith('data:audio/wav')) {
+            activeAudioEl.pause();
+          }
+        }).catch(() => {});
+      }
+    } catch {
+      // ignore
+    }
   }
   const audioEl = activeAudioEl;
 

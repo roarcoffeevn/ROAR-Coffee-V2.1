@@ -634,6 +634,8 @@ export const ArticleAudioReader: React.FC<ArticleAudioReaderProps> = ({
               ? 'Azure Neural'
               : providerHeader === 'google_neural'
               ? 'Google Neural'
+              : providerHeader === 'google_tts'
+              ? 'ROAR Cloud Voice'
               : 'Gemini Studio AI';
 
           const blob = await res.blob();
