@@ -508,6 +508,20 @@ function renderPublicRoutes() {
     <Route path="bang-xep-hang-thanh-vien" element={<CommunityViralPage defaultTab="members" />} />
     <Route path="members" element={<CommunityViralPage defaultTab="members" />} />
     <Route path="coffee-lab" element={<CoffeeLabPage defaultTab="quiz" />} />
+    <Route path="chan-doan-anh-pha-che" element={<CoffeeLabPage defaultTab="vision_ai" />} />
+    <Route path="barista-vision" element={<CoffeeLabPage defaultTab="vision_ai" />} />
+    <Route path="menu-tv-quan" element={<CoffeeLabPage defaultTab="tv_menu" />} />
+    <Route path="cafe-tv-menu" element={<CoffeeLabPage defaultTab="tv_menu" />} />
+    <Route path="chia-bill-van-phong" element={<CoffeeLabPage defaultTab="office_pool" />} />
+    <Route path="office-coffee-pool" element={<CoffeeLabPage defaultTab="office_pool" />} />
+    <Route path="thu-thach-khoa-hoc-7-ngay" element={<CoffeeLabPage defaultTab="habit_7day" />} />
+    <Route path="7-day-coffee-challenge" element={<CoffeeLabPage defaultTab="habit_7day" />} />
+    <Route path="dinh-gia-oem" element={<CoffeeLabPage defaultTab="oem_cost" />} />
+    <Route path="oem-cost-estimator" element={<CoffeeLabPage defaultTab="oem_cost" />} />
+    <Route path="radio-sang-roar" element={<CoffeeLabPage defaultTab="radio" />} />
+    <Route path="morning-radio" element={<CoffeeLabPage defaultTab="radio" />} />
+    <Route path="ban-do-mua-vu-ca-phe" element={<CoffeeLabPage defaultTab="harvest_map" />} />
+    <Route path="harvest-calendar" element={<CoffeeLabPage defaultTab="harvest_map" />} />
     <Route path="xac-thuc-gs1" element={<CoffeeLabPage defaultTab="gs1" />} />
     <Route path="verify-gs1" element={<CoffeeLabPage defaultTab="gs1" />} />
     <Route path="thuoc-co-xay-ty-le-pha" element={<CoffeeLabPage defaultTab="grind_ratio" />} />

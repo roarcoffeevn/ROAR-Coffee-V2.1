@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BellRing, Check, ChevronDown, Clock, Coffee, Compass, Flame, Gift, LayoutGrid, Nut, Ruler, Share2, ShieldCheck, Sliders, Sparkles, Stethoscope, Timer } from 'lucide-react';
+import { Award, BellRing, Check, ChevronDown, Clock, Coffee, Compass, Factory, Flame, Gift, LayoutGrid, MapPin, Monitor, Nut, Radio, Ruler, ScanEye, Share2, ShieldCheck, Sliders, Sparkles, Stethoscope, Timer, Users } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { copyShareText } from '../lib/socialShare';
@@ -29,8 +29,36 @@ const Gs1AuthenticVerifier = lazy(() =>
 const BrewRatioGrindStudio = lazy(() =>
   import('../components/BrewRatioGrindStudio').then((m) => ({ default: m.BrewRatioGrindStudio }))
 );
+const RoarMorningRadio = lazy(() =>
+  import('../components/RoarMorningRadio').then((m) => ({ default: m.RoarMorningRadio }))
+);
+const VietnamHarvestTerroirMap = lazy(() =>
+  import('../components/VietnamHarvestTerroirMap').then((m) => ({ default: m.VietnamHarvestTerroirMap }))
+);
+const CafeTvMenuKiosk = lazy(() =>
+  import('../components/CafeTvMenuKiosk').then((m) => ({ default: m.CafeTvMenuKiosk }))
+);
+const OfficeCoffeePool = lazy(() =>
+  import('../components/OfficeCoffeePool').then((m) => ({ default: m.OfficeCoffeePool }))
+);
+const CoffeeHabitChallenge = lazy(() =>
+  import('../components/CoffeeHabitChallenge').then((m) => ({ default: m.CoffeeHabitChallenge }))
+);
+const OemPrivateLabelEstimator = lazy(() =>
+  import('../components/OemPrivateLabelEstimator').then((m) => ({ default: m.OemPrivateLabelEstimator }))
+);
+const BaristaVisionScanner = lazy(() =>
+  import('../components/BaristaVisionScanner').then((m) => ({ default: m.BaristaVisionScanner }))
+);
 
 export type LabTab =
+  | 'vision_ai'
+  | 'tv_menu'
+  | 'office_pool'
+  | 'habit_7day'
+  | 'oem_cost'
+  | 'radio'
+  | 'harvest_map'
   | 'gs1'
   | 'grind_ratio'
   | 'reminders'
@@ -46,6 +74,13 @@ export type LabTab =
   | 'timer';
 
 const LAB_CANONICAL_PATH: Record<LabTab, string> = {
+  vision_ai: '/chan-doan-anh-pha-che',
+  tv_menu: '/menu-tv-quan',
+  office_pool: '/chia-bill-van-phong',
+  habit_7day: '/thu-thach-khoa-hoc-7-ngay',
+  oem_cost: '/dinh-gia-oem',
+  radio: '/radio-sang-roar',
+  harvest_map: '/ban-do-mua-vu-ca-phe',
   gs1: '/xac-thuc-gs1',
   grind_ratio: '/thuoc-co-xay-ty-le-pha',
   reminders: '/lich-nhac-giong-noi',
@@ -62,6 +97,13 @@ const LAB_CANONICAL_PATH: Record<LabTab, string> = {
 };
 
 const VALID_LAB_TABS: LabTab[] = [
+  'vision_ai',
+  'tv_menu',
+  'office_pool',
+  'habit_7day',
+  'oem_cost',
+  'radio',
+  'harvest_map',
   'gs1',
   'grind_ratio',
   'reminders',
@@ -128,6 +170,13 @@ export const CoffeeLabPage: React.FC<{ defaultTab?: LabTab }> = ({ defaultTab = 
   }, [activeTab, localePath]);
 
   const tabs: Array<{ key: LabTab; icon: React.ComponentType<{ className?: string }>; labelVi: string; labelEn: string }> = [
+    { key: 'vision_ai', icon: ScanEye, labelVi: 'Soi Ảnh Pha Chế AI', labelEn: 'Barista Vision AI' },
+    { key: 'tv_menu', icon: Monitor, labelVi: 'Menu TV Quán 16:9', labelEn: 'Café TV Menu' },
+    { key: 'office_pool', icon: Users, labelVi: 'Chia Bill Văn Phòng', labelEn: 'Office Coffee Pool' },
+    { key: 'habit_7day', icon: Award, labelVi: 'Thử Thách 7 Ngày', labelEn: '7-Day Challenge' },
+    { key: 'oem_cost', icon: Factory, labelVi: 'Định Giá Rang OEM', labelEn: 'OEM Estimator' },
+    { key: 'radio', icon: Radio, labelVi: 'Radio Sáng ROAR', labelEn: 'Morning Radio' },
+    { key: 'harvest_map', icon: MapPin, labelVi: 'Bản Đồ Mùa Vụ 6 Vùng', labelEn: 'Harvest Map' },
     { key: 'gs1', icon: ShieldCheck, labelVi: 'Xác Thực GS1', labelEn: 'GS1 Verifier' },
     { key: 'grind_ratio', icon: Ruler, labelVi: 'Cỡ Xay 1:1 & Tỷ Lệ', labelEn: 'Grind 1:1 & Ratio' },
     { key: 'reminders', icon: BellRing, labelVi: 'Lịch Nhắc Giọng Nói', labelEn: 'Voice Reminders' },
@@ -276,6 +325,13 @@ export const CoffeeLabPage: React.FC<{ defaultTab?: LabTab }> = ({ defaultTab = 
             </div>
           }
         >
+          {activeTab === 'vision_ai' && <BaristaVisionScanner />}
+          {activeTab === 'tv_menu' && <CafeTvMenuKiosk />}
+          {activeTab === 'office_pool' && <OfficeCoffeePool />}
+          {activeTab === 'habit_7day' && <CoffeeHabitChallenge />}
+          {activeTab === 'oem_cost' && <OemPrivateLabelEstimator />}
+          {activeTab === 'radio' && <RoarMorningRadio />}
+          {activeTab === 'harvest_map' && <VietnamHarvestTerroirMap />}
           {activeTab === 'gs1' && <Gs1AuthenticVerifier embedded />}
           {activeTab === 'grind_ratio' && <BrewRatioGrindStudio embedded />}
           {activeTab === 'reminders' && <SmartVoiceReminderHub />}

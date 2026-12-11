@@ -113,6 +113,13 @@ export const PINNABLE_UTILITIES_CATALOG: PinnableUtilityItem[] = [
   { id: 'barista_cupping', path: '/cupping-lab', labelVi: 'SCA Cupping Lab', labelEn: 'SCA Cupping Lab', category: 'b2b', tagVi: 'Barista', tagEn: 'Barista' },
   { id: 'barista_water', path: '/nuoc-pha-che', labelVi: 'Hóa Học Nước Pha', labelEn: 'Brew Water Lab', category: 'b2b', tagVi: 'Barista', tagEn: 'Barista' },
   { id: 'barista_sop', path: '/sop-barista', labelVi: 'Sổ Tay SOP Barista', labelEn: 'Barista SOPs', category: 'b2b', tagVi: 'Barista', tagEn: 'Barista' },
+  { id: 'barista_vision', path: '/chan-doan-anh-pha-che', labelVi: 'AI Chẩn Đoán Ảnh Pha Chế', labelEn: 'AI Barista Vision', category: 'b2b', tagVi: 'AI Vision', tagEn: 'AI Vision' },
+  { id: 'cafe_tv_menu', path: '/menu-tv-quan', labelVi: 'Menu TV Quán Toàn Màn Hình', labelEn: 'Café TV Menu Kiosk', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Café TV' },
+  { id: 'office_coffee_pool', path: '/chia-bill-van-phong', labelVi: 'Quỹ Cà Phê Văn Phòng', labelEn: 'Office Coffee Pool', category: 'user', tagVi: 'Văn phòng', tagEn: 'Office' },
+  { id: 'scientific_habit_7day', path: '/thu-thach-khoa-hoc-7-ngay', labelVi: 'Thử Thách Khoa Học 7 Ngày', labelEn: '7-Day Coffee Science', category: 'user', tagVi: 'Cá nhân', tagEn: 'Habit' },
+  { id: 'oem_cost_estimator', path: '/dinh-gia-oem', labelVi: 'Định Giá Rang OEM', labelEn: 'OEM Cost Estimator', category: 'b2b', tagVi: 'B2B OEM', tagEn: 'OEM' },
+  { id: 'roar_morning_radio', path: '/radio-sang-roar', labelVi: 'ROAR Morning Radio', labelEn: 'ROAR Morning Radio', category: 'user', tagVi: 'Radio AI', tagEn: 'Radio' },
+  { id: 'vietnam_harvest_map', path: '/ban-do-mua-vu-ca-phe', labelVi: 'Bản Đồ Mùa Vụ Cà Phê VN', labelEn: 'VN Harvest Terroir Map', category: 'user', tagVi: 'Bản đồ', tagEn: 'Terroir' },
 ];
 
 const VALID_PIN_IDS = new Set(PINNABLE_UTILITIES_CATALOG.map((item) => item.id));

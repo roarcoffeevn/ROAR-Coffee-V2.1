@@ -562,6 +562,56 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidUserToolSync(data, userId) {
+      return data.keys().hasAll(['uid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'tvMenu', 'habit7', 'voiceReminders', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        (
+          !('tvMenu' in data) || data.tvMenu == null || (
+            data.tvMenu is map &&
+            data.tvMenu.keys().hasAll(['shopName', 'slogan', 'hotline', 'wifiSsid', 'wifiPass', 'promoBanner', 'theme', 'items']) &&
+            data.tvMenu.keys().hasOnly(['shopName', 'slogan', 'hotline', 'wifiSsid', 'wifiPass', 'promoBanner', 'theme', 'items']) &&
+            isValidString(data.tvMenu.shopName, 0, 120) &&
+            isValidString(data.tvMenu.slogan, 0, 200) &&
+            isValidString(data.tvMenu.hotline, 0, 40) &&
+            isValidString(data.tvMenu.wifiSsid, 0, 80) &&
+            isValidString(data.tvMenu.wifiPass, 0, 80) &&
+            isValidString(data.tvMenu.promoBanner, 0, 240) &&
+            data.tvMenu.theme in ['heritage_forest', 'espresso_noir', 'specialty_parchment'] &&
+            data.tvMenu.items is list &&
+            data.tvMenu.items.size() <= 40 &&
+            (data.tvMenu.items.size() == 0 || data.tvMenu.items[0] is map)
+          )
+        ) &&
+        (
+          !('habit7' in data) || data.habit7 == null || (
+            data.habit7 is map &&
+            data.habit7.keys().hasAll(['completedDays', 'waterGlasses', 'caffeineMg', 'holderName']) &&
+            data.habit7.keys().hasOnly(['completedDays', 'waterGlasses', 'caffeineMg', 'holderName']) &&
+            data.habit7.completedDays is list &&
+            data.habit7.completedDays.size() <= 7 &&
+            (data.habit7.completedDays.size() == 0 || data.habit7.completedDays[0] is int) &&
+            isValidInt(data.habit7.waterGlasses, 0, 50) &&
+            isValidInt(data.habit7.caffeineMg, 0, 1500) &&
+            isValidString(data.habit7.holderName, 0, 80)
+          )
+        ) &&
+        (
+          !('voiceReminders' in data) || data.voiceReminders == null || (
+            data.voiceReminders is map &&
+            data.voiceReminders.keys().hasAll(['settings', 'reminders']) &&
+            data.voiceReminders.keys().hasOnly(['settings', 'reminders']) &&
+            data.voiceReminders.settings is map &&
+            data.voiceReminders.reminders is list &&
+            data.voiceReminders.reminders.size() <= 30 &&
+            (data.voiceReminders.reminders.size() == 0 || data.voiceReminders.reminders[0] is map)
+          )
+        ) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidCrmAutomationRule(data, ruleKey) {
       return data.keys().hasAll([
           'ruleKey', 'ruleIdNum', 'nameVi', 'nameEn', 'triggerType', 'daysThreshold',
@@ -1895,6 +1945,37 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'altText', 'isPublic', 'updatedAt']);
 
       allow delete: if isVerified() && isValidId(assetId) && isAdmin();
+    }
+
+    // --- Collection: /user_tool_sync/{userId} (Owner-Isolated Cross-Device Tool Sync) ---
+    match /user_tool_sync/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && request.query.limit <= 100;
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserToolSync(incoming(), userId) &&
+        isOwner(userId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserToolSync(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'tvMenu', 'habit7', 'voiceReminders', 'updatedAt'
+            ])
+          ) ||
+          isAdmin()
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
     }
   }
 }

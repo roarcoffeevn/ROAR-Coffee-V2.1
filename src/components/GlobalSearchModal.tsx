@@ -24,6 +24,7 @@ import { type Product, useStore } from '../context/StoreContext';
 import { MediaImage } from './MediaImage';
 import { fetchJournalWithFallback, fetchProductsWithFallback } from '../lib/staticFallback';
 import { DEFAULT_GAME_CONFIGS, GAME_URL_SLUGS } from '../lib/gamesCatalog';
+import { ROAR_SITEMAP_ROUTES } from '../lib/sitemapRoutesCatalog';
 
 interface GlobalSearchModalProps {
   open: boolean;
@@ -43,6 +44,76 @@ interface SearchShortcut {
 }
 
 const BREW_AND_FEATURE_SHORTCUTS: SearchShortcut[] = [
+  {
+    id: 'barista-vision-ai',
+    group: 'feature',
+    titleVi: 'AI Chẩn Đoán Ảnh Pha Chế & Lớp Crema (Barista Vision)',
+    titleEn: 'AI Barista Vision · Espresso & Brew Photo Diagnostics',
+    subtitleVi: 'Chụp ảnh tách Espresso, bã cà phê, bột xay hoặc V60 để AI chấm điểm chiết xuất & kê đơn chỉnh vị',
+    subtitleEn: 'Upload espresso crema, puck, grounds, or V60 photo for instant AI extraction dial-in advice',
+    path: '/chan-doan-anh-pha-che',
+    keywords: 'ai barista vision chan doan anh pha che crema puck bot xay v60 chiet xuat',
+  },
+  {
+    id: 'cafe-tv-menu-kiosk',
+    group: 'feature',
+    titleVi: 'Bảng Menu TV Quán Cà Phê Toàn Màn Hình & Kiosk QR',
+    titleEn: 'Full-Screen Café TV Menu Board & QR Kiosk',
+    subtitleVi: 'Biến Smart TV hoặc iPad thành bảng menu điện tử toàn màn hình kèm đồng hồ live, QR gọi món & đồng bộ đám mây',
+    subtitleEn: 'Turn any Smart TV or tablet into a live full-screen café menu board with QR ordering & cloud sync',
+    path: '/menu-tv-quan',
+    keywords: 'menu tv quan bang gia dien tu kiosk smart tv ipad toan man hinh qr chu quan fnb',
+  },
+  {
+    id: 'office-coffee-pool',
+    group: 'feature',
+    titleVi: 'Chia Bill & Quỹ Hạt Nhóm Văn Phòng (Office Coffee Pool)',
+    titleEn: 'Office Coffee Pool · Team Restock & Fair Bill Splitter',
+    subtitleVi: 'Tính tổng kg hạt/tháng cho công ty, giá mỗi ly, chia quỹ theo số ly & copy tin nhắn Zalo 1 chạm',
+    subtitleEn: 'Calculate monthly office coffee kg, per-cup cost, fair team split & 1-click group checkout',
+    path: '/chia-bill-van-phong',
+    keywords: 'chia bill van phong office coffee pool quy ca phe nhom cong ty tiep hat zalo qr',
+  },
+  {
+    id: 'scientific-habit-7day',
+    group: 'feature',
+    titleVi: 'Thử Thách 7 Ngày Uống Cà Phê Chuẩn Khoa Học',
+    titleEn: '7-Day Scientific Coffee Habit Challenge',
+    subtitleVi: 'Tối ưu khung giờ Cortisol, kiểm soát ≤300mg caffeine/ngày, nước lọc 1:1 & nhận Chứng Nhận PNG',
+    subtitleEn: 'Circadian cortisol timing, ≤300mg caffeine cap, 1:1 hydration & downloadable PNG certificate',
+    path: '/thu-thach-khoa-hoc-7-ngay',
+    keywords: 'thu thach 7 ngay khoa hoc cortisol caffeine giac ngu uong nuoc chung nhan png roar7day',
+  },
+  {
+    id: 'oem-cost-estimator',
+    group: 'feature',
+    titleVi: 'Trợ Lý Định Giá Rang Gia Công & Đóng Gói OEM Private Label',
+    titleEn: 'OEM Private Label Roasting & Packaging Cost Estimator',
+    subtitleVi: 'Tính giá vốn từng gói 250g/500g/1kg theo sản lượng tháng, tỷ lệ Arabica/Robusta, hao hụt rang & biên lãi',
+    subtitleEn: 'Estimate landed bag cost by monthly volume, blend ratio, roast loss, packaging & target margin',
+    path: '/dinh-gia-oem',
+    keywords: 'dinh gia oem rang gia cong private label bao bi tui van hao hut gia von b2b',
+  },
+  {
+    id: 'roar-morning-radio',
+    group: 'feature',
+    titleVi: 'ROAR Morning Radio · Bản Tin Cà Phê Sáng & Âm Thanh Quầy Bar',
+    titleEn: 'ROAR Morning Radio · Daily AI Coffee Briefing & Ambience',
+    subtitleVi: 'Nghe bản tin cà phê sáng giọng AI tiếng Việt kết hợp tiếng máy pha Espresso & mưa Đà Lạt',
+    subtitleEn: 'Daily AI-voiced coffee morning briefing blended with espresso bar & highland rain ambience',
+    path: '/radio-sang-roar',
+    keywords: 'roar morning radio ban tin sang phat thanh giong ai am thanh quan mua da lat espresso',
+  },
+  {
+    id: 'vietnam-harvest-terroir-map',
+    group: 'feature',
+    titleVi: 'Bản Đồ Vệ Tinh Mùa Vụ & Thổ Nhưỡng 6 Vùng Cà Phê Việt Nam',
+    titleEn: 'Vietnam Coffee Harvest Calendar & Interactive Satellite Map',
+    subtitleVi: 'Khám phá bản đồ vệ tinh thật 6 vùng trồng danh tiếng từ Cầu Đất, Buôn Ma Thuột đến Mộc Châu theo 12 tháng',
+    subtitleEn: 'Interactive satellite map of Vietnam’s 6 premier coffee highlands with 12-month harvest calendar',
+    path: '/ban-do-mua-vu-ca-phe',
+    keywords: 'ban do mua vu ca phe ve tinh viet nam cau dat buon ma thuot gia nghia pleiku mang den moc chau',
+  },
   {
     id: 'ai-barista-lens',
     group: 'feature',
@@ -1298,16 +1369,68 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ open, onCl
   }, [normalizedQ]);
 
   const matchedShortcuts = useMemo(() => {
-    const allowed = BREW_AND_FEATURE_SHORTCUTS.filter((s) => {
-      if (s.minRole === 'admin') return isAdmin;
-      if (s.minRole === 'manager') return isManager;
+    const existingPaths = new Set(BREW_AND_FEATURE_SHORTCUTS.map((s) => s.path));
+    const sitemapExtras: SearchShortcut[] = ROAR_SITEMAP_ROUTES.filter((r) => {
+      if (!r.primaryPath || r.primaryPath.includes(':') || r.primaryPath === '/' || existingPaths.has(r.primaryPath)) {
+        return false;
+      }
+      if (r.primaryPath.startsWith('/admin') || r.primaryPath.startsWith('/ops')) {
+        return isAdmin;
+      }
+      if (r.primaryPath === '/roar-cafe-chain' || r.primaryPath === '/chuoi-quan-chi-nhanh') {
+        return isManager;
+      }
       return true;
-    });
-    if (!normalizedQ) return allowed.slice(0, 5);
-    return allowed.filter((s) => {
-      const hay = foldText(`${s.titleVi} ${s.titleEn} ${s.subtitleVi} ${s.subtitleEn} ${s.keywords}`);
-      return hay.includes(normalizedQ);
-    }).slice(0, 5);
+    }).map((r) => ({
+      id: `route-${r.stt}`,
+      group: 'feature' as const,
+      titleVi: r.nameVi,
+      titleEn: r.nameVi,
+      subtitleVi: `${r.group.replace(/^\d+\.\s*/, '')} · ${r.description}`,
+      subtitleEn: `${r.group.replace(/^\d+\.\s*/, '')} · ${r.description}`,
+      path: r.primaryPath,
+      keywords: `${r.primaryPath} ${r.aliases} ${r.audience} ${r.group}`,
+    }));
+
+    const allowed = [
+      ...BREW_AND_FEATURE_SHORTCUTS.filter((s) => {
+        if (s.minRole === 'admin') return isAdmin;
+        if (s.minRole === 'manager') return isManager;
+        return true;
+      }),
+      ...sitemapExtras,
+    ];
+
+    if (!normalizedQ) return allowed.slice(0, 6);
+
+    const tokens = normalizedQ.split(/\s+/).filter((tok) => tok.length >= 2);
+    return allowed
+      .map((s) => {
+        const titleFold = foldText(`${s.titleVi} ${s.titleEn}`);
+        const hay = foldText(`${s.titleVi} ${s.titleEn} ${s.subtitleVi} ${s.subtitleEn} ${s.keywords} ${s.path}`);
+        let score = 0;
+        if (titleFold.includes(normalizedQ)) score += 120;
+        else if (hay.includes(normalizedQ)) score += 80;
+        if (tokens.length > 0) {
+          let hits = 0;
+          for (const tok of tokens) {
+            if (titleFold.includes(tok)) {
+              hits += 1;
+              score += 24;
+            } else if (hay.includes(tok)) {
+              hits += 1;
+              score += 12;
+            }
+          }
+          if (hits === tokens.length) score += 45;
+          else if (score < 80 && hits < Math.ceil(tokens.length * 0.6)) score = 0;
+        }
+        return { s, score };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 8)
+      .map((x) => x.s);
   }, [normalizedQ, isAdmin, isManager]);
 
   const flatDestinations = useMemo(() => {

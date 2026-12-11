@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Compass, Stethoscope } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Compass, Copy, RotateCcw, Sliders, Sparkles, Stethoscope, Timer } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 
 type MethodId = 'phin' | 'espresso' | 'v60' | 'moka' | 'coldbrew';
@@ -236,6 +236,12 @@ export const BaristaTroubleshooter: React.FC = () => {
   const [compassPt, setCompassPt] = useState<{ x: number; y: number }>(SYMPTOM_COORDS.sour);
   const draggingCompassRef = useRef(false);
 
+  // Interactive Next-Cup Dial-In Simulator adjustments
+  const [grindClicks, setGrindClicks] = useState<number>(0); // negative = finer (+extraction), positive = coarser (-extraction)
+  const [tempDeltaC, setTempDeltaC] = useState<number>(0); // +C = +extraction, -C = -extraction
+  const [doseDeltaG, setDoseDeltaG] = useState<number>(0); // +g = stronger (-y), -g = lighter (+y)
+  const [copiedRecipe, setCopiedRecipe] = useState(false);
+
   const availableSymptoms = useMemo(
     () => SYMPTOMS.filter((s) => !s.methods || s.methods.includes(method)),
     [method]
@@ -247,10 +253,72 @@ export const BaristaTroubleshooter: React.FC = () => {
 
   const isSweetSpot = Math.hypot(compassPt.x - 50, compassPt.y - 50) <= 14;
 
+  // Compute simulated Next Cup coordinates on the 2D compass (0..100)
+  // Finer grind (-clicks) increases extraction (+x) and slightly increases strength (-y)
+  // Higher temp (+C) increases extraction (+x)
+  // Higher dose (+g) increases strength (-y) and slightly lowers extraction (-x)
+  const hasSimulation = grindClicks !== 0 || tempDeltaC !== 0 || doseDeltaG !== 0;
+  const simPt = useMemo(() => {
+    const nextX = Math.max(8, Math.min(92, Math.round(compassPt.x - grindClicks * 9 + tempDeltaC * 3.5 - doseDeltaG * 2)));
+    const nextY = Math.max(8, Math.min(92, Math.round(compassPt.y + grindClicks * 2 - doseDeltaG * 8.5)));
+    return { x: nextX, y: nextY };
+  }, [compassPt, grindClicks, tempDeltaC, doseDeltaG]);
+
+  const simInSweetSpot = Math.hypot(simPt.x - 50, simPt.y - 50) <= 14;
+
+  const autoDialToSweetSpot = () => {
+    const dx = 50 - compassPt.x; // positive means need MORE extraction
+    const dy = 50 - compassPt.y; // negative means need MORE strength (+dose)
+    const suggestedDose = Math.max(-3, Math.min(3, Math.round(-dy / 8.5)));
+    const residualDx = dx + suggestedDose * 2;
+    const suggestedGrind = Math.max(-4, Math.min(4, Math.round(-residualDx / 9)));
+    const remainingDx = residualDx + suggestedGrind * 9;
+    const suggestedTemp = Math.max(-4, Math.min(4, Math.round(remainingDx / 3.5)));
+    setDoseDeltaG(suggestedDose);
+    setGrindClicks(suggestedGrind);
+    setTempDeltaC(suggestedTemp);
+  };
+
+  const resetSimulation = () => {
+    setGrindClicks(0);
+    setTempDeltaC(0);
+    setDoseDeltaG(0);
+  };
+
   const diagnosis = useMemo(
     () => diagnoseBrew(method, effectiveSymptom),
     [method, effectiveSymptom]
   );
+
+  const handleCopyAdjustment = () => {
+    const mLabel = METHODS.find((m) => m.id === method);
+    const lines = [
+      `ROAR COFFEE® · ${isVi ? 'Phiếu Chỉnh Gu Pha Chế' : 'Barista Dial-In Card'}`,
+      `${isVi ? 'Dụng cụ' : 'Brewer'}: ${isVi ? mLabel?.labelVi : mLabel?.labelEn}`,
+      `${isVi ? 'Chẩn đoán' : 'Diagnosis'}: ${isVi ? diagnosis.stateVi : diagnosis.stateEn}`,
+      `${isVi ? 'Ưu tiên chỉnh' : 'Priority fix'}: ${isVi ? diagnosis.priorityFixVi : diagnosis.priorityFixEn}`,
+      hasSimulation
+        ? `${isVi ? 'Thông số mô phỏng ly sau' : 'Next-cup settings'}: ${
+            grindClicks === 0
+              ? isVi ? 'Giữ cỡ xay' : 'Keep grind'
+              : grindClicks < 0
+                ? `${isVi ? 'Xay mịn hơn' : 'Finer'} ${Math.abs(grindClicks)} ${isVi ? 'nấc' : 'clicks'}`
+                : `${isVi ? 'Xay thô hơn' : 'Coarser'} ${grindClicks} ${isVi ? 'nấc' : 'clicks'}`
+          } · ${
+            tempDeltaC === 0
+              ? isVi ? 'Giữ nhiệt nước' : 'Keep water temp'
+              : `${tempDeltaC > 0 ? '+' : ''}${tempDeltaC}°C`
+          } · ${
+            doseDeltaG === 0
+              ? isVi ? 'Giữ lượng bột' : 'Keep dose'
+              : `${doseDeltaG > 0 ? '+' : ''}${doseDeltaG}g`
+          }`
+        : '',
+    ].filter(Boolean);
+    navigator.clipboard?.writeText(lines.join('\n')).catch(() => {});
+    setCopiedRecipe(true);
+    window.setTimeout(() => setCopiedRecipe(false), 2200);
+  };
 
   const compassVectorGuide = useMemo(() => {
     const dx = compassPt.x - 50; // <0 sour/under, >0 bitter/over
@@ -366,6 +434,7 @@ export const BaristaTroubleshooter: React.FC = () => {
                     onClick={() => {
                       setSymptom(s.id);
                       setCompassPt(SYMPTOM_COORDS[s.id]);
+                      resetSimulation();
                     }}
                     className={`px-3.5 py-2.5 rounded-lg text-xs font-semibold text-left border transition-colors cursor-pointer ${
                       active
@@ -377,6 +446,113 @@ export const BaristaTroubleshooter: React.FC = () => {
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Step 3: Interactive Next-Cup Parameter Simulator */}
+          <div className="space-y-3.5 pt-3 border-t border-[#202020]/10 dark:border-white/10">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#202020] dark:text-[#F1EFEA] inline-flex items-center gap-1.5">
+                <Sliders className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
+                03. {t('Mô phỏng chỉnh thông số ly sau', 'Simulate Next-Cup Adjustments')}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={autoDialToSweetSpot}
+                  className="px-2.5 py-1 rounded-md bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B] hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>{t('Tự căn Điểm Ngọt', 'Auto-Dial')}</span>
+                </button>
+                {hasSimulation && (
+                  <button
+                    type="button"
+                    onClick={resetSimulation}
+                    aria-label={t('Đặt lại mô phỏng', 'Reset simulation')}
+                    className="p-1 rounded-md border border-[#202020]/15 dark:border-white/15 text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#00552B] cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-xl bg-[#FAF7F0] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 p-3.5">
+              {/* Grind Clicks */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-[#202020] dark:text-[#F1EFEA]">
+                    {t('Cỡ xay (Grind Clicks)', 'Grind Adjustment')}
+                  </span>
+                  <span className="font-mono font-bold tabular-nums text-[#00552B] dark:text-[#C6A667]">
+                    {grindClicks === 0
+                      ? t('Giữ nguyên', 'Unchanged')
+                      : grindClicks < 0
+                        ? t(`Mịn hơn ${Math.abs(grindClicks)} nấc`, `${Math.abs(grindClicks)} clicks finer`)
+                        : t(`Thô hơn +${grindClicks} nấc`, `+${grindClicks} clicks coarser`)}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={-4}
+                  max={4}
+                  step={1}
+                  value={grindClicks}
+                  onChange={(e) => setGrindClicks(Number(e.target.value))}
+                  className="w-full accent-[#00552B] cursor-pointer"
+                />
+                <div className="flex justify-between text-[10px] text-[#202020]/55 dark:text-[#F1EFEA]/55">
+                  <span>{t('← Mịn hơn (+chiết xuất)', '← Finer (+extraction)')}</span>
+                  <span>{t('Thô hơn (-đắng) →', 'Coarser (-bitter) →')}</span>
+                </div>
+              </div>
+
+              {/* Water Temp */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-[#202020] dark:text-[#F1EFEA]">
+                    {t('Nhiệt độ nước', 'Water Temperature')}
+                  </span>
+                  <span className="font-mono font-bold tabular-nums text-[#00552B] dark:text-[#C6A667]">
+                    {method === 'coldbrew'
+                      ? `${tempDeltaC === 0 ? '14h' : `${14 + tempDeltaC}h`} (${tempDeltaC >= 0 ? '+' : ''}${tempDeltaC}h)`
+                      : `${92 + tempDeltaC}°C (${tempDeltaC >= 0 ? '+' : ''}${tempDeltaC}°C)`}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={-4}
+                  max={4}
+                  step={1}
+                  value={tempDeltaC}
+                  onChange={(e) => setTempDeltaC(Number(e.target.value))}
+                  className="w-full accent-[#00552B] cursor-pointer"
+                />
+              </div>
+
+              {/* Dose */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-[#202020] dark:text-[#F1EFEA]">
+                    {t('Lượng cà phê (Dose)', 'Coffee Dose Delta')}
+                  </span>
+                  <span className="font-mono font-bold tabular-nums text-[#00552B] dark:text-[#C6A667]">
+                    {doseDeltaG === 0
+                      ? t('Giữ nguyên', 'Unchanged')
+                      : `${doseDeltaG > 0 ? '+' : ''}${doseDeltaG}g`}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={-3}
+                  max={3}
+                  step={1}
+                  value={doseDeltaG}
+                  onChange={(e) => setDoseDeltaG(Number(e.target.value))}
+                  className="w-full accent-[#00552B] cursor-pointer"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -513,7 +689,7 @@ export const BaristaTroubleshooter: React.FC = () => {
                     />
                   )}
 
-                  {/* User Cup Pin */}
+                  {/* User Cup Pin (Current Cup) */}
                   <g>
                     <circle
                       cx={compassPt.x * 2.4}
@@ -531,9 +707,41 @@ export const BaristaTroubleshooter: React.FC = () => {
                       strokeWidth="2.5"
                     />
                   </g>
+
+                  {/* Simulated Next-Cup Trajectory & Predicted Pin */}
+                  {hasSimulation && (
+                    <g>
+                      <line
+                        x1={compassPt.x * 2.4}
+                        y1={compassPt.y * 2.4}
+                        x2={simPt.x * 2.4}
+                        y2={simPt.y * 2.4}
+                        stroke="#059669"
+                        strokeWidth="2.2"
+                        strokeDasharray="3 2"
+                      />
+                      <circle
+                        cx={simPt.x * 2.4}
+                        cy={simPt.y * 2.4}
+                        r="11.5"
+                        fill="#059669"
+                        fillOpacity="0.24"
+                      />
+                      <circle
+                        cx={simPt.x * 2.4}
+                        cy={simPt.y * 2.4}
+                        r="6.5"
+                        fill={simInSweetSpot ? '#00552B' : '#059669'}
+                        stroke="#FFFFFF"
+                        strokeWidth="2.2"
+                      />
+                    </g>
+                  )}
                 </svg>
                 <span className="text-[11px] font-medium text-[#202020]/65 dark:text-[#F1EFEA]/70 mt-1.5 text-center">
-                  {t('Chạm hoặc kéo chấm cam theo vị tách cà phê bạn vừa pha', 'Click or drag the orange pin to match your cup taste')}
+                  {hasSimulation
+                    ? t('Chấm cam: Ly vừa pha · Chấm xanh: Dự đoán ly sau khi chỉnh', 'Orange: Current cup · Green: Simulated next cup')
+                    : t('Chạm hoặc kéo chấm cam theo vị tách cà phê bạn vừa pha', 'Click or drag the orange pin to match your cup taste')}
                 </span>
               </div>
 
@@ -557,6 +765,21 @@ export const BaristaTroubleshooter: React.FC = () => {
                     {isVi ? compassVectorGuide.vi : compassVectorGuide.en}
                   </span>
                 </div>
+                {hasSimulation && (
+                  <div
+                    className={`rounded-lg px-3 py-2 text-xs border ${
+                      simInSweetSpot
+                        ? 'bg-[#00552B]/10 dark:bg-[#00552B]/30 border-[#00552B]/35 text-[#00552B] dark:text-[#86EFAC]'
+                        : 'bg-[#FAF7F0] dark:bg-[#0E1512] border-[#202020]/15 dark:border-white/15 text-[#202020] dark:text-[#F1EFEA]'
+                    }`}
+                  >
+                    <span className="font-bold block">
+                      {simInSweetSpot
+                        ? t('✓ Ly tiếp theo đã vào Điểm Ngọt Chuẩn (18–22% EY)!', '✓ Next cup lands squarely in the Sweet Spot (18–22% EY)!')
+                        : t('Dự đoán ly tiếp theo đang tiến gần Điểm Ngọt — thử bấm "Tự căn Điểm Ngọt"', 'Next cup is moving closer — click "Auto-Dial" for optimal balance')}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -596,7 +819,7 @@ export const BaristaTroubleshooter: React.FC = () => {
             </div>
           </div>
 
-          {/* Suggested Coffee Pairing */}
+          {/* Suggested Coffee Pairing & Quick Actions */}
           <div className="pt-4 border-t border-[#202020]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs">
               <span className="text-[#202020]/60 dark:text-[#F1EFEA]/65 block">
@@ -606,13 +829,30 @@ export const BaristaTroubleshooter: React.FC = () => {
                 {isVi ? diagnosis.suggestedNameVi : diagnosis.suggestedNameEn}
               </span>
             </div>
-            <Link
-              to={localePath(`/product/${diagnosis.suggestedSlug}`)}
-              className="px-4 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-            >
-              <span>{t('Xem sản phẩm', 'View Roast')}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyAdjustment}
+                className="px-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] hover:border-[#00552B] text-[#202020] dark:text-[#F1EFEA] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+              >
+                {copiedRecipe ? <Check className="w-3.5 h-3.5 text-[#00552B]" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedRecipe ? t('Đã chép phiếu chỉnh', 'Copied') : t('Chép công thức', 'Copy Dial-In')}</span>
+              </button>
+              <Link
+                to={localePath('/dong-ho-pha-che')}
+                className="px-3 py-2 rounded-lg border border-[#00552B]/25 dark:border-[#C6A667]/30 bg-[#FAF7F0] dark:bg-[#16221C] text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/10 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <Timer className="w-3.5 h-3.5" />
+                <span>{t('Pha lại với Đồng Hồ', 'Open Brew Timer')}</span>
+              </Link>
+              <Link
+                to={localePath(`/product/${diagnosis.suggestedSlug}`)}
+                className="px-4 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <span>{t('Xem sản phẩm', 'View Roast')}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           </div>
         </div>
       </div>

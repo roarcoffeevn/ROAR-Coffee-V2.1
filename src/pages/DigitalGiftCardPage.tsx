@@ -1,10 +1,90 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Copy, CreditCard, Gift, Mic, Search, Square, Trash2, Volume2 } from 'lucide-react';
+import { Check, Copy, CreditCard, Gift, Loader2, Mic, Search, Sparkles, Square, Trash2, Volume2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useI18n } from '../i18n/I18nContext';
 
 const AMOUNTS = [200000, 500000, 1000000, 2000000] as const;
+
+const STUDIO_AI_VOICES = [
+  { id: 'kore_north', labelVi: 'Nữ Miền Bắc (Ấm áp)', labelEn: 'Northern Female (Warm)' },
+  { id: 'zephyr_south', labelVi: 'Nữ Miền Nam (Ngọt ngào)', labelEn: 'Southern Female (Sweet)' },
+  { id: 'charon_warm', labelVi: 'Nam Miền Bắc (Trầm ấm)', labelEn: 'Northern Male (Deep)' },
+  { id: 'charon_south', labelVi: 'Nam Miền Nam (Thân thiện)', labelEn: 'Southern Male (Friendly)' },
+  { id: 'puck_bright', labelVi: 'Nữ Trẻ Trung (Tươi vui)', labelEn: 'Bright Youthful Voice' },
+  { id: 'fenrir_deep', labelVi: 'Nam Sang Trọng (Reserve)', labelEn: 'Executive Reserve Voice' },
+] as const;
+
+function encodeMonoWav16(samples: Float32Array, sampleRate: number): Blob {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  const writeStr = (offset: number, str: string) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + samples.length * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, samples.length * 2, true);
+  let offset = 44;
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    offset += 2;
+  }
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+async function compressAudioBlobIfNeeded(blob: Blob): Promise<{ blob: Blob; durationSec: number }> {
+  let durationSec = 8;
+  try {
+    const arrayBuf = await blob.arrayBuffer();
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (AudioCtx) {
+      const ctx = new AudioCtx();
+      try {
+        const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+        durationSec = Math.max(1, Math.round(decoded.duration));
+        // If blob exceeds 300KB raw (~400KB base64), downsample cleanly to 11025Hz mono WAV
+        if (blob.size > 300_000 && typeof OfflineAudioContext !== 'undefined') {
+          const targetRate = 11025;
+          const maxDuration = Math.min(decoded.duration, 15);
+          const frameCount = Math.max(1, Math.ceil(maxDuration * targetRate));
+          const offline = new OfflineAudioContext(1, frameCount, targetRate);
+          const src = offline.createBufferSource();
+          src.buffer = decoded;
+          src.connect(offline.destination);
+          src.start(0);
+          const rendered = await offline.startRendering();
+          const compactWav = encodeMonoWav16(rendered.getChannelData(0), targetRate);
+          return { blob: compactWav, durationSec: Math.min(15, durationSec) };
+        }
+      } finally {
+        ctx.close().catch(() => {});
+      }
+    }
+  } catch {
+    // Keep original blob if decode unavailable
+  }
+  return { blob, durationSec };
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error('read_failed'));
+    reader.readAsDataURL(blob);
+  });
+}
 
 const THEMES = [
   {
@@ -51,9 +131,12 @@ export function DigitalGiftCardPage() {
   const [issuedCard, setIssuedCard] = useState<any | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
-  // 15-second Voice Greeting Recorder
+  // 15-second Voice Greeting Recorder + ROAR Studio AI Voice Generator
   const [voiceNoteData, setVoiceNoteData] = useState<string>('');
   const [voiceDurationSec, setVoiceDurationSec] = useState<number>(0);
+  const [voiceSource, setVoiceSource] = useState<'mic' | 'ai' | null>(null);
+  const [aiVoiceId, setAiVoiceId] = useState<(typeof STUDIO_AI_VOICES)[number]['id']>('kore_north');
+  const [generatingAiVoice, setGeneratingAiVoice] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordElapsed, setRecordElapsed] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -123,6 +206,7 @@ export function DigitalGiftCardPage() {
           }
           setVoiceNoteData(dataUrl);
           setVoiceDurationSec(Math.max(1, Math.min(15, sec)));
+          setVoiceSource('mic');
           showToast('Đã lưu lời chúc giọng nói đính kèm vào thiệp e-Gift.');
         };
         reader.readAsDataURL(blob);
@@ -140,6 +224,49 @@ export function DigitalGiftCardPage() {
       }, 1000);
     } catch {
       showToast('Vui lòng cấp quyền Micro để ghi âm lời chúc tặng kèm thiệp.');
+    }
+  };
+
+  const generateStudioAiVoice = async () => {
+    const cleanMsg = message.trim();
+    if (!cleanMsg) {
+      showToast(t('Vui lòng nhập lời chúc trên thiệp trước khi tạo giọng AI.', 'Please write a greeting message first.'));
+      return;
+    }
+    const toPart = recipientName.trim() ? `Gửi ${recipientName.trim()}. ` : '';
+    const fromPart = senderName.trim() ? ` Từ ${senderName.trim()}.` : '';
+    const spokenScript = `${toPart}${cleanMsg}${fromPart}`.slice(0, 210);
+
+    setGeneratingAiVoice(true);
+    try {
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: spokenScript,
+          lang: 'auto',
+          voice: aiVoiceId,
+        }),
+      });
+      if (!res.ok) {
+        showToast(t('Không thể tạo giọng AI lúc này, bạn hãy thử lại nhé.', 'Could not generate AI voice right now.'));
+        return;
+      }
+      const rawBlob = await res.blob();
+      const { blob, durationSec } = await compressAudioBlobIfNeeded(rawBlob);
+      const dataUrl = await blobToDataUrl(blob);
+      if (!dataUrl || dataUrl.length > 475_000) {
+        showToast(t('Lời chúc hơi dài cho thiệp thoại — hãy rút gọn dưới 150 ký tự nhé.', 'Greeting is slightly too long — please shorten under 150 characters.'));
+        return;
+      }
+      setVoiceNoteData(dataUrl);
+      setVoiceDurationSec(durationSec);
+      setVoiceSource('ai');
+      showToast(t('Đã tạo lời chúc bằng Giọng Studio AI ROAR thành công!', 'ROAR Studio AI voice greeting attached!'));
+    } catch {
+      showToast(t('Lỗi kết nối khi tạo giọng Studio AI.', 'Connection error generating Studio AI voice.'));
+    } finally {
+      setGeneratingAiVoice(false);
     }
   };
 
@@ -167,6 +294,14 @@ export function DigitalGiftCardPage() {
         return;
       }
       setIssuedCard(data.card);
+      try {
+        const rawCache = window.localStorage.getItem('roar_issued_gift_cards_v1');
+        const list: any[] = rawCache ? JSON.parse(rawCache) : [];
+        const deduped = [data.card, ...list.filter((c) => c?.card_code !== data.card.card_code)].slice(0, 20);
+        window.localStorage.setItem('roar_issued_gift_cards_v1', JSON.stringify(deduped));
+      } catch {
+        // ignore storage quota
+      }
       showToast(`Đã phát hành thẻ ${data.card.card_code} — sử dụng trực tiếp tại trang Thanh toán.`);
     } finally {
       setIssuing(false);
@@ -175,7 +310,8 @@ export function DigitalGiftCardPage() {
 
   const handleLookup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!lookupCode.trim()) return;
+    const normalizedCode = lookupCode.trim().toUpperCase();
+    if (!normalizedCode) return;
     setLookingUp(true);
     setLookupError('');
     setLookupResult(null);
@@ -183,14 +319,25 @@ export function DigitalGiftCardPage() {
       const res = await apiFetch('/api/gift/digital-cards/lookup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cardCode: lookupCode.trim() }),
+        body: JSON.stringify({ cardCode: normalizedCode }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setLookupError(data.error || 'Không tìm thấy mã thẻ.');
+      if (res.ok && data?.card) {
+        setLookupResult(data.card);
         return;
       }
-      setLookupResult(data.card);
+      try {
+        const rawCache = window.localStorage.getItem('roar_issued_gift_cards_v1');
+        const list: any[] = rawCache ? JSON.parse(rawCache) : [];
+        const localHit = list.find((c) => String(c?.card_code || '').toUpperCase() === normalizedCode);
+        if (localHit) {
+          setLookupResult(localHit);
+          return;
+        }
+      } catch {
+        // ignore local lookup error
+      }
+      setLookupError(data?.error || 'Không tìm thấy mã thẻ.');
     } finally {
       setLookingUp(false);
     }
@@ -460,26 +607,27 @@ export function DigitalGiftCardPage() {
                 />
               </div>
 
-              {/* 15-Second Voice Greeting Recorder */}
-              <div className="rounded-xl border border-[#202020]/12 dark:border-white/12 bg-[#F8F6F0] dark:bg-[#0D1511] p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
+              {/* 15-Second Voice Greeting Recorder + ROAR Studio AI Voice */}
+              <div className="rounded-xl border border-[#202020]/12 dark:border-white/12 bg-[#F8F6F0] dark:bg-[#0D1511] p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-[#1A1F1C] dark:text-[#F4F1EA] flex items-center gap-1.5">
                       <Mic className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
-                      Đính kèm lời chúc giọng nói (tối đa 15 giây · tùy chọn)
+                      {t('Đính kèm lời chúc giọng nói (Ghi âm 15s hoặc Giọng Studio AI)', 'Attach Voice Greeting (15s Mic or Studio AI Voice)')}
                     </p>
                     <p className="text-[11px] text-[#202020]/60 dark:text-white/60">
-                      Người nhận sẽ nghe được giọng nói của bạn ngay khi tra cứu mã thẻ ROAR-GC.
+                      {t('Người nhận sẽ nghe trực tiếp khi mở mã ROAR-GC. Ngại thu âm? Dùng ngay Giọng AI đọc lời chúc của bạn!', 'Recipients play it directly with their ROAR-GC code. Camera/mic shy? Let ROAR Studio AI read it!')}
                     </p>
                   </div>
                   {!recording ? (
                     <button
                       type="button"
+                      disabled={generatingAiVoice}
                       onClick={startRecording}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00552B] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#00552B] text-[#00552B] dark:text-[#C6A667] dark:border-[#C6A667] hover:bg-[#00552B] hover:text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     >
                       <Mic className="w-3.5 h-3.5" />
-                      {voiceNoteData ? 'Thu lại' : 'Ghi âm 15s'}
+                      {voiceNoteData && voiceSource === 'mic' ? 'Thu lại Micro' : 'Ghi âm 15s'}
                     </button>
                   ) : (
                     <button
@@ -493,20 +641,61 @@ export function DigitalGiftCardPage() {
                   )}
                 </div>
 
+                {/* ROAR Studio AI Voice Bar */}
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#202020]/10 dark:border-white/10">
+                  <select
+                    value={aiVoiceId}
+                    onChange={(e) => setAiVoiceId(e.target.value as (typeof STUDIO_AI_VOICES)[number]['id'])}
+                    disabled={recording || generatingAiVoice}
+                    aria-label={t('Chọn giọng đọc Studio AI', 'Select Studio AI voice')}
+                    className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#141E19] border border-[#202020]/15 dark:border-white/15 text-xs font-medium text-[#1A1F1C] dark:text-[#F4F1EA]"
+                  >
+                    {STUDIO_AI_VOICES.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.labelVi}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={recording || generatingAiVoice}
+                    onClick={generateStudioAiVoice}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    {generatingAiVoice ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5 text-[#C6A667]" />
+                    )}
+                    <span>{generatingAiVoice ? t('Đang thu Studio AI...', 'Generating...') : t('Tạo Giọng Studio AI', 'Generate Studio AI Voice')}</span>
+                  </button>
+                </div>
+
                 {voiceNoteData && !recording && (
-                  <div className="flex items-center gap-2">
-                    <audio controls src={voiceNoteData} className="flex-1 h-9" />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setVoiceNoteData('');
-                        setVoiceDurationSec(0);
-                      }}
-                      className="p-2 rounded-lg border border-[#202020]/15 dark:border-white/15 hover:text-red-600 cursor-pointer"
-                      title="Xóa bản ghi âm"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667]">
+                      <span className="inline-flex items-center gap-1">
+                        <Volume2 className="w-3.5 h-3.5" />
+                        {voiceSource === 'ai'
+                          ? t(`Đã đính kèm Giọng Studio AI ROAR (${voiceDurationSec}s)`, `ROAR Studio AI Voice attached (${voiceDurationSec}s)`)
+                          : t(`Đã đính kèm bản ghi Micro (${voiceDurationSec}s)`, `Microphone recording attached (${voiceDurationSec}s)`)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <audio controls src={voiceNoteData} className="flex-1 h-9" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVoiceNoteData('');
+                          setVoiceDurationSec(0);
+                          setVoiceSource(null);
+                        }}
+                        className="p-2 rounded-lg border border-[#202020]/15 dark:border-white/15 hover:text-red-600 cursor-pointer"
+                        title="Xóa lời chúc thoại"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

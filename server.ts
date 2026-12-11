@@ -88,6 +88,7 @@ import {
   type VcbRateMode,
 } from './server/vietcombank.ts';
 import {
+  analyzeBaristaBrewPhoto,
   chatWithRoarBarista,
   GeminiTranslationError,
   resolveTtsLanguage,
@@ -1305,6 +1306,44 @@ const ttsRateWindowMs = 60_000;
 const ttsRateMaxPerWindow = 60;
 const ttsRateBuckets = new Map<string, number[]>();
 
+app.post('/api/barista-vision', async (req, res) => {
+  const imageBase64Raw = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64 : '';
+  const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType : 'image/jpeg';
+  const focusMode = (['espresso_puck', 'crema_cup', 'v60_phin_bed', 'grind_beans'].includes(req.body?.focusMode)
+    ? req.body.focusMode
+    : 'espresso_puck') as 'espresso_puck' | 'crema_cup' | 'v60_phin_bed' | 'grind_beans';
+  const notes = typeof req.body?.notes === 'string' ? req.body.notes.slice(0, 300) : '';
+  const lang = req.body?.lang === 'en' ? 'en' : 'vi';
+
+  const cleanBase64 = imageBase64Raw.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '').trim();
+  if (!cleanBase64 || cleanBase64.length < 120) {
+    res.status(400).json({ error: 'Vui lòng tải lên hoặc chụp ảnh pha chế rõ nét.', code: 'INVALID_IMAGE' });
+    return;
+  }
+  if (cleanBase64.length > 4_500_000) {
+    res.status(413).json({ error: 'Ảnh quá lớn, vui lòng chọn ảnh dưới 3MB.', code: 'IMAGE_TOO_LARGE' });
+    return;
+  }
+
+  try {
+    const diagnosis = await analyzeBaristaBrewPhoto({
+      imageBase64: cleanBase64,
+      mimeType,
+      focusMode,
+      notes,
+      lang,
+    });
+    res.json({ ok: true, diagnosis });
+  } catch (err: any) {
+    const status = err instanceof GeminiTranslationError ? err.status : 500;
+    const message =
+      err instanceof GeminiTranslationError
+        ? err.message
+        : 'Không thể phân tích hình ảnh lúc này, vui lòng thử lại sau vài giây.';
+    res.status(status).json({ error: message, code: err?.code || 'VISION_FAILED' });
+  }
+});
+
 app.post('/api/tts', async (req, res) => {
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
     .split(',')[0]
@@ -1344,7 +1383,7 @@ app.post('/api/tts', async (req, res) => {
     req.body?.lang === 'en' ? 'en' : req.body?.lang === 'vi' ? 'vi' : 'auto';
   const forceLang = Boolean(req.body?.forceLang);
   const resolvedLang = resolveTtsLanguage(cleanText, requestedLang, forceLang);
-  const rawVoiceId = String(req.body?.voiceId || 'kore_north');
+  const rawVoiceId = String(req.body?.voiceId || req.body?.voice || 'kore_north');
   const voiceId: StudioTtsVoiceId = Object.prototype.hasOwnProperty.call(STUDIO_TTS_VOICES, rawVoiceId)
     ? (rawVoiceId as StudioTtsVoiceId)
     : 'kore_north';

@@ -4,6 +4,7 @@ import {
   BellRing,
   CalendarPlus,
   Clock,
+  Cloud,
   Coffee,
   Droplets,
   Flame,
@@ -22,6 +23,7 @@ import {
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { completeQuestStep } from '../lib/dailyQuestEngine';
+import { useUserToolCloudSync } from '../lib/userToolCloudSync';
 import {
   ALL_DAYS,
   downloadRemindersIcs,
@@ -142,6 +144,17 @@ export const SmartVoiceReminderHub: React.FC = () => {
   const [newAction, setNewAction] = useState<ReminderActionType>('brew_timer');
   const [newDays, setNewDays] = useState<number[]>(ALL_DAYS);
   const [newScript, setNewScript] = useState('');
+
+  const cloudSync = useUserToolCloudSync<SmartReminderStore>('voiceReminders', store, (cloud) => {
+    if (!cloud || !Array.isArray(cloud.reminders)) return;
+    const cloudVoice = (cloud as any).voice || (cloud as any).settings || {};
+    const merged: SmartReminderStore = {
+      voice: { ...store.voice, ...cloudVoice },
+      reminders: cloud.reminders.length > 0 ? cloud.reminders : store.reminders,
+    };
+    saveSmartReminderStore(merged);
+    setStore(merged);
+  });
 
   useEffect(() => {
     const unsub = subscribeSmartReminders((next) => setStore(next));
@@ -361,6 +374,16 @@ export const SmartVoiceReminderHub: React.FC = () => {
               {nextUpcoming
                 ? `${t('Tiếp theo', 'Next')}: ${nextUpcoming.reminder.time} (${formatCountdown(nextUpcoming.minutesUntil, isVi)})`
                 : t('Chưa có lịch nào đang bật', 'No active reminders')}
+            </p>
+            <p className="text-[10px] text-[#E7C983]/85 inline-flex items-center gap-1 pt-0.5">
+              <Cloud className="w-3 h-3 shrink-0" />
+              <span className="truncate">
+                {cloudSync.signedIn
+                  ? cloudSync.status === 'syncing'
+                    ? t('Đang đồng bộ lịch...', 'Syncing...')
+                    : t('Đã đồng bộ đám mây', 'Cloud synced')
+                  : t('Lưu máy · Đăng nhập để đồng bộ', 'Local · Sign in to sync')}
+              </span>
             </p>
           </div>
         </div>

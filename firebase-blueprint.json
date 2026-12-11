@@ -1790,6 +1790,40 @@
         "mimeType", "sizeBytes", "sourceType", "isPublic", "uploadedBy",
         "createdAt", "updatedAt"
       ]
+    },
+    "UserToolSync": {
+      "title": "UserToolSync",
+      "description": "Owner-isolated cross-device cloud sync for ROAR user tools (Cafe TV Menu Kiosk, 7-Day Scientific Coffee Habit Challenge, Smart Voice Reminders).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tvMenu": {
+          "type": "object",
+          "description": "Cafe TV Menu Kiosk layout, shop header, Wi-Fi QR, theme, and menu items (up to 40 items)."
+        },
+        "habit7": {
+          "type": "object",
+          "description": "7-Day Scientific Coffee Habit Challenge progress (completedDays, waterGlasses, caffeineMg, holderName)."
+        },
+        "voiceReminders": {
+          "type": "object",
+          "description": "Smart Voice Reminder Hub voice settings and scheduled reminders (up to 30 reminders)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -1916,6 +1950,10 @@
     "/cms_media_assets/{assetId}": {
       "schema": { "$ref": "#/entities/CmsMediaAsset" },
       "description": "Admin-managed Media Library image assets persisted across devices on roarcoffee.vn."
+    },
+    "/user_tool_sync/{userId}": {
+      "schema": { "$ref": "#/entities/UserToolSync" },
+      "description": "Owner-isolated cross-device cloud sync for Cafe TV Menu Kiosk, 7-Day Coffee Challenge, and Smart Voice Reminders."
     }
   }
 }

@@ -1057,6 +1057,120 @@ export async function synthesizeArticleSpeech(params: {
   }
 }
 
+export interface BaristaVisionRequest {
+  imageBase64: string;
+  mimeType: string;
+  focusMode: 'espresso_puck' | 'crema_cup' | 'v60_phin_bed' | 'grind_beans';
+  notes?: string;
+  lang?: 'vi' | 'en';
+}
+
+export interface BaristaVisionResult {
+  subjectRecognized: string;
+  extractionScore: number;
+  verdictLabel: string;
+  visualFindings: string[];
+  priorityFix: string;
+  adjustments: {
+    grind: string;
+    temperature: string;
+    doseRatio: string;
+    technique: string;
+  };
+  roarBeanPairing: string;
+}
+
+export async function analyzeBaristaBrewPhoto(
+  input: BaristaVisionRequest
+): Promise<BaristaVisionResult> {
+  const ai = getGeminiClient();
+  const isEn = input.lang === 'en';
+  const focusMap: Record<BaristaVisionRequest['focusMode'], string> = {
+    espresso_puck: 'Spent Espresso Puck (look for channeling pinholes, cracks, uneven tamp slant, wet/soupy surface, screen imprint)',
+    crema_cup: 'Espresso Crema or Brewed Coffee Cup (look for hazelnut tiger-striping, pale blonde thin crema, dark burnt ring, bubbles)',
+    v60_phin_bed: 'V60 Pour-Over or Vietnamese Phin Coffee Bed (look for flat bed vs crater/walls, excessive silty fines, uneven saturation)',
+    grind_beans: 'Coffee Grounds or Roasted Beans / Coffee Bag (assess grind uniformity, boulders vs fines, roast color uniformity, surface oil, freshness)',
+  };
+
+  const prompt = isEn
+    ? `Analyze this barista photo focused on: ${focusMap[input.focusMode]}. User context: "${input.notes || 'None'}". Provide an honest, practical, SCA-grounded visual extraction diagnosis in English. If the photo is not coffee-related, gently say so in subjectRecognized and give score 0.`
+    : `Phân tích hình ảnh pha chế cà phê này với trọng tâm: ${focusMap[input.focusMode]}. Ghi chú người dùng: "${input.notes || 'Không có'}". Đưa ra chẩn đoán chiết xuất trực quan, thực tế, chuẩn SCA bằng Tiếng Việt tự nhiên, dễ áp dụng ngay cho ly tiếp theo. Nếu ảnh không liên quan đến cà phê/pha chế, hãy nêu rõ lịch sự trong subjectRecognized và chấm điểm 0.`;
+
+  const response = await ai.models.generateContent({
+    model: 'gemini-4-hydrogen',
+    contents: {
+      parts: [
+        {
+          inlineData: {
+            mimeType: input.mimeType || 'image/jpeg',
+            data: input.imageBase64,
+          },
+        },
+        { text: prompt },
+      ],
+    },
+    config: {
+      systemInstruction:
+        'You are the Head Q-Grader & Barista Trainer at ROAR COFFEE Vietnam. Return ONLY valid JSON matching the exact schema. Be specific, encouraging, and technically accurate.',
+      thinkingConfig: {
+        thinkingLevel: ThinkingLevel.LOW,
+      },
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          subjectRecognized: { type: Type.STRING, description: 'What is clearly visible in the photo' },
+          extractionScore: { type: Type.INTEGER, description: 'Visual quality score from 0 to 100' },
+          verdictLabel: { type: Type.STRING, description: 'Short 3-6 word diagnosis verdict' },
+          visualFindings: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description: '3 to 4 concrete visual observations spotted in the image',
+          },
+          priorityFix: { type: Type.STRING, description: 'Single highest-impact fix for the next cup' },
+          adjustments: {
+            type: Type.OBJECT,
+            properties: {
+              grind: { type: Type.STRING, description: 'Specific grind size adjustment' },
+              temperature: { type: Type.STRING, description: 'Specific brew water temperature recommendation' },
+              doseRatio: { type: Type.STRING, description: 'Specific coffee dose or brew ratio adjustment' },
+              technique: { type: Type.STRING, description: 'Specific distribution, tamp, bloom, or pour technique' },
+            },
+            required: ['grind', 'temperature', 'doseRatio', 'technique'],
+          },
+          roarBeanPairing: { type: Type.STRING, description: 'Suggested ROAR COFFEE roast style best suited for this brew setup' },
+        },
+        required: [
+          'subjectRecognized',
+          'extractionScore',
+          'verdictLabel',
+          'visualFindings',
+          'priorityFix',
+          'adjustments',
+          'roarBeanPairing',
+        ],
+      },
+    },
+  });
+
+  const raw = (response.text || '{}').trim();
+  const parsed = JSON.parse(raw) as BaristaVisionResult;
+  return {
+    subjectRecognized: parsed.subjectRecognized || (isEn ? 'Coffee brew sample' : 'Mẫu pha chế cà phê'),
+    extractionScore: Math.max(0, Math.min(100, Number(parsed.extractionScore) || 0)),
+    verdictLabel: parsed.verdictLabel || (isEn ? 'Visual Audit Ready' : 'Đã phân tích ảnh'),
+    visualFindings: Array.isArray(parsed.visualFindings) ? parsed.visualFindings.slice(0, 5) : [],
+    priorityFix: parsed.priorityFix || '',
+    adjustments: {
+      grind: parsed.adjustments?.grind || '-',
+      temperature: parsed.adjustments?.temperature || '-',
+      doseRatio: parsed.adjustments?.doseRatio || '-',
+      technique: parsed.adjustments?.technique || '-',
+    },
+    roarBeanPairing: parsed.roarBeanPairing || 'ROAR Espresso Gold / Phin Heritage',
+  };
+}
+
 
 
 
