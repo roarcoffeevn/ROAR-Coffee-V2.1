@@ -815,3 +815,88 @@ export function saveCompetitorSwipes(items: CompetitorSwipeItem[]): void {
     // ignore quota error
   }
 }
+
+// ============================================================================
+// SRT SUBTITLE GENERATOR & CSV EXPORT FOR CAPCUT / PREMIERE / CONTENT TEAMS
+// ============================================================================
+
+export interface SrtCue {
+  index: number;
+  startSec: number;
+  endSec: number;
+  startLabel: string;
+  endLabel: string;
+  text: string;
+}
+
+function formatSrtTimestamp(totalSeconds: number): string {
+  const safe = Math.max(0, totalSeconds);
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = Math.floor(safe % 60);
+  const ms = Math.round((safe - Math.floor(safe)) * 1000);
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+}
+
+export function buildSrtSubtitles(script: string, speedMultiplier = 1.0): { cues: SrtCue[]; srtText: string } {
+  const cleaned = script.replace(/\r\n/g, '\n').trim();
+  if (!cleaned) return { cues: [], srtText: '' };
+
+  const rawChunks = cleaned
+    .split(/(?<=[.!?…])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  // Split very long chunks (> 85 chars) on commas for punchy TikTok/Reels captions
+  const segments: string[] = [];
+  for (const chunk of rawChunks) {
+    if (chunk.length <= 85) {
+      segments.push(chunk);
+    } else {
+      const subParts = chunk.split(/,\s+/).map((p) => p.trim()).filter(Boolean);
+      segments.push(...subParts);
+    }
+  }
+
+  const wordsPerSecond = 2.85 * Math.max(0.7, Math.min(1.5, speedMultiplier));
+  let cursor = 0;
+  const cues: SrtCue[] = segments.map((seg, idx) => {
+    const words = seg.split(/\s+/).filter(Boolean).length;
+    const duration = Math.max(1.2, Number((words / wordsPerSecond + 0.35).toFixed(2)));
+    const startSec = Number(cursor.toFixed(2));
+    const endSec = Number((cursor + duration).toFixed(2));
+    cursor = endSec + 0.1;
+    return {
+      index: idx + 1,
+      startSec,
+      endSec,
+      startLabel: formatSrtTimestamp(startSec),
+      endLabel: formatSrtTimestamp(endSec),
+      text: seg,
+    };
+  });
+
+  const srtText = cues
+    .map((c) => `${c.index}\n${c.startLabel} --> ${c.endLabel}\n${c.text}\n`)
+    .join('\n');
+
+  return { cues, srtText };
+}
+
+export function buildScriptVariantsCsv(variants: ScriptBatchVariant[]): string {
+  const esc = (v: string) => `"${String(v || '').replace(/"/g, '""')}"`;
+  const header = ['Ma Bien The', 'Nen Tang De Xuat', 'Uoc Luong (Giay)', 'Hook 3s', 'Body', 'CTA', 'Full Script'];
+  const rows = variants.map((v) =>
+    [
+      esc(v.code),
+      esc(v.recommendedPlatform),
+      String(v.estSeconds),
+      esc(v.hook),
+      esc(v.body),
+      esc(v.cta),
+      esc(v.fullScript),
+    ].join(',')
+  );
+  return `\uFEFF${header.join(',')}\n${rows.join('\n')}`;
+}
+

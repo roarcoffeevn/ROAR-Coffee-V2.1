@@ -2694,7 +2694,9 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
         <SocialFlowCreatorVaultTab
           posts={data.posts}
           products={products}
+          apiFetch={apiFetch}
           showToast={showToast}
+          onRefreshSocialFlow={loadOverview}
           onPushToScheduler={handleQuickPushPost}
         />
       )}
