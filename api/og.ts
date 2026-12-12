@@ -222,6 +222,30 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; sc
       'Thẩm định mặt bằng quán qua 10 tiêu chí F&B, cảnh báo Red Flag, tính số ly tối thiểu trả tiền thuê nhà và so sánh trực quan 3 địa điểm.',
     schemaType: 'WebApplication',
   },
+  '/tinh-gia-san-tmdt': {
+    title: 'Tính Giá Bán, Phí Sàn Shopee / TikTok Shop / Lazada & ROAS Hòa Vốn | ROAR COFFEE®',
+    description:
+      'Tính lãi ròng từng gói cà phê đóng gói trên 4 sàn TMĐT sau phí cố định, thanh toán, Freeship Xtra, hoa hồng KOC, thuế và chi phí quảng cáo.',
+    schemaType: 'WebApplication',
+  },
+  '/thiet-ke-tem-nhan-ca-phe': {
+    title: 'Thiết Kế & In Tem Nhãn Túi Cà Phê Chuẩn Nghị Định 43 + EAN-13 | ROAR COFFEE®',
+    description:
+      'Kiểm tra đủ 7 thông tin bắt buộc trên bao bì cà phê, tạo mã vạch GS1 EAN-13 kèm QR truy xuất mẻ rang và tải file in nhiệt 50×70mm / 70×100mm.',
+    schemaType: 'WebApplication',
+  },
+  '/phan-tich-me-rang-ror': {
+    title: 'Phân Tích Mẻ Rang Chuyên Sâu DTR% & Biểu Đồ RoR (Artisan CSV) | ROAR COFFEE®',
+    description:
+      'Nạp log CSV từ Artisan/Cropster vẽ đường nhiệt Bean Temp × RoR, tính DTR%, hao hụt rang và tự động chẩn đoán lỗi Crash, Flick, Baking.',
+    schemaType: 'WebApplication',
+  },
+  '/chon-may-pha-ca-phe': {
+    title: 'Tư Vấn Chọn Máy Pha & Máy Xay Cà Phê Theo Ngân Sách & Công Suất | ROAR COFFEE®',
+    description:
+      'Gợi ý cấu hình máy pha Espresso, máy xay và hệ lọc nước tối ưu cho Gia đình, Văn phòng, Xe Take-away và Quán 1–2 Group kèm bảng hoàn vốn.',
+    schemaType: 'WebApplication',
+  },
 };
 
 function buildRouteMeta(reqPath: string): RouteMeta {

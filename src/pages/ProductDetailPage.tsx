@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Bell, BookOpen, Box, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Expand, Flame, Gamepad2, Gift, Heart, HelpCircle, Link2, Nut, RefreshCw, ScanBarcode, Share2, ShieldAlert, ShoppingBag, Sparkles, Star, Tag, X } from 'lucide-react';
+import { ArrowLeft, Bell, BookOpen, Box, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Expand, Flame, Gamepad2, Gift, Heart, HelpCircle, Link2, Nut, Plus, RefreshCw, ScanBarcode, Share2, ShieldAlert, ShoppingBag, Sparkles, Star, Tag, Truck, X } from 'lucide-react';
 import { B2BInquiryModal } from '../components/B2BInquiryModal';
 import { CafeMarginCalculator } from '../components/CafeMarginCalculator';
 import { CoffeeCompareButton } from '../components/CoffeeCompareBar';
@@ -14,7 +14,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { getProductGallery } from '../lib/media';
 import { localizeBrewingMethod, localizeCoffeeType, localizeJournalCategory, localizeVariantLabel } from '../lib/i18nHelpers';
-import { applyRetailPackDiscount, RETAIL_PACK_DISCOUNT_TIERS, RETAIL_VOLUME_DISCOUNT_CATEGORIES, resolveVolumeTier } from '../lib/pricing';
+import { applyRetailPackDiscount, calculateShippingFee, RETAIL_PACK_DISCOUNT_TIERS, RETAIL_VOLUME_DISCOUNT_CATEGORIES, resolveVolumeTier } from '../lib/pricing';
 import { updateCustomSeoHead, upsertJsonLd } from '../lib/routeSeo';
 import { fetchJournalWithFallback, fetchProductBySlugWithFallback, fetchProductsWithFallback } from '../lib/staticFallback';
 import { getArticlesForProduct } from '../lib/journalEcosystem';
@@ -41,6 +41,9 @@ export const ProductDetailPage: React.FC = () => {
   const {
     formatPrice,
     addToCart,
+    cart,
+    cartSubtotalVnd,
+    settings,
     wishlist,
     toggleWishlist,
     trackRecentlyViewed,
@@ -1371,6 +1374,122 @@ export const ProductDetailPage: React.FC = () => {
                   {t('Yêu cầu giá sỉ / HORECA', 'Wholesale Inquiry')}
                 </button>
               </div>
+
+              {/* Freeship Add-on Booster ("Mua Kèm Chạm Freeship") */}
+              {!isGreen && !isGiftVoucher && (() => {
+                const shipCalc = calculateShippingFee(cartSubtotalVnd, settings);
+                const freeShipTarget = shipCalc.freeThresholdVnd || 500000;
+                const projectedTotal = cartSubtotalVnd + effectiveUnitVnd * quantity;
+                const remainingForFreeShip = Math.max(0, freeShipTarget - projectedTotal);
+                const progressPct = Math.min(100, Math.round((projectedTotal / freeShipTarget) * 100));
+                const cartProductIds = new Set(cart.map((c) => c.productId));
+                const pool = [...(pairingMatch ? [pairingMatch] : []), ...related].filter(
+                  (item, idx, arr) =>
+                    item.id !== product.id &&
+                    item.category !== 'green_bean' &&
+                    item.category !== 'gift_voucher' &&
+                    !cartProductIds.has(item.id) &&
+                    arr.findIndex((x) => x.id === item.id) === idx
+                );
+                const addons = pool
+                  .sort((a, b) => {
+                    const pa = a.variants?.[0]?.priceVnd ?? a.price_vnd;
+                    const pb = b.variants?.[0]?.priceVnd ?? b.price_vnd;
+                    if (remainingForFreeShip > 0) {
+                      return Math.abs(pa - remainingForFreeShip) - Math.abs(pb - remainingForFreeShip);
+                    }
+                    return pa - pb;
+                  })
+                  .slice(0, 2);
+
+                if (addons.length === 0 && remainingForFreeShip === 0) return null;
+
+                return (
+                  <div className="rounded-xl border border-[#00552B]/20 dark:border-[#C6A667]/25 bg-[#F8F5EF] dark:bg-[#0E1512] p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#003D25] dark:text-[#E8D5A8] inline-flex items-center gap-1.5">
+                        <Truck className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667] shrink-0" />
+                        {remainingForFreeShip > 0
+                          ? t(
+                              `Thêm ${formatPrice(remainingForFreeShip)} nữa để Freeship 0₫`,
+                              `Add ${formatPrice(remainingForFreeShip)} more for Free Shipping`
+                            )
+                          : t('Đơn dự kiến đã đạt Freeship 0₫ toàn quốc', 'Projected order unlocks Free Shipping')}
+                      </span>
+                      <span className="font-mono text-[11px] font-bold text-[#00552B] dark:text-[#C6A667] tabular-nums shrink-0">
+                        {progressPct}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[#202020]/10 dark:bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#00552B] dark:bg-[#C6A667] transition-all duration-300"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                    {addons.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                        {addons.map((addon) => {
+                          const v0 = addon.variants?.[0];
+                          const addonVnd = v0?.priceVnd ?? addon.price_vnd;
+                          const addonUsd = v0?.priceUsd ?? addon.price_usd;
+                          const addonSku = v0?.sku || addon.sku;
+                          const addonLabel = v0?.label || '250g';
+                          return (
+                            <div
+                              key={`fs-addon-${addon.id}`}
+                              className="flex items-center gap-2.5 p-2 rounded-lg bg-white dark:bg-[#16221C] border border-[#202020]/8 dark:border-white/10"
+                            >
+                              <div className="w-10 h-10 rounded-md overflow-hidden bg-[#F8F5EF] dark:bg-[#0E1512] shrink-0">
+                                <MediaImage
+                                  imageKey={v0?.imageKey || addon.image_key}
+                                  alt={lang === 'vi' ? addon.name_vi : addon.name_en}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-[11.5px] font-semibold text-[#202020] dark:text-[#F1EFEA] truncate">
+                                  {lang === 'vi' ? addon.name_vi : addon.name_en}
+                                </p>
+                                <p className="text-[11px] font-mono font-bold text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                                  {formatPrice(addonVnd)}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  addToCart({
+                                    productId: addon.id,
+                                    slug: addon.slug,
+                                    sku: addonSku,
+                                    nameVi: addon.name_vi,
+                                    nameEn: addon.name_en,
+                                    variantLabel: addonLabel,
+                                    unitPriceVnd: addonVnd,
+                                    unitPriceUsd: addonUsd,
+                                    category: addon.category,
+                                    quantity: 1,
+                                    imageKey: v0?.imageKey || addon.image_key,
+                                  });
+                                  showToast(
+                                    t(
+                                      `Đã thêm "${addon.name_vi}" vào giỏ!`,
+                                      `Added "${addon.name_en}" to cart!`
+                                    )
+                                  );
+                                }}
+                                className="px-2.5 py-1.5 rounded-md bg-[#00552B] hover:bg-[#003D25] text-white text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                              >
+                                <Plus className="w-3 h-3" />
+                                <span>{t('Thêm', 'Add')}</span>
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Back-in-Stock / Fresh Batch Alert Box */}
               {(effectiveVariantStock <= 0 || restockOpen) ? (

@@ -21,6 +21,8 @@ import {
   X,
   Phone,
   Mail,
+  Pin,
+  PinOff,
 } from 'lucide-react';
 import { AdaptiveLogo } from './AdaptiveLogo';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
@@ -34,6 +36,14 @@ import { useStore } from '../context/StoreContext';
 import { groupSubMenuItems, parseCmsMenus, type CmsMenuItem, type CmsSubMenuItem, type SubMenuGroup } from '../lib/cmsNavigation';
 import { TOTAL_GAMES_COUNT } from '../lib/gamesCatalog';
 import { hardRefreshToHome } from '../lib/hardRefreshHome';
+import {
+  findPinItemByPath,
+  loadHubPinnedIds,
+  MAX_HUB_PINS,
+  PINNABLE_UTILITIES_CATALOG,
+  subscribeHubPins,
+  toggleHubPinById,
+} from '../lib/pinnedUtilities';
 
 function isExternalHref(path: string): boolean {
   return /^https?:\/\//i.test(path);
@@ -306,10 +316,55 @@ export const Header: React.FC = () => {
     moved: false,
   });
   const quickbarResumeTimerRef = useRef<number | null>(null);
+  const [pinnedToolIds, setPinnedToolIds] = useState<string[]>(() => loadHubPinnedIds());
+  const [pinBarExpanded, setPinBarExpanded] = useState(false);
+
+  useEffect(() => subscribeHubPins(setPinnedToolIds), []);
+
+  const currentPinnableTool = useMemo(() => findPinItemByPath(cleanPath), [cleanPath]);
+  const isCurrentToolPinned = currentPinnableTool ? pinnedToolIds.includes(currentPinnableTool.id) : false;
+
+  const pinnedQuickbarItems = useMemo(() => {
+    const isManager = user?.role === 'admin' || user?.role === 'b2b_partner';
+    return pinnedToolIds
+      .map((id) => PINNABLE_UTILITIES_CATALOG.find((item) => item.id === id))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .filter((item) => !item.managerOnly || isManager)
+      .slice(0, MAX_HUB_PINS);
+  }, [pinnedToolIds, user?.role]);
+
+  const handleToggleCurrentToolPin = () => {
+    if (!currentPinnableTool) return;
+    const res = toggleHubPinById(currentPinnableTool.id);
+    if (res.limitReached) {
+      showToast(
+        t(
+          `Thanh thước đã đủ ${MAX_HUB_PINS} công cụ ghim — hãy bỏ ghim 1 mục trước.`,
+          `Pin bar already has ${MAX_HUB_PINS} pinned tools — unpin one first.`
+        )
+      );
+      setPinBarExpanded(true);
+    } else if (res.added) {
+      showToast(
+        t(
+          `Đã ghim "${currentPinnableTool.labelVi}" lên thanh thước cố định!`,
+          `Pinned "${currentPinnableTool.labelEn}" to your fixed quickbar!`
+        )
+      );
+    } else {
+      showToast(
+        t(
+          `Đã bỏ ghim "${currentPinnableTool.labelVi}" khỏi thanh thước.`,
+          `Unpinned "${currentPinnableTool.labelEn}" from quickbar.`
+        )
+      );
+    }
+  };
 
   useEffect(() => {
     setActiveLevel2GroupKey(null);
-  }, [openMegaId]);
+    setPinBarExpanded(false);
+  }, [openMegaId, cleanPath]);
 
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
@@ -1396,16 +1451,135 @@ export const Header: React.FC = () => {
         >
           <nav
             aria-label={t('Danh mục sản phẩm nhanh', 'Quick product categories')}
-            className="relative max-w-[1280px] mx-auto overflow-hidden py-1.5 lg:py-1 text-[11.5px]"
+            className="relative max-w-[1280px] mx-auto py-1.5 lg:py-1 text-[11.5px] flex items-center"
           >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 w-7 sm:w-10 z-10 bg-gradient-to-r from-[#003D25] to-transparent"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 w-7 sm:w-10 z-10 bg-gradient-to-l from-[#003D25] to-transparent"
-            />
+            {/* Personal Pinned Tools Cluster (Fixed on Left of Ruler Bar) */}
+            <div className="relative z-20 flex items-center gap-1 pl-2.5 sm:pl-4 pr-2 border-r border-white/15 shrink-0 bg-[#003D25]">
+              <button
+                type="button"
+                onClick={() => setPinBarExpanded((v) => !v)}
+                aria-expanded={pinBarExpanded}
+                title={t('Tiện ích đã ghim lên thanh thước', 'Your pinned quickbar tools')}
+                className={`px-2 py-1 rounded-md inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  pinBarExpanded
+                    ? 'bg-[#C6A667] text-[#111111] font-bold'
+                    : 'bg-white/10 text-[#E8D5A8] hover:bg-white/18 font-semibold'
+                }`}
+              >
+                <Pin className="w-3 h-3" />
+                <span className="hidden sm:inline">{t('Ghim', 'Pinned')}</span>
+                <span className="font-mono text-[10px] tabular-nums opacity-85">({pinnedQuickbarItems.length})</span>
+              </button>
+
+              {currentPinnableTool && (
+                <button
+                  type="button"
+                  onClick={handleToggleCurrentToolPin}
+                  title={
+                    isCurrentToolPinned
+                      ? t('Bỏ ghim trang hiện tại', 'Unpin current tool')
+                      : t('Ghim trang này lên thanh thước', 'Pin this tool to quickbar')
+                  }
+                  className={`px-2 py-1 rounded-md inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    isCurrentToolPinned
+                      ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/35 hover:bg-emerald-500/35 font-semibold'
+                      : 'bg-white/8 text-[#F8F5EF]/85 hover:bg-white/16 border border-white/15'
+                  }`}
+                >
+                  {isCurrentToolPinned ? <PinOff className="w-3 h-3" /> : <Pin className="w-3 h-3" />}
+                  <span className="hidden md:inline">
+                    {isCurrentToolPinned ? t('Đã ghim', 'Pinned') : t('Ghim trang này', 'Pin page')}
+                  </span>
+                </button>
+              )}
+
+              {/* Desktop inline top-2 pinned shortcuts */}
+              <div className="hidden xl:flex items-center gap-1 pl-0.5">
+                {pinnedQuickbarItems.slice(0, 2).map((pin) => {
+                  const activePin = cleanPath === pin.path;
+                  return (
+                    <Link
+                      key={`qpin-${pin.id}`}
+                      to={localePath(pin.path)}
+                      className={`px-2.5 py-1 rounded-md whitespace-nowrap shrink-0 max-w-[148px] truncate transition-colors ${
+                        activePin
+                          ? 'bg-[#C6A667] text-[#111111] font-bold'
+                          : 'text-[#E8D5A8] hover:text-white hover:bg-white/10 font-medium'
+                      }`}
+                    >
+                      {lang === 'vi' ? pin.labelVi : pin.labelEn}
+                    </Link>
+                  );
+                })}
+              </div>
+
+              {/* Popover manager for all pinned tools */}
+              {pinBarExpanded && (
+                <div className="absolute left-2.5 sm:left-4 top-full mt-1.5 w-[290px] sm:w-[330px] rounded-xl bg-[#0B2218] border border-[#C6A667]/35 shadow-xl p-3 space-y-2 z-50 text-[#F8F5EF]">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+                    <span className="text-[11px] font-bold text-[#E8D5A8] inline-flex items-center gap-1.5">
+                      <Pin className="w-3 h-3" />
+                      {t(`Tiện ích ghim (${pinnedQuickbarItems.length}/${MAX_HUB_PINS})`, `Pinned Tools (${pinnedQuickbarItems.length}/${MAX_HUB_PINS})`)}
+                    </span>
+                    <Link
+                      to={localePath('/tien-ich')}
+                      onClick={() => setPinBarExpanded(false)}
+                      className="text-[10.5px] text-[#C6A667] hover:underline font-semibold whitespace-nowrap"
+                    >
+                      {t('Tất cả công cụ →', 'All tools →')}
+                    </Link>
+                  </div>
+                  {pinnedQuickbarItems.length === 0 ? (
+                    <p className="text-[11px] text-[#F8F5EF]/65 py-2">
+                      {t(
+                        'Chưa có công cụ nào được ghim. Mở Trung tâm Tiện ích hoặc bấm "Ghim trang này" ở bất kỳ công cụ nào.',
+                        'No pinned tools yet. Open Tools Hub or click "Pin page" on any utility.'
+                      )}
+                    </p>
+                  ) : (
+                    <div className="space-y-1 max-h-[260px] overflow-y-auto">
+                      {pinnedQuickbarItems.map((pin) => (
+                        <div
+                          key={`pop-pin-${pin.id}`}
+                          className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-white/8 transition-colors"
+                        >
+                          <Link
+                            to={localePath(pin.path)}
+                            onClick={() => setPinBarExpanded(false)}
+                            className="min-w-0 flex-1 flex items-center justify-between gap-2"
+                          >
+                            <span className="text-xs font-medium text-[#F8F5EF] truncate">
+                              {lang === 'vi' ? pin.labelVi : pin.labelEn}
+                            </span>
+                            <span className="text-[10px] text-[#E8D5A8]/70 shrink-0">
+                              {lang === 'vi' ? pin.tagVi : pin.tagEn}
+                            </span>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => toggleHubPinById(pin.id)}
+                            aria-label={t('Bỏ ghim', 'Unpin')}
+                            className="p-1 rounded text-[#F8F5EF]/55 hover:text-rose-300 hover:bg-white/10 cursor-pointer shrink-0"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="relative flex-1 min-w-0 overflow-hidden">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 w-6 sm:w-8 z-10 bg-gradient-to-r from-[#003D25] to-transparent"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-7 sm:w-10 z-10 bg-gradient-to-l from-[#003D25] to-transparent"
+              />
             <div
               ref={quickbarScrollRef}
               onMouseDown={(e) => {
@@ -1504,6 +1678,7 @@ export const Header: React.FC = () => {
                   })}
                 </div>
               ))}
+            </div>
             </div>
           </nav>
         </div>

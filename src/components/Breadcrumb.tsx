@@ -266,6 +266,30 @@ function getDefaultTrail(cleanPath: string): BreadcrumbNode[] {
       { labelVi: 'Chấm Điểm Mặt Bằng Mở Quán', labelEn: 'Cafe Site Selection Scorecard' },
     ];
   }
+  if (cleanPath === '/tinh-gia-san-tmdt' || cleanPath === '/ecommerce-fee-calculator') {
+    return [
+      { labelVi: 'Trung tâm Tiện ích', labelEn: 'Tools Hub', to: '/tien-ich' },
+      { labelVi: 'Tính Giá Bán & Phí Sàn TMĐT', labelEn: 'E-Commerce Fee & ROAS Calculator' },
+    ];
+  }
+  if (cleanPath === '/thiet-ke-tem-nhan-ca-phe' || cleanPath === '/coffee-label-studio') {
+    return [
+      { labelVi: 'Trung tâm Tiện ích', labelEn: 'Tools Hub', to: '/tien-ich' },
+      { labelVi: 'Thiết Kế Tem Nhãn & Mã Vạch EAN-13', labelEn: 'Legal Coffee Label Studio' },
+    ];
+  }
+  if (cleanPath === '/phan-tich-me-rang-ror' || cleanPath === '/roast-ror-analyzer') {
+    return [
+      { labelVi: 'Trung tâm Tiện ích', labelEn: 'Tools Hub', to: '/tien-ich' },
+      { labelVi: 'Phân Tích Mẻ Rang DTR% & RoR', labelEn: 'Roast Profile RoR Analyzer' },
+    ];
+  }
+  if (cleanPath === '/chon-may-pha-ca-phe' || cleanPath === '/equipment-advisor') {
+    return [
+      { labelVi: 'Trung tâm Tiện ích', labelEn: 'Tools Hub', to: '/tien-ich' },
+      { labelVi: 'Tư Vấn Chọn Máy Pha & Máy Xay', labelEn: 'Coffee Machine & Grinder Advisor' },
+    ];
+  }
 
   return [];
 }

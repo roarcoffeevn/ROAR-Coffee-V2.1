@@ -120,6 +120,17 @@ export const PINNABLE_UTILITIES_CATALOG: PinnableUtilityItem[] = [
   { id: 'oem_cost_estimator', path: '/dinh-gia-oem', labelVi: 'Định Giá Rang OEM', labelEn: 'OEM Cost Estimator', category: 'b2b', tagVi: 'B2B OEM', tagEn: 'OEM' },
   { id: 'roar_morning_radio', path: '/radio-sang-roar', labelVi: 'ROAR Morning Radio', labelEn: 'ROAR Morning Radio', category: 'user', tagVi: 'Radio AI', tagEn: 'Radio' },
   { id: 'vietnam_harvest_map', path: '/ban-do-mua-vu-ca-phe', labelVi: 'Bản Đồ Mùa Vụ Cà Phê VN', labelEn: 'VN Harvest Terroir Map', category: 'user', tagVi: 'Bản đồ', tagEn: 'Terroir' },
+  { id: 'coffee_calorie_macro', path: '/tinh-calo-ly-ca-phe', labelVi: 'Tính Calo & Macro Ly', labelEn: 'Coffee Calorie Lab', category: 'user', tagVi: 'Eat-Clean', tagEn: 'Calories' },
+  { id: 'clean_coffee_label', path: '/soi-nhan-ca-phe-sach', labelVi: 'Soi Cà Phê Sạch Mộc', labelEn: 'Clean Coffee Check', category: 'user', tagVi: 'Cà phê sạch', tagEn: 'Purity' },
+  { id: 'travel_coffee_kit', path: '/ca-phe-du-lich', labelVi: 'Cà Phê Du Lịch & Núi', labelEn: 'Travel Coffee Kit', category: 'user', tagVi: 'Du lịch', tagEn: 'Travel' },
+  { id: 'bluetooth_scale', path: '/can-pha-che-bluetooth', labelVi: 'Cân Bluetooth Flow-Rate', labelEn: 'Bluetooth Brew Scale', category: 'b2b', tagVi: 'Barista', tagEn: 'Scale' },
+  { id: 'green_bean_grading', path: '/kiem-dinh-nhan-xanh', labelVi: 'Đếm Lỗi Nhân Xanh SCA', labelEn: 'SCA Green Grading', category: 'b2b', tagVi: 'Nhân xanh', tagEn: 'SCA QC' },
+  { id: 'eudr_compliance', path: '/eudr-xuat-khau', labelVi: 'EUDR GeoJSON Xuất Khẩu', labelEn: 'EUDR GeoJSON DDS', category: 'b2b', tagVi: 'Xuất khẩu', tagEn: 'EUDR' },
+  { id: 'cafe_location_scorecard', path: '/cham-diem-mat-bang-quan', labelVi: 'Chấm Điểm Mặt Bằng Quán', labelEn: 'Café Site Scorecard', category: 'cafe', tagVi: 'Mở quán', tagEn: 'Site Score' },
+  { id: 'ecommerce_fee_calc', path: '/tinh-gia-san-tmdt', labelVi: 'Tính Giá Sàn Shopee/TikTok', labelEn: 'E-Com Fee & ROAS', category: 'b2b', tagVi: 'Sàn TMĐT', tagEn: 'E-Com' },
+  { id: 'coffee_label_studio', path: '/thiet-ke-tem-nhan-ca-phe', labelVi: 'In Tem Nhãn & EAN-13', labelEn: 'Legal Label Studio', category: 'b2b', tagVi: 'Tem nhãn', tagEn: 'EAN-13' },
+  { id: 'roast_ror_analyzer', path: '/phan-tich-me-rang-ror', labelVi: 'Phân Tích Mẻ Rang RoR/DTR', labelEn: 'Roast RoR Analyzer', category: 'b2b', tagVi: 'Xưởng rang', tagEn: 'RoR Lab' },
+  { id: 'machine_grinder_advisor', path: '/chon-may-pha-ca-phe', labelVi: 'Chọn Máy Pha & Máy Xay', labelEn: 'Machine Advisor', category: 'cafe', tagVi: 'Thiết bị', tagEn: 'Equipment' },
 ];
 
 const VALID_PIN_IDS = new Set(PINNABLE_UTILITIES_CATALOG.map((item) => item.id));

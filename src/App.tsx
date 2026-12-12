@@ -128,6 +128,10 @@ const BluetoothScalePage = lazyNamedWithRetry(() => import('./pages/BluetoothSca
 const GreenBeanDefectCounterPage = lazyNamedWithRetry(() => import('./pages/B2bExpertToolsPage'), 'GreenBeanDefectCounterPage');
 const EudrComplianceCheckerPage = lazyNamedWithRetry(() => import('./pages/B2bExpertToolsPage'), 'EudrComplianceCheckerPage');
 const CafeLocationScorecardPage = lazyNamedWithRetry(() => import('./pages/B2bExpertToolsPage'), 'CafeLocationScorecardPage');
+const EcommerceFeeCalculatorPage = lazyNamedWithRetry(() => import('./pages/EcommerceLabelToolsPage'), 'EcommerceFeeCalculatorPage');
+const CoffeeLabelStudioPage = lazyNamedWithRetry(() => import('./pages/EcommerceLabelToolsPage'), 'CoffeeLabelStudioPage');
+const RoastRorAnalyzerPage = lazyNamedWithRetry(() => import('./pages/RoasteryEquipmentToolsPage'), 'RoastRorAnalyzerPage');
+const CoffeeMachineAdvisorPage = lazyNamedWithRetry(() => import('./pages/RoasteryEquipmentToolsPage'), 'CoffeeMachineAdvisorPage');
 
 function RouteLoadingFallback() {
   return (
@@ -576,6 +580,14 @@ function renderPublicRoutes() {
     <Route path="eudr-compliance" element={<EudrComplianceCheckerPage />} />
     <Route path="cham-diem-mat-bang-quan" element={<CafeLocationScorecardPage />} />
     <Route path="cafe-location-scorecard" element={<CafeLocationScorecardPage />} />
+    <Route path="tinh-gia-san-tmdt" element={<EcommerceFeeCalculatorPage />} />
+    <Route path="ecommerce-fee-calculator" element={<EcommerceFeeCalculatorPage />} />
+    <Route path="thiet-ke-tem-nhan-ca-phe" element={<CoffeeLabelStudioPage />} />
+    <Route path="coffee-label-studio" element={<CoffeeLabelStudioPage />} />
+    <Route path="phan-tich-me-rang-ror" element={<RoastRorAnalyzerPage />} />
+    <Route path="roast-ror-analyzer" element={<RoastRorAnalyzerPage />} />
+    <Route path="chon-may-pha-ca-phe" element={<CoffeeMachineAdvisorPage />} />
+    <Route path="equipment-advisor" element={<CoffeeMachineAdvisorPage />} />
     <Route path="rut-gon-link" element={<ShortUrlPage />} />
     <Route path="shorten" element={<ShortUrlPage />} />
     <Route path="s/:slug" element={<ShortLinkRedirectPage />} />
