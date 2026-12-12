@@ -2,6 +2,13 @@ import type { Lang } from '../i18n/I18nContext';
 import { stripLocalePrefix } from '../i18n/I18nContext';
 import { DEFAULT_GAME_CONFIGS, resolveGameKeyFromParam } from './gamesCatalog';
 
+interface RouteFaqItem {
+  qVi: string;
+  aVi: string;
+  qEn: string;
+  aEn: string;
+}
+
 interface RouteSeoMeta {
   titleVi: string;
   titleEn: string;
@@ -9,6 +16,9 @@ interface RouteSeoMeta {
   descEn: string;
   noIndex?: boolean;
   canonicalPath?: string;
+  schemaType?: 'WebApplication' | 'OfferCatalog';
+  appCategory?: string;
+  faqItems?: RouteFaqItem[];
 }
 
 const CANONICAL_ALIAS_MAP: Record<string, string> = {
@@ -63,6 +73,9 @@ const CANONICAL_ALIAS_MAP: Record<string, string> = {
   '/office-catering': '/ca-phe-van-phong-su-kien',
   '/brew-timer': '/dong-ho-pha-che',
   '/equipment-qr': '/bao-tri-thiet-bi',
+  '/landing': '/mua-ngay',
+  '/offer': '/mua-ngay',
+  '/bo-suu-tap-rang-moc': '/mua-ngay',
 };
 
 function resolveCanonicalCleanPath(cleanPath: string): string {
@@ -1272,6 +1285,191 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
     descEn: 'Internal ROAR COFFEE® operations console.',
     noIndex: true,
   },
+  '/mua-ngay': {
+    titleVi: 'Cà Phê Rang Mộc 100% Tây Nguyên — Combo Giảm 22% | ROAR COFFEE®',
+    titleEn: '100% Pure-Roasted Highland Coffee — Save 22% | ROAR COFFEE®',
+    descVi: 'Cà phê rang mộc nguyên chất hái chín Đắk Lắk & Cầu Đất, giao tươi 48h, không tẩm bơ đậu nành. Chọn cỡ xay theo phin/máy, Freeship 0₫ & đổi gu 7 ngày.',
+    descEn: '100% pure-roasted Dak Lak & Cau Dat coffee shipped within 48h of roasting. Custom grind per brew method, free shipping & 7-day taste exchange.',
+    schemaType: 'OfferCatalog',
+    faqItems: [
+      {
+        qVi: 'Cà phê ROAR có cam kết 100% rang mộc không tẩm bơ, đậu nành không?',
+        aVi: 'Có. Mọi lô hạt ROAR COFFEE® đều rang mộc 100% từ hạt hái chín Tây Nguyên, không độn đậu nành/bắp, không tẩm bơ thực vật hay hương liệu tổng hợp.',
+        qEn: 'Is ROAR Coffee 100% pure-roasted without butter or fillers?',
+        aEn: 'Yes. Every ROAR batch is 100% pure-roasted highland coffee with zero soy, corn, margarine, or synthetic flavorings.',
+      },
+      {
+        qVi: 'Khi đặt hàng có được chọn cỡ xay theo phin hoặc máy pha không?',
+        aVi: 'Có. Bạn có thể chọn Nguyên hạt, Xay pha Phin truyền thống, Xay máy Espresso hoặc Xay Pour-Over / Cold Brew ngay tại trang đặt hàng.',
+        qEn: 'Can I choose my grind size for Phin or Espresso?',
+        aEn: 'Yes. Choose Whole Bean, Traditional Phin, Espresso Machine, or Pour-Over/Cold Brew grind right on the offer page.',
+      },
+      {
+        qVi: 'Đặt combo bao nhiêu thì được miễn phí vận chuyển và đổi gu?',
+        aVi: 'Bộ Ba Chinh Phục Gu Việt hoặc đơn từ 500.000₫ được Freeship 0₫ toàn quốc và hỗ trợ đổi gu miễn phí trong 7 ngày nếu chưa hợp khẩu vị.',
+        qEn: 'When do I qualify for free shipping and taste exchange?',
+        aEn: 'Our Signature Trio bundle or orders from 500,000 VND ship free nationwide with a 7-day flavor exchange guarantee.',
+      },
+    ],
+  },
+  '/tinh-calo-ly-ca-phe': {
+    titleVi: 'Tính Calo, Đường & Macro Ly Cà Phê Việt | ROAR COFFEE®',
+    titleEn: 'Vietnamese Coffee Calorie, Sugar & Macro Calculator | ROAR COFFEE®',
+    descVi: 'Tính chính xác Kcal, số viên đường, phút đi bộ và chuẩn Eat-Clean/Keto cho ly cà phê sữa đá, bạc xỉu, cà phê muối. Xuất thẻ Story 9:16 nhận mã 30K.',
+    descEn: 'Calculate exact Kcal, sugar cubes, walk minutes, and Eat-Clean/Keto status for Vietnamese iced coffee, Bac Xiu & salted coffee.',
+    schemaType: 'WebApplication',
+    appCategory: 'HealthApplication',
+    faqItems: [
+      {
+        qVi: '1 ly cà phê sữa đá Việt Nam bao nhiêu calo?',
+        aVi: 'Một ly cà phê sữa đá tiêu chuẩn (phin Robusta + 30ml sữa đặc) chứa khoảng 135–160 kcal và 18–22g đường. Bạc xỉu hoặc thêm kem muối có thể đạt 240–340 kcal.',
+        qEn: 'How many calories are in Vietnamese iced milk coffee?',
+        aEn: 'A standard Vietnamese iced milk coffee with 30ml condensed milk contains ~135–160 kcal and 18–22g sugar.',
+      },
+      {
+        qVi: 'Cà phê đen rang mộc không đường có giảm cân không?',
+        aVi: 'Một ly cà phê đen rang mộc nguyên chất chỉ chứa 2–5 kcal, 0g đường và giàu Chlorogenic Acid hỗ trợ tỉnh táo và trao đổi chất trước buổi tập.',
+        qEn: 'Does unsweetened black roasted coffee support weight management?',
+        aEn: 'Pure black roasted coffee contains only 2–5 kcal and 0g sugar, preserving natural antioxidants ideal before workouts.',
+      },
+      {
+        qVi: 'Làm sao uống cà phê sữa ngon chuẩn Eat-Clean / Keto?',
+        aVi: 'Thay sữa đặc bằng sữa hạnh nhân không đường kết hợp cà phê rang mộc ROAR hậu ngọt tự nhiên giúp giảm hơn 75% đường & calo.',
+        qEn: 'How can I make creamy coffee Eat-Clean or Keto friendly?',
+        aEn: 'Swap condensed milk for unsweetened almond milk paired with naturally sweet pure-roasted ROAR coffee to cut 75%+ sugar.',
+      },
+    ],
+  },
+  '/soi-nhan-ca-phe-sach': {
+    titleVi: 'Soi Thành Phần & Kiểm Định Cà Phê Sạch Rang Mộc 100% | ROAR COFFEE®',
+    titleEn: 'Clean Coffee Label Decoder & 30-Second Purity Test | ROAR COFFEE®',
+    descVi: 'Dán thành phần trên túi cà phê để chấm Điểm Rang Mộc 0–100, phát hiện đậu nành, bắp, bơ, màu caramel và làm 3 bài test nhận biết cà phê sạch tại nhà.',
+    descEn: 'Paste any coffee bag ingredient list to score Pure Roast purity (0–100), detect soy/corn/butter fillers, and run 3 at-home purity checks.',
+    schemaType: 'WebApplication',
+    appCategory: 'LifestyleApplication',
+    faqItems: [
+      {
+        qVi: 'Làm sao phân biệt cà phê nguyên chất và cà phê độn đậu nành, bắp?',
+        aVi: 'Bột cà phê rang mộc nguyên chất tơi nhẹ, nổi lâu trên mặt nước lạnh và tan màu nâu chậm. Cà phê độn bắp/đậu nành nặng, chìm nhanh và loang đen kịt tức thì.',
+        qEn: 'How can I tell pure coffee from soybean or corn fillers?',
+        aEn: 'Pure roasted grounds float lightly on cold water and slowly release amber color, whereas soy/corn fillers sink rapidly and turn black.',
+      },
+      {
+        qVi: 'Tại sao cà phê rang mộc thật có màu nâu cánh gián chứ không đen đặc?',
+        aVi: 'Cà phê không tẩm màu Caramel E150d luôn cho nước màu nâu hổ phách đến nâu cánh gián trong trẻo khi tan đá, hậu ngọt sạch không gắt cổ.',
+        qEn: 'Why is pure roasted coffee amber-brown instead of pitch black?',
+        aEn: 'Without caramel E150d dyes, pure coffee extracts into a clear amber-chestnut hue over ice with a smooth finish.',
+      },
+      {
+        qVi: 'Bọt cà phê đánh đường dày lâu tan có phải cà phê ngon không?',
+        aVi: 'Bọt cà phê rang mộc thật mỏng, màu nâu đều và xẹp tự nhiên sau 1–2 phút. Lớp bọt dày trắng đục bám lì thành ly thường là dấu hiệu chất tạo bọt.',
+        qEn: 'Does thick, lingering foam mean pure coffee?',
+        aEn: 'No. Real coffee foam is thin, uniform brown, and dissipates within 1–2 minutes; thick soapy foam often signals foaming agents.',
+      },
+    ],
+  },
+  '/ca-phe-du-lich': {
+    titleVi: 'Lập Kế Hoạch Cà Phê Du Lịch & Camping Theo Độ Cao | ROAR COFFEE®',
+    titleEn: 'Travel & Camping Coffee Planner by Altitude | ROAR COFFEE®',
+    descVi: 'Tính số gói cà phê phin giấy theo ngày đi, hiệu chỉnh nhiệt độ nước sôi tại Đà Lạt, Sapa, Măng Đen và checklist dụng cụ pha du lịch gọn nhẹ.',
+    descEn: 'Calculate drip bag count for your trip, adjust boiling water temp for Da Lat or Sapa altitude, and pack with an interactive gear checklist.',
+    schemaType: 'WebApplication',
+    appCategory: 'TravelApplication',
+  },
+  '/can-pha-che-bluetooth': {
+    titleVi: 'Cân Pha Chế Bluetooth & Biểu Đồ Tốc Độ Rót V60 | ROAR COFFEE®',
+    titleEn: 'Web Bluetooth Coffee Scale & Live Flow-Rate Chart | ROAR COFFEE®',
+    descVi: 'Kết nối cân pha chế Web Bluetooth hoặc mô phỏng rót Pour-Over/V60 trực tuyến, theo dõi biểu đồ Weight × Flow-Rate từng giây và lưu Nhật Ký Chiết Xuất.',
+    descEn: 'Connect a Web Bluetooth coffee scale or run Pour-Over/V60 flow-rate simulations with live Weight × Flow-Rate telemetry and brew logs.',
+    schemaType: 'WebApplication',
+    appCategory: 'UtilitiesApplication',
+  },
+  '/kiem-dinh-nhan-xanh': {
+    titleVi: 'Máy Đếm Lỗi Cà Phê Nhân Xanh Chuẩn SCA / CQI (350g) | ROAR COFFEE®',
+    titleEn: 'SCA / CQI Green Coffee Defect Counter (350g Sample) | ROAR COFFEE®',
+    descVi: 'Đếm lỗi Cat 1 & Cat 2 quy đổi Full Defect Equivalents chuẩn quốc tế, kiểm tra độ ẩm, cỡ sàng S18/S16 và in phiếu QC cà phê nhân xanh A4.',
+    descEn: 'Count Category 1 & 2 green coffee defects into Full Defect Equivalents, check moisture & S18/S16 screen specs, and print A4 QC sheets.',
+    schemaType: 'WebApplication',
+    appCategory: 'BusinessApplication',
+  },
+  '/eudr-xuat-khau': {
+    titleVi: 'Kiểm Tra Tọa Độ Xuất Khẩu Châu Âu EUDR (GeoJSON DDS) | ROAR COFFEE®',
+    titleEn: 'EU EUDR Deforestation Coordinate & GeoJSON Checker | ROAR COFFEE®',
+    descVi: 'Xác thực tọa độ WGS84 6 chữ số, tự tính diện tích hecta polygon >4ha chuẩn xuất khẩu Châu Âu EUDR và tải tệp .geojson nộp hồ sơ DDS.',
+    descEn: 'Validate 6-decimal WGS84 farm coordinates, calculate polygon hectares for >4ha EU EUDR rules, and export compliant .geojson DDS files.',
+    schemaType: 'WebApplication',
+    appCategory: 'BusinessApplication',
+  },
+  '/cham-diem-mat-bang-quan': {
+    titleVi: 'Chấm Điểm Mặt Bằng Mở Quán Café & So Sánh 3 Vị Trí | ROAR COFFEE®',
+    titleEn: 'Café Site Location Scorecard & 3-Site Comparator | ROAR COFFEE®',
+    descVi: 'Thẩm định mặt bằng mở quán cà phê qua 10 tiêu chí F&B, cảnh báo Red Flag, tính số ly tối thiểu trả tiền thuê nhà và so sánh trực quan 3 vị trí.',
+    descEn: 'Score café locations across 10 F&B criteria, spot rental red flags, compute break-even daily cups for rent, and compare 3 sites side-by-side.',
+    schemaType: 'WebApplication',
+    appCategory: 'BusinessApplication',
+    faqItems: [
+      {
+        qVi: 'Tiền thuê mặt bằng quán cà phê nên chiếm bao nhiêu phần trăm doanh thu?',
+        aVi: 'Mức an toàn cho quán cà phê F&B là 10%–18% doanh thu dự kiến. Nếu vượt quá 22% doanh thu hoặc phải bán quá cao mới đủ trả tiền nhà, mặt bằng có rủi ro lớn.',
+        qEn: 'What percentage of café revenue should rent ideally stay under?',
+        aEn: 'A healthy café rent-to-revenue benchmark is 10%–18%. Exceeding 22% significantly increases cash-flow risk.',
+      },
+      {
+        qVi: 'Những dấu hiệu Red Flag nào nên tránh khi thuê mặt bằng mở quán?',
+        aVi: 'Cần cảnh giác đường một chiều không có chỗ đậu xe, tiền thuê vượt 20% doanh thu, chủ nhà không cho ký hợp đồng từ 2–3 năm trở lên hoặc vướng quy hoạch vỉa hè.',
+        qEn: 'What site red flags should new café owners avoid?',
+        aEn: 'Avoid one-way streets with no parking, rent above 20% of projected sales, and short leases under 2–3 years without renewal caps.',
+      },
+    ],
+  },
+  '/tinh-gia-san-tmdt': {
+    titleVi: 'Tính Giá Bán & Phí Sàn Shopee, TikTok Shop, Lazada | ROAR COFFEE®',
+    titleEn: 'Shopee, TikTok Shop & Lazada Margin & Break-Even ROAS | ROAR COFFEE®',
+    descVi: 'Tính lãi ròng từng gói cà phê trên Shopee, TikTok Shop, Lazada & Website sau phí cố định, Freeship Xtra, hoa hồng KOC, thuế và ROAS hòa vốn.',
+    descEn: 'Compute net profit per coffee bag on Shopee, TikTok Shop, Lazada & D2C after platform fees, KOC affiliate commissions, tax, and break-even ROAS.',
+    schemaType: 'WebApplication',
+    appCategory: 'FinanceApplication',
+    faqItems: [
+      {
+        qVi: 'Làm sao tính ROAS hòa vốn khi chạy quảng cáo Shopee / TikTok Shop?',
+        aVi: 'ROAS hòa vốn = Giá bán / Lợi nhuận gộp trước quảng cáo (sau khi trừ giá vốn, bao bì, phí sàn, Freeship Xtra, hoa hồng KOC và thuế).',
+        qEn: 'How do you calculate break-even ROAS for Shopee or TikTok Shop?',
+        aEn: 'Break-even ROAS equals selling price divided by pre-ad contribution margin after COGS, platform fees, affiliate commission, and taxes.',
+      },
+    ],
+  },
+  '/thiet-ke-tem-nhan-ca-phe': {
+    titleVi: 'Thiết Kế & In Tem Nhãn Túi Cà Phê Nghị Định 43 + EAN-13 | ROAR COFFEE®',
+    titleEn: 'Coffee Bag Thermal Label & GS1 EAN-13 Barcode Designer | ROAR COFFEE®',
+    descVi: 'Kiểm tra đủ 7 thông tin bắt buộc Nghị định 43 trên bao bì cà phê, tạo mã vạch EAN-13 kèm QR truy xuất mẻ rang và tải file in nhiệt 50×70mm / 70×100mm.',
+    descEn: 'Verify mandatory coffee packaging fields, generate GS1 EAN-13 barcodes with batch QR traceability, and print 50×70mm or 70×100mm thermal labels.',
+    schemaType: 'WebApplication',
+    appCategory: 'DesignApplication',
+  },
+  '/phan-tich-me-rang-ror': {
+    titleVi: 'Phân Tích Mẻ Rang Cà Phê DTR% & Biểu Đồ RoR CSV | ROAR COFFEE®',
+    titleEn: 'Artisan CSV Coffee Roast Curve, DTR% & RoR Analyzer | ROAR COFFEE®',
+    descVi: 'Nạp file CSV từ Artisan/Cropster vẽ đường nhiệt Bean Temp × RoR, tính DTR%, hao hụt rang và tự động phát hiện lỗi Crash, Flick, Baking.',
+    descEn: 'Import Artisan/Cropster roast CSV logs to chart Bean Temp × RoR, calculate DTR% & weight loss, and diagnose Crash, Flick, or Baking defects.',
+    schemaType: 'WebApplication',
+    appCategory: 'UtilitiesApplication',
+  },
+  '/chon-may-pha-ca-phe': {
+    titleVi: 'Tư Vấn Chọn Máy Pha & Máy Xay Cà Phê Theo Ngân Sách | ROAR COFFEE®',
+    titleEn: 'Espresso Machine & Grinder Recommender by Budget | ROAR COFFEE®',
+    descVi: 'Gợi ý cấu hình máy pha Espresso, máy xay và hệ lọc nước tối ưu cho Gia đình, Văn phòng, Xe Take-away và Quán 1–2 Group kèm bảng hoàn vốn.',
+    descEn: 'Match your budget and daily cup volume to the optimal espresso machine, burr grinder, water filter setup, and payback timeline.',
+    schemaType: 'WebApplication',
+    appCategory: 'BusinessApplication',
+    faqItems: [
+      {
+        qVi: 'Quán bán 80–150 ly/ngày nên chọn máy pha cà phê 1 Group hay 2 Group?',
+        aVi: 'Với công suất 80–150 ly/ngày và giờ cao điểm sáng đông khách, máy pha 1 Group nồi hơi lớn (≥4L) hoặc 2 Group Compact giúp giữ nhiệt ổn định và không bị hụt áp suất đánh sữa.',
+        qEn: 'Should a café serving 80–150 cups/day pick a 1-Group or 2-Group espresso machine?',
+        aEn: 'For 80–150 daily cups with morning rushes, a high-boiler 1-Group (≥4L) or Compact 2-Group machine ensures stable brew temp and steam power.',
+      },
+    ],
+  },
 };
 
 function upsertMetaTag(attr: 'name' | 'property', key: string, content: string) {
@@ -1511,4 +1709,53 @@ export function applyRouteSeo(pathname: string, lang: Lang): void {
       : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
   );
   syncBreadcrumbJsonLd(origin, cleanPath, title, isEn ? 'en' : 'vi', resolved.noIndex);
+
+  // Dynamic WebApplication / OfferCatalog Schema.org JSON-LD for high-intent tools & landing page
+  if (!resolved.noIndex && resolved.schemaType === 'WebApplication') {
+    upsertJsonLd('roar-route-schema-jsonld', {
+      '@context': 'https://schema.org',
+      '@type': 'WebApplication',
+      name: title.split('|')[0].trim(),
+      description: desc,
+      url: canonicalUrl,
+      applicationCategory: resolved.appCategory || 'UtilitiesApplication',
+      operatingSystem: 'All',
+      inLanguage: isEn ? 'en-US' : 'vi-VN',
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'VND',
+      },
+      publisher: { '@type': 'Organization', name: 'ROAR COFFEE®', url: origin },
+    });
+  } else if (!resolved.noIndex && resolved.schemaType === 'OfferCatalog') {
+    upsertJsonLd('roar-route-schema-jsonld', {
+      '@context': 'https://schema.org',
+      '@type': 'OfferCatalog',
+      name: title.split('|')[0].trim(),
+      description: desc,
+      url: canonicalUrl,
+      provider: { '@type': 'Organization', name: 'ROAR COFFEE®', url: origin },
+    });
+  } else {
+    upsertJsonLd('roar-route-schema-jsonld', null);
+  }
+
+  // Dynamic FAQPage Schema.org JSON-LD for Google Rich Results
+  if (!resolved.noIndex && resolved.faqItems && resolved.faqItems.length > 0) {
+    upsertJsonLd('roar-route-faq-jsonld', {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: resolved.faqItems.map((item) => ({
+        '@type': 'Question',
+        name: isEn ? item.qEn : item.qVi,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: isEn ? item.aEn : item.aVi,
+        },
+      })),
+    });
+  } else {
+    upsertJsonLd('roar-route-faq-jsonld', null);
+  }
 }

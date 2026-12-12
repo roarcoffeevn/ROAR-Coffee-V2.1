@@ -1,61 +1,64 @@
 # ROAR COFFEE® Vietnam
 
-> ROAR COFFEE® is a specialty Vietnamese coffee brand connecting Central Highlands farms (Dak Lak, Cau Dat 1,500m, Di Linh, Son La) with retail coffee lovers, cafés/HORECA, and international B2B green & roasted coffee buyers.
+> ROAR COFFEE® is a specialty Vietnamese coffee brand connecting Central Highlands farms (Dak Lak, Cau Dat 1,500m, Di Linh, Son La) with retail coffee lovers, cafés/HORECA, and international B2B green & roasted coffee buyers. 100% pure-roasted coffee with zero butter, soy, corn, or synthetic additives.
 
-## Core Storefront & B2B Pages
-- [Homepage](https://www.roarcoffee.vn/)
-- [Official Coffee Shop](https://www.roarcoffee.vn/shop)
-- [Roasted Ground Coffee](https://www.roarcoffee.vn/coffee/roasted)
-- [Whole Roasted Coffee Beans (5-Tier Kg Pricing)](https://www.roarcoffee.vn/coffee/roasted-beans)
-- [Drip Bag Coffee](https://www.roarcoffee.vn/coffee/ca-phe-phin-giay)
-- [27-SKU Green Coffee Export Matrix (S14/S16/S18 · NAT/HON/CBU)](https://www.roarcoffee.vn/coffee/green-beans)
-- [Instant Coffee Collection](https://www.roarcoffee.vn/coffee/instant)
-- [Highland Pepper](https://www.roarcoffee.vn/coffee/pepper)
-- [Highland Nuts, Dried Fruit & Cacao](https://www.roarcoffee.vn/coffee/nuts-snacks-cacao)
-- [Corporate Coffee Gifting](https://www.roarcoffee.vn/qua-tang-doanh-nghiep)
-- [Store Locator & Roastery](https://www.roarcoffee.vn/he-thong-cua-hang)
-- [B2B Wholesale & Café Partners](https://www.roarcoffee.vn/partners)
-- [OEM Private Label & Global Export](https://www.roarcoffee.vn/oem-export)
-- [Live Coffee Market Prices (Robusta London / Arabica NY / Vietnam)](https://www.roarcoffee.vn/gia-thi-truong)
-- [Brewing Handbook (15+ Guides)](https://www.roarcoffee.vn/brewing-handbook)
-- [Coffee Journal](https://www.roarcoffee.vn/journal)
-- [ROAR Play (101 Interactive Coffee Games)](https://www.roarcoffee.vn/play)
-- [Instant 1-Click / QR Membership](https://www.roarcoffee.vn/moi-ban)
+## Flagship Offer & Core Storefront Pages
+- [100% Pure-Roasted Coffee Direct Offer (Save up to 22% + Free Shipping)](https://roarcoffee.vn/mua-ngay)
+- [Homepage](https://roarcoffee.vn/)
+- [Official Coffee Shop](https://roarcoffee.vn/shop)
+- [Roasted Ground Coffee](https://roarcoffee.vn/coffee/roasted)
+- [Whole Roasted Coffee Beans (5-Tier Kg Pricing)](https://roarcoffee.vn/coffee/roasted-beans)
+- [Drip Bag Coffee](https://roarcoffee.vn/coffee/ca-phe-phin-giay)
+- [27-SKU Green Coffee Export Matrix (S14/S16/S18 · NAT/HON/CBU)](https://roarcoffee.vn/coffee/green-beans)
+- [Instant Coffee Collection](https://roarcoffee.vn/coffee/instant)
+- [Highland Pepper](https://roarcoffee.vn/coffee/pepper)
+- [Highland Nuts, Dried Fruit & Cacao](https://roarcoffee.vn/coffee/nuts-snacks-cacao)
+- [Corporate Coffee Gifting](https://roarcoffee.vn/qua-tang-doanh-nghiep)
+- [Store Locator & Roastery](https://roarcoffee.vn/he-thong-cua-hang)
+- [B2B Wholesale & Café Partners](https://roarcoffee.vn/partners)
+- [OEM Private Label & Global Export](https://roarcoffee.vn/oem-export)
+- [Live Coffee Market Prices (Robusta London / Arabica NY / Vietnam)](https://roarcoffee.vn/gia-thi-truong)
+- [Brewing Handbook (50 Guides)](https://roarcoffee.vn/brewing-handbook)
+- [Coffee Journal](https://roarcoffee.vn/journal)
+- [ROAR Play (101 Interactive Coffee Games)](https://roarcoffee.vn/play)
+- [Instant 1-Click / QR Membership](https://roarcoffee.vn/moi-ban)
+
+## Free Interactive Coffee & F&B Business Tools (High-Utility Calculators)
+- [Vietnamese Coffee Calorie, Sugar & Macro Calculator (Eat-Clean / Keto + 9:16 Story Card)](https://roarcoffee.vn/tinh-calo-ly-ca-phe)
+- [Clean Coffee Label Decoder & 30-Second Pure Roast Score (0–100 + 9:16 Purity Card)](https://roarcoffee.vn/soi-nhan-ca-phe-sach)
+- [Travel & Camping Coffee Planner by Altitude (Da Lat, Sapa, Mang Den)](https://roarcoffee.vn/ca-phe-du-lich)
+- [Web Bluetooth Coffee Scale & Live Flow-Rate Chart (V60 / Pour-Over)](https://roarcoffee.vn/can-pha-che-bluetooth)
+- [Office Group Coffee Bill Splitter & VietQR Restock Planner](https://roarcoffee.vn/chia-bill-van-phong)
+- [Café Site Location Scorecard & 3-Site Rent Break-Even Comparator](https://roarcoffee.vn/cham-diem-mat-bang-quan)
+- [Shopee, TikTok Shop & Lazada Margin & Break-Even ROAS Calculator](https://roarcoffee.vn/tinh-gia-san-tmdt)
+- [Decree 43 Coffee Bag Thermal Label & GS1 EAN-13 Barcode Designer](https://roarcoffee.vn/thiet-ke-tem-nhan-ca-phe)
+- [Artisan CSV Roast Curve, DTR% & RoR Diagnostics](https://roarcoffee.vn/phan-tich-me-rang-ror)
+- [Espresso Machine & Grinder Recommender by Budget & Cup Volume](https://roarcoffee.vn/chon-may-pha-ca-phe)
+- [SCA / CQI Green Coffee Defect Counter (350g Sample + A4 QC Sheet)](https://roarcoffee.vn/kiem-dinh-nhan-xanh)
+- [EU EUDR Deforestation Coordinate Validator & GeoJSON DDS Exporter](https://roarcoffee.vn/eudr-xuat-khau)
 
 ## Featured Products
-- [Cà phê rang xay ROAR Robusta House Blend (Roasted Coffee ROAR Robusta House Blend)](https://www.roarcoffee.vn/product/robusta-house-blend): 185.000 VND
-- [Cà phê rang xay ROAR Arabica Selection (Roasted Coffee ROAR Arabica Selection)](https://www.roarcoffee.vn/product/arabica-selection): 265.000 VND
-- [Cà phê rang xay ROAR Signature Reserve (Roasted Coffee ROAR Signature Reserve)](https://www.roarcoffee.vn/product/signature-reserve): 490.000 VND
-- [Cà phê rang xay ROAR Espresso (Roasted Coffee ROAR Espresso)](https://www.roarcoffee.vn/product/roar-espresso): 195.000 VND
-- [Cà phê rang xay ROAR Espresso Gold (Roasted Coffee ROAR Espresso Gold)](https://www.roarcoffee.vn/product/roar-espresso-gold): 235.000 VND
-- [Cà phê hòa tan ROAR Silver (Instant Coffee ROAR Silver Collection)](https://www.roarcoffee.vn/product/instant-silver-collection): 95.000 VND
-- [Cà phê hòa tan ROAR Gold (Instant Coffee ROAR Gold Collection)](https://www.roarcoffee.vn/product/instant-gold-collection): 135.000 VND
-- [Cà phê nhân xanh ROAR Robusta S18 — Chế biến Honey (Green Coffee Beans ROAR Robusta S18 — Honey Process)](https://www.roarcoffee.vn/product/green-ro-s18-hon): 138.000 VND
-- [Cà phê nhân xanh ROAR Arabica S16 — Chế biến ướt (CBU) (Green Coffee Beans ROAR Arabica S16 — Washed Process (CBU))](https://www.roarcoffee.vn/product/green-ar-s16-cbu): 205.000 VND
-- [Cà phê hạt rang ROAR Robusta S18 (Roasted Coffee Beans ROAR Robusta S18)](https://www.roarcoffee.vn/product/roasted-beans-robusta-s18): 240.000 VND
-- [Cà phê hạt rang ROAR Culi S18 (Roasted Coffee Beans ROAR Culi S18)](https://www.roarcoffee.vn/product/roasted-beans-culi-s18): 275.000 VND
-- [Cà phê hạt rang ROAR Arabica S18 (Roasted Coffee Beans ROAR Arabica S18)](https://www.roarcoffee.vn/product/roasted-beans-arabica-s18): 360.000 VND
-- [Cà phê hạt rang ROAR Arabica S18 CBU (Roasted Coffee Beans ROAR Arabica S18 CBU)](https://www.roarcoffee.vn/product/roasted-beans-arabica-s18-cbu): 390.000 VND
-- [Cà phê hạt rang ROAR Robusta S18 CBU (Roasted Coffee Beans ROAR Robusta S18 CBU)](https://www.roarcoffee.vn/product/roasted-beans-robusta-s18-cbu): 265.000 VND
-- [Cà phê hạt rang ROAR Robusta S18 Honey (Roasted Coffee Beans ROAR Robusta S18 Honey)](https://www.roarcoffee.vn/product/roasted-beans-robusta-s18-honey): 285.000 VND
-- [Thẻ Quà Tặng ROAR Gift Voucher 50.000₫ (ROAR Coffee Gift Voucher 50,000 VND)](https://www.roarcoffee.vn/product/gift-voucher-50k): 50.000 VND
-- [Thẻ Quà Tặng ROAR Gift Voucher 100.000₫ (ROAR Coffee Gift Voucher 100,000 VND)](https://www.roarcoffee.vn/product/gift-voucher-100k): 100.000 VND
-- [Thẻ Quà Tặng ROAR Gift Voucher 500.000₫ (ROAR Coffee Gift Voucher 500,000 VND)](https://www.roarcoffee.vn/product/gift-voucher-500k): 500.000 VND
-- [Thẻ Quà Tặng ROAR Gift Voucher 1.000.000₫ (ROAR Coffee Gift Voucher 1,000,000 VND)](https://www.roarcoffee.vn/product/gift-voucher-1m): 1.000.000 VND
-- [Cà phê rang xay ROAR Đậm gói 500g (Roasted Coffee ROAR Bold 500g Pack)](https://www.roarcoffee.vn/product/ca-phe-rang-xay-dam-500g): 139.000 VND
-- [Cà phê rang xay ROAR Espresso gói 500g (Roasted Coffee ROAR Espresso 500g Pack)](https://www.roarcoffee.vn/product/ca-phe-rang-xay-espresso-500g): 199.000 VND
-- [Cà phê hạt rang ROAR Arabica túi 200g (Roasted Coffee Beans ROAR Arabica 200g Pouch)](https://www.roarcoffee.vn/product/ca-phe-hat-arabica-200g): 119.000 VND
-- [Cà phê hòa tan ROAR 3 in 1 hộp 10 gói x 17g (Instant Coffee ROAR 3 in 1 Box 10 Sticks x 17g)](https://www.roarcoffee.vn/product/ca-phe-hoa-tan-3in1-hop-10-goi): 59.000 VND
-- [Cà phê hòa tan ROAR 3 in 1 túi 45 gói x 17g (Instant Coffee ROAR 3 in 1 Pouch 45 Sticks x 17g)](https://www.roarcoffee.vn/product/ca-phe-hoa-tan-3in1-tui-45-goi): 239.000 VND
-- [Cà phê hòa tan ROAR Muối hộp 10 gói x 18g (Instant Coffee ROAR Salted Box 10 Sticks x 18g)](https://www.roarcoffee.vn/product/ca-phe-muoi-hop-10-goi): 59.000 VND
-- [Tiêu Đen Hạt Cối Xay 70 G (Whole Black Peppercorns Grinder Jar 70g)](https://www.roarcoffee.vn/product/tieu-den-hat-coi-xay-70g): 79.000 VND
-- [Tiêu Sọ Hạt Cối Xay 70 G (Whole White Peppercorns Grinder Jar 70g)](https://www.roarcoffee.vn/product/tieu-so-hat-coi-xay-70g): 89.000 VND
-- [Cà phê phin giấy ROAR Đậm Vị (Drip Bag Coffee ROAR Đậm Vị)](https://www.roarcoffee.vn/product/phin-giay-dam-vi): 119.000 VND
-- [Cà phê phin giấy ROAR Gu Việt (Drip Bag Coffee ROAR Gu Việt)](https://www.roarcoffee.vn/product/phin-giay-gu-viet): 139.000 VND
-- [Cà phê phin giấy ROAR Vị Thanh (Drip Bag Coffee ROAR Vị Thanh)](https://www.roarcoffee.vn/product/phin-giay-vi-thanh): 159.000 VND
+- [Cà phê rang xay ROAR Robusta House Blend (Roasted Coffee ROAR Robusta House Blend)](https://roarcoffee.vn/product/robusta-house-blend): 185.000 VND
+- [Cà phê rang xay ROAR Arabica Selection (Roasted Coffee ROAR Arabica Selection)](https://roarcoffee.vn/product/arabica-selection): 265.000 VND
+- [Cà phê rang xay ROAR Signature Reserve (Roasted Coffee ROAR Signature Reserve)](https://roarcoffee.vn/product/signature-reserve): 490.000 VND
+- [Cà phê rang xay ROAR Espresso (Roasted Coffee ROAR Espresso)](https://roarcoffee.vn/product/roar-espresso): 195.000 VND
+- [Cà phê rang xay ROAR Espresso Gold (Roasted Coffee ROAR Espresso Gold)](https://roarcoffee.vn/product/roar-espresso-gold): 235.000 VND
+- [Cà phê hòa tan ROAR Silver (Instant Coffee ROAR Silver Collection)](https://roarcoffee.vn/product/instant-silver-collection): 95.000 VND
+- [Cà phê hòa tan ROAR Gold (Instant Coffee ROAR Gold Collection)](https://roarcoffee.vn/product/instant-gold-collection): 135.000 VND
+- [Cà phê nhân xanh ROAR Robusta S18 — Chế biến Honey (Green Coffee Beans ROAR Robusta S18 — Honey Process)](https://roarcoffee.vn/product/green-ro-s18-hon): 138.000 VND
+- [Cà phê nhân xanh ROAR Arabica S16 — Chế biến ướt (CBU) (Green Coffee Beans ROAR Arabica S16 — Washed Process (CBU))](https://roarcoffee.vn/product/green-ar-s16-cbu): 205.000 VND
+- [Cà phê hạt rang ROAR Robusta S18 (Roasted Coffee Beans ROAR Robusta S18)](https://roarcoffee.vn/product/roasted-beans-robusta-s18): 240.000 VND
+- [Cà phê hạt rang ROAR Culi S18 (Roasted Coffee Beans ROAR Culi S18)](https://roarcoffee.vn/product/roasted-beans-culi-s18): 275.000 VND
+- [Cà phê hạt rang ROAR Arabica S18 (Roasted Coffee Beans ROAR Arabica S18)](https://roarcoffee.vn/product/roasted-beans-arabica-s18): 360.000 VND
+- [Cà phê hạt rang ROAR Arabica S18 CBU (Roasted Coffee Beans ROAR Arabica S18 CBU)](https://roarcoffee.vn/product/roasted-beans-arabica-s18-cbu): 390.000 VND
+- [Cà phê hạt rang ROAR Robusta S18 CBU (Roasted Coffee Beans ROAR Robusta S18 CBU)](https://roarcoffee.vn/product/roasted-beans-robusta-s18-cbu): 265.000 VND
+- [Cà phê hạt rang ROAR Robusta S18 Honey (Roasted Coffee Beans ROAR Robusta S18 Honey)](https://roarcoffee.vn/product/roasted-beans-robusta-s18-honey): 285.000 VND
+- [Cà phê phin giấy ROAR Đậm Vị (Drip Bag Coffee ROAR Đậm Vị)](https://roarcoffee.vn/product/phin-giay-dam-vi): 119.000 VND
+- [Cà phê phin giấy ROAR Gu Việt (Drip Bag Coffee ROAR Gu Việt)](https://roarcoffee.vn/product/phin-giay-gu-viet): 139.000 VND
+- [Cà phê phin giấy ROAR Vị Thanh (Drip Bag Coffee ROAR Vị Thanh)](https://roarcoffee.vn/product/phin-giay-vi-thanh): 159.000 VND
 
 ## Contact
 - Website: https://roarcoffee.vn
 - Email: hello@roarcoffee.vn
 - Phone / Zalo: +84-904-313-192
-- Sitemap: https://www.roarcoffee.vn/sitemap.xml
+- Sitemap: https://roarcoffee.vn/sitemap.xml

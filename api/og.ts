@@ -260,6 +260,51 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; sc
   },
 };
 
+const ROUTE_FAQ_SNIPPETS: Record<string, Array<{ q: string; a: string }>> = {
+  '/mua-ngay': [
+    {
+      q: 'Cà phê ROAR có cam kết 100% rang mộc không tẩm bơ, đậu nành không?',
+      a: 'Có. Mọi lô hạt ROAR COFFEE® đều rang mộc 100% từ hạt hái chín Tây Nguyên, không độn đậu nành/bắp, không tẩm bơ thực vật hay hương liệu tổng hợp.',
+    },
+    {
+      q: 'Khi đặt hàng có được chọn cỡ xay theo phin hoặc máy pha không?',
+      a: 'Có. Bạn có thể chọn Nguyên hạt, Xay pha Phin truyền thống, Xay máy Espresso hoặc Xay Pour-Over / Cold Brew ngay tại trang đặt hàng.',
+    },
+  ],
+  '/tinh-calo-ly-ca-phe': [
+    {
+      q: '1 ly cà phê sữa đá Việt Nam bao nhiêu calo?',
+      a: 'Một ly cà phê sữa đá tiêu chuẩn (phin Robusta + 30ml sữa đặc) chứa khoảng 135–160 kcal và 18–22g đường.',
+    },
+    {
+      q: 'Cà phê đen rang mộc không đường có giảm cân không?',
+      a: 'Cà phê đen rang mộc nguyên chất chỉ chứa 2–5 kcal, 0g đường và giàu chất chống oxy hóa Chlorogenic Acid phù hợp chế độ Eat-Clean & Keto.',
+    },
+  ],
+  '/soi-nhan-ca-phe-sach': [
+    {
+      q: 'Làm sao phân biệt cà phê nguyên chất và cà phê độn đậu nành, bắp?',
+      a: 'Bột cà phê rang mộc thật nhẹ, nổi lâu trên mặt nước lọc và tan màu nâu cánh gián chậm; cà phê độn bắp/đậu nành nặng, chìm nhanh và loang đen kịt.',
+    },
+    {
+      q: 'Tại sao cà phê rang mộc thật có màu nâu cánh gián chứ không đen đặc?',
+      a: 'Không tẩm màu Caramel E150d nên cà phê nguyên chất luôn có màu nâu hổ phách đến nâu cánh gián trong trẻo khi tan đá.',
+    },
+  ],
+  '/cham-diem-mat-bang-quan': [
+    {
+      q: 'Tiền thuê mặt bằng quán cà phê nên chiếm bao nhiêu phần trăm doanh thu?',
+      a: 'Mức an toàn cho quán cà phê F&B là 10%–18% doanh thu dự kiến để đảm bảo biên lợi nhuận và hoàn vốn ổn định.',
+    },
+  ],
+  '/tinh-gia-san-tmdt': [
+    {
+      q: 'Làm sao tính ROAS hòa vốn khi bán cà phê trên Shopee / TikTok Shop?',
+      a: 'ROAS hòa vốn = Giá bán / Lợi nhuận gộp trước quảng cáo sau khi trừ giá vốn, bao bì, phí sàn, Freeship Xtra, hoa hồng KOC và thuế.',
+    },
+  ],
+};
+
 function buildRouteMeta(reqPath: string): RouteMeta {
   const cleanPath = sanitizePath(reqPath);
   const canonicalUrl = `${SITE_ORIGIN}${cleanPath === '/' ? '/' : cleanPath}`;
@@ -368,6 +413,42 @@ function buildRouteMeta(reqPath: string): RouteMeta {
   // 3. Key static pages
   const matchedStatic = STATIC_ROUTE_META[cleanPath];
   if (matchedStatic) {
+    const isWebApp = matchedStatic.schemaType === 'WebApplication';
+    const primaryNode: Record<string, unknown> = {
+      '@type': matchedStatic.schemaType || 'WebPage',
+      name: matchedStatic.title,
+      description: matchedStatic.description,
+      url: canonicalUrl,
+      ...(isWebApp
+        ? {
+            applicationCategory: 'UtilitiesApplication',
+            operatingSystem: 'All',
+            offers: { '@type': 'Offer', price: '0', priceCurrency: 'VND' },
+          }
+        : {}),
+      publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_ORIGIN },
+    };
+    const graph: Array<Record<string, unknown>> = [
+      primaryNode,
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: `${SITE_ORIGIN}/` },
+          { '@type': 'ListItem', position: 2, name: matchedStatic.title.split('|')[0].trim(), item: canonicalUrl },
+        ],
+      },
+    ];
+    const faqs = ROUTE_FAQ_SNIPPETS[cleanPath];
+    if (faqs && faqs.length > 0) {
+      graph.push({
+        '@type': 'FAQPage',
+        mainEntity: faqs.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
+      });
+    }
     return {
       title: matchedStatic.title,
       description: matchedStatic.description,
@@ -376,11 +457,7 @@ function buildRouteMeta(reqPath: string): RouteMeta {
       canonicalUrl,
       jsonLd: {
         '@context': 'https://schema.org',
-        '@type': matchedStatic.schemaType || 'WebPage',
-        name: matchedStatic.title,
-        description: matchedStatic.description,
-        url: canonicalUrl,
-        publisher: { '@type': 'Organization', name: SITE_NAME },
+        '@graph': graph,
       },
     };
   }
@@ -433,10 +510,19 @@ export default function handler(req: IncomingMessage, res: ServerResponse): void
     <script type="application/ld+json">${safeJsonLd(meta.jsonLd)}</script>
   </head>
   <body style="font-family:system-ui,sans-serif;background:#F8F5EF;color:#003D25;padding:32px;">
-    <main style="max-width:680px;margin:0 auto;">
+    <main style="max-width:720px;margin:0 auto;">
       <h1>${escapeHtml(meta.title)}</h1>
       <p>${escapeHtml(meta.description)}</p>
       <p><a href="${escapeHtml(meta.canonicalUrl)}">Truy cập ROAR COFFEE® Vietnam</a></p>
+      <nav aria-label="ROAR Key Links" style="margin-top:24px;font-size:14px;line-height:1.8;">
+        <a href="${SITE_ORIGIN}/mua-ngay">Combo Cà Phê Rang Mộc 100% (-22%)</a> ·
+        <a href="${SITE_ORIGIN}/tinh-calo-ly-ca-phe">Tính Calo Ly Cà Phê</a> ·
+        <a href="${SITE_ORIGIN}/soi-nhan-ca-phe-sach">Soi Nhãn Cà Phê Sạch</a> ·
+        <a href="${SITE_ORIGIN}/tinh-gia-san-tmdt">Tính Giá Sàn Shopee / TikTok Shop</a> ·
+        <a href="${SITE_ORIGIN}/cham-diem-mat-bang-quan">Chấm Điểm Mặt Bằng Quán</a> ·
+        <a href="${SITE_ORIGIN}/chon-may-pha-ca-phe">Tư Vấn Chọn Máy Pha</a> ·
+        <a href="${SITE_ORIGIN}/shop">Cửa Hàng ROAR COFFEE®</a>
+      </nav>
     </main>
   </body>
 </html>`;

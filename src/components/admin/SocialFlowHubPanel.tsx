@@ -91,6 +91,7 @@ import {
   type SocialFlowCloudMeta,
 } from '../../lib/socialflowCloudSync';
 import { PromoReelExporterModal } from '../PromoReelExporterModal';
+import { SocialFlowViralCampaignModal } from './SocialFlowViralCampaignModal';
 
 export type SocialFlowTab =
   | 'overview'
@@ -184,6 +185,7 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [showExecutiveReport, setShowExecutiveReport] = useState(false);
   const [showReelExporter, setShowReelExporter] = useState(false);
+  const [showViralCampaignModal, setShowViralCampaignModal] = useState(false);
   const [cloudSyncMeta, setCloudSyncMeta] = useState<SocialFlowCloudMeta | null>(() =>
     readLocalSocialFlowCloudMeta()
   );
@@ -1069,6 +1071,14 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
             >
               <Video className="w-3.5 h-3.5 text-[#C6A667]" />
               Xuất Video 9:16
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowViralCampaignModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-emerald-300/45 text-white px-3.5 py-2 text-xs font-bold transition"
+            >
+              <Flame className="w-3.5 h-3.5 text-[#C6A667]" />
+              Chiến Dịch Viral & UTM
             </button>
             <button
               type="button"
@@ -2809,6 +2819,19 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
         products={products}
         defaultPromoCode={promotions?.[0]?.code || 'ROARWELCOME10'}
         onExported={(msg) => showToast(msg)}
+      />
+
+      {/* Viral Campaign UTM, Scannable QR & 30s Script Launcher */}
+      <SocialFlowViralCampaignModal
+        open={showViralCampaignModal}
+        onClose={() => setShowViralCampaignModal(false)}
+        showToast={showToast}
+        onPushToStudio={(topicText, promoCode) => {
+          setStudioTopic(topicText);
+          if (promoCode) setSelectedPromoCode(promoCode);
+          setActiveTab('studio');
+          showToast(`Đã nạp chiến dịch & mã ${promoCode || 'ROAR'} vào AI Content Studio!`);
+        }}
       />
     </div>
   );

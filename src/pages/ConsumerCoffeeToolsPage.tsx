@@ -7,24 +7,29 @@ import {
   CheckCircle2,
   Coffee,
   Compass,
+  Download,
   Droplets,
   Flame,
   HeartPulse,
+  HelpCircle,
   Leaf,
   MapPin,
   Mountain,
   Package,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   Thermometer,
+  Ticket,
   Users,
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { MediaImage } from '../components/MediaImage';
+import { exportViralStoryCardPng } from '../lib/viralResultCardExporter';
 
 /* ============================================================================
  * 1. COFFEE CALORIE, SUGAR & MACRO CUSTOMIZER (/tinh-calo-ly-ca-phe)
@@ -113,13 +118,15 @@ const TOPPINGS: ToppingOption[] = [
 
 export const CoffeeCalorieMacroPage: React.FC = () => {
   const { t, lang, localePath } = useI18n();
-  const { addToCart, setCartOpen, formatPrice, showToast } = useStore();
+  const { addToCart, setCartOpen, formatPrice, showToast, setPendingVoucherCode } = useStore();
   const [baseId, setBaseId] = useState('phin_robusta');
   const [milkId, setMilkId] = useState('condensed_30');
   const [sweetId, setSweetId] = useState('none');
   const [selectedToppings, setSelectedToppings] = useState<string[]>([]);
   const [withIce, setWithIce] = useState(true);
   const [catalog, setCatalog] = useState<Product[]>([]);
+  const [exportingStory, setExportingStory] = useState(false);
+  const [unlockedCalorieVoucher, setUnlockedCalorieVoucher] = useState(false);
 
   useEffect(() => {
     fetchProductsWithFallback(new URLSearchParams())
@@ -155,6 +162,85 @@ export const CoffeeCalorieMacroPage: React.FC = () => {
     setSweetId('monk_fruit');
     setSelectedToppings(['cacao_dust']);
     showToast(t('Đã chuyển sang công thức Eat-Clean giảm hơn 75% đường & calo!', 'Switched to Eat-Clean recipe cutting 75%+ sugar & calories!'));
+  };
+
+  const handleExportCalorieStory = async () => {
+    setExportingStory(true);
+    try {
+      const verdictBadge = totals.isKeto
+        ? 'CHUẨN KETO & EAT-CLEAN'
+        : totals.isEatClean
+          ? 'CHUẨN EAT-CLEAN NHẸ CALO'
+          : totals.sugarG >= 22
+            ? 'CẢNH BÁO ĐƯỜNG CAO'
+            : 'NĂNG LƯỢNG CÂN BẰNG';
+      const verdictTone = totals.sugarG >= 22 ? 'rose' : totals.isEatClean ? 'emerald' : 'amber';
+      const verdictSummary =
+        totals.kcal <= 60
+          ? 'Ly cà phê siêu nhẹ calo, giữ nguyên chất chống oxy hóa hỗ trợ tỉnh táo và đốt mỡ.'
+          : totals.sugarG >= 22
+            ? `Lượng đường ${totals.sugarG}g đã gần chạm ngưỡng WHO (25g/ngày). Đổi sang ROAR Rang Mộc 0g đường ngay!`
+            : `Tương đương ${totals.walkMinutes} phút đi bộ nhanh. Phối cùng cà phê rang mộc ROAR để kiểm soát đường tốt hơn.`;
+
+      await exportViralStoryCardPng({
+        kicker: 'ROAR NUTRITION LAB · BẢNG CALO LY CÀ PHÊ',
+        title: `${base.nameVi} · ${milk.nameVi}`,
+        heroValue: `${totals.kcal}`,
+        heroUnit: 'kcal / ly',
+        verdictBadge,
+        verdictTone,
+        verdictSummary,
+        metrics: [
+          {
+            label: 'Lượng đường (≈ viên đường trắng)',
+            value: `${totals.sugarG}g (${totals.sugarCubes} viên)`,
+            accent: totals.sugarG >= 20 ? 'rose' : 'emerald',
+          },
+          {
+            label: 'Đi bộ nhanh tiêu hao năng lượng',
+            value: `${totals.walkMinutes} phút`,
+            accent: 'gold',
+          },
+          {
+            label: 'Hàm lượng Caffeine ước tính',
+            value: `${base.caffeineMg} mg`,
+            accent: 'amber',
+          },
+        ],
+        targetUrl: 'https://roarcoffee.vn/mua-ngay?utm_source=story_calo&utm_medium=social_card&ref=ROARCALO30',
+        voucherCode: 'ROARCALO30',
+        voucherSubtitle: 'Giảm ngay 30.000₫ đơn cà phê rang mộc ROAR',
+        ctaLine: 'Quét QR hoặc vào roarcoffee.vn/mua-ngay · 100% Rang Mộc 0g đường',
+        fileSlug: `calo-${totals.kcal}kcal`,
+      });
+      setPendingVoucherCode('ROARCALO30');
+      setUnlockedCalorieVoucher(true);
+      showToast(
+        t(
+          'Đã tải ảnh Story 9:16 và mở khóa mã giảm 30K: ROARCALO30!',
+          '9:16 Story PNG downloaded & 30K voucher ROARCALO30 unlocked!'
+        )
+      );
+    } catch {
+      showToast(t('Không thể tạo ảnh lúc này, vui lòng thử lại.', 'Could not generate image right now.'));
+    } finally {
+      setExportingStory(false);
+    }
+  };
+
+  const handleShareCalorieResult = async () => {
+    const shareUrl = 'https://roarcoffee.vn/tinh-calo-ly-ca-phe?utm_source=user_share&utm_medium=viral_tool&utm_campaign=calo_check';
+    const shareText = `Ly ${base.nameVi} (${milk.nameVi}) của mình có ${totals.kcal} kcal & ${totals.sugarG}g đường (≈ ${totals.sugarCubes} viên đường trắng, cần đi bộ ${totals.walkMinutes} phút)! Thử tự tính ly của bạn tại đây:`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ title: 'Tính Calo Ly Cà Phê — ROAR COFFEE®', text: shareText, url: shareUrl });
+        return;
+      }
+      await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+      showToast(t('Đã sao chép kết quả kèm link — dán gửi bạn bè ngay!', 'Result & link copied — paste to share!'));
+    } catch {
+      // user cancelled share dialog
+    }
   };
 
   const healthyRecommendations = useMemo(() => {
@@ -465,6 +551,60 @@ export const CoffeeCalorieMacroPage: React.FC = () => {
                       )}
               </p>
             </div>
+
+            {/* Viral 9:16 Story Card + Auto-Unlock Voucher 30K */}
+            <div className="rounded-2xl bg-[#003D25] text-white p-4 border border-[#C6A667]/35 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-[#C6A667] font-bold">
+                    {t('STORY 9:16 + QUÀ TẶNG 30.000₫', '9:16 STORY CARD + 30K VOUCHER')}
+                  </p>
+                  <p className="text-xs text-emerald-100/90 mt-0.5 leading-snug">
+                    {t(
+                      'Xuất thẻ kết quả 9:16 kèm mã QR đăng TikTok/Story để tự động mở khóa mã giảm 30K: ROARCALO30.',
+                      'Export your 9:16 result card with QR to automatically unlock voucher ROARCALO30 (-30K).'
+                    )}
+                  </p>
+                </div>
+                <Ticket className="w-5 h-5 text-[#C6A667] shrink-0 mt-0.5" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportCalorieStory}
+                  disabled={exportingStory}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#C6A667] hover:bg-[#d6b676] text-[#111111] text-xs font-bold cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>
+                    {exportingStory
+                      ? t('Đang xuất ảnh...', 'Exporting...')
+                      : t('Tải Story 9:16 + Mã 30K', 'Export 9:16 + 30K Code')}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShareCalorieResult}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <Share2 className="w-3.5 h-3.5 text-[#C6A667]" />
+                  <span>{t('Gửi kết quả cho bạn', 'Share Result')}</span>
+                </button>
+              </div>
+              {unlockedCalorieVoucher && (
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/15 text-[11px]">
+                  <span className="text-emerald-200 font-semibold">
+                    ✓ {t('Đã lưu mã', 'Saved code')} <strong className="font-mono text-[#E5C98B]">ROARCALO30</strong>
+                  </span>
+                  <Link
+                    to={localePath('/mua-ngay')}
+                    className="inline-flex items-center gap-1 font-bold text-[#C6A667] hover:underline"
+                  >
+                    {t('Dùng ngay tại /mua-ngay', 'Redeem Now')} <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+              )}
+            </div>
           </div>
 
           {healthyRecommendations.length > 0 && (
@@ -522,6 +662,57 @@ export const CoffeeCalorieMacroPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* SEO-Indexable FAQ Section matching FAQPage JSON-LD */}
+      <section className="rounded-2xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <h2 className="text-base sm:text-lg font-serif font-bold text-[#003D25] dark:text-[#C6A667] flex items-center gap-2">
+            <HelpCircle className="w-4 h-4 shrink-0" />
+            {t('Câu hỏi thường gặp về Calo & Đường trong cà phê Việt', 'Frequently Asked Questions on Coffee Calories & Sugar')}
+          </h2>
+          <Link
+            to={localePath('/mua-ngay')}
+            className="text-xs font-bold text-[#00552B] dark:text-[#C6A667] hover:underline inline-flex items-center gap-1"
+          >
+            {t('Xem combo Rang Mộc 0g đường', 'Shop 0g-Sugar Pure Roast')} <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs leading-relaxed">
+          <div className="p-4 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] space-y-1.5">
+            <h3 className="font-bold text-[#202020] dark:text-white">
+              {t('1 ly cà phê sữa đá Việt Nam bao nhiêu calo?', 'How many calories are in Vietnamese iced milk coffee?')}
+            </h3>
+            <p className="text-[#202020]/75 dark:text-[#F1EFEA]/75">
+              {t(
+                'Một ly cà phê sữa đá tiêu chuẩn (phin Robusta + 30ml sữa đặc) chứa khoảng 135–160 kcal và 18–22g đường. Nếu gọi bạc xỉu hoặc thêm kem muối, năng lượng có thể tăng lên 240–340 kcal.',
+                'A standard Vietnamese iced milk coffee with 30ml condensed milk contains ~135–160 kcal and 18–22g sugar. Bac Xiu or salted cream can reach 240–340 kcal.'
+              )}
+            </p>
+          </div>
+          <div className="p-4 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] space-y-1.5">
+            <h3 className="font-bold text-[#202020] dark:text-white">
+              {t('Cà phê đen rang mộc không đường có giảm cân không?', 'Does unsweetened black roasted coffee support fat loss?')}
+            </h3>
+            <p className="text-[#202020]/75 dark:text-[#F1EFEA]/75">
+              {t(
+                'Một ly cà phê đen rang mộc nguyên chất chỉ chứa 2–5 kcal, 0g đường và giàu Chlorogenic Acid giúp tăng trao đổi chất nhẹ trước buổi tập mà không làm tăng đường huyết.',
+                'Pure black roasted coffee has only 2–5 kcal and 0g sugar, preserving natural antioxidants ideal before workouts without spiking blood glucose.'
+              )}
+            </p>
+          </div>
+          <div className="p-4 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] space-y-1.5">
+            <h3 className="font-bold text-[#202020] dark:text-white">
+              {t('Làm sao uống cà phê sữa ngon chuẩn Eat-Clean / Keto?', 'How can I enjoy creamy coffee on Eat-Clean or Keto?')}
+            </h3>
+            <p className="text-[#202020]/75 dark:text-[#F1EFEA]/75">
+              {t(
+                'Thay sữa đặc bằng sữa hạnh nhân không đường hoặc sữa yến mạch ít ngọt kết hợp hạt cà phê ROAR rang mộc hậu vị ngọt thanh giúp cắt trên 75% lượng đường mà vẫn đậm đà.',
+                'Swap condensed milk for unsweetened almond milk and pair with naturally sweet pure-roasted ROAR beans to cut over 75% sugar.'
+              )}
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };
@@ -616,11 +807,13 @@ const HOME_TESTS = [
 
 export const CleanCoffeeLabelCheckerPage: React.FC = () => {
   const { t, lang, localePath } = useI18n();
-  const { addToCart, setCartOpen, formatPrice } = useStore();
+  const { addToCart, setCartOpen, formatPrice, showToast, setPendingVoucherCode } = useStore();
   const [labelText, setLabelText] = useState('');
   const [checkedFlags, setCheckedFlags] = useState<string[]>([]);
   const [failedHomeTests, setFailedHomeTests] = useState<string[]>([]);
   const [pureProducts, setPureProducts] = useState<Product[]>([]);
+  const [exportingPurityStory, setExportingPurityStory] = useState(false);
+  const [unlockedPurityVoucher, setUnlockedPurityVoucher] = useState(false);
 
   useEffect(() => {
     fetchProductsWithFallback(new URLSearchParams())
@@ -658,6 +851,90 @@ export const CleanCoffeeLabelCheckerPage: React.FC = () => {
 
   const toggleFailedTest = (id: string) => {
     setFailedHomeTests((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const handleExportPurityStory = async () => {
+    setExportingPurityStory(true);
+    try {
+      const verdictBadge =
+        purityScore >= 85
+          ? 'ĐẠT CHUẨN RANG MỘC SẠCH'
+          : purityScore >= 55
+            ? 'CẦN LƯU Ý PHỤ GIA TẨM ƯỚP'
+            : 'CẢNH BÁO TẨM ĐỘN MẠNH';
+      const verdictTone = purityScore >= 85 ? 'emerald' : purityScore >= 55 ? 'amber' : 'rose';
+      const topFlagsLabel =
+        detectedFlags.length > 0
+          ? detectedFlags
+              .slice(0, 2)
+              .map((f) => f.labelVi.split('/')[0].trim())
+              .join(', ')
+          : 'Không phát hiện đậu nành, bắp hay bơ';
+
+      await exportViralStoryCardPng({
+        kicker: 'ROAR PURITY DECODER · CHỨNG NHẬN SOI NHÃN',
+        title: labelText.trim()
+          ? `Mẫu kiểm tra: ${labelText.trim().slice(0, 48)}`
+          : 'Kết Quả Kiểm Định Túi Cà Phê Đang Uống',
+        heroValue: `${purityScore}/100`,
+        heroUnit: 'điểm rang mộc nguyên chất',
+        verdictBadge,
+        verdictTone,
+        verdictSummary:
+          purityScore >= 85
+            ? 'Túi cà phê đạt độ thuần khiết cao, không phát hiện chất độn hay hương liệu tổng hợp.'
+            : `Phát hiện ${detectedFlags.length} dấu hiệu phụ gia (${topFlagsLabel}). Nên chuyển sang cà phê 100% rang mộc.`,
+        metrics: [
+          {
+            label: 'Phụ gia / chất độn phát hiện',
+            value: detectedFlags.length === 0 ? '0 chất độn' : `${detectedFlags.length} cảnh báo`,
+            accent: detectedFlags.length === 0 ? 'emerald' : 'rose',
+          },
+          {
+            label: 'Bài test tại nhà bất thường',
+            value: `${failedHomeTests.length} / 3 bài test`,
+            accent: failedHomeTests.length === 0 ? 'emerald' : 'amber',
+          },
+          {
+            label: 'Chuẩn khuyến nghị uống mỗi ngày',
+            value: purityScore >= 85 ? 'An toàn cao' : 'Nên đổi hạt mộc',
+            accent: 'gold',
+          },
+        ],
+        targetUrl: 'https://roarcoffee.vn/mua-ngay?utm_source=story_clean&utm_medium=social_card&ref=ROARSACH30',
+        voucherCode: 'ROARSACH30',
+        voucherSubtitle: 'Giảm ngay 30.000₫ đổi sang ROAR Rang Mộc 100%',
+        ctaLine: 'Quét QR nhận ưu đãi tại roarcoffee.vn/mua-ngay · Hoàn tiền nếu có phụ gia',
+        fileSlug: `rang-moc-${purityScore}d`,
+      });
+      setPendingVoucherCode('ROARSACH30');
+      setUnlockedPurityVoucher(true);
+      showToast(
+        t(
+          'Đã tải Thẻ Kiểm Định 9:16 và mở khóa mã giảm 30K: ROARSACH30!',
+          '9:16 Purity Card exported & 30K voucher ROARSACH30 unlocked!'
+        )
+      );
+    } catch {
+      showToast(t('Không thể tạo ảnh lúc này, vui lòng thử lại.', 'Could not generate image right now.'));
+    } finally {
+      setExportingPurityStory(false);
+    }
+  };
+
+  const handleSharePurityResult = async () => {
+    const shareUrl = 'https://roarcoffee.vn/soi-nhan-ca-phe-sach?utm_source=user_share&utm_medium=viral_tool&utm_campaign=purity_check';
+    const shareText = `Mình vừa soi thành phần túi cà phê đang uống — Điểm Rang Mộc đạt ${purityScore}/100 (${detectedFlags.length} cảnh báo phụ gia)! Thử kiểm tra túi nhà bạn trong 30 giây tại đây:`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ title: 'Soi Cà Phê Sạch Rang Mộc — ROAR COFFEE®', text: shareText, url: shareUrl });
+        return;
+      }
+      await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+      showToast(t('Đã sao chép kết quả kèm link — gửi bạn bè kiểm tra ngay!', 'Purity result & link copied!'));
+    } catch {
+      // user cancelled share dialog
+    }
   };
 
   return (
@@ -833,6 +1110,60 @@ export const CleanCoffeeLabelCheckerPage: React.FC = () => {
                 ))}
               </div>
             )}
+
+            {/* Viral 9:16 Purity Story Card + Voucher ROARSACH30 */}
+            <div className="rounded-2xl bg-[#003D25] text-white p-4 border border-[#C6A667]/35 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-[#C6A667] font-bold">
+                    {t('THẺ KIỂM ĐỊNH 9:16 + MÃ 30.000₫', '9:16 PURITY CARD + 30K VOUCHER')}
+                  </p>
+                  <p className="text-xs text-emerald-100/90 mt-0.5 leading-snug">
+                    {t(
+                      'Tải thẻ điểm Rang Mộc 9:16 kèm QR chia sẻ cho bạn bè & tự động mở khóa mã ROARSACH30 (-30K).',
+                      'Download your 9:16 Pure Roast Score card with QR and unlock ROARSACH30 (-30K).'
+                    )}
+                  </p>
+                </div>
+                <Ticket className="w-5 h-5 text-[#C6A667] shrink-0 mt-0.5" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportPurityStory}
+                  disabled={exportingPurityStory}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#C6A667] hover:bg-[#d6b676] text-[#111111] text-xs font-bold cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>
+                    {exportingPurityStory
+                      ? t('Đang xuất ảnh...', 'Exporting...')
+                      : t('Tải Thẻ 9:16 + Mã 30K', 'Export 9:16 + 30K Code')}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSharePurityResult}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs font-semibold cursor-pointer transition-colors"
+                >
+                  <Share2 className="w-3.5 h-3.5 text-[#C6A667]" />
+                  <span>{t('Gửi bạn bè cùng test', 'Challenge Friends')}</span>
+                </button>
+              </div>
+              {unlockedPurityVoucher && (
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/15 text-[11px]">
+                  <span className="text-emerald-200 font-semibold">
+                    ✓ {t('Đã mở khóa', 'Unlocked')} <strong className="font-mono text-[#E5C98B]">ROARSACH30</strong>
+                  </span>
+                  <Link
+                    to={localePath('/mua-ngay')}
+                    className="inline-flex items-center gap-1 font-bold text-[#C6A667] hover:underline"
+                  >
+                    {t('Đổi cà phê sạch ngay', 'Shop Pure Roast')} <ArrowRight className="w-3 h-3" />
+                  </Link>
+                </div>
+              )}
+            </div>
           </div>
 
           {pureProducts.length > 0 && (
@@ -891,6 +1222,57 @@ export const CleanCoffeeLabelCheckerPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* SEO-Indexable FAQ Section matching FAQPage JSON-LD */}
+      <section className="rounded-2xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <h2 className="text-base sm:text-lg font-serif font-bold text-[#003D25] dark:text-[#C6A667] flex items-center gap-2">
+            <HelpCircle className="w-4 h-4 shrink-0" />
+            {t('Giải đáp nhanh về Cách Nhận Biết Cà Phê Sạch Rang Mộc', 'Pure-Roasted Clean Coffee FAQ')}
+          </h2>
+          <Link
+            to={localePath('/mua-ngay')}
+            className="text-xs font-bold text-[#00552B] dark:text-[#C6A667] hover:underline inline-flex items-center gap-1"
+          >
+            {t('Trải nghiệm ROAR Rang Mộc 100%', 'Try 100% Pure-Roasted ROAR')} <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs leading-relaxed">
+          <div className="p-4 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] space-y-1.5">
+            <h3 className="font-bold text-[#202020] dark:text-white">
+              {t('Làm sao phân biệt cà phê nguyên chất và cà phê độn đậu nành, bắp?', 'How can I tell pure coffee from soybean or corn fillers?')}
+            </h3>
+            <p className="text-[#202020]/75 dark:text-[#F1EFEA]/75">
+              {t(
+                'Bột cà phê rang mộc nguyên chất tơi nhẹ, nổi lâu trên mặt nước lạnh và tan màu chậm. Cà phê độn tinh bột bắp/đậu nành nặng hơn, chìm nhanh và làm nước chuyển đen kịt ngay lập tức.',
+                'Pure roasted coffee grounds are light and float on cold water before slowly tinting it. Corn or soybean fillers sink quickly and turn the water pitch black.'
+              )}
+            </p>
+          </div>
+          <div className="p-4 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] space-y-1.5">
+            <h3 className="font-bold text-[#202020] dark:text-white">
+              {t('Tại sao cà phê rang mộc thật có màu nâu cánh gián chứ không đen đặc?', 'Why is pure roasted coffee amber-brown instead of pitch black?')}
+            </h3>
+            <p className="text-[#202020]/75 dark:text-[#F1EFEA]/75">
+              {t(
+                'Hạt cà phê rang chuẩn không tẩm màu Caramel E150d luôn cho chiết xuất màu nâu hổ phách đến nâu cánh gián trong trẻo khi tan đá, vị đắng dịu hậu ngọt tự nhiên không gắt cổ.',
+                'Without caramel E150d coloring, pure coffee brews a clear amber to chestnut brown over ice with a clean finish.'
+              )}
+            </p>
+          </div>
+          <div className="p-4 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] space-y-1.5">
+            <h3 className="font-bold text-[#202020] dark:text-white">
+              {t('Bọt cà phê đánh đường dày lâu tan có phải cà phê ngon không?', 'Is thick, long-lasting foam a sign of quality coffee?')}
+            </h3>
+            <p className="text-[#202020]/75 dark:text-[#F1EFEA]/75">
+              {t(
+                'Không hẳn. Bọt cà phê rang mộc thật mỏng, màu nâu đồng đều và xẹp nhanh sau 1–2 phút. Lớp bọt dày trắng đục ánh cầu vồng bám chặt thành ly thường là dấu hiệu của chất tạo bọt.',
+                'Pure coffee produces a fine brown foam that settles within 1–2 minutes. Thick, soapy, rainbow-tinted foam that lingers often indicates foaming additives.'
+              )}
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

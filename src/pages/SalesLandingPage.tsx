@@ -8,6 +8,7 @@ import {
   Flame,
   Package,
   PhoneCall,
+  Share2,
   ShieldCheck,
   ShoppingBag,
   Truck,
@@ -390,6 +391,24 @@ export const SalesLandingPage: React.FC = () => {
     });
   };
 
+  const handleShareOffer = async () => {
+    const shareUrl = 'https://roarcoffee.vn/mua-ngay?utm_source=user_share&utm_medium=viral_offer&ref=ROARCOMBO15';
+    const shareText = t(
+      'Cà phê rang mộc 100% hái chín Tây Nguyên ROAR COFFEE — giao tươi 48h, combo giảm đến 22% + Freeship 0₫ (mã ROARCOMBO15):',
+      '100% pure-roasted Vietnam highland coffee from ROAR COFFEE — fresh within 48h, save up to 22% + free shipping:'
+    );
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ title: 'ROAR COFFEE® — Cà Phê Rang Mộc 100%', text: shareText, url: shareUrl });
+        return;
+      }
+      await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+      showToast(t('Đã sao chép link ưu đãi — gửi bạn bè hoặc đồng nghiệp ngay!', 'Offer link copied — share with friends!'));
+    } catch {
+      // user dismissed native share
+    }
+  };
+
   return (
     <div className="bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020] dark:text-[#F1EFEA]">
       {/* =====================================================================
@@ -451,6 +470,14 @@ export const SalesLandingPage: React.FC = () => {
               >
                 {t('Đặt nhanh trong 30 giây', 'Express 30-second order')}
               </a>
+              <button
+                type="button"
+                onClick={handleShareOffer}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E8D5A8] hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>{t('Chia sẻ ưu đãi', 'Share deal')}</span>
+              </button>
             </div>
           </div>
 
