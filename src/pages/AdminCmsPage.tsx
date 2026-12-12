@@ -1298,94 +1298,87 @@ export const AdminCmsPage: React.FC = () => {
   const activeNavItem = navGroups.flatMap((g) => g.items).find((i) => i.id === resolvedSection);
   const currentRolePreset = getRolePreset(user.adminRole);
 
-  const opsAlerts = useMemo(() => {
-    const items: Array<{
-      id: string;
-      title: string;
-      detail: string;
-      count: number;
-      tone: 'amber' | 'rose' | 'emerald' | 'sky';
-      targetSection: CmsSection;
-    }> = [];
+  const opsAlerts: Array<{
+    id: string;
+    title: string;
+    detail: string;
+    count: number;
+    tone: 'amber' | 'rose' | 'emerald' | 'sky';
+    targetSection: CmsSection;
+  }> = [];
 
-    const pendingOrders = orders.filter((o) => {
-      const st = String(o?.status || 'pending').toLowerCase();
-      return st === 'pending' || st === 'new' || st === 'unpaid';
+  const pendingOrders = orders.filter((o) => {
+    const st = String(o?.order_status || o?.status || 'pending').toLowerCase();
+    return st === 'pending' || st === 'new' || st === 'unpaid';
+  });
+  if (pendingOrders.length > 0 && permittedSectionIds.includes('orders')) {
+    opsAlerts.push({
+      id: 'pending-orders',
+      title: t('Đơn hàng chờ xác nhận', 'Orders Awaiting Confirmation'),
+      detail: t(
+        `${pendingOrders.length} đơn mới cần duyệt & đóng gói xuất xưởng`,
+        `${pendingOrders.length} pending orders ready for fulfillment`
+      ),
+      count: pendingOrders.length,
+      tone: 'amber',
+      targetSection: 'orders',
     });
-    if (pendingOrders.length > 0 && permittedSectionIds.includes('orders')) {
-      items.push({
-        id: 'pending-orders',
-        title: t('Đơn hàng chờ xác nhận', 'Orders Awaiting Confirmation'),
-        detail: t(
-          `${pendingOrders.length} đơn mới cần duyệt & đóng gói xuất xưởng`,
-          `${pendingOrders.length} pending orders ready for fulfillment`
-        ),
-        count: pendingOrders.length,
-        tone: 'amber',
-        targetSection: 'orders',
-      });
-    }
+  }
 
-    const newInquiries = inquiries.filter((q) => {
-      const st = String(q?.status || 'new').toLowerCase();
-      return st === 'new' || st === 'pending' || st === 'open';
+  const newInquiries = inquiries.filter((q) => {
+    const st = String(q?.status || 'new').toLowerCase();
+    return st === 'new' || st === 'pending' || st === 'open';
+  });
+  if (newInquiries.length > 0 && permittedSectionIds.includes('b2b')) {
+    opsAlerts.push({
+      id: 'new-b2b',
+      title: t('Yêu cầu B2B / Đại lý mới', 'New B2B / Distributor Leads'),
+      detail: t(
+        `${newInquiries.length} khách sỉ/đối tác đang chờ phản hồi báo giá`,
+        `${newInquiries.length} wholesale inquiries awaiting response`
+      ),
+      count: newInquiries.length,
+      tone: 'sky',
+      targetSection: 'b2b',
     });
-    if (newInquiries.length > 0 && permittedSectionIds.includes('b2b')) {
-      items.push({
-        id: 'new-b2b',
-        title: t('Yêu cầu B2B / Đại lý mới', 'New B2B / Distributor Leads'),
-        detail: t(
-          `${newInquiries.length} khách sỉ/đối tác đang chờ phản hồi báo giá`,
-          `${newInquiries.length} wholesale inquiries awaiting response`
-        ),
-        count: newInquiries.length,
-        tone: 'sky',
-        targetSection: 'b2b',
-      });
-    }
+  }
 
-    const lowStockProducts = products.filter((p) => {
-      if (p?.status !== 'active') return false;
-      const inv = Number(p?.inventory ?? 999);
-      const threshold = Math.max(1, Number(p?.low_stock_threshold ?? 10));
-      return inv <= threshold;
+  const lowStockProducts = products.filter((p) => {
+    if (p?.status !== 'active') return false;
+    const inv = Number(p?.inventory ?? 999);
+    const threshold = Math.max(1, Number(p?.low_stock_threshold ?? 10));
+    return inv <= threshold;
+  });
+  if (lowStockProducts.length > 0 && permittedSectionIds.includes('inventory')) {
+    opsAlerts.push({
+      id: 'low-stock',
+      title: t('Sản phẩm sắp hết tồn kho', 'Low-Stock Active SKUs'),
+      detail: t(
+        `${lowStockProducts.length} SKU chạm ngưỡng cảnh báo tồn (≤ ngưỡng cài đặt)`,
+        `${lowStockProducts.length} SKUs at or below low-stock threshold`
+      ),
+      count: lowStockProducts.length,
+      tone: 'rose',
+      targetSection: 'inventory',
     });
-    if (lowStockProducts.length > 0 && permittedSectionIds.includes('inventory')) {
-      items.push({
-        id: 'low-stock',
-        title: t('Sản phẩm sắp hết tồn kho', 'Low-Stock Active SKUs'),
-        detail: t(
-          `${lowStockProducts.length} SKU chạm ngưỡng cảnh báo tồn (≤ ngưỡng cài đặt)`,
-          `${lowStockProducts.length} SKUs at or below low-stock threshold`
-        ),
-        count: lowStockProducts.length,
-        tone: 'rose',
-        targetSection: 'inventory',
-      });
-    }
+  }
 
-    const pendingSocialPosts = Number(socialFlowSnapshot?.kpis?.pendingPosts || 0);
-    if (pendingSocialPosts > 0 && permittedSectionIds.includes('socialflow')) {
-      items.push({
-        id: 'socialflow-pending',
-        title: t('Bài SocialFlow chờ duyệt đăng', 'SocialFlow Posts Pending Approval'),
-        detail: t(
-          `${pendingSocialPosts} bài đa kênh đang đợi duyệt trong Lịch đăng`,
-          `${pendingSocialPosts} queued omnichannel posts awaiting sign-off`
-        ),
-        count: pendingSocialPosts,
-        tone: 'emerald',
-        targetSection: 'socialflow',
-      });
-    }
+  const pendingSocialPosts = Number(socialFlowSnapshot?.kpis?.pendingPosts || 0);
+  if (pendingSocialPosts > 0 && permittedSectionIds.includes('socialflow')) {
+    opsAlerts.push({
+      id: 'socialflow-pending',
+      title: t('Bài SocialFlow chờ duyệt đăng', 'SocialFlow Posts Pending Approval'),
+      detail: t(
+        `${pendingSocialPosts} bài đa kênh đang đợi duyệt trong Lịch đăng`,
+        `${pendingSocialPosts} queued omnichannel posts awaiting sign-off`
+      ),
+      count: pendingSocialPosts,
+      tone: 'emerald',
+      targetSection: 'socialflow',
+    });
+  }
 
-    return items;
-  }, [orders, inquiries, products, socialFlowSnapshot, permittedSectionIds, t]);
-
-  const totalOpsAlerts = useMemo(
-    () => opsAlerts.reduce((sum, item) => sum + item.count, 0),
-    [opsAlerts]
-  );
+  const totalOpsAlerts = opsAlerts.reduce((sum, item) => sum + item.count, 0);
 
   const toggleGroupCollapse = (groupKey: string) => {
     setCollapsedGroups((prev) => {
