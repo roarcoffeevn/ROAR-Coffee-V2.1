@@ -35,6 +35,9 @@ import {
   X,
   Zap,
   Image as ImageIcon,
+  Layers,
+  Mic,
+  FileBarChart2,
 } from 'lucide-react';
 import {
   Area,
@@ -73,8 +76,23 @@ import {
   type SocialFlowInventoryAlert,
   type SocialFlowUgcItem,
 } from './SocialFlowIntelligencePanels';
+import { SocialFlowVisualStudioTab } from './SocialFlowVisualStudioTab';
+import { SocialFlowCreatorVaultTab } from './SocialFlowCreatorVaultTab';
+import {
+  SocialFlowExecutiveReportModal,
+  SocialFlowMorningRadar,
+} from './SocialFlowExecutiveSuite';
 
-export type SocialFlowTab = 'overview' | 'studio' | 'scheduler' | 'inbox' | 'channels' | 'growth' | 'b2b_kanban';
+export type SocialFlowTab =
+  | 'overview'
+  | 'studio'
+  | 'scheduler'
+  | 'inbox'
+  | 'channels'
+  | 'growth'
+  | 'b2b_kanban'
+  | 'visual_studio'
+  | 'creator_vault';
 type StudioToolTab = 'campaign' | 'hooks' | 'teleprompter' | 'brand_card';
 
 export interface SocialFlowLaunchPreset {
@@ -155,6 +173,7 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
   const [intelligenceLoading, setIntelligenceLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [showExecutiveReport, setShowExecutiveReport] = useState(false);
 
   // Tab 2 · AI Content Studio state
   const [studioTool, setStudioTool] = useState<StudioToolTab>('campaign');
@@ -943,6 +962,16 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
       icon: <Kanban className="w-4 h-4" />,
       badge: inquiries.length || undefined,
     },
+    {
+      id: 'visual_studio',
+      label: '8. Media & Visual Lab',
+      icon: <Layers className="w-4 h-4" />,
+    },
+    {
+      id: 'creator_vault',
+      label: '9. Voice AI, Policy & Swipe',
+      icon: <Mic className="w-4 h-4" />,
+    },
   ];
 
   return (
@@ -973,6 +1002,15 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
                 War Room TV
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setShowExecutiveReport(true)}
+              disabled={!data}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white px-3.5 py-2 text-xs font-bold transition disabled:opacity-50"
+            >
+              <FileBarChart2 className="w-3.5 h-3.5 text-[#C6A667]" />
+              Báo cáo Điều hành
+            </button>
             <button
               type="button"
               onClick={() => setActiveTab('studio')}
@@ -1034,6 +1072,14 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
       {/* ===================== TAB 1: OVERVIEW ===================== */}
       {activeTab === 'overview' && data && (
         <div className="space-y-5">
+          <SocialFlowMorningRadar
+            data={data}
+            ordersCount={orders.length}
+            inquiriesCount={inquiries.length}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+            onOpenReport={() => setShowExecutiveReport(true)}
+          />
+
           {/* KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#16221D] p-4 shadow-sm">
@@ -2635,6 +2681,33 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
           apiFetch={apiFetch}
           showToast={showToast}
           onRefreshCms={onB2bConverted}
+        />
+      )}
+
+      {/* ===================== TAB 8: MEDIA & VISUAL LAB (CAROUSEL, WATERMARK, CROP) ===================== */}
+      {activeTab === 'visual_studio' && (
+        <SocialFlowVisualStudioTab products={products} showToast={showToast} />
+      )}
+
+      {/* ===================== TAB 9: VOICE AI, 27-SCRIPT REMIX, POLICY GUARD & SWIPE VAULT ===================== */}
+      {activeTab === 'creator_vault' && data && (
+        <SocialFlowCreatorVaultTab
+          posts={data.posts}
+          products={products}
+          showToast={showToast}
+          onPushToScheduler={handleQuickPushPost}
+        />
+      )}
+
+      {/* Executive Social Report Modal */}
+      {data && (
+        <SocialFlowExecutiveReportModal
+          open={showExecutiveReport}
+          onClose={() => setShowExecutiveReport(false)}
+          data={data}
+          orders={orders}
+          inquiries={inquiries}
+          showToast={showToast}
         />
       )}
     </div>
