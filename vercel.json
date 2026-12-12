@@ -13,6 +13,39 @@
       "destination": "https://gen-lang-client-0350972550.firebaseapp.com/__/auth/$1"
     },
     {
+      "source": "/product/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Zalo|zalo|Twitterbot|LinkedInBot|TelegramBot|Slackbot|WhatsApp|Discordbot|Pinterest|Embedly|SkypeUriPreview).*"
+        }
+      ],
+      "destination": "/api/og?path=/product/:slug"
+    },
+    {
+      "source": "/journal/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Zalo|zalo|Twitterbot|LinkedInBot|TelegramBot|Slackbot|WhatsApp|Discordbot|Pinterest|Embedly|SkypeUriPreview).*"
+        }
+      ],
+      "destination": "/api/og?path=/journal/:slug"
+    },
+    {
+      "source": "/(shop|b2b|coffee-lab|gift|gia-thi-truong|lich-nhac-giong-noi|play|he-thong-cua-hang|tinh-calo-ly-ca-phe|soi-nhan-ca-phe-sach|ca-phe-du-lich|can-pha-che-bluetooth|kiem-dinh-nhan-xanh|eudr-xuat-khau|cham-diem-mat-bang-quan)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Zalo|zalo|Twitterbot|LinkedInBot|TelegramBot|Slackbot|WhatsApp|Discordbot|Pinterest|Embedly|SkypeUriPreview).*"
+        }
+      ],
+      "destination": "/api/og?path=/$1"
+    },
+    {
       "source": "/((?!api/|assets/|uploads/|exports/|__/auth/|roar-snapshot\\.json|roar-market-snapshot\\.json|og-thumbnail\\.(?:svg|png)|robots\\.txt|sitemap\\.xml|pwa-.*\\.png|apple-touch-icon\\.png|sw\\.js|workbox-.*\\.js|registerSW\\.js|favicon|manifest).*)",
       "destination": "/index.html"
     }

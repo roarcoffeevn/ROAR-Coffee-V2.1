@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronLeft, ChevronRight, Gamepad2, Gift, MapPin, Minus, Plus, RotateCcw, Share2, ShoppingBag, Sparkles, Tag, Trash2, Truck, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Copy, Gamepad2, Gift, MapPin, Minus, Plus, RotateCcw, Share2, ShoppingBag, Sparkles, Tag, Trash2, Truck, X } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { MediaImage } from './MediaImage';
@@ -974,23 +974,58 @@ export const CartDrawer: React.FC = () => {
                 {t('Thanh toán', 'Checkout')}
               </Link>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                const url = buildShareCartUrl(cart, localePath('/cart'));
-                navigator.clipboard?.writeText(url).catch(() => {});
-                showToast(
-                  t(
-                    'Đã sao chép link Giỏ Hàng! Gửi qua Zalo để đồng nghiệp/sếp bấm vào nạp nguyên giỏ này.',
-                    'Copied shareable Cart link! Send it so anyone can load this exact cart.'
-                  )
-                );
-              }}
-              className="w-full py-1.5 rounded-lg text-[11.5px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/8 dark:hover:bg-[#C6A667]/12 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>{t('Chia sẻ link giỏ hàng (Gửi Zalo / Duyệt đơn)', 'Share Cart Link')}</span>
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const url = buildShareCartUrl(cart, localePath('/cart'));
+                  navigator.clipboard?.writeText(url).catch(() => {});
+                  showToast(
+                    t(
+                      'Đã sao chép link Giỏ Hàng! Gửi để người nhận nạp nguyên giỏ này.',
+                      'Copied shareable Cart link!'
+                    )
+                  );
+                }}
+                className="py-1.5 px-2 rounded-lg border border-[#00552B]/15 dark:border-[#C6A667]/25 text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/8 dark:hover:bg-[#C6A667]/12 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{t('Link giỏ hàng', 'Cart Link')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const shareUrl = buildShareCartUrl(cart, localePath('/cart'));
+                  const lines = [
+                    '☕ ĐƠN HÀNG NHANH — ROAR COFFEE®',
+                    ...cart.map(
+                      (it, idx) =>
+                        `${idx + 1}. ${lang === 'en' ? it.nameEn : it.nameVi} (${localizeVariantLabel(it.variantLabel, lang)}) × ${it.quantity} = ${formatPrice(it.unitPriceVnd * it.quantity, it.unitPriceUsd * it.quantity)}`
+                    ),
+                    `---`,
+                    `Tạm tính: ${formatPrice(cartSubtotalVnd)}`,
+                    ...(previewDiscountVnd > 0 ? [`Ưu đãi (${pendingVoucherCode}): -${formatPrice(previewDiscountVnd)}`] : []),
+                    ...(pointsDiscountPreview > 0 ? [`Điểm ROAR: -${formatPrice(pointsDiscountPreview)}`] : []),
+                    `Ước tính thanh toán: ${formatPrice(estimatedPayable)}`,
+                    `Vận chuyển: ${freeShipRemaining === 0 ? 'Freeship ✓' : `Thêm ${formatPrice(freeShipRemaining)} để Freeship`}`,
+                    ...(giftCardNote ? [`Ghi chú: ${giftCardNote}`] : []),
+                    `Link giỏ hàng: ${shareUrl}`,
+                    `Hotline/Zalo ROAR: 0904.313.192`,
+                  ];
+                  navigator.clipboard?.writeText(lines.join('\n')).catch(() => {});
+                  showToast(
+                    t(
+                      'Đã chép bảng đơn chuẩn! Dán thẳng vào Zalo 0904.313.192 hoặc gửi đồng nghiệp duyệt.',
+                      'Copied formatted order ticket! Paste directly into Zalo or send to colleagues.'
+                    )
+                  );
+                }}
+                className="py-1.5 px-2 rounded-lg border border-[#00552B]/15 dark:border-[#C6A667]/25 text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/8 dark:hover:bg-[#C6A667]/12 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{t('Chép đơn gửi Zalo', 'Copy Zalo Order')}</span>
+              </button>
+            </div>
           </div>
         )}
       </aside>

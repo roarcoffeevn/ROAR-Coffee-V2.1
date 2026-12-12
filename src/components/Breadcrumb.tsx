@@ -224,6 +224,48 @@ function getDefaultTrail(cleanPath: string): BreadcrumbNode[] {
   if (cleanPath === '/shipping') {
     return [{ labelVi: 'Chính sách Vận chuyển & Đổi trả', labelEn: 'Shipping & Returns Policy' }];
   }
+  if (cleanPath === '/tinh-calo-ly-ca-phe' || cleanPath === '/coffee-calories') {
+    return [
+      { labelVi: 'Trung tâm Tiện ích', labelEn: 'Tools Hub', to: '/tien-ich' },
+      { labelVi: 'Tính Calo & Macro Ly Cà Phê', labelEn: 'Coffee Calorie & Macro Calculator' },
+    ];
+  }
+  if (cleanPath === '/soi-nhan-ca-phe-sach' || cleanPath === '/clean-coffee-check') {
+    return [
+      { labelVi: 'Trung tâm Tiện ích', labelEn: 'Tools Hub', to: '/tien-ich' },
+      { labelVi: 'Soi Nhãn Cà Phê Sạch Rang Mộc', labelEn: 'Clean Coffee Label Checker' },
+    ];
+  }
+  if (cleanPath === '/ca-phe-du-lich' || cleanPath === '/travel-coffee-kit') {
+    return [
+      { labelVi: 'Trung tâm Tiện ích', labelEn: 'Tools Hub', to: '/tien-ich' },
+      { labelVi: 'Kế Hoạch Cà Phê Du Lịch', labelEn: 'Travel Coffee Kit Planner' },
+    ];
+  }
+  if (cleanPath === '/can-pha-che-bluetooth' || cleanPath === '/bluetooth-scale') {
+    return [
+      { labelVi: 'Trung tâm Tiện ích', labelEn: 'Tools Hub', to: '/tien-ich' },
+      { labelVi: 'Cân Pha Chế Bluetooth & Flow-Rate', labelEn: 'Bluetooth Coffee Scale & Flow-Rate' },
+    ];
+  }
+  if (cleanPath === '/kiem-dinh-nhan-xanh' || cleanPath === '/green-bean-grading') {
+    return [
+      { labelVi: 'Trung tâm Tiện ích', labelEn: 'Tools Hub', to: '/tien-ich' },
+      { labelVi: 'Kiểm Định Nhân Xanh SCA 350g', labelEn: 'SCA 350g Green Bean Grading' },
+    ];
+  }
+  if (cleanPath === '/eudr-xuat-khau' || cleanPath === '/eudr-compliance') {
+    return [
+      { labelVi: 'Trung tâm Tiện ích', labelEn: 'Tools Hub', to: '/tien-ich' },
+      { labelVi: 'Kiểm Tra Tọa Độ Xuất Khẩu EUDR', labelEn: 'EUDR GeoJSON Validator' },
+    ];
+  }
+  if (cleanPath === '/cham-diem-mat-bang-quan' || cleanPath === '/cafe-location-scorecard') {
+    return [
+      { labelVi: 'Trung tâm Tiện ích', labelEn: 'Tools Hub', to: '/tien-ich' },
+      { labelVi: 'Chấm Điểm Mặt Bằng Mở Quán', labelEn: 'Cafe Site Selection Scorecard' },
+    ];
+  }
 
   return [];
 }

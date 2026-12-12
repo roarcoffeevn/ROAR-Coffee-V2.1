@@ -1824,6 +1824,75 @@
         }
       },
       "required": ["uid", "createdAt", "updatedAt"]
+    },
+    "SocialFlowCloudShard": {
+      "title": "SocialFlowCloudShard",
+      "description": "Admin-only cloud backup and cross-device sync shard for SocialFlow Hub (channels, scheduled posts, campaigns, inbox, and Creator Vault swipe files).",
+      "type": "object",
+      "properties": {
+        "shardId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedByEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "channelsCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "postsCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "campaignsCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "payloadJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 850000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "shardId",
+        "updatedByUid",
+        "updatedByEmail",
+        "version",
+        "channelsCount",
+        "postsCount",
+        "campaignsCount",
+        "payloadJson",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1954,6 +2023,10 @@
     "/user_tool_sync/{userId}": {
       "schema": { "$ref": "#/entities/UserToolSync" },
       "description": "Owner-isolated cross-device cloud sync for Cafe TV Menu Kiosk, 7-Day Coffee Challenge, and Smart Voice Reminders."
+    },
+    "/socialflow_cloud/{shardId}": {
+      "schema": { "$ref": "#/entities/SocialFlowCloudShard" },
+      "description": "Admin-isolated cloud sync shard for SocialFlow Hub channels, posts, campaigns, and Creator Vault."
     }
   }
 }

@@ -261,6 +261,8 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
   const [qvImageIdx, setQvImageIdx] = useState(0);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [tasteMatchOnly, setTasteMatchOnly] = useState(false);
+  const [tasteQuickFilter, setTasteQuickFilter] = useState<'all' | 'bold' | 'balanced' | 'floral' | 'caffeine_free'>('all');
+  const [brewQuickFilter, setBrewQuickFilter] = useState<'all' | 'phin' | 'espresso' | 'pourover' | 'coldbrew' | 'instant'>('all');
   const [tasteDna, setTasteDna] = useState(() => readTasteDna(user?.id));
   const sharedWishlistSlugs = useMemo(() => {
     const raw = searchParams.get('wishlist');
@@ -291,8 +293,38 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
     if (tasteMatchOnly && tasteDna) {
       list = list.filter((p) => isProductTasteMatch(p, tasteDna));
     }
+    if (tasteQuickFilter !== 'all') {
+      list = list.filter((p) => {
+        const hay = `${p.name_vi} ${p.name_en} ${p.subtitle_vi} ${p.coffee_type} ${p.roast_profile_vi} ${p.tasting_notes_vi} ${p.tasting_notes_en} ${p.mascot_slug || ''} ${p.category}`.toLowerCase();
+        if (tasteQuickFilter === 'bold') {
+          return /robusta|culi|đậm|mạnh|dark|phin|tiger|lion|panther/.test(hay);
+        }
+        if (tasteQuickFilter === 'balanced') {
+          return /blend|cân bằng|honey|mật ong|caramel|sữa|sô-cô-la|chocolate|cacao|wolf|fox|eagle/.test(hay);
+        }
+        if (tasteQuickFilter === 'floral') {
+          return /arabica|cầu đất|hoa|trái cây|chua thanh|floral|citrus|specialty|owl|dragon|washed/.test(hay);
+        }
+        if (tasteQuickFilter === 'caffeine_free') {
+          return p.category === 'nuts_snacks_cacao' || p.category === 'pepper' || /cacao|macca|điều|hạnh nhân|óc chó|trà|mật ong|tiêu/.test(hay);
+        }
+        return true;
+      });
+    }
+    if (brewQuickFilter !== 'all') {
+      list = list.filter((p) => {
+        const methods = Array.isArray(p.brewing_methods) ? p.brewing_methods.join(' ') : '';
+        const hay = `${methods} ${p.name_vi} ${p.name_en} ${p.subtitle_vi} ${p.category}`.toLowerCase();
+        if (brewQuickFilter === 'phin') return /phin|truyền thống/.test(hay);
+        if (brewQuickFilter === 'espresso') return /espresso|máy pha|moka|latte|cappuccino/.test(hay);
+        if (brewQuickFilter === 'pourover') return p.category === 'drip_bag' || /pour|v60|drip|phin giấy|chemex|filter|kalita/.test(hay);
+        if (brewQuickFilter === 'coldbrew') return /cold\s?brew|ủ lạnh/.test(hay);
+        if (brewQuickFilter === 'instant') return p.category === 'instant' || /hòa tan|instant|3in1|4in1/.test(hay);
+        return true;
+      });
+    }
     return list;
-  }, [products, sharedWishlistSlugs, tasteMatchOnly, tasteDna]);
+  }, [products, sharedWishlistSlugs, tasteMatchOnly, tasteDna, tasteQuickFilter, brewQuickFilter]);
 
   const handleToggleCompare = (product: Product) => {
     const res = toggleCompareItem(product);
@@ -627,6 +659,89 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
               </button>
             );
           })}
+        </div>
+      )}
+
+      {/* Smart Taste × Brew Method Quick Filter Bar */}
+      {category !== 'green_bean' && category !== 'pepper' && category !== 'gift_voucher' && category !== 'nuts_snacks_cacao' && (
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar -mx-3 px-3 sm:mx-0 sm:px-0 py-0.5 text-[11px]">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#202020]/50 dark:text-[#F1EFEA]/50 shrink-0">
+            {t('Gu vị:', 'Taste:')}
+          </span>
+          {(
+            [
+              { id: 'bold', vi: 'Đậm đắng', en: 'Bold' },
+              { id: 'balanced', vi: 'Cân bằng', en: 'Balanced' },
+              { id: 'floral', vi: 'Thơm thanh', en: 'Floral' },
+              { id: 'caffeine_free', vi: 'Hạt & Cacao', en: 'Nuts & Cacao' },
+            ] as const
+          ).map((item) => {
+            const active = tasteQuickFilter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTasteQuickFilter(active ? 'all' : item.id)}
+                className={`px-2.5 py-1 rounded-md border font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#00552B] text-white border-[#00552B]'
+                    : 'bg-white dark:bg-[#16221C] text-[#202020]/80 dark:text-[#F1EFEA]/80 border-[#202020]/12 dark:border-white/12 hover:border-[#00552B] dark:hover:border-[#C6A667]'
+                }`}
+              >
+                {t(item.vi, item.en)}
+              </button>
+            );
+          })}
+
+          <span className="h-3.5 w-px bg-[#202020]/15 dark:bg-white/15 mx-0.5 shrink-0" />
+
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#202020]/50 dark:text-[#F1EFEA]/50 shrink-0">
+            {t('Pha:', 'Brew:')}
+          </span>
+          {(
+            [
+              { id: 'phin', vi: 'Phin', en: 'Phin' },
+              { id: 'espresso', vi: 'Espresso', en: 'Espresso' },
+              { id: 'pourover', vi: 'Pour-Over / Giấy', en: 'Pour-Over' },
+              { id: 'coldbrew', vi: 'Cold Brew', en: 'Cold Brew' },
+              { id: 'instant', vi: 'Hòa tan', en: 'Instant' },
+            ] as const
+          ).map((item) => {
+            const active = brewQuickFilter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setBrewQuickFilter(active ? 'all' : item.id)}
+                className={`px-2.5 py-1 rounded-md border font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#C6A667] text-[#111111] border-[#C6A667] font-semibold'
+                    : 'bg-white dark:bg-[#16221C] text-[#202020]/80 dark:text-[#F1EFEA]/80 border-[#202020]/12 dark:border-white/12 hover:border-[#C6A667]'
+                }`}
+              >
+                {t(item.vi, item.en)}
+              </button>
+            );
+          })}
+
+          {(tasteQuickFilter !== 'all' || brewQuickFilter !== 'all') && (
+            <>
+              <span className="font-mono text-[10.5px] font-semibold text-[#00552B] dark:text-[#C6A667] tabular-nums shrink-0 ml-1">
+                {displayedProducts.length} {t('SP', 'items')}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setTasteQuickFilter('all');
+                  setBrewQuickFilter('all');
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[#202020]/65 dark:text-[#F1EFEA]/65 hover:text-red-600 dark:hover:text-red-400 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <X className="w-3 h-3" />
+                <span>{t('Xóa lọc', 'Reset')}</span>
+              </button>
+            </>
+          )}
         </div>
       )}
       </div>

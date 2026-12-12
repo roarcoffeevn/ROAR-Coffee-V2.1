@@ -8,6 +8,8 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  CloudDownload,
+  CloudUpload,
   Copy,
   ExternalLink,
   Flame,
@@ -82,6 +84,13 @@ import {
   SocialFlowExecutiveReportModal,
   SocialFlowMorningRadar,
 } from './SocialFlowExecutiveSuite';
+import {
+  pullSocialFlowCloudBackup,
+  pushSocialFlowCloudBackup,
+  readLocalSocialFlowCloudMeta,
+  type SocialFlowCloudMeta,
+} from '../../lib/socialflowCloudSync';
+import { PromoReelExporterModal } from '../PromoReelExporterModal';
 
 export type SocialFlowTab =
   | 'overview'
@@ -174,6 +183,10 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [showExecutiveReport, setShowExecutiveReport] = useState(false);
+  const [showReelExporter, setShowReelExporter] = useState(false);
+  const [cloudSyncMeta, setCloudSyncMeta] = useState<SocialFlowCloudMeta | null>(() =>
+    readLocalSocialFlowCloudMeta()
+  );
 
   // Tab 2 · AI Content Studio state
   const [studioTool, setStudioTool] = useState<StudioToolTab>('campaign');
@@ -930,6 +943,43 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
     }
   };
 
+  const handlePushCloudSync = async () => {
+    if (!data) return;
+    setBusyAction('cloud-push');
+    try {
+      const result = await pushSocialFlowCloudBackup(data);
+      if (!result.ok) {
+        showToast(result.error || 'Chưa thể sao lưu SocialFlow lên Firestore.');
+        return;
+      }
+      if (result.meta) setCloudSyncMeta(result.meta);
+      showToast(
+        `Đã đồng bộ SocialFlow lên Cloud Firestore (v${result.meta?.version || 1} · ${result.meta?.postsCount || 0} bài, ${result.meta?.channelsCount || 0} kênh)!`
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handlePullCloudSync = async () => {
+    setBusyAction('cloud-pull');
+    try {
+      const result = await pullSocialFlowCloudBackup();
+      if (!result.ok || !result.snapshot) {
+        showToast(result.error || 'Chưa tìm thấy bản sao lưu SocialFlow trên Cloud.');
+        return;
+      }
+      setData(result.snapshot.overview);
+      onDataSnapshot?.(result.snapshot.overview);
+      if (result.meta) setCloudSyncMeta(result.meta);
+      showToast(
+        `Đã khôi phục SocialFlow từ Cloud v${result.meta?.version || 1} (${result.meta?.postsCount || 0} bài viết & Swipe Vault)!`
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const tabs: Array<{ id: SocialFlowTab; label: string; icon: React.ReactNode; badge?: number }> = [
     { id: 'overview', label: '1. Tổng quan', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'studio', label: '2. AI Content Studio', icon: <Sparkles className="w-4 h-4" /> },
@@ -1013,11 +1063,50 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => setShowReelExporter(true)}
+              disabled={!products.length}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-[#C6A667]/45 text-white px-3.5 py-2 text-xs font-bold transition disabled:opacity-50"
+            >
+              <Video className="w-3.5 h-3.5 text-[#C6A667]" />
+              Xuất Video 9:16
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('studio')}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#C6A667] hover:bg-amber-400 text-[#111111] px-3.5 py-2 text-xs font-bold transition shadow-sm"
             >
               <Sparkles className="w-3.5 h-3.5" />
               Mở AI Studio
+            </button>
+            <button
+              type="button"
+              onClick={handlePushCloudSync}
+              disabled={!data || busyAction === 'cloud-push'}
+              title={
+                cloudSyncMeta
+                  ? `Bản sao lưu Cloud gần nhất: v${cloudSyncMeta.version} (${new Date(cloudSyncMeta.syncedAtIso).toLocaleString('vi-VN')})`
+                  : 'Đồng bộ SocialFlow & Swipe Vault lên Firestore'
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-emerald-300/40 text-emerald-100 px-3 py-2 text-xs font-semibold transition disabled:opacity-50"
+            >
+              <CloudUpload className="w-3.5 h-3.5 text-[#C6A667]" />
+              <span>
+                {busyAction === 'cloud-push'
+                  ? 'Đang lưu...'
+                  : cloudSyncMeta
+                    ? `Cloud v${cloudSyncMeta.version}`
+                    : 'Lưu Cloud'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={handlePullCloudSync}
+              disabled={busyAction === 'cloud-pull'}
+              title="Tải bản sao lưu SocialFlow từ Cloud Firestore xuống thiết bị này"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white px-2.5 py-2 text-xs font-semibold transition disabled:opacity-50"
+            >
+              <CloudDownload className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{busyAction === 'cloud-pull' ? 'Đang tải...' : 'Nạp Cloud'}</span>
             </button>
             <button
               type="button"
@@ -2712,6 +2801,15 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
           showToast={showToast}
         />
       )}
+
+      {/* 9:16 Vertical Promo Video Reel Exporter */}
+      <PromoReelExporterModal
+        open={showReelExporter}
+        onClose={() => setShowReelExporter(false)}
+        products={products}
+        defaultPromoCode={promotions?.[0]?.code || 'ROARWELCOME10'}
+        onExported={(msg) => showToast(msg)}
+      />
     </div>
   );
 };

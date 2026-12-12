@@ -121,6 +121,13 @@ const BrewJournalPage = lazyNamedWithRetry(() => import('./pages/BrewJournalPage
 const CoffeeConverterPage = lazyNamedWithRetry(() => import('./pages/CoffeeConverterPage'), 'CoffeeConverterPage');
 const BeanStorageAdvisorPage = lazyNamedWithRetry(() => import('./pages/BeanStorageAdvisorPage'), 'BeanStorageAdvisorPage');
 const SeasonalRdLabPage = lazyNamedWithRetry(() => import('./pages/SeasonalRdLabPage'), 'SeasonalRdLabPage');
+const CoffeeCalorieMacroPage = lazyNamedWithRetry(() => import('./pages/ConsumerCoffeeToolsPage'), 'CoffeeCalorieMacroPage');
+const CleanCoffeeLabelCheckerPage = lazyNamedWithRetry(() => import('./pages/ConsumerCoffeeToolsPage'), 'CleanCoffeeLabelCheckerPage');
+const TravelCoffeeKitPage = lazyNamedWithRetry(() => import('./pages/ConsumerCoffeeToolsPage'), 'TravelCoffeeKitPage');
+const BluetoothScalePage = lazyNamedWithRetry(() => import('./pages/BluetoothScalePage'), 'BluetoothScalePage');
+const GreenBeanDefectCounterPage = lazyNamedWithRetry(() => import('./pages/B2bExpertToolsPage'), 'GreenBeanDefectCounterPage');
+const EudrComplianceCheckerPage = lazyNamedWithRetry(() => import('./pages/B2bExpertToolsPage'), 'EudrComplianceCheckerPage');
+const CafeLocationScorecardPage = lazyNamedWithRetry(() => import('./pages/B2bExpertToolsPage'), 'CafeLocationScorecardPage');
 
 function RouteLoadingFallback() {
   return (
@@ -555,6 +562,20 @@ function renderPublicRoutes() {
     <Route path="bean-storage" element={<BeanStorageAdvisorPage />} />
     <Route path="rd-cong-thuc-mua" element={<SeasonalRdLabPage />} />
     <Route path="seasonal-rd-lab" element={<SeasonalRdLabPage />} />
+    <Route path="tinh-calo-ly-ca-phe" element={<CoffeeCalorieMacroPage />} />
+    <Route path="coffee-calories" element={<CoffeeCalorieMacroPage />} />
+    <Route path="soi-nhan-ca-phe-sach" element={<CleanCoffeeLabelCheckerPage />} />
+    <Route path="clean-coffee-check" element={<CleanCoffeeLabelCheckerPage />} />
+    <Route path="ca-phe-du-lich" element={<TravelCoffeeKitPage />} />
+    <Route path="travel-coffee-kit" element={<TravelCoffeeKitPage />} />
+    <Route path="can-pha-che-bluetooth" element={<BluetoothScalePage />} />
+    <Route path="bluetooth-scale" element={<BluetoothScalePage />} />
+    <Route path="kiem-dinh-nhan-xanh" element={<GreenBeanDefectCounterPage />} />
+    <Route path="green-bean-grading" element={<GreenBeanDefectCounterPage />} />
+    <Route path="eudr-xuat-khau" element={<EudrComplianceCheckerPage />} />
+    <Route path="eudr-compliance" element={<EudrComplianceCheckerPage />} />
+    <Route path="cham-diem-mat-bang-quan" element={<CafeLocationScorecardPage />} />
+    <Route path="cafe-location-scorecard" element={<CafeLocationScorecardPage />} />
     <Route path="rut-gon-link" element={<ShortUrlPage />} />
     <Route path="shorten" element={<ShortUrlPage />} />
     <Route path="s/:slug" element={<ShortLinkRedirectPage />} />

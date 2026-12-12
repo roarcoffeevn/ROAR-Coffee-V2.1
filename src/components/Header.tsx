@@ -1384,10 +1384,10 @@ export const Header: React.FC = () => {
         })()}
       </header>
 
-      {/* Product Category Quick-Access Strip (Non-sticky on mobile for airy scroll, sticky below desktop header) */}
+      {/* Product Category Quick-Access Strip — Fixed/Pinned across all pages on both Mobile & Desktop */}
       {quickBarMenus.length > 0 && (
         <div
-          className="lg:sticky lg:top-[64px] lg:z-30 bg-[#003D25] text-[#F8F5EF] border-b border-white/10"
+          className="sticky top-[calc(60px+var(--roar-safe-top,0px))] lg:top-[calc(64px+var(--roar-safe-top,0px))] z-30 bg-[#003D25] text-[#F8F5EF] border-b border-white/10 shadow-xs"
           onMouseEnter={() => setQuickbarPaused(true)}
           onMouseLeave={() => {
             quickbarDragRef.current.active = false;

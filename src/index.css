@@ -23,7 +23,7 @@
 
 @layer base {
   html {
-    scroll-padding-top: calc(68px + var(--roar-safe-top));
+    scroll-padding-top: calc(108px + var(--roar-safe-top));
   }
 
   html, body {

@@ -7,6 +7,7 @@ import {
   Coffee,
   Copy,
   ExternalLink,
+  Film,
   Gift,
   Pencil,
   Search,
@@ -19,6 +20,7 @@ import {
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { MediaImage } from '../components/MediaImage';
+import { PromoReelExporterModal } from '../components/PromoReelExporterModal';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { MAX_AFFILIATE_PRODUCTS, saveActiveAmbassadorCode, type AmbassadorShopData } from '../lib/staticAffiliateRuntime';
 
@@ -83,6 +85,7 @@ export const AffiliateMiniShopPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [converting, setConverting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [reelOpen, setReelOpen] = useState(false);
 
   useEffect(() => {
     setMode(code ? 'storefront' : 'studio');
@@ -656,6 +659,14 @@ export const AffiliateMiniShopPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                onClick={() => setReelOpen(true)}
+                className="px-3.5 py-2 rounded-lg border border-[#C6A667]/60 bg-white/10 hover:bg-white/20 text-[#F3D79B] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Film className="w-3.5 h-3.5" />
+                <span>{t('Xuất Video 9:16', 'Export 9:16 Reel')}</span>
+              </button>
+              <button
+                type="button"
                 disabled={converting || (myShop?.pendingCommissionVnd || 0) < 10000}
                 onClick={handleConvertToWallet}
                 className="px-3.5 py-2 rounded-lg bg-white text-[#003D25] hover:bg-[#F8F5EF] disabled:opacity-45 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
@@ -957,6 +968,15 @@ export const AffiliateMiniShopPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <PromoReelExporterModal
+        open={reelOpen}
+        onClose={() => setReelOpen(false)}
+        products={catalog.length > 0 ? catalog : publicProducts}
+        defaultPromoCode={myShop?.handle || voucherCode || 'ROARWELCOME10'}
+        defaultBrandNote={`roarcoffee.vn/dai-su/${myShop?.handle || 'ROAROFFICIAL'}`}
+        onExported={(msg) => showToast(msg)}
+      />
     </div>
   );
 };

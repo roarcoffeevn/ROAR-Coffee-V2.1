@@ -612,6 +612,30 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidSocialFlowCloudShard(data, shardId) {
+      return data.keys().hasAll([
+          'shardId', 'updatedByUid', 'updatedByEmail', 'version',
+          'channelsCount', 'postsCount', 'campaignsCount', 'payloadJson',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shardId', 'updatedByUid', 'updatedByEmail', 'version',
+          'channelsCount', 'postsCount', 'campaignsCount', 'payloadJson',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.shardId) &&
+        data.shardId == shardId &&
+        isValidId(data.updatedByUid) &&
+        isValidString(data.updatedByEmail, 3, 160) &&
+        isValidInt(data.version, 1, 100000) &&
+        isValidInt(data.channelsCount, 0, 500) &&
+        isValidInt(data.postsCount, 0, 2000) &&
+        isValidInt(data.campaignsCount, 0, 500) &&
+        isValidString(data.payloadJson, 2, 850000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidCrmAutomationRule(data, ruleKey) {
       return data.keys().hasAll([
           'ruleKey', 'ruleIdNum', 'nameVi', 'nameEn', 'triggerType', 'daysThreshold',
@@ -1976,6 +2000,31 @@ service cloud.firestore {
         );
 
       allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // --- Collection: /socialflow_cloud/{shardId} (Admin-Only SocialFlow Cloud Backup & Sync) ---
+    match /socialflow_cloud/{shardId} {
+      allow get: if isVerified() && isValidId(shardId) && isAdmin();
+      allow list: if isVerified() && isAdmin() && request.query.limit <= 20;
+
+      allow create: if isVerified() &&
+        isValidId(shardId) &&
+        isAdmin() &&
+        isValidSocialFlowCloudShard(incoming(), shardId) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(shardId) &&
+        isAdmin() &&
+        isValidSocialFlowCloudShard(incoming(), shardId) &&
+        incoming().shardId == existing().shardId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if isVerified() && isValidId(shardId) && isAdmin();
     }
   }
 }

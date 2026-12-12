@@ -1,6 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { fetchBootstrapWithFallback } from '../lib/staticFallback';
-import { handleStaticApiFallback } from '../lib/staticRuntime';
 import { flushCloudSyncOutbox } from '../lib/vercelCloudStore';
 import {
   mirrorLiveApiTransactionToCloud,
@@ -11,6 +10,15 @@ import type { RawGalleryItem } from '../lib/media';
 import { applyRetailPackDiscount, resolveVolumeTier, type VolumePriceTier } from '../lib/pricing';
 import { formatVndNumber } from '../lib/currencyFormat';
 import { markInvisibleManualLogout } from '../lib/invisibleOnboarding';
+
+let staticRuntimePromise: Promise<typeof import('../lib/staticRuntime')> | null = null;
+async function invokeStaticApiFallback(input: RequestInfo | URL, init?: RequestInit): Promise<Response | null> {
+  if (!staticRuntimePromise) {
+    staticRuntimePromise = import('../lib/staticRuntime');
+  }
+  const mod = await staticRuntimePromise;
+  return mod.handleStaticApiFallback(input, init);
+}
 
 export type { VolumePriceTier };
 
@@ -438,7 +446,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const isBinaryMedia = ct.includes('audio/') || ct.includes('application/octet-stream');
         // On static deployments (e.g. Vercel/Cloudflare/Netlify), /api/* returns HTML or 405
         if ((!isJson && !isBinaryMedia) || res.status === 405) {
-          const fallback = await handleStaticApiFallback(input, { ...init, headers });
+          const fallback = await invokeStaticApiFallback(input, { ...init, headers });
           if (fallback) {
             if (fallback.ok && shouldTriggerAutoVaultSync(urlStr, method) && apiFetchRef.current) {
               scheduleAutoProductionVaultSync(apiFetchRef.current);
@@ -465,7 +473,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
         return emitIfOk(res);
       } catch (err) {
-        const fallback = await handleStaticApiFallback(input, { ...init, headers });
+        const fallback = await invokeStaticApiFallback(input, { ...init, headers });
         if (fallback) {
           if (fallback.ok && shouldTriggerAutoVaultSync(urlStr, method) && apiFetchRef.current) {
             scheduleAutoProductionVaultSync(apiFetchRef.current);
@@ -515,14 +523,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       let res = await fetch('/api/auth/me', { credentials: 'include', headers });
       const ct = res.headers.get('content-type') || '';
       if (!ct.includes('application/json')) {
-        const fallback = await handleStaticApiFallback('/api/auth/me', { method: 'GET', headers });
+        const fallback = await invokeStaticApiFallback('/api/auth/me', { method: 'GET', headers });
         if (fallback) res = fallback;
       }
       const data = await res.json();
       setUser(data.user || null);
     } catch {
       try {
-        const fallback = await handleStaticApiFallback('/api/auth/me', { method: 'GET', headers });
+        const fallback = await invokeStaticApiFallback('/api/auth/me', { method: 'GET', headers });
         if (fallback) {
           const data = await fallback.json();
           setUser(data.user || null);

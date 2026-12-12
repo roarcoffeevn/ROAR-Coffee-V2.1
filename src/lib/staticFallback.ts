@@ -1,6 +1,5 @@
 import type { Product, CmsPageData, CoffeeOrigin, Personality } from '../context/StoreContext';
 import { BREWING_HANDBOOK_ARTICLES, type BrewingHandbookArticle } from '../data/brewingHandbook';
-import { getStaticProductReviews } from './staticRuntime';
 import { standardizeCoffeeProductName } from './coffeeProductNaming';
 import { productHasCategory, resolveProductCategories } from './productCategories';
 
@@ -835,9 +834,17 @@ export async function fetchProductBySlugWithFallback(
     .slice(0, 4)
     .map(mapProductRow);
 
+  let reviews: any[] = [];
+  try {
+    const { getStaticProductReviews } = await import('./staticRuntime');
+    reviews = getStaticProductReviews(slug);
+  } catch {
+    reviews = [];
+  }
+
   return {
     product: mapProductRow(found),
-    reviews: getStaticProductReviews(slug),
+    reviews,
     related,
   };
 }

@@ -276,6 +276,7 @@ export const AdminCmsPage: React.FC = () => {
   // SocialFlow Deep App-Wide States (War Room TV, Command Palette Ctrl+K, Quick-Promote Presets)
   const [warRoomOpen, setWarRoomOpen] = useState(false);
   const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
+  const [opsAlertsOpen, setOpsAlertsOpen] = useState(false);
   const [socialFlowSnapshot, setSocialFlowSnapshot] = useState<SocialFlowOverviewPayload | null>(null);
   const [socialFlowLaunchPreset, setSocialFlowLaunchPreset] = useState<SocialFlowLaunchPreset | null>(null);
 
@@ -1297,6 +1298,95 @@ export const AdminCmsPage: React.FC = () => {
   const activeNavItem = navGroups.flatMap((g) => g.items).find((i) => i.id === resolvedSection);
   const currentRolePreset = getRolePreset(user.adminRole);
 
+  const opsAlerts = useMemo(() => {
+    const items: Array<{
+      id: string;
+      title: string;
+      detail: string;
+      count: number;
+      tone: 'amber' | 'rose' | 'emerald' | 'sky';
+      targetSection: CmsSection;
+    }> = [];
+
+    const pendingOrders = orders.filter((o) => {
+      const st = String(o?.status || 'pending').toLowerCase();
+      return st === 'pending' || st === 'new' || st === 'unpaid';
+    });
+    if (pendingOrders.length > 0 && permittedSectionIds.includes('orders')) {
+      items.push({
+        id: 'pending-orders',
+        title: t('Đơn hàng chờ xác nhận', 'Orders Awaiting Confirmation'),
+        detail: t(
+          `${pendingOrders.length} đơn mới cần duyệt & đóng gói xuất xưởng`,
+          `${pendingOrders.length} pending orders ready for fulfillment`
+        ),
+        count: pendingOrders.length,
+        tone: 'amber',
+        targetSection: 'orders',
+      });
+    }
+
+    const newInquiries = inquiries.filter((q) => {
+      const st = String(q?.status || 'new').toLowerCase();
+      return st === 'new' || st === 'pending' || st === 'open';
+    });
+    if (newInquiries.length > 0 && permittedSectionIds.includes('b2b')) {
+      items.push({
+        id: 'new-b2b',
+        title: t('Yêu cầu B2B / Đại lý mới', 'New B2B / Distributor Leads'),
+        detail: t(
+          `${newInquiries.length} khách sỉ/đối tác đang chờ phản hồi báo giá`,
+          `${newInquiries.length} wholesale inquiries awaiting response`
+        ),
+        count: newInquiries.length,
+        tone: 'sky',
+        targetSection: 'b2b',
+      });
+    }
+
+    const lowStockProducts = products.filter((p) => {
+      if (p?.status !== 'active') return false;
+      const inv = Number(p?.inventory ?? 999);
+      const threshold = Math.max(1, Number(p?.low_stock_threshold ?? 10));
+      return inv <= threshold;
+    });
+    if (lowStockProducts.length > 0 && permittedSectionIds.includes('inventory')) {
+      items.push({
+        id: 'low-stock',
+        title: t('Sản phẩm sắp hết tồn kho', 'Low-Stock Active SKUs'),
+        detail: t(
+          `${lowStockProducts.length} SKU chạm ngưỡng cảnh báo tồn (≤ ngưỡng cài đặt)`,
+          `${lowStockProducts.length} SKUs at or below low-stock threshold`
+        ),
+        count: lowStockProducts.length,
+        tone: 'rose',
+        targetSection: 'inventory',
+      });
+    }
+
+    const pendingSocialPosts = Number(socialFlowSnapshot?.kpis?.pendingPosts || 0);
+    if (pendingSocialPosts > 0 && permittedSectionIds.includes('socialflow')) {
+      items.push({
+        id: 'socialflow-pending',
+        title: t('Bài SocialFlow chờ duyệt đăng', 'SocialFlow Posts Pending Approval'),
+        detail: t(
+          `${pendingSocialPosts} bài đa kênh đang đợi duyệt trong Lịch đăng`,
+          `${pendingSocialPosts} queued omnichannel posts awaiting sign-off`
+        ),
+        count: pendingSocialPosts,
+        tone: 'emerald',
+        targetSection: 'socialflow',
+      });
+    }
+
+    return items;
+  }, [orders, inquiries, products, socialFlowSnapshot, permittedSectionIds, t]);
+
+  const totalOpsAlerts = useMemo(
+    () => opsAlerts.reduce((sum, item) => sum + item.count, 0),
+    [opsAlerts]
+  );
+
   const toggleGroupCollapse = (groupKey: string) => {
     setCollapsedGroups((prev) => {
       const next = { ...prev, [groupKey]: !prev[groupKey] };
@@ -1586,6 +1676,94 @@ export const AdminCmsPage: React.FC = () => {
                 <span>Cloud Live</span>
               </span>
             )}
+            {/* Realtime Operations Alert Bell */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setOpsAlertsOpen((v) => !v)}
+                aria-label={t('Trung tâm cảnh báo vận hành', 'Operations Alert Center')}
+                title={t('Cảnh báo vận hành thời gian thực (Đơn mới, B2B, Tồn kho, SocialFlow)', 'Realtime Operations Alerts')}
+                className="relative inline-flex items-center justify-center min-w-[36px] min-h-[36px] px-2 py-1.5 rounded-lg border border-slate-200 dark:border-[#354E43] bg-white dark:bg-[#1E2E27] hover:border-[#00552B] dark:hover:border-[#D9BA78] text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+              >
+                <Bell className="w-4 h-4 text-[#00552B] dark:text-[#C6A667]" />
+                {totalOpsAlerts > 0 && (
+                  <span className="ml-1 px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-mono font-bold leading-none tabular-nums">
+                    {totalOpsAlerts > 99 ? '99+' : totalOpsAlerts}
+                  </span>
+                )}
+              </button>
+
+              {opsAlertsOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setOpsAlertsOpen(false)} />
+                  <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 dark:border-[#32493F] bg-white dark:bg-[#141F1A] shadow-2xl z-50 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-slate-100 dark:border-[#24362E] flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-[#192821]">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900 dark:text-white">
+                          {t('Trung tâm Cảnh báo Vận hành', 'Operations Alert Center')}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {totalOpsAlerts > 0
+                            ? t(`${totalOpsAlerts} đầu việc cần xử lý ngay`, `${totalOpsAlerts} actionable items right now`)
+                            : t('Hệ thống vận hành ổn định', 'All operations healthy')}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setOpsAlertsOpen(false)}
+                        className="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                      >
+                        {t('Đóng', 'Close')}
+                      </button>
+                    </div>
+                    <div className="divide-y divide-slate-100 dark:divide-[#24362E] max-h-80 overflow-y-auto">
+                      {opsAlerts.length === 0 ? (
+                        <div className="px-4 py-6 text-center space-y-1">
+                          <CheckCircle2 className="w-6 h-6 text-emerald-600 mx-auto" />
+                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                            {t('Không có cảnh báo tồn đọng', 'Zero pending operational alerts')}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {t('Đơn hàng, B2B, kho hàng và SocialFlow đều đang trong tầm kiểm soát.', 'Orders, B2B, stock, and SocialFlow are all up to date.')}
+                          </p>
+                        </div>
+                      ) : (
+                        opsAlerts.map((alert) => (
+                          <button
+                            key={alert.id}
+                            type="button"
+                            onClick={() => {
+                              setOpsAlertsOpen(false);
+                              selectSection(alert.targetSection);
+                            }}
+                            className="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-[#1C2C25] transition-colors flex items-start justify-between gap-3 cursor-pointer"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="text-xs font-bold text-slate-900 dark:text-slate-100">{alert.title}</p>
+                              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">{alert.detail}</p>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold shrink-0 tabular-nums ${
+                                alert.tone === 'rose'
+                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200'
+                                  : alert.tone === 'amber'
+                                    ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
+                                    : alert.tone === 'sky'
+                                      ? 'bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200'
+                                      : 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
+                              }`}
+                            >
+                              {alert.count}
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => setCmdPaletteOpen(true)}
