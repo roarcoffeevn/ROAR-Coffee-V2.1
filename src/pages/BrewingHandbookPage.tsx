@@ -6,6 +6,7 @@ import { LiveBrewTimer } from '../components/LiveBrewTimer';
 import { MediaImage } from '../components/MediaImage';
 import { MyTastingNotebook } from '../components/MyTastingNotebook';
 import { EcosystemInterlinkHub } from '../components/EcosystemInterlinkHub';
+import { SeoTopicClusterWidget } from '../components/SeoTopicClusterWidget';
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { fetchBrewingHandbookWithFallback, fetchProductsWithFallback } from '../lib/staticFallback';
@@ -480,6 +481,11 @@ export const BrewingHandbookPage: React.FC = () => {
                       ? 'phin'
                       : 'v60'
               }
+            />
+
+            {/* Automatic SEO Topic Cluster Internal Linking Hub */}
+            <SeoTopicClusterWidget
+              topicHint={`${selectedArticle.titleVi} ${selectedArticle.topic} ${selectedArticle.slug}`}
             />
 
             {/* Prev / Next Navigation */}

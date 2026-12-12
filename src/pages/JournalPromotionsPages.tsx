@@ -33,6 +33,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { SeoTopicClusterWidget } from '../components/SeoTopicClusterWidget';
 import { ArticleAudioReader } from '../components/ArticleAudioReader';
 import { JournalEngagementSuite } from '../components/JournalEngagementSuite';
 import { JournalCharts } from '../components/JournalCharts';
@@ -2536,6 +2537,9 @@ export const JournalArticlePage: React.FC = () => {
           </div>
         </section>
       )}
+
+      {/* Automatic SEO Topic Cluster Internal Linking Hub */}
+      <SeoTopicClusterWidget topicHint={`${article.title_vi} ${article.category} ${article.slug}`} />
 
       {/* Related Articles */}
       {mappedRelatedArticles.length > 0 && (

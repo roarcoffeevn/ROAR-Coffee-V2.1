@@ -1,19 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Copy,
+  Download,
   ExternalLink,
   Globe,
   Monitor,
   RefreshCw,
   Save,
   Search,
+  ShieldCheck,
   Smartphone,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { type Product, useStore } from '../../context/StoreContext';
 import { formatVndNumber } from '../../lib/currencyFormat';
 import { getProductCategoryLabel, resolveProductCategories } from '../../lib/productCategories';
+import { SEO_LANDING_HUBS } from '../../lib/seoLandingCatalog';
 
 interface SeoStatusPayload {
   ok: boolean;
@@ -180,7 +184,71 @@ export function AdminSeoTrackingPanel({
     }
   };
 
-  const baseUrl = seoStatus?.baseUrl || (typeof window !== 'undefined' ? window.location.origin : 'https://www.roarcoffee.vn');
+  const baseUrl = seoStatus?.baseUrl || (typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn');
+
+  const catalogSeoAudit = useMemo(() => {
+    const active = products.filter((p) => p.status !== 'draft');
+    const issues: Array<{ id: string; slug: string; name: string; problems: string[] }> = [];
+    let passedChecks = 0;
+    const totalChecks = active.length * 4;
+
+    for (const p of active) {
+      const problems: string[] = [];
+      const desc = String(p.subtitle_vi || p.description_vi || '').trim();
+      if (desc.length >= 45) passedChecks += 1;
+      else problems.push(t('Mô tả SEO ngắn (<45 ký tự)', 'Short SEO description (<45 chars)'));
+
+      if ((p.name_en || '').trim().length >= 4) passedChecks += 1;
+      else problems.push(t('Thiếu tên tiếng Anh (hreflang EN)', 'Missing EN title'));
+
+      if ((p.image_key || '').trim()) passedChecks += 1;
+      else problems.push(t('Thiếu ảnh sản phẩm / og:image', 'Missing product image'));
+
+      if (Number(p.price_vnd) > 0 && (p.sku || '').trim()) passedChecks += 1;
+      else problems.push(t('Thiếu SKU hoặc giá bán VND', 'Missing SKU or VND price'));
+
+      if (problems.length > 0) {
+        issues.push({ id: String(p.id), slug: p.slug, name: p.name_vi, problems });
+      }
+    }
+
+    const score = totalChecks > 0 ? Math.round((passedChecks / totalChecks) * 100) : 100;
+    return { activeCount: active.length, score, issues };
+  }, [products, t]);
+
+  const priorityGscUrls = useMemo(() => {
+    const paths = [
+      '/mua-ngay',
+      '/giai-phap',
+      ...SEO_LANDING_HUBS.map((h) => h.directPath),
+      '/tinh-calo-ly-ca-phe',
+      '/soi-nhan-ca-phe-sach',
+      '/so-sanh-chi-phi-1-ly',
+      '/mo-khoa-qua-nhom',
+      '/ca-phe-du-lich',
+      '/can-pha-che-bluetooth',
+      '/cham-diem-mat-bang-quan',
+      '/tinh-gia-san-tmdt',
+      '/thiet-ke-tem-nhan-ca-phe',
+      '/phan-tich-me-rang-ror',
+      '/chon-may-pha-ca-phe',
+      '/kiem-dinh-nhan-xanh',
+      '/eudr-xuat-khau',
+    ];
+    return paths.map((p) => `https://roarcoffee.vn${p}`);
+  }, []);
+
+  const handleDownloadGscUrlTxt = () => {
+    const blob = new Blob([priorityGscUrls.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ROAR-GSC-Priority-URLs-${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   const feedRows = [
     {
@@ -632,6 +700,111 @@ export function AdminSeoTrackingPanel({
               {serpDescription.length}/160
             </strong>
           </span>
+        </div>
+      </div>
+
+      {/* Live Catalog SEO Health Auditor & Priority Google Search Console Indexing List */}
+      <div className="bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.16em] text-[#005B45] dark:text-[#6EE7B7] font-semibold">
+              {t('KIỂM ĐỊNH SỨC KHỎE SEO & NỘP GOOGLE SEARCH CONSOLE', 'LIVE SEO HEALTH AUDIT & GSC SUBMISSION')}
+            </p>
+            <h3 className="mt-1 text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-50">
+              {t('Quét lỗi SEO sản phẩm tự động & Bộ URL ưu tiên lập chỉ mục Google', 'Automated Product SEO Audit & Priority Indexing URLs')}
+            </h3>
+          </div>
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50">
+            <ShieldCheck className="w-4 h-4 text-[#005B45] dark:text-[#6EE7B7]" />
+            <span className="font-mono text-sm font-extrabold text-[#005B45] dark:text-[#6EE7B7] tabular-nums">
+              {catalogSeoAudit.score}/100
+            </span>
+            <span className="text-[11px] text-slate-600 dark:text-slate-300">
+              ({catalogSeoAudit.activeCount} SKU)
+            </span>
+          </div>
+        </div>
+
+        {catalogSeoAudit.issues.length === 0 ? (
+          <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs font-medium">
+            ✓ {t('Tuyệt vời! 100% sản phẩm đang bán đều có đủ mô tả SEO, tên tiếng Anh, ảnh đại diện và giá VND hợp lệ.', 'Excellent! 100% of active products pass SEO metadata, EN title, image, and pricing checks.')}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              {t(
+                `Phát hiện ${catalogSeoAudit.issues.length} sản phẩm nên bổ sung dữ liệu SEO để tăng hiển thị Google:`,
+                `Found ${catalogSeoAudit.issues.length} products needing SEO enrichment:`
+              )}
+            </p>
+            <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-[#24382F] rounded-xl border border-slate-200 dark:border-[#2C4238]">
+              {catalogSeoAudit.issues.slice(0, 15).map((item) => (
+                <div key={item.id} className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">{item.name}</p>
+                    <p className="font-mono text-[10.5px] text-slate-500">/product/{item.slug}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {item.problems.map((prob, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 text-[10.5px] font-medium"
+                      >
+                        {prob}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Priority URLs for Google Search Console */}
+        <div className="rounded-xl bg-slate-50/90 dark:bg-[#101A16] border border-slate-200 dark:border-[#24382F] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-semibold text-slate-900 dark:text-slate-100">
+                {t(
+                  `Danh sách ${priorityGscUrls.length} URL tăng trưởng SEO & Viral mới nhất`,
+                  `${priorityGscUrls.length} Priority Growth & SEO URLs for Google Search Console`
+                )}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t(
+                  `Bao gồm trang bán hàng /mua-ngay, ${SEO_LANDING_HUBS.length} trang đích từ khóa Programmatic SEO và toàn bộ công cụ Viral mới.`,
+                  `Includes /mua-ngay, ${SEO_LANDING_HUBS.length} Programmatic SEO keyword hubs, and all new viral interactive tools.`
+                )}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => handleCopy('gsc-urls', priorityGscUrls.join('\n'))}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#005B45] hover:bg-[#004836] text-white text-xs font-semibold cursor-pointer"
+              >
+                {copiedKey === 'gsc-urls' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedKey === 'gsc-urls'
+                  ? t('Đã copy danh sách', 'Copied URLs')
+                  : t(`Copy ${priorityGscUrls.length} URL`, `Copy ${priorityGscUrls.length} URLs`)}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadGscUrlTxt}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#2C4238] text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-[#1C2C25] text-xs font-semibold cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {t('Tải file .TXT', 'Export .TXT')}
+              </button>
+            </div>
+          </div>
+          <textarea
+            readOnly
+            rows={5}
+            value={priorityGscUrls.join('\n')}
+            className="w-full rounded-lg bg-white dark:bg-[#16221D] border border-slate-200 dark:border-[#2C4238] p-2.5 font-mono text-[11px] text-[#005B45] dark:text-[#6EE7B7]"
+          />
         </div>
       </div>
     </div>

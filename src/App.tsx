@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { Breadcrumb } from './components/Breadcrumb';
 import { CafeChillPlayer } from './components/CafeChillPlayer';
 import { CartDrawer } from './components/CartDrawer';
+import { CartRecoveryBar } from './components/CartRecoveryBar';
 import { CoffeeCompareDock } from './components/CoffeeCompareBar';
 import { FloatingAssistDock } from './components/FloatingAssistDock';
 import { Footer } from './components/Footer';
@@ -133,6 +134,18 @@ const CoffeeLabelStudioPage = lazyNamedWithRetry(() => import('./pages/Ecommerce
 const RoastRorAnalyzerPage = lazyNamedWithRetry(() => import('./pages/RoasteryEquipmentToolsPage'), 'RoastRorAnalyzerPage');
 const CoffeeMachineAdvisorPage = lazyNamedWithRetry(() => import('./pages/RoasteryEquipmentToolsPage'), 'CoffeeMachineAdvisorPage');
 const SalesLandingPage = lazyNamedWithRetry(() => import('./pages/SalesLandingPage'), 'SalesLandingPage');
+const ProgrammaticSeoLandingPage = lazyNamedWithRetry(
+  () => import('./pages/ProgrammaticSeoLandingPage'),
+  'ProgrammaticSeoLandingPage'
+);
+const CoffeeSavingsViralPage = lazyNamedWithRetry(
+  () => import('./pages/CoffeeSavingsViralPage'),
+  'CoffeeSavingsViralPage'
+);
+const GroupGiftUnlockPage = lazyNamedWithRetry(
+  () => import('./pages/GroupGiftUnlockPage'),
+  'GroupGiftUnlockPage'
+);
 
 function RouteLoadingFallback() {
   return (
@@ -327,6 +340,19 @@ function renderPublicRoutes() {
     <Route path="landing" element={<SalesLandingPage />} />
     <Route path="offer" element={<SalesLandingPage />} />
     <Route path="bo-suu-tap-rang-moc" element={<SalesLandingPage />} />
+    <Route path="giai-phap" element={<ProgrammaticSeoLandingPage />} />
+    <Route path="giai-phap/:slug" element={<ProgrammaticSeoLandingPage />} />
+    <Route path="ca-phe-rang-moc-pha-phin" element={<ProgrammaticSeoLandingPage forcedSlug="ca-phe-rang-moc-pha-phin" />} />
+    <Route path="ca-phe-pha-may-espresso-cho-quan" element={<ProgrammaticSeoLandingPage forcedSlug="ca-phe-pha-may-espresso-cho-quan" />} />
+    <Route path="ca-phe-robusta-honey-tay-nguyen" element={<ProgrammaticSeoLandingPage forcedSlug="ca-phe-robusta-honey-tay-nguyen" />} />
+    <Route path="ca-phe-arabica-cau-dat" element={<ProgrammaticSeoLandingPage forcedSlug="ca-phe-arabica-cau-dat" />} />
+    <Route path="ca-phe-giam-can-eat-clean" element={<ProgrammaticSeoLandingPage forcedSlug="ca-phe-giam-can-eat-clean" />} />
+    <Route path="ca-phe-van-phong-tiet-kiem" element={<ProgrammaticSeoLandingPage forcedSlug="ca-phe-van-phong-tiet-kiem" />} />
+    <Route path="mua-ca-phe-sach-tphcm" element={<ProgrammaticSeoLandingPage forcedSlug="mua-ca-phe-sach-tphcm" />} />
+    <Route path="mua-ca-phe-sach-ha-noi" element={<ProgrammaticSeoLandingPage forcedSlug="mua-ca-phe-sach-ha-noi" />} />
+    <Route path="ca-phe-phin-giay-du-lich" element={<ProgrammaticSeoLandingPage forcedSlug="ca-phe-phin-giay-du-lich" />} />
+    <Route path="so-sanh-chi-phi-1-ly" element={<CoffeeSavingsViralPage />} />
+    <Route path="mo-khoa-qua-nhom" element={<GroupGiftUnlockPage />} />
     <Route path="shop" element={<ShopPage />} />
     <Route path="coffee/roasted" element={<ShopPage defaultCategory="roasted" />} />
     <Route path="coffee/roasted-beans" element={<ShopPage defaultCategory="roasted_beans" />} />
@@ -778,6 +804,7 @@ function AppLayout() {
       <OfflineIndicator />
       <CoffeeCompareDock />
       <InvisibleOnboardingDaemon />
+      <CartRecoveryBar />
       <CartDrawer />
     </div>
   );

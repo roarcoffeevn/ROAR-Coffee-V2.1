@@ -1,6 +1,7 @@
 import type { Lang } from '../i18n/I18nContext';
 import { stripLocalePrefix } from '../i18n/I18nContext';
 import { DEFAULT_GAME_CONFIGS, resolveGameKeyFromParam } from './gamesCatalog';
+import { findSeoLandingHub } from './seoLandingCatalog';
 
 interface RouteFaqItem {
   qVi: string;
@@ -1470,6 +1471,49 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
       },
     ],
   },
+  '/giai-phap': {
+    titleVi: 'Chọn Cà Phê Rang Mộc Chuẩn Gu Theo Nhu Cầu (9 Chuyên Trang) | ROAR COFFEE®',
+    titleEn: 'Curated Pure-Roasted Coffee Buying Guides by Brew & Need | ROAR COFFEE®',
+    descVi: 'Tổng hợp 9 chuyên trang giải pháp chọn cà phê rang mộc ROAR: pha phin, pha máy Espresso cho quán, Robusta Honey, Arabica Cầu Đất, Eat-Clean, văn phòng & giao nhanh TPHCM/Hà Nội.',
+    descEn: 'Explore 9 curated ROAR COFFEE® buying hubs for Phin, commercial Espresso, Honey Robusta, Cau Dat Arabica, Eat-Clean, offices, and express city delivery.',
+    schemaType: 'OfferCatalog',
+  },
+  '/so-sanh-chi-phi-1-ly': {
+    titleVi: 'Tính Chi Phí Uống Cà Phê Quán vs Tự Pha 1 Năm Tiết Kiệm Bao Nhiêu? | ROAR',
+    titleEn: 'Annual Café Spending vs Home-Brew Coffee Savings Calculator | ROAR COFFEE®',
+    descVi: 'Nhập số ly cà phê mua ngoài mỗi ngày để biết 1 năm bạn tốn bao nhiêu tiền, quy đổi ra chuyến đi Đà Lạt / chỉ vàng, tải Hóa Đơn Tiết Kiệm 9:16 và nhận mã ROARSAVE30.',
+    descEn: 'Calculate your annual café & delivery spend vs home-brewing ROAR Pure Roast, export a 9:16 Savings Receipt Story card, and unlock voucher ROARSAVE30.',
+    schemaType: 'WebApplication',
+    appCategory: 'FinanceApplication',
+    faqItems: [
+      {
+        qVi: 'Tự pha 1 ly cà phê rang mộc tại nhà hết bao nhiêu tiền?',
+        aVi: 'Với định lượng 20–25g bột cà phê rang mộc ROAR (túi 500g khoảng 185.000₫–235.000₫), giá vốn 1 ly cà phê đen hoặc sữa đá tự pha chỉ từ 7.500₫–9.500₫, rẻ hơn 4–6 lần so với mua ngoài.',
+        qEn: 'How much does 1 cup of home-brewed pure-roasted coffee cost?',
+        aEn: 'Using 20–25g of ROAR Pure Roast grounds, each home-brewed cup costs roughly 7,500–9,500 VND — saving 70–85% versus café or delivery prices.',
+      },
+      {
+        qVi: '1 năm tự pha cà phê thay vì mua ngoài có thể tiết kiệm được bao nhiêu?',
+        aVi: 'Nếu bạn uống 1 ly 45.000₫ mỗi ngày, chuyển sang tự pha rang mộc tại nhà/văn phòng giúp tiết kiệm hơn 12–13 triệu đồng mỗi năm — tương đương 2 chuyến du lịch Đà Lạt hoặc hơn 1 chỉ vàng.',
+        qEn: 'How much can home-brewing save over a full year?',
+        aEn: 'Swapping a daily 45,000 VND café cup for home-brewed ROAR coffee saves over 12–13 million VND per year.',
+      },
+      {
+        qVi: 'Không có thời gian pha phin buổi sáng thì chọn loại nào nhanh nhất?',
+        aVi: 'Cà phê Phin Giấy ROAR chỉ mất 90 giây rót nước nóng, không cần rửa phin mà vẫn 100% cà phê rang xay thật, chi phí chỉ khoảng 10.000₫–12.000₫/ly.',
+        qEn: 'What is the fastest additive-free option for busy mornings?',
+        aEn: 'ROAR Drip Bag Coffee brews 100% real ground coffee in 90 seconds with zero cleanup for ~10,000–12,000 VND per cup.',
+      },
+    ],
+  },
+  '/mo-khoa-qua-nhom': {
+    titleVi: 'Rủ 2 Bạn Mở Khóa Quà Nhóm — Voucher 50K Hoặc Hộp Phin Giấy 0₫ | ROAR',
+    titleEn: 'Invite 2 Friends to Unlock Group Coffee Rewards (50K Off / Free Drip Box) | ROAR',
+    descVi: 'Tạo phòng nhóm 3 người nhận mã QR chia sẻ Zalo/Messenger. Khi đủ 3/3 thành viên, cả nhóm đồng loạt mở khóa mã ROARNHOM50 (-50K) hoặc ROARPHINGIAY0D.',
+    descEn: 'Create a 3-slot coffee reward room with an instant QR code. Once 2 friends join, all 3 unlock ROARNHOM50 (-50K VND) or ROARPHINGIAY0D.',
+    schemaType: 'WebApplication',
+    appCategory: 'LifestyleApplication',
+  },
 };
 
 function upsertMetaTag(attr: 'name' | 'property', key: string, content: string) {
@@ -1625,12 +1669,14 @@ export function applyRouteSeo(pathname: string, lang: Lang): void {
   upsertLinkTag('alternate', viHref, 'x-default');
   upsertMetaTag('property', 'og:locale', isEn ? 'en_US' : 'vi_VN');
 
-  // Detail pages manage their own dynamic Product/Article/HowTo titles & JSON-LD
+  // Detail pages manage their own dynamic Product/Article/HowTo/CollectionPage titles & JSON-LD
   if (
     cleanPath.startsWith('/product/') ||
     cleanPath.startsWith('/journal/') ||
     cleanPath.startsWith('/brewing-handbook/') ||
     cleanPath.startsWith('/cam-nang-pha-che/') ||
+    cleanPath.startsWith('/giai-phap/') ||
+    Boolean(findSeoLandingHub(cleanPath)) ||
     cleanPath === '/about'
   ) {
     return;

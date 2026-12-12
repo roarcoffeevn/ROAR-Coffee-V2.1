@@ -258,6 +258,78 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; sc
       'Không tẩm bơ, không độn đậu nành/bắp. Giao tươi trong 48h sau hạ mẻ, chọn cỡ xay theo dụng cụ pha, Freeship 0₫ & đổi gu miễn phí 7 ngày.',
     schemaType: 'OfferCatalog',
   },
+  '/giai-phap': {
+    title: 'Chọn Cà Phê Rang Mộc Chuẩn Gu Theo Nhu Cầu (9 Chuyên Trang) | ROAR COFFEE®',
+    description:
+      'Tổng hợp 9 chuyên trang giải pháp chọn cà phê rang mộc ROAR: pha phin, pha máy Espresso cho quán, Robusta Honey, Arabica Cầu Đất, Eat-Clean, văn phòng & giao nhanh TPHCM/Hà Nội.',
+    schemaType: 'CollectionPage',
+  },
+  '/so-sanh-chi-phi-1-ly': {
+    title: 'Tính Chi Phí Uống Cà Phê Quán vs Tự Pha 1 Năm Tiết Kiệm Bao Nhiêu? | ROAR COFFEE®',
+    description:
+      'Tính tiền uống cà phê quán 1 năm vs tự pha cà phê rang mộc ROAR chỉ 8.000₫/ly, quy đổi ra chuyến đi Đà Lạt / chỉ vàng, xuất thẻ 9:16 & nhận mã ROARSAVE30.',
+    schemaType: 'WebApplication',
+  },
+  '/mo-khoa-qua-nhom': {
+    title: 'Rủ 2 Bạn Mở Khóa Quà Nhóm — Voucher 50K Hoặc Hộp Phin Giấy 0₫ | ROAR COFFEE®',
+    description:
+      'Tạo phòng nhóm 3 người kèm mã QR gửi Zalo/Messenger. Khi đủ 3/3 thành viên, cả nhóm mở khóa mã ROARNHOM50 (-50K) hoặc ROARPHINGIAY0D.',
+    schemaType: 'WebApplication',
+  },
+  '/ca-phe-rang-moc-pha-phin': {
+    title: 'Cà Phê Rang Mộc Pha Phin Ngon — 100% Hái Chín Tây Nguyên | ROAR COFFEE®',
+    description:
+      'Tuyển chọn cà phê rang mộc pha phin nguyên chất không tẩm bơ đậu nành, đậm vị hậu ngọt tự nhiên, xay đúng cỡ phin và giao tươi trong 48h.',
+    schemaType: 'CollectionPage',
+  },
+  '/ca-phe-pha-may-espresso-cho-quan': {
+    title: 'Cà Phê Hạt Rang Pha Máy Espresso Cho Quán — Giá Sỉ Xưởng 5 Mức Kg | ROAR COFFEE®',
+    description:
+      'Nguồn cà phê hạt rang mộc S18 chuẩn pha máy Espresso cho quán: lớp crema dày bền, hậu ngọt sô-cô-la, giá vốn tối ưu chỉ từ 3.200₫/shot & hỗ trợ test mẫu.',
+    schemaType: 'CollectionPage',
+  },
+  '/ca-phe-robusta-honey-tay-nguyen': {
+    title: 'Cà Phê Robusta Honey Tây Nguyên S18 — Ngọt Mật Ong, Đậm Mượt | ROAR COFFEE®',
+    description:
+      'Robusta chín đỏ 100% chế biến mật ong (Honey Process) phơi giàn Đắk Lắk — hậu ngọt mật mía, đậm đà không chát gắt, rang mộc giao tươi 48h.',
+    schemaType: 'CollectionPage',
+  },
+  '/ca-phe-arabica-cau-dat': {
+    title: 'Cà Phê Arabica Cầu Đất Đà Lạt 1.500m — Thơm Hoa Quả, Chua Thanh | ROAR COFFEE®',
+    description:
+      'Arabica Cầu Đất (Lâm Đồng) độ cao 1.500m sơ chế ướt CBU rang vừa — hương hoa cam, caramel và chua thanh tự nhiên cho V60, Cold Brew & Espresso.',
+    schemaType: 'CollectionPage',
+  },
+  '/ca-phe-giam-can-eat-clean': {
+    title: 'Cà Phê Đen Rang Mộc Giảm Cân Eat-Clean & Keto — Chỉ 2 Kcal, 0g Đường | ROAR COFFEE®',
+    description:
+      'Cà phê rang mộc 100% không tẩm bơ, không đường, không hương liệu — chỉ 2–5 kcal mỗi ly, giàu Chlorogenic Acid hỗ trợ tỉnh táo và kiểm soát cân nặng.',
+    schemaType: 'CollectionPage',
+  },
+  '/ca-phe-van-phong-tiet-kiem': {
+    title: 'Cà Phê Văn Phòng Tiết Kiệm — Phin Giấy 90 Giây & Túi 1Kg Chỉ 8.000₫/Ly | ROAR COFFEE®',
+    description:
+      'Giải pháp cà phê rang mộc sạch cho dân văn phòng & pantry công ty: phin giấy tiện lợi 90 giây, hạt pha máy tự động, xuất hóa đơn VAT & đặt chung tiết kiệm 70%.',
+    schemaType: 'CollectionPage',
+  },
+  '/mua-ca-phe-sach-tphcm': {
+    title: 'Mua Cà Phê Sạch Rang Mộc Tại TP.HCM — Giao Nhanh 2H–24H | ROAR COFFEE®',
+    description:
+      'Đặt mua cà phê rang mộc 100% nguyên chất tại TP.HCM (Quận 1, 3, 7, Bình Thạnh, Thủ Đức...): rang mới mỗi tuần, xay theo dụng cụ pha, Freeship từ 299K.',
+    schemaType: 'CollectionPage',
+  },
+  '/mua-ca-phe-sach-ha-noi': {
+    title: 'Mua Cà Phê Sạch Rang Mộc Tại Hà Nội — Giao Nhanh & Đổi Gu 7 Ngày | ROAR COFFEE®',
+    description:
+      'Cà phê rang mộc Tây Nguyên nguyên chất giao tận nơi Hà Nội: gu đậm tinh tế, thơm bền không tẩm bơ đậu nành, bảo hành đổi gu 7 ngày miễn phí.',
+    schemaType: 'CollectionPage',
+  },
+  '/ca-phe-phin-giay-du-lich': {
+    title: 'Cà Phê Phin Giấy Du Lịch & Công Tác — Pha 90 Giây Nguyên Chất 100% | ROAR COFFEE®',
+    description:
+      'Cà phê phin giấy ROAR rang mộc 100% không phải hòa tan: pha chỉ 90 giây với nước nóng, gọn nhẹ cho du lịch Đà Lạt, camping & bàn làm việc.',
+    schemaType: 'CollectionPage',
+  },
 };
 
 const ROUTE_FAQ_SNIPPETS: Record<string, Array<{ q: string; a: string }>> = {
@@ -301,6 +373,12 @@ const ROUTE_FAQ_SNIPPETS: Record<string, Array<{ q: string; a: string }>> = {
     {
       q: 'Làm sao tính ROAS hòa vốn khi bán cà phê trên Shopee / TikTok Shop?',
       a: 'ROAS hòa vốn = Giá bán / Lợi nhuận gộp trước quảng cáo sau khi trừ giá vốn, bao bì, phí sàn, Freeship Xtra, hoa hồng KOC và thuế.',
+    },
+  ],
+  '/so-sanh-chi-phi-1-ly': [
+    {
+      q: 'Tự pha 1 ly cà phê rang mộc tại nhà hết bao nhiêu tiền?',
+      a: 'Với 20–25g cà phê rang mộc ROAR, giá vốn 1 ly tự pha chỉ khoảng 7.500₫–9.500₫, tiết kiệm hơn 12 triệu đồng mỗi năm so với mua ngoài.',
     },
   ],
 };
@@ -410,8 +488,11 @@ function buildRouteMeta(reqPath: string): RouteMeta {
     }
   }
 
-  // 3. Key static pages
-  const matchedStatic = STATIC_ROUTE_META[cleanPath];
+  // 3. Key static pages & Programmatic SEO Hubs (/giai-phap/:slug normalizes to /:slug)
+  const normalizedStaticPath = cleanPath.startsWith('/giai-phap/')
+    ? `/${cleanPath.slice('/giai-phap/'.length)}`
+    : cleanPath;
+  const matchedStatic = STATIC_ROUTE_META[cleanPath] || STATIC_ROUTE_META[normalizedStaticPath];
   if (matchedStatic) {
     const isWebApp = matchedStatic.schemaType === 'WebApplication';
     const primaryNode: Record<string, unknown> = {
@@ -516,11 +597,13 @@ export default function handler(req: IncomingMessage, res: ServerResponse): void
       <p><a href="${escapeHtml(meta.canonicalUrl)}">Truy cập ROAR COFFEE® Vietnam</a></p>
       <nav aria-label="ROAR Key Links" style="margin-top:24px;font-size:14px;line-height:1.8;">
         <a href="${SITE_ORIGIN}/mua-ngay">Combo Cà Phê Rang Mộc 100% (-22%)</a> ·
+        <a href="${SITE_ORIGIN}/giai-phap">9 Chuyên Trang Chọn Cà Phê</a> ·
+        <a href="${SITE_ORIGIN}/so-sanh-chi-phi-1-ly">Tính Tiền Cà Phê 1 Năm</a> ·
+        <a href="${SITE_ORIGIN}/mo-khoa-qua-nhom">Rủ 2 Bạn Mở Khóa Quà 50K</a> ·
         <a href="${SITE_ORIGIN}/tinh-calo-ly-ca-phe">Tính Calo Ly Cà Phê</a> ·
         <a href="${SITE_ORIGIN}/soi-nhan-ca-phe-sach">Soi Nhãn Cà Phê Sạch</a> ·
-        <a href="${SITE_ORIGIN}/tinh-gia-san-tmdt">Tính Giá Sàn Shopee / TikTok Shop</a> ·
-        <a href="${SITE_ORIGIN}/cham-diem-mat-bang-quan">Chấm Điểm Mặt Bằng Quán</a> ·
-        <a href="${SITE_ORIGIN}/chon-may-pha-ca-phe">Tư Vấn Chọn Máy Pha</a> ·
+        <a href="${SITE_ORIGIN}/ca-phe-rang-moc-pha-phin">Cà Phê Pha Phin</a> ·
+        <a href="${SITE_ORIGIN}/ca-phe-pha-may-espresso-cho-quan">Cà Phê Pha Máy Quán</a> ·
         <a href="${SITE_ORIGIN}/shop">Cửa Hàng ROAR COFFEE®</a>
       </nav>
     </main>
