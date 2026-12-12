@@ -38,6 +38,7 @@ import { MediaImage } from '../components/MediaImage';
 import { compressImageFileToDataUrl } from '../components/MemberAvatar';
 import { RoarWaxSealStudio } from '../components/gift/RoarWaxSealStudio';
 import { WaxSealBadge } from '../components/gift/WaxSealBadge';
+import { MorningCoffeeCardStudio } from '../components/MorningCoffeeCardStudio';
 import {
   BuyCoffeeGiftModal,
   CalendarPhase4AutoPilotBar,
@@ -1059,6 +1060,11 @@ export const RoarGiftHubPage: React.FC<RoarGiftHubPageProps> = ({ section }) => 
               ))}
             </div>
           </section>
+
+          {/* 0-Cost Viral Morning Coffee 9:16 E-Card Studio */}
+          <div className="max-w-[1160px] mx-auto px-4 sm:px-6">
+            <MorningCoffeeCardStudio />
+          </div>
 
           {/* FAQ Accordion */}
           <section className="max-w-[920px] mx-auto px-4 sm:px-6 space-y-3">

@@ -56,6 +56,16 @@ const BREW_AND_FEATURE_SHORTCUTS: SearchShortcut[] = [
     keywords: 'giai phap chon ca phe pha phin espresso eat clean giam can tphcm ha noi van phong',
   },
   {
+    id: 'trial-pack-99k',
+    group: 'feature',
+    titleVi: 'Gói Dùng Thử Rang Mộc Lần Đầu Từ 99K (~5.5K/ly)',
+    titleEn: 'First-Time Pure-Roast Trial Pack From 99K (~5.5K/cup)',
+    subtitleVi: 'Chọn 250g / Combo 2 Gu 179K / Phin Giấy 119K · Chọn cỡ xay 3 bước · Rang mới 48h',
+    subtitleEn: '250g Single-Origin, 179K 2-Profile Duo or 119K Drip Box · 3-step grind picker',
+    path: '/dung-thu-99k',
+    keywords: 'dung thu 99k combo dung thu lan dau goi thu ca phe rang moc 250g phin giay 119k 179k',
+  },
+  {
     id: 'quick-buy-30s',
     group: 'feature',
     titleVi: 'Mua Nhanh 30 Giây · Combo Bán Chạy (-15% + Freeship)',
@@ -94,6 +104,36 @@ const BREW_AND_FEATURE_SHORTCUTS: SearchShortcut[] = [
     subtitleEn: 'Commission simulator, 10s link/QR generator & 4 ready-to-film 15s scripts',
     path: '/tuyen-koc-ctv',
     keywords: 'tuyen koc ctv cong tac vien affiliate von 0d hoa hong tiktok kiem tien',
+  },
+  {
+    id: 'b2b-wholesale-price-list',
+    group: 'feature',
+    titleVi: 'Bảng Giá Sỉ Quán Café (5 Bậc Kg) & Huy Hiệu Quán Sạch',
+    titleEn: 'Café Wholesale Price List (5 Kg Tiers) & Verified Badge',
+    subtitleVi: 'Xem giá xưởng 1kg–100kg+, tính cost ly, chép báo giá Zalo & tải poster quán 100% rang mộc',
+    subtitleEn: 'Live factory kg tiers, cup-cost simulator, Zalo quote & verified pure-roast café poster',
+    path: '/bao-gia-si',
+    keywords: 'bao gia si bang gia si ca phe hat rang cho quan horeca loi nhuan huy hieu quan sach',
+  },
+  {
+    id: 'morning-ecard-0d',
+    group: 'feature',
+    titleVi: 'Tạo Thiệp Chúc Sáng 9:16 Tặng Mã Cà Phê Sạch (-10%) Gửi Zalo',
+    titleEn: 'Free 9:16 Morning Coffee E-Card (+10% Welcome Gift)',
+    subtitleVi: 'Miễn phí 0₫ · Tạo thiệp chúc buổi sáng kèm mã ROARWELCOME10 gửi đồng nghiệp/bạn bè',
+    subtitleEn: '100% free · Craft a morning greeting card with ROARWELCOME10 for Zalo/Story',
+    path: '/qua-tang',
+    keywords: 'thiep chuc sang 0d tang ma ca phe sach qua tang zalo roarwelcome10',
+  },
+  {
+    id: 'guest-order-track-reorder',
+    group: 'feature',
+    titleVi: 'Tra Cứu Đơn Bằng SĐT / Mã Đơn · Mua Lại 3s (-5%)',
+    titleEn: 'Track Order by Phone / ID · 3s Reorder (-5%)',
+    subtitleVi: 'Xem tiến độ rang & giao hàng, đặt lại đúng gu cũ giảm 5% hoặc gửi ảnh nhận -20K',
+    subtitleEn: 'Check live roast/delivery progress, 1-tap 5% reorder or photo review for -20K',
+    path: '/tra-cuu-don-hang',
+    keywords: 'tra cuu don hang kiem tra don mua lai 3s sdt roarrefill5 van don',
   },
   {
     id: 'taste-quiz-mbti',
@@ -1050,6 +1090,7 @@ const BREW_AND_FEATURE_SHORTCUTS: SearchShortcut[] = [
 ];
 
 const TRENDING_TERMS_VI = [
+  'Dùng thử 99K',
   'Cà phê pha phin',
   'Tính tiền cà phê 1 năm',
   'Mở khóa quà 50K',
@@ -1057,9 +1098,9 @@ const TRENDING_TERMS_VI = [
   'Làm KOC vốn 0₫',
   'Espresso cho quán',
   'Tìm gu MBTI',
-  'Combo tiết kiệm',
 ];
 const TRENDING_TERMS_EN = [
+  '99K Trial Pack',
   'Phin Coffee',
   '1-Year Savings',
   'Unlock 50K Gift',
@@ -1067,7 +1108,6 @@ const TRENDING_TERMS_EN = [
   'KOC Program',
   'Cafe Espresso',
   'Taste Quiz',
-  'Combo Deals',
 ];
 
 const RECENT_SEARCH_KEY = 'roar_recent_searches';

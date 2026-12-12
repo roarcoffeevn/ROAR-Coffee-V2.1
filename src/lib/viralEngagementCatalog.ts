@@ -56,6 +56,12 @@ export const WEEKLY_FEATURED_GAMES: Array<{
   titleEn: string;
   bonusMultiplier: number;
 }> = [
+  { gameKey: 'roarbrewdef', titleVi: 'ROAR Thủ Thành Cao Nguyên · 5 Vòng', titleEn: 'ROAR Highland Brew Defense', bonusMultiplier: 3.0 },
+  { gameKey: 'roarcafejump', titleVi: 'ROAR Hạt Nhảy Tầng Mây · 5 Tầng', titleEn: 'ROAR Highland Sky Jump', bonusMultiplier: 3.0 },
+  { gameKey: 'roarespressoshot', titleVi: 'ROAR Pháo Đạn Espresso · Ricochet', titleEn: 'ROAR Espresso Ricochet', bonusMultiplier: 3.0 },
+  { gameKey: 'roarmusicbeat', titleVi: 'ROAR DJ Nhịp Điệu Rang · 5 Sàn', titleEn: 'ROAR DJ Beat Rush', bonusMultiplier: 3.0 },
+  { gameKey: 'roarflipsaga', titleVi: 'ROAR Nổ Chuỗi Hạt Vàng · 6×6', titleEn: 'ROAR Golden Bean Chain Pop', bonusMultiplier: 3.0 },
+  { gameKey: 'roarsprintcup', titleVi: 'ROAR Shipper Siêu Tốc · 5 Chặng', titleEn: 'ROAR Barista Sprint', bonusMultiplier: 3.0 },
   { gameKey: 'roarblackjack', titleVi: 'ROAR Xì Dách Hoàng Gia · 21', titleEn: 'ROAR Royal Blackjack 21', bonusMultiplier: 2.5 },
   { gameKey: 'roarnonogram', titleVi: 'ROAR Picross Hạt Vàng · 6×6', titleEn: 'ROAR Bean Picross 6×6', bonusMultiplier: 2.5 },
   { gameKey: 'roarpinpoint', titleVi: 'ROAR Săn Đỉnh Espresso · 9-Bar', titleEn: 'ROAR 9-Bar Espresso Dial', bonusMultiplier: 2.5 },

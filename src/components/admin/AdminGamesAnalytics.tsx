@@ -134,6 +134,12 @@ const SHORT_GAME_LABELS: Record<GameKey, string> = {
   roarstroop: 'ROAR Bẫy Sắc Màu · Stroop 45s',
   roarkakuro: 'ROAR Ma Trận Pha Chế · Sum 4×4',
   roardashserve: 'ROAR Dây Chuyền Rang Xay · 50s',
+  roarbrewdef: 'ROAR Thủ Thành Cao Nguyên · Brew Defense',
+  roarcafejump: 'ROAR Hạt Nhảy Tầng Mây · Sky Jump',
+  roarespressoshot: 'ROAR Pháo Đạn Espresso · Ricochet',
+  roarmusicbeat: 'ROAR DJ Nhịp Điệu Rang · Beat Rush',
+  roarflipsaga: 'ROAR Nổ Chuỗi Hạt Vàng · Chain Pop',
+  roarsprintcup: 'ROAR Shipper Siêu Tốc · Barista Sprint',
 };
 
 const REWARD_BAR_COLORS = ['#00552B', '#C6A667', '#16A34A', '#0284C7', '#9333EA'];

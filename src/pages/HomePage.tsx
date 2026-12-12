@@ -106,6 +106,114 @@ interface HomeGameShowcaseItem {
 
 const HOME_GAMES_SHOWCASE: HomeGameShowcaseItem[] = [
   {
+    key: 'roarbrewdef',
+    titleVi: 'ROAR Thủ Thành Cao Nguyên · Brew Defense 5 Vòng',
+    titleEn: 'ROAR Highland Brew Defense · 5-Wave TD',
+    shortVi: 'Thủ Thành 5 Vòng',
+    shortEn: 'Brew Defense',
+    badgeVi: 'MỚI RA MẮT · TOWER DEFENSE',
+    badgeEn: 'BRAND NEW · 5-WAVE TD',
+    descVi: 'Xây 3 loại Tháp Phin, Tháp Sữa Đá làm chậm & Espresso Tia Laser chống 5 đợt sâu bọ & Boss bảo vệ kho rang đặc sản.',
+    descEn: 'Build Phin Cannons, Iced Slow & Espresso Lasers to defend the highland roastery across 5 escalating waves & Boss battles.',
+    highlightVi: '5 vòng tăng tốc + Boss + Nâng cấp tháp & Hiệu ứng cháy nổ',
+    highlightEn: '5 waves + Boss + Tower upgrades & explosive VFX',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Hạt Rang Đặc Sản',
+    rewardEn: 'Points + 20% OFF Voucher + Specialty Coffee',
+    accentGradient: 'from-[#1F1A07] via-[#0F2418] to-[#08150F]',
+    iconBg: 'bg-amber-400/20 text-amber-200 border-amber-300/40',
+    icon: <Shield className="w-5 h-5" />,
+  },
+  {
+    key: 'roarmusicbeat',
+    titleVi: 'ROAR DJ Nhịp Điệu Rang · Beat Rush 5 Sàn',
+    titleEn: 'ROAR DJ Beat Rush · 5 Club Stages',
+    shortVi: 'DJ Beat Rush',
+    shortEn: 'DJ Beat Rush',
+    badgeVi: 'MỚI RA MẮT · 5 BẢN DJ 150 BPM',
+    badgeEn: 'BRAND NEW · 5 DJ TRACKS',
+    descVi: 'Gõ 4 làn nhạc (D/F/J/K hoặc chạm) chuẩn nhịp Funk Disco, Samba, Future Bass & Dragon Trance 150 BPM, kích hoạt FEVER x2 cực cháy!',
+    descEn: '4-lane DJ rhythm stage synced to 5 upbeat Funk, Samba, Future Bass & 150 BPM Dragon Trance tracks with FEVER x2.',
+    highlightVi: '5 bản nhạc DJ sôi động · 4 làn chạm/phím & Fever x2',
+    highlightEn: '5 energetic DJ tracks · 4-lane tap/keys & Fever x2',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Quà Cà Phê',
+    rewardEn: 'Points + 20% OFF Voucher + Coffee Gifts',
+    accentGradient: 'from-[#2A0E2E] via-[#101C2C] to-[#0A1D15]',
+    iconBg: 'bg-pink-400/20 text-pink-200 border-pink-300/40',
+    icon: <Sparkles className="w-5 h-5" />,
+  },
+  {
+    key: 'roarsprintcup',
+    titleVi: 'ROAR Shipper Siêu Tốc · Barista Sprint 5 Chặng',
+    titleEn: 'ROAR Barista Sprint · 5-District Runner',
+    shortVi: 'Shipper Siêu Tốc',
+    shortEn: 'Barista Sprint',
+    badgeVi: 'MỚI RA MẮT · 3-LANE 60FPS',
+    badgeEn: 'BRAND NEW · 60FPS RUNNER',
+    descVi: 'Lạng lách 3 làn giao cà phê nóng từ Đà Lạt tới Cao Tốc Sài Gòn: gom ly Espresso Vàng, Khiên bảo vệ & Nitro x2 húc bay vật cản.',
+    descEn: '3-lane high-speed coffee courier runner through 5 highland-to-city districts with Shields & obstacle-smashing Nitro.',
+    highlightVi: '5 chặng đường · Vuốt/Phím A-D & Nitro phá vật cản',
+    highlightEn: '5 districts · Swipe/A-D steering & Nitro smash',
+    rewardVi: 'Điểm thưởng + Voucher -20% + Phin Giấy',
+    rewardEn: 'Points + 20% OFF Voucher + Drip Coffee',
+    accentGradient: 'from-[#092920] via-[#0B1B26] to-[#241309]',
+    iconBg: 'bg-emerald-400/20 text-emerald-200 border-emerald-300/40',
+    icon: <Zap className="w-5 h-5" />,
+  },
+  {
+    key: 'roarcafejump',
+    titleVi: 'ROAR Hạt Nhảy Tầng Mây · Sky Bean Jump 5 Tầng',
+    titleEn: 'ROAR Highland Sky Jump · 5 Zones',
+    shortVi: 'Hạt Nhảy Mây',
+    shortEn: 'Sky Bean Jump',
+    badgeVi: 'MỚI RA MẮT · 5 TẦNG MÂY',
+    badgeEn: 'BRAND NEW · 5 SKY ZONES',
+    descVi: 'Bật nhảy 60fps chinh phục 5 tầng mây Cao Nguyên cùng đệm lò xo, Jet Espresso phóng vút & săn Hạt Vàng Combo.',
+    descEn: '60fps vertical altitude climber through 5 highland sky zones with Espresso Jetpacks, spring pads & Golden Beans.',
+    highlightVi: '5 tầng độ cao · Jet Espresso & Bật nhảy siêu mượt',
+    highlightEn: '5 altitude zones · Espresso Jetpack & smooth bounce',
+    rewardVi: 'Điểm thưởng + Voucher -18% + Quà ROAR',
+    rewardEn: 'Points + 18% OFF Voucher + ROAR Gifts',
+    accentGradient: 'from-[#082233] via-[#0C1D1B] to-[#1A1A0B]',
+    iconBg: 'bg-sky-400/20 text-sky-200 border-sky-300/40',
+    icon: <Flame className="w-5 h-5" />,
+  },
+  {
+    key: 'roarespressoshot',
+    titleVi: 'ROAR Pháo Đạn Espresso · Ricochet 5 Màn',
+    titleEn: 'ROAR Espresso Ricochet · Physics Cannon',
+    shortVi: 'Pháo Ricochet',
+    shortEn: 'Ricochet Shot',
+    badgeVi: 'MỚI RA MẮT · VẬT LÝ NẢY ĐẠN',
+    badgeEn: 'BRAND NEW · BANK SHOTS',
+    descVi: 'Ngắm góc nảy đạn vật lý qua 5 màn tường thép phá toàn bộ Cốc Bạc & Sao Vàng kích hoạt chuỗi Fever.',
+    descEn: 'Aim precision bank shots across 5 steel-bumper stages to shatter all Coffee Targets & Gold Stars.',
+    highlightVi: '5 màn tường thép · Tia ngắm Laser & Combo nảy tường',
+    highlightEn: '5 steel-bumper stages · Laser sight & bank combos',
+    rewardVi: 'Điểm thưởng + Voucher -18% + Hạt Rang',
+    rewardEn: 'Points + 18% OFF Voucher + Roasted Beans',
+    accentGradient: 'from-[#2B170A] via-[#1B120C] to-[#0B1E18]',
+    iconBg: 'bg-orange-400/20 text-orange-200 border-orange-300/40',
+    icon: <Trophy className="w-5 h-5" />,
+  },
+  {
+    key: 'roarflipsaga',
+    titleVi: 'ROAR Nổ Chuỗi Hạt Vàng · Bean Chain Pop 6×6',
+    titleEn: 'ROAR Golden Bean Chain Pop · 6×6',
+    shortVi: 'Nổ Chuỗi Hạt',
+    shortEn: 'Bean Chain Pop',
+    badgeVi: 'MỚI RA MẮT · COMBO DÂY CHUYỀN',
+    badgeEn: 'BRAND NEW · CHAIN POP',
+    descVi: 'Chạm nâng cấp hạt Lv.3 phát nổ 4 hướng kích hoạt dây chuyền Combo khổng lồ & FEVER x2 qua 5 màn thử thách.',
+    descEn: 'Tap pods to burst Lv.3 coffee beans 4-way triggering explosive chain-reaction combos & FEVER x2 across 5 stages.',
+    highlightVi: '5 màn lưới 6×6 · Nổ lan 4 hướng & Siêu thưởng sạch bàn',
+    highlightEn: '5 stages 6×6 · 4-way cascade & full-clear bonus',
+    rewardVi: 'Điểm thưởng + Voucher -18% + Cà Phê Sạch',
+    rewardEn: 'Points + 18% OFF Voucher + Pure Coffee',
+    accentGradient: 'from-[#1E2509] via-[#122216] to-[#0B1712]',
+    iconBg: 'bg-yellow-400/20 text-yellow-200 border-yellow-300/40',
+    icon: <Sparkles className="w-5 h-5" />,
+  },
+  {
     key: 'roarroasterytycoon',
     titleVi: 'ROAR Empire Tycoon · Kinh Doanh Xưởng Rang 30 Ngày',
     titleEn: 'ROAR Empire Tycoon · 30-Day Roastery Sim',
@@ -1618,6 +1726,77 @@ export const HomePage: React.FC = () => {
         t={t}
         localePath={localePath}
       />
+
+      {/* 1C. 5-SECOND 3-PATH INTENT ROUTER (Trial 99K · Daily/Office -15% · Café Wholesale & Corporate VAT) */}
+      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-4 pb-1">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <Link
+            to={localePath('/dung-thu-99k')}
+            className="group rounded-xl border border-[#00552B]/20 dark:border-[#C6A667]/30 bg-white dark:bg-[#14201A] hover:border-[#00552B] dark:hover:border-[#C6A667] p-4 flex items-center justify-between gap-3 transition shadow-xs"
+          >
+            <div className="space-y-1 min-w-0">
+              <p className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-[#00552B] dark:text-[#C6A667]">
+                {t('LỐI 1 · DÙNG THỬ LẦN ĐẦU', 'PATH 1 · FIRST-TIME TRIAL')}
+              </p>
+              <h2 className="text-sm sm:text-base font-bold text-[#202020] dark:text-white group-hover:text-[#00552B] dark:group-hover:text-[#C6A667] transition">
+                {t('Bộ Dùng Thử 3 Gu Rang Mộc · 99K', '3-Roast Trial Kit · 99K VND')}
+              </h2>
+              <p className="text-xs text-[#202020]/65 dark:text-white/65 line-clamp-1">
+                {t('Tìm đúng gu Phin / Espresso sạch chỉ trong 3 ngày · Freeship', 'Find your exact Phin or Espresso roast · Free delivery')}
+              </p>
+            </div>
+            <span className="w-9 h-9 rounded-lg bg-[#00552B] text-[#C6A667] flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition-transform">
+              <ArrowRight className="w-4 h-4" />
+            </span>
+          </Link>
+
+          <div className="rounded-xl border border-[#00552B]/20 dark:border-[#C6A667]/30 bg-white dark:bg-[#14201A] p-4 flex items-center justify-between gap-3 shadow-xs">
+            <div className="space-y-1 min-w-0">
+              <p className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-[#00552B] dark:text-[#C6A667]">
+                {t('LỐI 2 · UỐNG HẰNG NGÀY & VĂN PHÒNG', 'PATH 2 · DAILY & OFFICE -15%')}
+              </p>
+              <h2 className="text-sm sm:text-base font-bold text-[#202020] dark:text-white">
+                {t('Rang Mới 48h · Định Kỳ Giảm Đến 15%', 'Fresh 48h Roast · Auto-Pilot -15%')}
+              </h2>
+              <div className="flex flex-wrap items-center gap-3 pt-0.5 text-xs font-semibold">
+                <Link to={localePath('/mua-ngay')} className="text-[#00552B] dark:text-[#7CE0A8] hover:underline inline-flex items-center gap-1">
+                  {t('Mua nhanh 30s', 'Quick Buy')} <ArrowRight className="w-3 h-3" />
+                </Link>
+                <span className="opacity-30">·</span>
+                <Link to={localePath('/subscriptions')} className="text-[#9B7830] dark:text-[#C6A667] hover:underline inline-flex items-center gap-1">
+                  {t('Gói định kỳ -15%', 'Subscribe -15%')} <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+            </div>
+            <span className="w-9 h-9 rounded-lg bg-[#C6A667]/20 text-[#00552B] dark:text-[#C6A667] flex items-center justify-center shrink-0">
+              <RefreshCw className="w-4 h-4" />
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-[#00552B]/20 dark:border-[#C6A667]/30 bg-[#003D25] text-white p-4 flex items-center justify-between gap-3 shadow-xs">
+            <div className="space-y-1 min-w-0">
+              <p className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-[#C6A667]">
+                {t('LỐI 3 · QUÁN CAFÉ SỈ & QUÀ TẶNG VAT', 'PATH 3 · CAFÉ WHOLESALE & B2B VAT')}
+              </p>
+              <h2 className="text-sm sm:text-base font-bold text-white">
+                {t('Báo Giá Sỉ Tại Xưởng & Hộp Quà In Logo', 'Direct Roastery Wholesale & Corporate Gifts')}
+              </h2>
+              <div className="flex flex-wrap items-center gap-3 pt-0.5 text-xs font-semibold">
+                <Link to={localePath('/bao-gia-si')} className="text-[#E6CC93] hover:underline inline-flex items-center gap-1">
+                  {t('Nhận giá sỉ', 'Wholesale Quote')} <ArrowRight className="w-3 h-3" />
+                </Link>
+                <span className="opacity-35">·</span>
+                <Link to={localePath('/qua-tang-doanh-nghiep')} className="text-[#7CE0A8] hover:underline inline-flex items-center gap-1">
+                  {t('Quà doanh nghiệp', 'Corporate Gifts')} <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+            </div>
+            <span className="w-9 h-9 rounded-lg bg-[#C6A667] text-[#0E1512] flex items-center justify-center shrink-0">
+              <Award className="w-4 h-4" />
+            </span>
+          </div>
+        </div>
+      </section>
 
       {/* TIME-OF-DAY CHILL COFFEE RITUAL & UNIFIED QUICK-JUMP RIBBON */}
       <LazyViewportSection minHeight="72px" rootMargin="360px 0px">

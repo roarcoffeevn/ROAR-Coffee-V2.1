@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  Building2,
+  Calculator,
   Calendar,
   Check,
   Coffee,
@@ -9,8 +11,11 @@ import {
   Play,
   RefreshCw,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Truck,
+  User,
+  Users,
   XCircle,
 } from 'lucide-react';
 import { MediaImage } from '../components/MediaImage';
@@ -64,7 +69,8 @@ const FREQUENCY_OPTIONS = [
 
 export const SubscriptionPage: React.FC = () => {
   const { lang, t, localePath } = useI18n();
-  const { user, apiFetch, formatPrice, showToast, refreshUser } = useStore();
+  const navigate = useNavigate();
+  const { user, apiFetch, addToCart, setPendingVoucherCode, formatPrice, showToast, refreshUser } = useStore();
   const [searchParams] = useSearchParams();
   const requestedProduct = searchParams.get('product') || '';
 
@@ -84,6 +90,10 @@ export const SubscriptionPage: React.FC = () => {
   const [subCategoryFilter, setSubCategoryFilter] = useState('all');
   const [subSearch, setSubSearch] = useState('');
   const [autoReminder, setAutoReminder] = useState(true);
+
+  // Auto-Pilot Smart Cadence Calculator state
+  const [calcPeople, setCalcPeople] = useState(2);
+  const [calcCupsPerDay, setCalcCupsPerDay] = useState(1);
 
   const retailCoffees = useMemo(
     () =>
@@ -196,6 +206,103 @@ export const SubscriptionPage: React.FC = () => {
   const perDeliverySaving = regularSubtotal - discountedSubtotal;
   const deliveriesPerYear = Math.round(365 / frequencyDays);
   const annualSaving = perDeliverySaving * deliveriesPerYear + 30000 * deliveriesPerYear;
+
+  const autoPilotRec = useMemo(() => {
+    const dailyCups = calcPeople * calcCupsPerDay;
+    const monthlyGrams = dailyCups * 18 * 30;
+    const cafeYearCost = dailyCups * 45000 * 365;
+    const roarCupCost = 7500;
+    const roarYearCost = dailyCups * roarCupCost * 365;
+    const vsCafeAnnualSaving = Math.max(0, cafeYearCost - roarYearCost);
+
+    if (monthlyGrams <= 550) {
+      return {
+        packLabelVi: '1 gói 250g / kỳ',
+        packLabelEn: '1 × 250g pack',
+        freqDays: 14,
+        qty: 1,
+        monthlyGrams,
+        vsCafeAnnualSaving,
+      };
+    }
+    if (monthlyGrams <= 1200) {
+      return {
+        packLabelVi: '1 gói 500g (hoặc 2 × 250g) / kỳ',
+        packLabelEn: '1 × 500g (or 2 × 250g)',
+        freqDays: 15,
+        qty: 2,
+        monthlyGrams,
+        vsCafeAnnualSaving,
+      };
+    }
+    const kgBags = Math.max(2, Math.min(8, Math.ceil(monthlyGrams / 500)));
+    return {
+      packLabelVi: `${kgBags} gói / tháng (Tiết kiệm Văn Phòng)`,
+      packLabelEn: `${kgBags} packs / month (Office Tier)`,
+      freqDays: 30,
+      qty: kgBags,
+      monthlyGrams,
+      vsCafeAnnualSaving,
+    };
+  }, [calcPeople, calcCupsPerDay]);
+
+  const nextThreeRoastDates = useMemo(() => {
+    const out: Array<{ cycle: number; roastDate: string; doorDate: string }> = [];
+    const base = new Date();
+    for (let i = 0; i < 3; i++) {
+      const roast = new Date(base.getTime() + (i * frequencyDays + 1) * 86400000);
+      const door = new Date(roast.getTime() + 2 * 86400000);
+      const fmt = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+      out.push({ cycle: i + 1, roastDate: fmt(roast), doorDate: fmt(door) });
+    }
+    return out;
+  }, [frequencyDays]);
+
+  const applyPresetPlan = (preset: 'personal' | 'family' | 'office') => {
+    if (preset === 'personal') {
+      setCalcPeople(1);
+      setCalcCupsPerDay(1);
+      setQuantity(1);
+      setFrequencyDays(14);
+      showToast(t('Đã chọn Gói Cá Nhân (250g · 14 ngày · -15%)', 'Applied Personal Plan (250g · 14d · -15%)'));
+    } else if (preset === 'family') {
+      setCalcPeople(2);
+      setCalcCupsPerDay(2);
+      setQuantity(2);
+      setFrequencyDays(15);
+      showToast(t('Đã chọn Gói Gia Đình (500g · 15 ngày · -13%)', 'Applied Family Plan (500g · 15d · -13%)'));
+    } else {
+      setCalcPeople(8);
+      setCalcCupsPerDay(2);
+      setQuantity(4);
+      setFrequencyDays(30);
+      showToast(t('Đã chọn Gói Văn Phòng (2kg · 30 ngày · -12%)', 'Applied Office Plan (2kg · 30d · -12%)'));
+    }
+  };
+
+  const handleGuestCycle1Checkout = () => {
+    if (!selectedProduct) return;
+    addToCart({
+      productId: selectedProduct.id,
+      slug: selectedProduct.slug,
+      sku: selectedProduct.sku,
+      nameVi: `${selectedProduct.name_vi} (Kỳ 1 Định Kỳ · ${frequencyDays} ngày)`,
+      nameEn: `${selectedProduct.name_en} (Cycle 1 · Every ${frequencyDays}d)`,
+      variantLabel: `${selectedVariant || matchedVariantObj?.label || '250g'} · ${isBeanProduct ? grindLabel(grindType) : 'Standard'}`,
+      unitPriceVnd: unitPriceVnd || selectedProduct.price_vnd,
+      unitPriceUsd: Number(matchedVariantObj?.priceUsd || selectedProduct.price_usd),
+      quantity,
+      imageKey: selectedProduct.image_key,
+    });
+    setPendingVoucherCode('ROARCOMBO15');
+    showToast(
+      t(
+        'Đã thêm Kỳ 1 Gói Định Kỳ vào giỏ hàng + tự động áp mã -15% ROARCOMBO15 (không cần đăng nhập)!',
+        'Cycle 1 added to cart + auto-applied -15% ROARCOMBO15 (no login required)!'
+      )
+    );
+    navigate(localePath('/checkout'));
+  };
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -321,7 +428,113 @@ export const SubscriptionPage: React.FC = () => {
       </section>
 
       {/* Main Configurator */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5">
+        {/* AUTO-PILOT SMART CADENCE CALCULATOR & 3 ONE-TAP PRESETS */}
+        <div className="bg-white dark:bg-[#131D19] border border-[#00552B]/20 dark:border-[#C6A667]/25 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#00552B] dark:text-[#C6A667] flex items-center gap-1.5">
+                <Calculator className="w-3.5 h-3.5" />
+                {t('ROAR AUTO-PILOT · TÍNH NHANH CHU KỲ & TIẾT KIỆM SO VỚI QUÁN', 'ROAR AUTO-PILOT · SMART CADENCE & SAVINGS CALCULATOR')}
+              </p>
+              <h2 className="text-lg sm:text-xl font-serif font-semibold text-[#202020] dark:text-white mt-0.5">
+                {t('Chọn 1 chạm gói chuẩn hoặc tính theo số ly uống mỗi ngày', 'Pick a 1-tap preset plan or calculate by daily cups')}
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => applyPresetPlan('personal')}
+                className="px-3 py-1.5 rounded-lg border border-[#00552B]/25 bg-[#00552B]/5 hover:bg-[#00552B] hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>{t('Cá Nhân · 250g/14d (-15%)', 'Personal · 250g/14d')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPresetPlan('family')}
+                className="px-3 py-1.5 rounded-lg border border-[#00552B]/25 bg-[#00552B]/5 hover:bg-[#00552B] hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>{t('Gia Đình · 500g/15d (-13%)', 'Family · 500g/15d')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPresetPlan('office')}
+                className="px-3 py-1.5 rounded-lg border border-[#C6A667]/45 bg-[#C6A667]/12 hover:bg-[#C6A667] hover:text-[#0E1512] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                <span>{t('Văn Phòng · 2kg/30d (-12%)', 'Office · 2kg/30d')}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center pt-2 border-t border-[#202020]/10 dark:border-white/10">
+            <div className="md:col-span-5 grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 p-3">
+                <div className="flex items-center justify-between text-xs mb-1.5">
+                  <span className="text-[#202020]/70 dark:text-white/70">{t('Số người uống', 'People')}</span>
+                  <strong className="font-mono text-[#00552B] dark:text-[#C6A667]">{calcPeople}</strong>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={12}
+                  value={calcPeople}
+                  onChange={(e) => setCalcPeople(Number(e.target.value))}
+                  className="w-full accent-[#00552B] cursor-pointer"
+                />
+              </div>
+              <div className="rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 p-3">
+                <div className="flex items-center justify-between text-xs mb-1.5">
+                  <span className="text-[#202020]/70 dark:text-white/70">{t('Ly / người / ngày', 'Cups / day')}</span>
+                  <strong className="font-mono text-[#00552B] dark:text-[#C6A667]">{calcCupsPerDay}</strong>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={4}
+                  value={calcCupsPerDay}
+                  onChange={(e) => setCalcCupsPerDay(Number(e.target.value))}
+                  className="w-full accent-[#00552B] cursor-pointer"
+                />
+              </div>
+            </div>
+
+            <div className="md:col-span-7 rounded-xl bg-[#003D25] text-white p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-[11px] text-white/75">
+                  {t(
+                    `Gợi ý chuẩn (~${autoPilotRec.monthlyGrams.toLocaleString('vi-VN')}g/tháng):`,
+                    `Recommended (~${autoPilotRec.monthlyGrams.toLocaleString()}g/mo):`
+                  )}{' '}
+                  <strong className="text-[#E6CC93]">
+                    {lang === 'vi' ? autoPilotRec.packLabelVi : autoPilotRec.packLabelEn} · {autoPilotRec.freqDays}d
+                  </strong>
+                </p>
+                <p className="text-xs text-[#7CE0A8] font-semibold tabular-nums">
+                  {t(
+                    `Tiết kiệm ~${formatPrice(autoPilotRec.vsCafeAnnualSaving)}/năm so với mua ly quán 45.000₫`,
+                    `Save ~${formatPrice(autoPilotRec.vsCafeAnnualSaving)}/year vs 45K VND café cups`
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuantity(autoPilotRec.qty);
+                  setFrequencyDays(autoPilotRec.freqDays);
+                  showToast(t('Đã áp dụng chu kỳ Auto-Pilot tối ưu!', 'Applied optimal Auto-Pilot cadence!'));
+                }}
+                className="px-3.5 py-2 rounded-lg bg-[#C6A667] hover:bg-[#b59454] text-[#0E1512] text-xs font-bold cursor-pointer shrink-0"
+              >
+                {t('Áp dụng gợi ý', 'Apply Recommendation')}
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left 7 cols: Step-by-step configurator */}
           <form onSubmit={handleSubscribe} className="lg:col-span-7 space-y-4">
@@ -654,26 +867,62 @@ export const SubscriptionPage: React.FC = () => {
                 </p>
               </div>
 
-              {user ? (
+              {/* Next 3 Roast-to-Door Dates Preview */}
+              <div className="rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 p-3 space-y-2">
+                <p className="text-[10px] font-mono uppercase tracking-wider text-[#00552B] dark:text-[#C6A667] font-bold">
+                  {t('Lịch Rang → Giao tận cửa 3 kỳ đầu dự kiến', 'Next 3 Roast-to-Door Estimated Drops')}
+                </p>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  {nextThreeRoastDates.map((d) => (
+                    <div key={d.cycle} className="rounded-lg bg-white dark:bg-[#131D19] border border-[#202020]/10 dark:border-white/10 py-1.5 px-1">
+                      <p className="text-[10px] font-mono text-[#202020]/55 dark:text-white/55">
+                        {t(`Kỳ ${d.cycle}`, `Drop ${d.cycle}`)}
+                      </p>
+                      <p className="text-xs font-mono font-bold text-[#00552B] dark:text-[#7CE0A8] tabular-nums">
+                        {d.doorDate}
+                      </p>
+                      <p className="text-[9px] text-[#202020]/55 dark:text-white/50">
+                        {t(`Rang ${d.roastDate}`, `Roast ${d.roastDate}`)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
                 <button
                   type="button"
-                  disabled={submitting || !selectedProduct}
-                  onClick={handleSubscribe}
-                  className="w-full py-3.5 px-5 rounded-xl bg-[#00552B] hover:bg-[#003D25] disabled:opacity-50 text-white font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                  disabled={!selectedProduct}
+                  onClick={handleGuestCycle1Checkout}
+                  className="w-full py-3.5 px-5 rounded-xl bg-[#C6A667] hover:bg-[#b59454] disabled:opacity-50 text-[#0E1512] font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
                 >
-                  <RefreshCw className={`w-4 h-4 ${submitting ? 'animate-spin' : ''}`} />
-                  {submitting
-                    ? t('Đang kích hoạt gói...', 'Activating plan...')
-                    : t(`Kích hoạt Gói Giao Định Kỳ (-${selectedFreqObj.discountPct}%)`, `Start Subscription (-${selectedFreqObj.discountPct}%)`)}
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>
+                    {t('Đặt ngay Kỳ 1 (-15% ROARCOMBO15 · Không cần đăng nhập)', '1-Tap Checkout Cycle 1 (-15% · No Login)')}
+                  </span>
                 </button>
-              ) : (
-                <Link
-                  to={localePath('/account')}
-                  className="w-full py-3.5 px-5 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white font-semibold text-sm flex items-center justify-center gap-2 transition"
-                >
-                  {t('Đăng nhập thành viên để đăng ký gói →', 'Sign in to activate subscription →')}
-                </Link>
-              )}
+
+                {user ? (
+                  <button
+                    type="button"
+                    disabled={submitting || !selectedProduct}
+                    onClick={handleSubscribe}
+                    className="w-full py-3 px-5 rounded-xl bg-[#00552B] hover:bg-[#003D25] disabled:opacity-50 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${submitting ? 'animate-spin' : ''}`} />
+                    {submitting
+                      ? t('Đang kích hoạt gói...', 'Activating plan...')
+                      : t(`Lưu lịch Tự Động Định Kỳ vào Tài khoản (-${selectedFreqObj.discountPct}%)`, `Save Auto-Schedule to Account (-${selectedFreqObj.discountPct}%)`)}
+                  </button>
+                ) : (
+                  <Link
+                    to={localePath('/account')}
+                    className="w-full py-2.5 px-4 rounded-xl border border-[#00552B]/30 dark:border-[#C6A667]/35 text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/5 font-semibold text-xs flex items-center justify-center gap-2 transition"
+                  >
+                    {t('Hoặc đăng nhập để lưu lịch tự giao + nhận +25 điểm →', 'Or sign in to save auto-schedule + earn +25 pts →')}
+                  </Link>
+                )}
+              </div>
 
               <p className="text-[11px] text-[#202020]/55 dark:text-white/55 text-center leading-relaxed">
                 {t(

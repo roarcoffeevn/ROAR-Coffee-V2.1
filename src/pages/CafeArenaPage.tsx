@@ -48,6 +48,12 @@ interface ArenaScore {
 }
 
 const ARENA_GAMES = [
+  { key: 'roarbrewdef', labelVi: 'ROAR Thủ Thành Cao Nguyên — Brew Defense 5 Vòng', labelEn: 'ROAR Highland Brew Defense', badge: 'NEW' },
+  { key: 'roarcafejump', labelVi: 'ROAR Hạt Nhảy Tầng Mây — Sky Bean Jump 5 Tầng', labelEn: 'ROAR Highland Sky Jump', badge: 'NEW' },
+  { key: 'roarespressoshot', labelVi: 'ROAR Pháo Đạn Espresso — Ricochet 5 Màn', labelEn: 'ROAR Espresso Ricochet', badge: 'NEW' },
+  { key: 'roarmusicbeat', labelVi: 'ROAR DJ Nhịp Điệu Rang — Beat Rush 5 Sàn', labelEn: 'ROAR DJ Beat Rush', badge: 'NEW' },
+  { key: 'roarflipsaga', labelVi: 'ROAR Nổ Chuỗi Hạt Vàng — Bean Chain Pop 6×6', labelEn: 'ROAR Golden Bean Chain Pop', badge: 'NEW' },
+  { key: 'roarsprintcup', labelVi: 'ROAR Shipper Siêu Tốc — Barista Sprint 5 Chặng', labelEn: 'ROAR Barista Sprint', badge: 'NEW' },
   { key: 'roarblackjack', labelVi: 'ROAR Xì Dách Hoàng Gia — Đấu Bài 21 (5 Ván)', labelEn: 'ROAR Royal Blackjack 21', badge: 'NEW' },
   { key: 'roarnonogram', labelVi: 'ROAR Picross Hạt Vàng — Logic Ô Số 6×6', labelEn: 'ROAR Bean Picross 6×6', badge: 'NEW' },
   { key: 'roarpinpoint', labelVi: 'ROAR Săn Đỉnh Espresso — Áp Suất 9-Bar', labelEn: 'ROAR 9-Bar Espresso Dial', badge: 'NEW' },

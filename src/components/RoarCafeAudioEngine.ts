@@ -7,9 +7,17 @@ import {
 // Synthesizes diverse cafe playlists across Jazz, Pop, Ballad, Lo-Fi Chill, Bossa Nova & Acoustic,
 // plus Highland rain texture and cozy Phin coffee bar ambiance.
 
-export type CafeGenreId = 'all' | 'vpop' | 'jazz' | 'pop' | 'ballad' | 'lofi' | 'bossa';
+export type CafeGenreId = 'all' | 'upbeat' | 'vpop' | 'jazz' | 'pop' | 'ballad' | 'lofi' | 'bossa';
 
 export type CafeTrackId =
+  | 'saigon_nu_disco'
+  | 'highland_tropical_house'
+  | 'roar_morning_energy'
+  | 'dalat_funk_groove'
+  | 'cafe_future_bounce'
+  | 'saigon_euro_pop'
+  | 'vpop_mot_nha_upbeat'
+  | 'vpop_sac_mau_tay_nguyen'
   | 'vpop_nang_tho'
   | 'vpop_em_gai_mua'
   | 'vpop_saigon_dau_long'
@@ -50,8 +58,17 @@ export interface CafeAudioState {
   cafe: number;
 }
 
-type VoiceTimbre = 'rhodes' | 'piano' | 'guitar' | 'synthpop' | 'jazz_keys' | 'bossa_nylon';
-type RhythmStyle = 'lofi' | 'jazz_swing' | 'pop_groove' | 'ballad_soft' | 'bossa_clave' | 'acoustic_folk';
+type VoiceTimbre = 'rhodes' | 'piano' | 'guitar' | 'synthpop' | 'jazz_keys' | 'bossa_nylon' | 'marimba_pluck' | 'funk_brass';
+type RhythmStyle =
+  | 'lofi'
+  | 'jazz_swing'
+  | 'pop_groove'
+  | 'ballad_soft'
+  | 'bossa_clave'
+  | 'acoustic_folk'
+  | 'nu_disco'
+  | 'tropical_house'
+  | 'house_bounce';
 
 interface TrackConfig extends CafeTrackMeta {
   timbre: VoiceTimbre;
@@ -62,7 +79,8 @@ interface TrackConfig extends CafeTrackMeta {
 }
 
 export const CAFE_GENRES: Array<{ id: CafeGenreId; labelVi: string; labelEn: string }> = [
-  { id: 'all', labelVi: 'Tất cả (21)', labelEn: 'All (21)' },
+  { id: 'all', labelVi: 'Tất cả (29)', labelEn: 'All (29)' },
+  { id: 'upbeat', labelVi: 'Sôi Động (8)', labelEn: 'Upbeat Groove (8)' },
   { id: 'vpop', labelVi: 'Hit Việt Nam (7)', labelEn: 'V-Pop Hits (7)' },
   { id: 'jazz', labelVi: 'Jazz', labelEn: 'Jazz' },
   { id: 'pop', labelVi: 'Pop', labelEn: 'Pop' },
@@ -72,6 +90,160 @@ export const CAFE_GENRES: Array<{ id: CafeGenreId; labelVi: string; labelEn: str
 ];
 
 const TRACKS: Record<CafeTrackId, TrackConfig> = {
+  // --- NHẠC SÔI ĐỘNG & CUỐN HÚT (UPBEAT GROOVE · HOUSE · NU-DISCO · TROPICAL) ---
+  roar_morning_energy: {
+    id: 'roar_morning_energy',
+    genre: 'upbeat',
+    labelVi: 'ROAR Morning Espresso Boost',
+    labelEn: 'ROAR Morning Espresso Boost',
+    moodVi: 'Sôi Động · Piano House · 124 BPM',
+    moodEn: 'Upbeat · Piano House · 124 BPM',
+    bpm: 124,
+    timbre: 'piano',
+    rhythm: 'house_bounce',
+    chords: [
+      [261.63, 329.63, 392.0, 493.88], // Cmaj7
+      [220.0, 261.63, 329.63, 392.0], // Am7
+      [174.61, 220.0, 261.63, 329.63], // Fmaj7
+      [196.0, 246.94, 293.66, 392.0], // G
+    ],
+    bass: [130.81, 110.0, 87.31, 98.0],
+    melody: [659.25, 783.99, 880.0, 1046.5, 880.0, 783.99, 659.25, 783.99],
+  },
+  saigon_nu_disco: {
+    id: 'saigon_nu_disco',
+    genre: 'upbeat',
+    labelVi: 'Sài Gòn Nu-Disco Sáng Rực',
+    labelEn: 'Saigon Nu-Disco Sunshine',
+    moodVi: 'Sôi Động · Nu-Disco Funk · 118 BPM',
+    moodEn: 'Upbeat · Nu-Disco Funk · 118 BPM',
+    bpm: 118,
+    timbre: 'funk_brass',
+    rhythm: 'nu_disco',
+    chords: [
+      [196.0, 246.94, 293.66, 369.99], // Gmaj7
+      [164.81, 196.0, 246.94, 293.66], // Em7
+      [220.0, 261.63, 329.63, 392.0], // Am7
+      [146.83, 185.0, 220.0, 261.63], // D7
+    ],
+    bass: [98.0, 82.41, 110.0, 73.42],
+    melody: [587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 739.99],
+  },
+  highland_tropical_house: {
+    id: 'highland_tropical_house',
+    genre: 'upbeat',
+    labelVi: 'Cao Nguyên Tropical Sunset',
+    labelEn: 'Highland Tropical Sunset',
+    moodVi: 'Sôi Động · Tropical Marimba · 116 BPM',
+    moodEn: 'Upbeat · Tropical House · 116 BPM',
+    bpm: 116,
+    timbre: 'marimba_pluck',
+    rhythm: 'tropical_house',
+    chords: [
+      [174.61, 220.0, 261.63, 329.63], // Fmaj7
+      [196.0, 246.94, 293.66, 392.0], // G
+      [220.0, 261.63, 329.63, 392.0], // Am7
+      [261.63, 329.63, 392.0, 493.88], // Cmaj7
+    ],
+    bass: [87.31, 98.0, 110.0, 130.81],
+    melody: [523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33],
+  },
+  cafe_future_bounce: {
+    id: 'cafe_future_bounce',
+    genre: 'upbeat',
+    labelVi: 'Phố Đêm Future Bounce',
+    labelEn: 'Nightlife Future Bounce',
+    moodVi: 'Sôi Động · Melodic Bounce · 126 BPM',
+    moodEn: 'Upbeat · Future Bounce · 126 BPM',
+    bpm: 126,
+    timbre: 'synthpop',
+    rhythm: 'house_bounce',
+    chords: [
+      [220.0, 261.63, 329.63, 392.0], // Am7
+      [174.61, 220.0, 261.63, 349.23], // F
+      [130.81, 164.81, 196.0, 261.63], // C
+      [196.0, 246.94, 293.66, 392.0], // G
+    ],
+    bass: [110.0, 87.31, 65.41, 98.0],
+    melody: [659.25, 783.99, 880.0, 783.99, 1046.5, 880.0, 783.99, 659.25],
+  },
+  dalat_funk_groove: {
+    id: 'dalat_funk_groove',
+    genre: 'upbeat',
+    labelVi: 'Đà Lạt Funky Slap Groove',
+    labelEn: 'Da Lat Funky Slap Groove',
+    moodVi: 'Sôi Động · Funky Brass · 114 BPM',
+    moodEn: 'Upbeat · Funky Brass · 114 BPM',
+    bpm: 114,
+    timbre: 'funk_brass',
+    rhythm: 'nu_disco',
+    chords: [
+      [164.81, 196.0, 246.94, 293.66], // Em7
+      [146.83, 174.61, 220.0, 261.63], // Dm7
+      [130.81, 164.81, 196.0, 246.94], // Cmaj7
+      [196.0, 246.94, 293.66, 369.99], // Gmaj7
+    ],
+    bass: [82.41, 73.42, 65.41, 98.0],
+    melody: [659.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33],
+  },
+  saigon_euro_pop: {
+    id: 'saigon_euro_pop',
+    genre: 'upbeat',
+    labelVi: 'Nhịp Đập Thành Phố Pop',
+    labelEn: 'City Pulse Upbeat Pop',
+    moodVi: 'Sôi Động · Electro Pop · 122 BPM',
+    moodEn: 'Upbeat · Electro Pop · 122 BPM',
+    bpm: 122,
+    timbre: 'synthpop',
+    rhythm: 'nu_disco',
+    chords: [
+      [146.83, 185.0, 220.0, 293.66], // D
+      [196.0, 246.94, 293.66, 392.0], // G
+      [246.94, 293.66, 369.99, 440.0], // Bm7
+      [220.0, 277.18, 329.63, 440.0], // A
+    ],
+    bass: [73.42, 98.0, 123.47, 110.0],
+    melody: [587.33, 739.99, 880.0, 739.99, 659.25, 739.99, 880.0, 987.77],
+  },
+  vpop_mot_nha_upbeat: {
+    id: 'vpop_mot_nha_upbeat',
+    genre: 'upbeat',
+    labelVi: 'Một Nhà · Acoustic Dance Mix',
+    labelEn: 'One Home · Acoustic Dance',
+    moodVi: 'Hit Việt Sôi Động · Tropical · 116 BPM',
+    moodEn: 'Upbeat V-Pop · Tropical · 116 BPM',
+    bpm: 116,
+    timbre: 'guitar',
+    rhythm: 'tropical_house',
+    chords: [
+      [130.81, 164.81, 196.0, 261.63], // C
+      [196.0, 246.94, 293.66, 392.0], // G
+      [220.0, 261.63, 329.63, 392.0], // Am7
+      [174.61, 220.0, 261.63, 329.63], // Fmaj7
+    ],
+    bass: [65.41, 98.0, 110.0, 87.31],
+    melody: [523.25, 659.25, 659.25, 783.99, 659.25, 587.33, 523.25, 659.25],
+  },
+  vpop_sac_mau_tay_nguyen: {
+    id: 'vpop_sac_mau_tay_nguyen',
+    genre: 'upbeat',
+    labelVi: 'Sắc Màu Tây Nguyên · Festival Pop',
+    labelEn: 'Highland Colors · Festival Pop',
+    moodVi: 'Sôi Động · Ngũ Cung House · 124 BPM',
+    moodEn: 'Upbeat · Highland House · 124 BPM',
+    bpm: 124,
+    timbre: 'marimba_pluck',
+    rhythm: 'house_bounce',
+    chords: [
+      [146.83, 196.0, 220.0, 293.66], // Dsus4
+      [196.0, 246.94, 293.66, 392.0], // G
+      [164.81, 196.0, 246.94, 329.63], // Em
+      [220.0, 261.63, 329.63, 440.0], // Am
+    ],
+    bass: [73.42, 98.0, 82.41, 110.0],
+    melody: [587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 440.0],
+  },
+
   // --- NHẠC HIT VIỆT NAM (V-POP CAFÉ CHILL) ---
   vpop_nang_tho: {
     id: 'vpop_nang_tho',
@@ -510,7 +682,7 @@ class RoarCafeAudioEngine {
   private dripTimer: number | null = null;
 
   private playing = false;
-  private trackId: CafeTrackId = 'highland_dawn';
+  private trackId: CafeTrackId = 'roar_morning_energy';
   private stepIdx = 0;
 
   private lofiLevel = 0.65;
@@ -704,6 +876,24 @@ class RoarCafeAudioEngine {
         startCutoff = 1300;
         endCutoff = 450;
         break;
+      case 'marimba_pluck':
+        osc.type = 'sine';
+        subOsc.type = 'triangle';
+        subOsc.frequency.setValueAtTime(freq * 4, startTime);
+        harmonicGain.gain.value = 0.22;
+        attack = 0.006;
+        startCutoff = 2800;
+        endCutoff = 680;
+        break;
+      case 'funk_brass':
+        osc.type = 'sawtooth';
+        subOsc.type = 'square';
+        subOsc.frequency.setValueAtTime(freq * 1.004, startTime);
+        harmonicGain.gain.value = 0.28;
+        attack = 0.014;
+        startCutoff = 2400;
+        endCutoff = 760;
+        break;
       case 'rhodes':
       default:
         osc.type = 'triangle';
@@ -824,6 +1014,25 @@ class RoarCafeAudioEngine {
       this.playSoftKick(now, 0.13);
       this.playBrushHit(now + beatSec * 1, 0.05, 3600, 0.045);
       this.playBrushHit(now + beatSec * 3, 0.05, 3600, 0.045);
+    } else if (style === 'nu_disco' || style === 'house_bounce') {
+      // Energetic 4-on-the-floor disco/house kick + crisp claps on 2 & 4 + sparkling offbeat hats
+      for (let b = 0; b < 4; b++) {
+        this.playSoftKick(now + beatSec * b, style === 'house_bounce' ? 0.3 : 0.26);
+        this.playBrushHit(now + beatSec * (b + 0.5), 0.065, 5400, 0.08);
+      }
+      this.playBrushHit(now + beatSec * 1, 0.11, 2100, 0.13);
+      this.playBrushHit(now + beatSec * 3, 0.11, 2100, 0.13);
+      this.playBrushHit(now + beatSec * 3.75, 0.045, 3200, 0.07);
+    } else if (style === 'tropical_house') {
+      // Sunny 4-on-the-floor tropical pulse + rim/snap offbeat
+      for (let b = 0; b < 4; b++) {
+        this.playSoftKick(now + beatSec * b, 0.25);
+      }
+      this.playBrushHit(now + beatSec * 1, 0.085, 2900, 0.11);
+      this.playBrushHit(now + beatSec * 3, 0.085, 2900, 0.11);
+      [0.5, 1.25, 1.5, 2.5, 3.25, 3.5].forEach((pos) => {
+        this.playBrushHit(now + beatSec * pos, 0.04, 4800, 0.065);
+      });
     }
     // ballad_soft intentionally stays clean & spacious with zero percussion
   }
@@ -850,7 +1059,7 @@ class RoarCafeAudioEngine {
 
   private scheduleChordBeat = () => {
     if (!this.playing || !this.ctx) return;
-    const track = TRACKS[this.trackId] || TRACKS.highland_dawn;
+    const track = TRACKS[this.trackId] || TRACKS.roar_morning_energy;
     const beatSec = 60 / track.bpm;
     const barDurationSec = beatSec * 4;
     const now = this.ctx.currentTime + 0.04;
@@ -859,7 +1068,30 @@ class RoarCafeAudioEngine {
     const bassRoot = track.bass[chordIdx % track.bass.length];
 
     // Rhythmic & chord articulation tailored per genre
-    if (track.rhythm === 'bossa_clave') {
+    if (track.rhythm === 'nu_disco' || track.rhythm === 'house_bounce') {
+      // Catchy syncopated chord stabs + bouncy octave-jumping bassline
+      const stabOffsets = track.rhythm === 'house_bounce' ? [0, 0.75, 1.5, 2.5, 3.25] : [0, 1.5, 2.5, 3.5];
+      stabOffsets.forEach((off) => {
+        chord.forEach((freq, idx) => {
+          this.playTimbreNote(track.timbre, freq, now + beatSec * off + idx * 0.008, beatSec * 0.55, 0.135);
+        });
+      });
+      // Octave disco/house pumping bass
+      [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].forEach((pos, idx) => {
+        const oct = idx % 2 === 1 ? 2 : 1;
+        this.playBassNote(bassRoot * oct, now + beatSec * pos, beatSec * 0.42, idx % 2 === 0 ? 0.27 : 0.19);
+      });
+    } else if (track.rhythm === 'tropical_house') {
+      // Uplifting tropical marimba chord bounce
+      [0, 0.75, 1.5, 2.25, 3.0].forEach((off) => {
+        chord.forEach((freq, idx) => {
+          this.playTimbreNote(track.timbre, freq, now + beatSec * off + idx * 0.015, beatSec * 0.68, 0.14);
+        });
+      });
+      this.playBassNote(bassRoot, now, beatSec * 1.4, 0.26);
+      this.playBassNote(bassRoot * 1.5, now + beatSec * 1.5, beatSec * 1.2, 0.22);
+      this.playBassNote(bassRoot * 2, now + beatSec * 3.0, beatSec * 0.9, 0.18);
+    } else if (track.rhythm === 'bossa_clave') {
       const hits = [0, 0.75, 1.5, 2.5, 3.25];
       hits.forEach((h, hIdx) => {
         chord.forEach((freq, idx) => {
@@ -928,14 +1160,30 @@ class RoarCafeAudioEngine {
     // Percussion groove
     this.schedulePercussion(track.rhythm, now, beatSec);
 
-    // Expressive melody phrase
+    // Expressive melody phrase (richer 4-note hook for upbeat dance/pop tracks)
     const m1 = track.melody[(this.stepIdx * 2) % track.melody.length];
     const m2 = track.melody[(this.stepIdx * 2 + 1) % track.melody.length];
     const m3 = track.melody[(this.stepIdx * 2 + 2) % track.melody.length];
-    this.playTimbreNote(track.timbre, m1, now + beatSec * 0.5, beatSec * 1.35, 0.13);
-    this.playTimbreNote(track.timbre, m2, now + beatSec * 2.0, beatSec * 1.15, 0.115);
-    if (this.stepIdx % 2 === 0 || track.rhythm === 'pop_groove') {
-      this.playTimbreNote(track.timbre, m3, now + beatSec * 3.15, beatSec * 0.85, 0.095);
+    const m4 = track.melody[(this.stepIdx * 2 + 3) % track.melody.length];
+    const isEnergetic =
+      track.rhythm === 'nu_disco' || track.rhythm === 'house_bounce' || track.rhythm === 'tropical_house';
+
+    if (isEnergetic) {
+      this.playTimbreNote(track.timbre, m1, now + beatSec * 0.0, beatSec * 0.85, 0.155);
+      this.playTimbreNote(track.timbre, m2, now + beatSec * 1.0, beatSec * 0.72, 0.145);
+      this.playTimbreNote(track.timbre, m3, now + beatSec * 1.75, beatSec * 0.95, 0.15);
+      this.playTimbreNote(track.timbre, m4, now + beatSec * 3.0, beatSec * 0.85, 0.135);
+      // Sparkling octave harmonic shimmer on chorus bars
+      if (this.stepIdx % 2 === 1) {
+        this.playTimbreNote('marimba_pluck', m1 * 2, now + beatSec * 0.5, beatSec * 0.45, 0.075);
+        this.playTimbreNote('marimba_pluck', m3 * 2, now + beatSec * 2.5, beatSec * 0.45, 0.075);
+      }
+    } else {
+      this.playTimbreNote(track.timbre, m1, now + beatSec * 0.5, beatSec * 1.35, 0.13);
+      this.playTimbreNote(track.timbre, m2, now + beatSec * 2.0, beatSec * 1.15, 0.115);
+      if (this.stepIdx % 2 === 0 || track.rhythm === 'pop_groove') {
+        this.playTimbreNote(track.timbre, m3, now + beatSec * 3.15, beatSec * 0.85, 0.095);
+      }
     }
 
     this.stepIdx += 1;

@@ -342,6 +342,78 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; sc
       'Cà phê phin giấy ROAR rang mộc 100% không phải hòa tan: pha chỉ 90 giây với nước nóng, gọn nhẹ cho du lịch Đà Lạt, camping & bàn làm việc.',
     schemaType: 'CollectionPage',
   },
+  '/dung-thu-99k': {
+    title: 'Dùng Thử Cà Phê Rang Mộc 100% ROAR Chỉ Từ 99K — Đổi Gu Miễn Phí 7 Ngày | ROAR COFFEE®',
+    description:
+      'Trải nghiệm lần đầu cà phê rang mộc Tây Nguyên không tẩm bơ đậu nành chỉ từ 99.000₫: chọn sẵn gu Đậm/Êm/Eat-Clean & cỡ xay, tặng thêm mã -15% đơn sau.',
+    schemaType: 'OfferCatalog',
+  },
+  '/combo-dung-thu': {
+    title: 'Dùng Thử Cà Phê Rang Mộc 100% ROAR Chỉ Từ 99K — Đổi Gu Miễn Phí 7 Ngày | ROAR COFFEE®',
+    description:
+      'Trải nghiệm lần đầu cà phê rang mộc Tây Nguyên không tẩm bơ đậu nành chỉ từ 99.000₫: chọn sẵn gu Đậm/Êm/Eat-Clean & cỡ xay, tặng thêm mã -15% đơn sau.',
+    schemaType: 'OfferCatalog',
+  },
+  '/bao-gia-si': {
+    title: 'Bảng Giá Sỉ Cà Phê Hạt Rang Mộc Cho Quán (5 Bậc Kg) & Tính Lợi Nhuận | ROAR COFFEE®',
+    description:
+      'Tra cứu bảng giá sỉ hạt rang mộc 1kg–100kg+ cho quán Espresso & Pha Phin, tính cost/ly, chép báo giá Zalo 1 chạm & tải Huy Hiệu Quán Sạch.',
+    schemaType: 'OfferCatalog',
+  },
+  '/bang-gia-si': {
+    title: 'Bảng Giá Sỉ Cà Phê Hạt Rang Mộc Cho Quán (5 Bậc Kg) & Tính Lợi Nhuận | ROAR COFFEE®',
+    description:
+      'Tra cứu bảng giá sỉ hạt rang mộc 1kg–100kg+ cho quán Espresso & Pha Phin, tính cost/ly, chép báo giá Zalo 1 chạm & tải Huy Hiệu Quán Sạch.',
+    schemaType: 'OfferCatalog',
+  },
+  '/qua-tang': {
+    title: 'Tạo Thiệp Chúc Sáng 9:16 Tặng Mã Cà Phê Sạch (-10%) & Hộp Quà ROAR | ROAR COFFEE®',
+    description:
+      'Tạo miễn phí thiệp chúc buổi sáng 9:16 kèm mã ROARWELCOME10 gửi Zalo/Story, hoặc đặt hộp quà cà phê niêm phong sáp vàng cao cấp.',
+    schemaType: 'CollectionPage',
+  },
+  '/qua-tang-doanh-nghiep': {
+    title: 'Quà Tặng Cà Phê Doanh Nghiệp In Logo (20–500 Hộp · Chiết Khấu 22%) | ROAR COFFEE®',
+    description:
+      'Tính ngân sách hộp quà doanh nghiệp từ 249K/hộp, miễn phí ép kim logo, xuất báo giá Zalo & hóa đơn VAT đầy đủ từ ROAR COFFEE®.',
+    schemaType: 'OfferCatalog',
+  },
+  '/so-sanh-ca-phe': {
+    title: 'So Sánh Cà Phê ROAR Rang Mộc vs Quán Chuỗi 45K vs Cà Phê Tẩm | ROAR COFFEE®',
+    description:
+      'Đặt lên bàn cân 5 chỉ số: giá/ly chỉ 6.000₫, 2 kcal Eat-Clean, độ sạch hạt chín Tây Nguyên và xuất ảnh Infographic 9:16 chia sẻ ngay.',
+    schemaType: 'WebApplication',
+  },
+  '/tra-cuu-don-hang': {
+    title: 'Tra Cứu Đơn Hàng Bằng SĐT / Mã Đơn & Mua Lại 3s (-5%) | ROAR COFFEE®',
+    description:
+      'Theo dõi trực tiếp tiến độ rang — đóng gói — giao hàng, đặt lại đúng gu cũ giảm 5% (ROARREFILL5) hoặc gửi ảnh nhận ngay voucher -20K.',
+    schemaType: 'WebPage',
+  },
+  '/anh-danh-gia': {
+    title: 'Tường Ảnh Đánh Giá Khách Thật (4.9★) — Gửi Ảnh Nhận Ngay -20K | ROAR COFFEE®',
+    description:
+      'Xem ảnh pha Phin, Espresso, Eat-Clean thực tế từ khách hàng ROAR COFFEE® và đăng ảnh tách cà phê của bạn để mở khóa mã ROARREVIEW20 (-20K).',
+    schemaType: 'CollectionPage',
+  },
+  '/thu-thach-7-ngay': {
+    title: 'Thử Thách 7 Ngày Uống Cà Phê Rang Mộc + Khung Ảnh Polaroid 9:16 | ROAR COFFEE®',
+    description:
+      'Check-in 7 ngày uống cà phê sạch không tẩm bơ đậu nành, ghép khung ảnh Polaroid sáng 9:16 đăng Story & nhận ưu đãi độc quyền.',
+    schemaType: 'WebApplication',
+  },
+  '/nhac-het-hat': {
+    title: 'Nhắc Hết Hạt Thông Minh & Mua Lại Đúng Gu Trong 3 Giây (-5%) | ROAR COFFEE®',
+    description:
+      'Tự tính ngày hết túi cà phê theo thói quen uống mỗi ngày, đặt lại 1 chạm giảm 5% (ROARREFILL5) để luôn có mẻ rang mới 48h.',
+    schemaType: 'WebApplication',
+  },
+  '/van-phong': {
+    title: 'Gom Đơn Cà Phê Văn Phòng & Chia Tiền Tự Động (-15% + Freeship) | ROAR COFFEE®',
+    description:
+      'Chia quỹ cà phê tháng cho phòng ban theo số ly uống, tự áp mã ROARCOMBO15 (-15%) và xuất bảng chia bill gửi thẳng nhóm Zalo/Slack.',
+    schemaType: 'WebApplication',
+  },
 };
 
 const ROUTE_FAQ_SNIPPETS: Record<string, Array<{ q: string; a: string }>> = {
@@ -391,6 +463,18 @@ const ROUTE_FAQ_SNIPPETS: Record<string, Array<{ q: string; a: string }>> = {
     {
       q: 'Tự pha 1 ly cà phê rang mộc tại nhà hết bao nhiêu tiền?',
       a: 'Với 20–25g cà phê rang mộc ROAR, giá vốn 1 ly tự pha chỉ khoảng 7.500₫–9.500₫, tiết kiệm hơn 12 triệu đồng mỗi năm so với mua ngoài.',
+    },
+  ],
+  '/dung-thu-99k': [
+    {
+      q: 'Gói dùng thử 99K của ROAR có được chọn cỡ xay và đổi gu miễn phí không?',
+      a: 'Có. Bạn được chọn cỡ xay Phin, Máy Espresso, Nguyên hạt hoặc Phin giấy 90s và áp dụng bảo hành đổi gu miễn phí 7 ngày.',
+    },
+  ],
+  '/bao-gia-si': [
+    {
+      q: 'Mua sỉ cà phê hạt rang cho quán từ bao nhiêu kg được tính giá xưởng?',
+      a: 'ROAR áp dụng bảng giá 5 bậc minh bạch ngay từ 5kg, 20kg, 50kg và ≥100kg, kèm hỗ trợ bộ 3 mẫu thử 200g và hóa đơn VAT đầy đủ.',
     },
   ],
 };
@@ -608,14 +692,15 @@ export default function handler(req: IncomingMessage, res: ServerResponse): void
       <p>${escapeHtml(meta.description)}</p>
       <p><a href="${escapeHtml(meta.canonicalUrl)}">Truy cập ROAR COFFEE® Vietnam</a></p>
       <nav aria-label="ROAR Key Links" style="margin-top:24px;font-size:14px;line-height:1.8;">
+        <a href="${SITE_ORIGIN}/dung-thu-99k">Dùng Thử Rang Mộc 99K</a> ·
         <a href="${SITE_ORIGIN}/mua-ngay">Combo Cà Phê Rang Mộc 100% (-22%)</a> ·
+        <a href="${SITE_ORIGIN}/bao-gia-si">Bảng Giá Sỉ Quán Café</a> ·
+        <a href="${SITE_ORIGIN}/qua-tang-doanh-nghiep">Quà Tặng Doanh Nghiệp In Logo</a> ·
+        <a href="${SITE_ORIGIN}/qua-tang">Thiệp Sáng 0₫ Tặng Mã -10%</a> ·
         <a href="${SITE_ORIGIN}/giai-phap">9 Chuyên Trang Chọn Cà Phê</a> ·
         <a href="${SITE_ORIGIN}/so-sanh-chi-phi-1-ly">Tính Tiền Cà Phê 1 Năm</a> ·
         <a href="${SITE_ORIGIN}/mo-khoa-qua-nhom">Rủ 2 Bạn Mở Khóa Quà 50K</a> ·
-        <a href="${SITE_ORIGIN}/tinh-calo-ly-ca-phe">Tính Calo Ly Cà Phê</a> ·
-        <a href="${SITE_ORIGIN}/soi-nhan-ca-phe-sach">Soi Nhãn Cà Phê Sạch</a> ·
-        <a href="${SITE_ORIGIN}/ca-phe-rang-moc-pha-phin">Cà Phê Pha Phin</a> ·
-        <a href="${SITE_ORIGIN}/ca-phe-pha-may-espresso-cho-quan">Cà Phê Pha Máy Quán</a> ·
+        <a href="${SITE_ORIGIN}/tuyen-koc-ctv">Tuyển KOC / CTV Vốn 0₫</a> ·
         <a href="${SITE_ORIGIN}/shop">Cửa Hàng ROAR COFFEE®</a>
       </nav>
     </main>

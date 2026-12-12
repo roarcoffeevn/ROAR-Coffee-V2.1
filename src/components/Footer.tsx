@@ -148,6 +148,7 @@ const FOOTER_DIRECTORY: FooterTopGroup[] = [
         titleVi: 'Đại lý, B2B & Gia công OEM',
         titleEn: 'Distributors, B2B & OEM',
         links: [
+          { to: '/bao-gia-si', labelVi: 'Bảng Giá Sỉ Quán & Dự Toán Lợi Nhuận', labelEn: 'Wholesale Price List & Profit Calc', highlight: true },
           { to: '/tuyen-koc-ctv', labelVi: 'Tuyển KOC / CTV Vốn 0₫ (Hoa hồng 12%)', labelEn: 'KOC & Affiliate Program (Up to 12%)', highlight: true },
           { to: '/dai-ly', labelVi: 'Đăng ký Đại lý Phân phối', labelEn: 'Become a Distributor', highlight: true },
           { to: '/cong-dai-ly', labelVi: 'Cổng Đại Lý & Bảng Giá Sỉ', labelEn: 'Distributor Self-Service Portal' },
@@ -591,6 +592,7 @@ export const Footer: React.FC = () => {
               {t('Công cụ & Ưu đãi Viral:', 'Viral Tools & Deals:')}
             </span>
             {[
+              { to: '/dung-thu-99k', vi: 'Dùng thử rang mộc 99K', en: '99K Pure-Roast Trial', gold: true },
               { to: '/mua-ngay', vi: 'Mua nhanh 30s (-15%)', en: '30s Quick Buy (-15%)', gold: true },
               { to: '/so-sanh-chi-phi-1-ly', vi: 'Tính tiền cà phê 1 năm', en: '1-Year Coffee Savings' },
               { to: '/mo-khoa-qua-nhom', vi: 'Mời 2 bạn mở khóa 50K', en: 'Invite 2 Friends · 50K Gift' },
@@ -600,6 +602,9 @@ export const Footer: React.FC = () => {
               { to: '/thu-thach-7-ngay', vi: 'Thử thách 7 Ngày Rang Mộc', en: '7-Day Pure Roast Challenge' },
               { to: '/anh-danh-gia', vi: 'Ảnh đánh giá khách thật (4.9★)', en: 'Verified Photo Reviews (4.9★)' },
               { to: '/nhac-het-hat', vi: 'Nhắc hết hạt & Mua lại 3s', en: '3s Smart Restock (-5%)' },
+              { to: '/tra-cuu-don-hang', vi: 'Tra cứu đơn & Mua lại (-5%)', en: 'Track Order & 3s Reorder' },
+              { to: '/qua-tang', vi: 'Thiệp sáng 0₫ tặng mã -10%', en: 'Free Morning E-Card (-10%)' },
+              { to: '/bao-gia-si', vi: 'Bảng giá sỉ quán (5 bậc kg)', en: 'Cafe Wholesale Price List', gold: true },
               { to: '/tuyen-koc-ctv', vi: 'Tuyển KOC / CTV vốn 0₫', en: 'KOC & Affiliate Program' },
             ].map((item, idx) => (
               <React.Fragment key={item.to}>

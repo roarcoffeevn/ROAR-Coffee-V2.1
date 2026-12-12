@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Coffee, Flame, Gauge, Gift, Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import type { GameConfigRecord, GameRewardRecord } from '../../lib/gamesCatalog';
 import { FireworksOverlay } from './FireworksOverlay';
+import { gameSound } from './RoarGamesSound';
+import { StageClearModal, StageProgressBar } from './StageProgressUI';
 
 interface GameProps {
   lang: string;
@@ -24,14 +26,16 @@ interface EspressoOrder {
   maxBar: number;
   targetMl: number;
   volatility: number;
+  noteVi: string;
+  noteEn: string;
 }
 
 const ORDERS: EspressoOrder[] = [
-  { nameVi: 'Espresso Cổ Điển 9-Bar', nameEn: 'Classic 9-Bar Espresso', minBar: 8.0, maxBar: 10.0, targetMl: 36, volatility: 1.0 },
-  { nameVi: 'Ristretto Đậm Đặc Bazan', nameEn: 'Basalt Ristretto', minBar: 8.3, maxBar: 9.8, targetMl: 28, volatility: 1.25 },
-  { nameVi: 'Double Crema Robusta Honey', nameEn: 'Double Crema Honey', minBar: 8.4, maxBar: 9.6, targetMl: 42, volatility: 1.45 },
-  { nameVi: 'Single Origin Cầu Đất SOE', nameEn: 'Cau Dat Single Origin', minBar: 8.5, maxBar: 9.5, targetMl: 38, volatility: 1.65 },
-  { nameVi: 'ROAR Reserve Signature Shot', nameEn: 'ROAR Reserve Signature', minBar: 8.6, maxBar: 9.4, targetMl: 45, volatility: 1.85 },
+  { nameVi: 'Espresso Cổ Điển 9-Bar', nameEn: 'Classic 9-Bar Espresso', minBar: 7.9, maxBar: 10.1, targetMl: 34, volatility: 0.95, noteVi: 'Vùng vàng rộng 7.9–10.1 Bar · Làm quen van áp', noteEn: 'Wide 7.9–10.1 Bar sweet spot · Warm up valve' },
+  { nameVi: 'Ristretto Đậm Đặc Bazan', nameEn: 'Basalt Ristretto', minBar: 8.2, maxBar: 9.8, targetMl: 30, volatility: 1.25, noteVi: 'Áp dao động mạnh hơn · Giữ đều lớp Crema', noteEn: 'Higher pressure wave · Hold steady Crema' },
+  { nameVi: 'Double Crema Robusta Honey', nameEn: 'Double Crema Honey', minBar: 8.35, maxBar: 9.65, targetMl: 42, volatility: 1.45, noteVi: 'Chiết xuất 42ml · Giữ chuẩn 3s bật Fever x2', noteEn: '42ml pull · Hold sweet spot 3s for Fever x2' },
+  { nameVi: 'Single Origin Cầu Đất SOE', nameEn: 'Cau Dat Single Origin', minBar: 8.5, maxBar: 9.5, targetMl: 40, volatility: 1.7, noteVi: 'Vùng hẹp 8.5–9.5 Bar · Thử thách Barista!', noteEn: 'Tight 8.5–9.5 Bar zone · Pro Barista test!' },
+  { nameVi: 'ROAR Reserve Signature Shot', nameEn: 'ROAR Reserve Signature', minBar: 8.6, maxBar: 9.4, targetMl: 46, volatility: 1.95, noteVi: 'Màn cuối 9-Bar chuẩn SCA · Điểm thưởng x2!', noteEn: 'Final SCA 9-Bar signature · Bonus multiplier!' },
 ];
 
 export const RoarPressureDialGame: React.FC<GameProps> = ({
@@ -46,14 +50,18 @@ export const RoarPressureDialGame: React.FC<GameProps> = ({
   onDemoResult,
 }) => {
   const isEn = lang === 'en';
-  const [phase, setPhase] = useState<'TITLE_MENU' | 'PLAYING' | 'GAME_OVER'>('TITLE_MENU');
-  const [orderIdx, setOrderIdx] = useState(0);
+  const [phase, setPhase] = useState<'TITLE_MENU' | 'PLAYING' | 'STAGE_CLEAR' | 'GAME_OVER'>('TITLE_MENU');
+  const [orderIdx, setOrderIdx] = useState<number>(() => Math.max(0, Math.min(ORDERS.length - 1, (savedProgress?.current_level || 1) - 1)));
+  const [maxStage, setMaxStage] = useState<number>(() => Math.max(1, Math.min(ORDERS.length, savedProgress?.max_level || 1)));
   const [pressure, setPressure] = useState(4.5);
   const [yieldMl, setYieldMl] = useState(0);
   const [quality, setQuality] = useState(100);
   const [score, setScore] = useState(0);
+  const [sweetStreakSec, setSweetStreakSec] = useState(0);
+  const [feverActive, setFeverActive] = useState(false);
   const [pumping, setPumping] = useState(false);
   const [shotNote, setShotNote] = useState('');
+  const [lastShotBonus, setLastShotBonus] = useState(0);
   const [claiming, setClaiming] = useState(false);
   const [showFireworks, setShowFireworks] = useState(false);
 
@@ -61,14 +69,36 @@ export const RoarPressureDialGame: React.FC<GameProps> = ({
   const pressureRef = useRef(4.5);
   const yieldRef = useRef(0);
   const qualityRef = useRef(100);
-  const orderIdxRef = useRef(0);
+  const orderIdxRef = useRef(orderIdx);
   const scoreRef = useRef(0);
+  const sweetSecRef = useRef(0);
+  const feverRef = useRef(false);
 
   const currentOrder = ORDERS[orderIdx] || ORDERS[0];
 
   useEffect(() => {
     pumpingRef.current = pumping;
   }, [pumping]);
+
+  // Allow holding Spacebar on desktop
+  useEffect(() => {
+    const onDown = (e: KeyboardEvent) => {
+      if (phase !== 'PLAYING') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setPumping(true);
+      }
+    };
+    const onUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') setPumping(false);
+    };
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+    };
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== 'PLAYING') return;
@@ -80,18 +110,28 @@ export const RoarPressureDialGame: React.FC<GameProps> = ({
       last = now;
       const ord = ORDERS[orderIdxRef.current] || ORDERS[0];
 
-      // Pressure physics: hold valve to build pressure, release to bleed pressure + gentle grind resistance wave
-      const wave = Math.sin(now / 380) * 1.45 * ord.volatility;
-      const deltaBar = (pumpingRef.current ? 7.6 : -6.2) * dt + wave * dt;
+      const wave = Math.sin(now / 360) * 1.55 * ord.volatility;
+      const deltaBar = (pumpingRef.current ? 7.8 : -6.3) * dt + wave * dt;
       pressureRef.current = Math.max(0, Math.min(15, pressureRef.current + deltaBar));
 
       const inSweet = pressureRef.current >= ord.minBar && pressureRef.current <= ord.maxBar;
       if (inSweet) {
-        yieldRef.current = Math.min(ord.targetMl, yieldRef.current + 12.5 * dt);
-        qualityRef.current = Math.min(100, qualityRef.current + 3.5 * dt);
+        sweetSecRef.current += dt;
+        if (!feverRef.current && sweetSecRef.current >= 2.6) {
+          feverRef.current = true;
+          setFeverActive(true);
+          gameSound.feverActivate();
+        }
+        yieldRef.current = Math.min(ord.targetMl, yieldRef.current + (feverRef.current ? 15.5 : 12.5) * dt);
+        qualityRef.current = Math.min(100, qualityRef.current + 4.2 * dt);
       } else {
+        sweetSecRef.current = Math.max(0, sweetSecRef.current - dt * 1.8);
+        if (feverRef.current && sweetSecRef.current <= 0.2) {
+          feverRef.current = false;
+          setFeverActive(false);
+        }
         if (pressureRef.current > 4) {
-          yieldRef.current = Math.min(ord.targetMl, yieldRef.current + 4.5 * dt);
+          yieldRef.current = Math.min(ord.targetMl, yieldRef.current + 4.2 * dt);
         }
         const dist =
           pressureRef.current < ord.minBar
@@ -103,34 +143,39 @@ export const RoarPressureDialGame: React.FC<GameProps> = ({
       setPressure(pressureRef.current);
       setYieldMl(yieldRef.current);
       setQuality(qualityRef.current);
+      setSweetStreakSec(Math.floor(sweetSecRef.current));
 
       if (yieldRef.current >= ord.targetMl) {
-        const shotScore = Math.round(180 + qualityRef.current * 4.5);
+        const feverMul = feverRef.current ? 1.5 : 1;
+        const shotScore = Math.round((200 + qualityRef.current * 5) * feverMul);
         scoreRef.current += shotScore;
         setScore(scoreRef.current);
+        setLastShotBonus(shotScore);
+        setPumping(false);
         setShotNote(
           isEn
             ? `${ord.nameEn} pulled at ${Math.round(qualityRef.current)}% crema (+${shotScore} pts)`
             : `Chiết xuất ${ord.nameVi} đạt ${Math.round(qualityRef.current)}% Crema (+${shotScore}đ)`
         );
 
+        const nextStageNum = Math.min(ORDERS.length, orderIdxRef.current + 2);
+        const nextMax = Math.max(maxStage, nextStageNum);
+        setMaxStage(nextMax);
+        onSaveProgress?.({
+          currentLevel: nextStageNum,
+          maxLevel: Math.max(savedProgress?.max_level || 1, nextMax),
+          bestScore: Math.max(savedProgress?.best_score || 0, scoreRef.current),
+          incrementPlay: true,
+        });
+        gameSound.stageClearFanfare(orderIdxRef.current + 1);
+
         if (orderIdxRef.current >= ORDERS.length - 1) {
+          setShowFireworks(true);
           setPhase('GAME_OVER');
-          if (scoreRef.current >= 2200) setShowFireworks(true);
-          onSaveProgress?.({
-            currentLevel: ORDERS.length,
-            maxLevel: Math.max(savedProgress?.max_level || 1, ORDERS.length),
-            bestScore: Math.max(savedProgress?.best_score || 0, scoreRef.current),
-            incrementPlay: true,
-          });
-          return;
         } else {
-          orderIdxRef.current += 1;
-          setOrderIdx(orderIdxRef.current);
-          pressureRef.current = 5.0;
-          yieldRef.current = 0;
-          qualityRef.current = 100;
+          setPhase('STAGE_CLEAR');
         }
+        return;
       }
 
       rafId = window.requestAnimationFrame(loop);
@@ -138,22 +183,31 @@ export const RoarPressureDialGame: React.FC<GameProps> = ({
 
     rafId = window.requestAnimationFrame(loop);
     return () => window.cancelAnimationFrame(rafId);
-  }, [phase, isEn, onSaveProgress, savedProgress?.best_score, savedProgress?.max_level]);
+  }, [phase, isEn, maxStage, onSaveProgress, savedProgress?.best_score, savedProgress?.max_level]);
 
-  const startMatch = () => {
-    orderIdxRef.current = 0;
+  const startStage = (stageNum: number, resetScore = false) => {
+    const idx = Math.max(0, Math.min(ORDERS.length - 1, stageNum - 1));
+    orderIdxRef.current = idx;
     pressureRef.current = 5.0;
     yieldRef.current = 0;
     qualityRef.current = 100;
-    scoreRef.current = 0;
-    setOrderIdx(0);
+    sweetSecRef.current = 0;
+    feverRef.current = false;
+    if (resetScore) {
+      scoreRef.current = 0;
+      setScore(0);
+    }
+    setOrderIdx(idx);
     setPressure(5.0);
     setYieldMl(0);
     setQuality(100);
-    setScore(0);
+    setSweetStreakSec(0);
+    setFeverActive(false);
+    setPumping(false);
     setShotNote('');
     setShowFireworks(false);
     setPhase('PLAYING');
+    gameSound.tick();
   };
 
   const handleClaim = async () => {
@@ -182,39 +236,55 @@ export const RoarPressureDialGame: React.FC<GameProps> = ({
 
       <div className="px-4 sm:px-6 py-3 bg-[#09100D] border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
         <span className="font-bold text-[#C6A667] inline-flex items-center gap-1.5">
-          <Gauge className="w-4 h-4" /> {isEn ? `Shot ${orderIdx + 1}/${ORDERS.length}` : `Ly ${orderIdx + 1}/${ORDERS.length}`}
+          <Gauge className="w-4 h-4" /> {isEn ? `Shot ${orderIdx + 1}/${ORDERS.length}` : `Màn ${orderIdx + 1}/${ORDERS.length}`}
         </span>
-        <span>{isEn ? `Score: ${score}` : `Điểm: ${score}`}</span>
-        <span className={quality >= 75 ? 'text-emerald-300' : 'text-amber-300'}>
-          {isEn ? `Crema: ${Math.round(quality)}%` : `Crema: ${Math.round(quality)}%`}
+        <span>{isEn ? `Score: ${score.toLocaleString()}` : `Điểm: ${score.toLocaleString()}`}</span>
+        <span className={feverActive ? 'text-yellow-300 font-black animate-pulse' : quality >= 75 ? 'text-emerald-300' : 'text-amber-300'}>
+          {feverActive ? '⚡ CREMA FEVER x1.5' : `Crema: ${Math.round(quality)}%`}
         </span>
       </div>
 
-      <div className="p-5 sm:p-7 min-h-[430px] flex flex-col items-center justify-center">
+      <div className="p-4 sm:p-6 min-h-[450px] flex flex-col items-center justify-center relative">
+        <div className="w-full max-w-md">
+          <StageProgressBar
+            stage={orderIdx + 1}
+            maxStage={maxStage}
+            progressCurrent={Math.round(yieldMl)}
+            progressTarget={currentOrder.targetMl}
+            unitLabel="ml"
+            challengeNote={isEn ? currentOrder.noteEn : currentOrder.noteVi}
+            combo={sweetStreakSec >= 2 ? sweetStreakSec : undefined}
+            feverActive={feverActive}
+            isVi={!isEn}
+            onSelectStage={phase !== 'PLAYING' ? (s) => startStage(s, true) : undefined}
+            disabledSwitch={phase === 'PLAYING'}
+          />
+        </div>
+
         {phase === 'TITLE_MENU' ? (
-          <div className="max-w-md text-center space-y-4">
+          <div className="max-w-md text-center space-y-4 py-4">
             <p className="text-xs font-mono tracking-[0.2em] uppercase text-[#C6A667]">
-              ROAR ESPRESSO LAB · 9-BAR DIAL
+              ROAR ESPRESSO LAB · 5-STAGE 9-BAR DIAL
             </p>
             <h3 className="font-serif text-2xl sm:text-3xl font-bold">
               {isEn ? '9-Bar Espresso Pressure Master' : 'Săn Đỉnh Áp Suất 9-Bar ROAR'}
             </h3>
             <p className="text-sm text-white/80 leading-relaxed">
               {isEn
-                ? 'Press and hold the pump valve to keep extraction pressure inside the golden 9-Bar sweet spot across 5 specialty espresso shots.'
-                : 'Giữ và nhả van bơm áp suất để kim đồng hồ nằm gọn trong vùng vàng 9-Bar, chiết xuất đủ 5 ly Espresso lớp Crema hoàn hảo.'}
+                ? 'Hold the valve button (or Spacebar) to lock extraction pressure in the golden 9-Bar zone across 5 signature shots. Hold steady 3s to ignite Crema Fever!'
+                : 'Nhấn giữ van bơm (hoặc phím Space) để khóa áp suất trong vùng vàng 9-Bar qua 5 ly Espresso đặc sản. Giữ chuẩn 3 giây bật Crema Fever thưởng x1.5!'}
             </p>
             <button
               type="button"
-              onClick={startMatch}
+              onClick={() => startStage(orderIdx + 1, true)}
               className="px-6 py-3 rounded-xl bg-[#C6A667] hover:bg-[#D8BB80] text-[#141A16] font-bold text-sm inline-flex items-center gap-2 cursor-pointer"
             >
               <Play className="w-4 h-4" />
-              <span>{isEn ? 'Start Extraction' : 'Bắt Đầu Chiết Xuất'}</span>
+              <span>{isEn ? `Start Stage ${orderIdx + 1}` : `Chiết Xuất Màn ${orderIdx + 1}`}</span>
             </button>
           </div>
         ) : phase === 'GAME_OVER' ? (
-          <div className="max-w-md text-center space-y-4">
+          <div className="max-w-md text-center space-y-4 py-4">
             <Trophy className="w-10 h-10 mx-auto text-[#C6A667]" />
             <h3 className="font-serif text-2xl font-bold">
               {isEn ? 'All 5 Espresso Shots Served!' : 'Hoàn Thành 5 Ly Espresso Chuẩn 9-Bar!'}
@@ -240,16 +310,16 @@ export const RoarPressureDialGame: React.FC<GameProps> = ({
               </button>
               <button
                 type="button"
-                onClick={startMatch}
+                onClick={() => startStage(1, true)}
                 className="px-4 py-2.5 rounded-xl border border-white/25 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>{isEn ? 'Play Again' : 'Chơi lại'}</span>
+                <span>{isEn ? 'Play Again' : 'Chơi lại Màn 1'}</span>
               </button>
             </div>
           </div>
         ) : (
-          <div className="w-full max-w-md space-y-6">
+          <div className="w-full max-w-md space-y-5">
             <div className="text-center space-y-1">
               <p className="text-xs font-mono text-[#C6A667]">
                 {isEn ? currentOrder.nameEn : currentOrder.nameVi}
@@ -272,11 +342,12 @@ export const RoarPressureDialGame: React.FC<GameProps> = ({
               </p>
             </div>
 
-            {/* Pressure Bar Meter */}
             <div className="space-y-1.5">
               <div className="relative h-8 rounded-xl bg-black/50 border border-white/15 overflow-hidden">
                 <div
-                  className="absolute top-0 bottom-0 bg-[#C6A667]/35 border-x-2 border-[#C6A667]"
+                  className={`absolute top-0 bottom-0 border-x-2 border-[#C6A667] transition-colors ${
+                    feverActive ? 'bg-yellow-400/45' : 'bg-[#C6A667]/35'
+                  }`}
                   style={{ left: `${minPct}%`, width: `${maxPct - minPct}%` }}
                 />
                 <div
@@ -295,7 +366,6 @@ export const RoarPressureDialGame: React.FC<GameProps> = ({
               </div>
             </div>
 
-            {/* Espresso Cup Fill */}
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs font-mono text-white/75 tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
@@ -316,15 +386,18 @@ export const RoarPressureDialGame: React.FC<GameProps> = ({
 
             {shotNote && <p className="text-center text-xs text-emerald-300 font-medium">{shotNote}</p>}
 
-            {/* Big Tactile Hold Button */}
             <button
               type="button"
-              onMouseDown={() => setPumping(true)}
+              onMouseDown={() => {
+                setPumping(true);
+                gameSound.tick();
+              }}
               onMouseUp={() => setPumping(false)}
               onMouseLeave={() => setPumping(false)}
               onTouchStart={(e) => {
                 e.preventDefault();
                 setPumping(true);
+                gameSound.tick();
               }}
               onTouchEnd={() => setPumping(false)}
               className={`w-full py-4 rounded-2xl font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer select-none transition-transform active:scale-[0.98] ${
@@ -340,11 +413,24 @@ export const RoarPressureDialGame: React.FC<GameProps> = ({
                     ? 'PUMPING PRESSURE...'
                     : 'ĐANG BƠM ÁP SUẤT...'
                   : isEn
-                    ? 'HOLD TO PUMP PRESSURE'
-                    : 'NHẤN GIỮ ĐỂ BƠM ÁP · NHẢ ĐỂ GIẢM'}
+                    ? 'HOLD TO PUMP PRESSURE (OR SPACE)'
+                    : 'NHẤN GIỮ ĐỂ BƠM ÁP (HOẶC PHÍM SPACE)'}
               </span>
             </button>
           </div>
+        )}
+
+        {phase === 'STAGE_CLEAR' && (
+          <StageClearModal
+            stage={orderIdx + 1}
+            score={score}
+            stars={quality >= 85 ? 3 : quality >= 65 ? 2 : 1}
+            bonusText={`+${lastShotBonus} pts`}
+            nextPreview={isEn ? ORDERS[orderIdx + 1]?.nameEn : ORDERS[orderIdx + 1]?.nameVi}
+            isVi={!isEn}
+            onNextStage={() => startStage(orderIdx + 2, false)}
+            onReplayStage={() => startStage(orderIdx + 1, false)}
+          />
         )}
       </div>
     </div>

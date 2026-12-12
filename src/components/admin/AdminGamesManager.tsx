@@ -153,6 +153,12 @@ const GAME_LABELS: Record<GameKey, string> = {
   roarstroop: 'ROAR Bẫy Sắc Màu Hương Vị · Aroma Stroop 45s (NEW)',
   roarkakuro: 'ROAR Ma Trận Pha Chế · Brew Sum 4×4 (NEW)',
   roardashserve: 'ROAR Dây Chuyền Rang Xay · Bean Conveyor 50s (NEW)',
+  roarbrewdef: 'ROAR Thủ Thành Cao Nguyên · Brew Defense 5 Vòng (NEW)',
+  roarcafejump: 'ROAR Hạt Nhảy Tầng Mây · Sky Bean Jump 5 Tầng (NEW)',
+  roarespressoshot: 'ROAR Pháo Đạn Espresso · Ricochet 5 Màn (NEW)',
+  roarmusicbeat: 'ROAR DJ Nhịp Điệu Rang · Beat Rush 5 Sàn (NEW)',
+  roarflipsaga: 'ROAR Nổ Chuỗi Hạt Vàng · Bean Chain Pop 5 Màn (NEW)',
+  roarsprintcup: 'ROAR Shipper Siêu Tốc · Barista Sprint 5 Chặng (NEW)',
 };
 
 const REWARD_TYPE_LABELS: Record<GameRewardType, string> = {

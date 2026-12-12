@@ -146,6 +146,10 @@ const GroupGiftUnlockPage = lazyNamedWithRetry(
   () => import('./pages/GroupGiftUnlockPage'),
   'GroupGiftUnlockPage'
 );
+const TrialPack99kPage = lazyNamedWithRetry(
+  () => import('./pages/TrialPack99kPage'),
+  'TrialPack99kPage'
+);
 
 function RouteLoadingFallback() {
   return (
@@ -337,6 +341,8 @@ function renderPublicRoutes() {
     <>
     <Route index element={<HomePage />} />
     <Route path="mua-ngay" element={<SalesLandingPage />} />
+    <Route path="dung-thu-99k" element={<TrialPack99kPage />} />
+    <Route path="combo-dung-thu" element={<TrialPack99kPage />} />
     <Route path="landing" element={<SalesLandingPage />} />
     <Route path="offer" element={<SalesLandingPage />} />
     <Route path="bo-suu-tap-rang-moc" element={<SalesLandingPage />} />
@@ -399,6 +405,8 @@ function renderPublicRoutes() {
     <Route path="quick-order" element={<QuickOrderPage />} />
     <Route path="du-toan-quan-cafe" element={<CafeCalculatorPage />} />
     <Route path="tinh-loi-nhuan-quan" element={<CafeCalculatorPage />} />
+    <Route path="bao-gia-si" element={<CafeCalculatorPage />} />
+    <Route path="bang-gia-si" element={<CafeCalculatorPage />} />
     <Route path="cafe-calculator" element={<CafeCalculatorPage />} />
     <Route path="track-order" element={<OrderTrackPage />} />
     <Route path="order-track" element={<OrderTrackPage />} />

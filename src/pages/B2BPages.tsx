@@ -23,6 +23,7 @@ import { CafeMarginCalculator } from '../components/CafeMarginCalculator';
 import { MultiRecipientGiftingPanel } from '../components/MultiRecipientGiftingPanel';
 import { CorporateGiftBoxesShowcase } from '../components/CorporateGiftBoxesShowcase';
 import { OemBagMockupStudio } from '../components/OemBagMockupStudio';
+import { VerifiedCafeBadgeStudio } from '../components/VerifiedCafeBadgeStudio';
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { printB2BQuoteSheet, printBrandCatalogue } from '../lib/printDocuments';
@@ -245,6 +246,8 @@ export const PartnersPage: React.FC = () => {
       {(allCatalogProducts.length > 0 || b2bProducts.length > 0) && (
         <CafeMarginCalculator products={allCatalogProducts.length > 0 ? allCatalogProducts : b2bProducts} />
       )}
+
+      <VerifiedCafeBadgeStudio />
 
       <CorporateGiftBoxesShowcase
         onSelectForMultiAddress={(boxId) => {

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Award,
@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
   FileText,
   Gift,
   Printer,
@@ -18,6 +19,8 @@ import {
 import { Product3DShowcaseModal } from '../components/Product3DShowcaseModal';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
+import { upsertJsonLd } from '../lib/routeSeo';
+import { exportViralStoryCardPng } from '../lib/viralResultCardExporter';
 
 interface GiftPackagePreset {
   id: string;
@@ -33,6 +36,28 @@ interface GiftPackagePreset {
 }
 
 const GIFT_PRESETS: GiftPackagePreset[] = [
+  {
+    id: 'tri-an-249k',
+    tierVi: 'Dòng Tri Ân · Ngân Sách Tối Ưu',
+    tierEn: 'Smart Event & Team Box',
+    nameVi: 'Hộp Quà ROAR Tri Ân Tinh Gọn',
+    nameEn: 'ROAR Essential Team Appreciation Box',
+    budgetPerBox: 249000,
+    itemsVi: [
+      '01 Cà phê rang xay ROAR Robusta Honey (250g)',
+      '01 Hộp Phin Giấy ROAR rang mộc (5 gói tiện lợi)',
+      '01 Thiệp chúc mừng in logo doanh nghiệp miễn phí',
+      'Hộp quà Kraft mỹ thuật ép dây ruy băng xanh lục',
+    ],
+    itemsEn: [
+      '01 ROAR Robusta Honey Ground Coffee (250g)',
+      '01 ROAR Pure-Roast Drip Bag Pack (5 sachets)',
+      '01 Complimentary company-logo greeting card',
+      'Artisanal kraft gift box with emerald ribbon',
+    ],
+    highlightVi: 'Tối ưu ngân sách 200K–300K cho quà sự kiện, onboarding nhân sự & tặng số lượng lớn (20–500 hộp).',
+    highlightEn: 'Ideal 200K–300K budget tier for events, employee onboarding & high-volume gifting.',
+  },
   {
     id: 'khoi-nguyen',
     tierVi: 'Dòng Khởi Nguyên · Tiêu Chuẩn',
@@ -148,6 +173,8 @@ export const CorporateGiftingPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submittedQuote, setSubmittedQuote] = useState<QuoteResult | null>(null);
   const [copiedQuote, setCopiedQuote] = useState(false);
+  const [copiedInstantBudget, setCopiedInstantBudget] = useState(false);
+  const [exportingProposal, setExportingProposal] = useState(false);
   const [viewer3DOpen, setViewer3DOpen] = useState(false);
 
   const activePreset = useMemo(
@@ -159,6 +186,83 @@ export const CorporateGiftingPage: React.FC = () => {
   const subtotalVnd = Math.max(10, quantity) * Math.max(100000, budgetPerBox);
   const discountVnd = Math.round((subtotalVnd * discountPct) / 100);
   const finalTotalVnd = Math.max(0, subtotalVnd - discountVnd);
+  const discountedUnitVnd = Math.round(finalTotalVnd / Math.max(10, quantity));
+  const vatAmountVnd = needVatInvoice ? Math.round(finalTotalVnd * 0.08) : 0;
+  const grandTotalWithVatVnd = finalTotalVnd + vatAmountVnd;
+
+  useEffect(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
+    upsertJsonLd('roar-corporate-gift-jsonld', {
+      '@context': 'https://schema.org',
+      '@type': 'OfferCatalog',
+      name: t('Quà Tặng Cà Phê Doanh Nghiệp In Logo — ROAR COFFEE®', 'ROAR COFFEE® Bespoke Corporate Coffee Gifting'),
+      url: `${origin}${localePath('/qua-tang-doanh-nghiep')}`,
+      itemListElement: GIFT_PRESETS.map((p) => ({
+        '@type': 'Offer',
+        name: lang === 'vi' ? p.nameVi : p.nameEn,
+        priceCurrency: 'VND',
+        price: String(p.budgetPerBox),
+        availability: 'https://schema.org/InStock',
+      })),
+    });
+    return () => {
+      upsertJsonLd('roar-corporate-gift-jsonld', null);
+    };
+  }, [lang, localePath, t]);
+
+  const handleCopyInstantBudgetZalo = async () => {
+    const text = [
+      `🎁 DỰ TOÁN QUÀ TẶNG DOANH NGHIỆP ROAR COFFEE®`,
+      `• Gói đề xuất: ${activePreset.nameVi}`,
+      `• Quy cách: ${quantity.toLocaleString('vi-VN')} hộp × ${budgetPerBox.toLocaleString('vi-VN')}₫/hộp`,
+      `• Chiết khấu B2B (-${discountPct}%): chỉ còn ~${discountedUnitVnd.toLocaleString('vi-VN')}₫/hộp (tiết kiệm ${discountVnd.toLocaleString('vi-VN')}₫)`,
+      `• Tổng chưa VAT: ${finalTotalVnd.toLocaleString('vi-VN')}₫`,
+      needVatInvoice ? `• Tổng đã gồm VAT 8%: ${grandTotalWithVatVnd.toLocaleString('vi-VN')}₫` : '',
+      customLogoEmboss ? `• Miễn phí ép kim logo doanh nghiệp trên hộp (từ 50 hộp)` : '',
+      `🔗 Xem chi tiết & yêu cầu hộp mẫu thử: https://roarcoffee.vn/qua-tang-doanh-nghiep`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedInstantBudget(true);
+      showToast(t('Đã chép Dự Toán Ngân Sách — dán gửi Zalo Sếp / Phòng HR ngay!', 'Budget estimate copied for Zalo/HR!'));
+      window.setTimeout(() => setCopiedInstantBudget(false), 2200);
+    } catch {
+      showToast(t('Không thể sao chép tự động lúc này.', 'Could not copy automatically.'));
+    }
+  };
+
+  const handleExportProposalCard = async () => {
+    setExportingProposal(true);
+    try {
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
+      await exportViralStoryCardPng({
+        kicker: 'ROAR COFFEE® · DỰ TOÁN QUÀ TẶNG DOANH NGHIỆP',
+        title: `${activePreset.nameVi} (${quantity} Hộp)`,
+        heroValue: `${discountedUnitVnd.toLocaleString('vi-VN')}₫`,
+        heroUnit: `GIÁ SAU CHIẾT KHẤU -${discountPct}% / HỘP`,
+        verdictBadge: customLogoEmboss ? 'MIỄN PHÍ ÉP KIM LOGO · XUẤT VAT ĐẦY ĐỦ' : '100% RANG MỘC TÂY NGUYÊN · XUẤT VAT',
+        verdictTone: 'emerald',
+        verdictSummary: `Dự toán cho ${quantity} hộp quà cà phê & hạt cao nguyên: tổng ${finalTotalVnd.toLocaleString('vi-VN')}₫ (tiết kiệm ${discountVnd.toLocaleString('vi-VN')}₫). Rang mới theo đơn 72h.`,
+        metrics: [
+          { label: 'Số lượng dự kiến', value: `${quantity} hộp`, accent: 'gold' },
+          { label: 'Tiết kiệm B2B', value: `-${discountVnd.toLocaleString('vi-VN')}₫`, accent: 'emerald' },
+          { label: 'Tổng dự toán', value: `${finalTotalVnd.toLocaleString('vi-VN')}₫`, accent: 'amber' },
+        ],
+        targetUrl: `${origin}/qua-tang-doanh-nghiep`,
+        voucherCode: 'ROARB2BGIFT',
+        voucherSubtitle: 'Tặng kèm hộp mẫu thử & thiết kế mockup logo 3D miễn phí',
+        ctaLine: 'Quét QR xem hộp quà 3D 360° & nhận báo giá chính thức!',
+        fileSlug: `roar-du-toan-qua-tang-${quantity}-hop`,
+      });
+      showToast(t('Đã tải Thẻ Dự Toán Proposal 9:16!', '9:16 Corporate Proposal card downloaded!'));
+    } catch {
+      showToast(t('Không thể xuất ảnh dự toán lúc này.', 'Unable to export proposal card.'));
+    } finally {
+      setExportingProposal(false);
+    }
+  };
 
   const handleSelectPreset = (preset: GiftPackagePreset) => {
     setSelectedPresetId(preset.id);
@@ -303,7 +407,7 @@ export const CorporateGiftingPage: React.FC = () => {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {GIFT_PRESETS.map((preset) => {
               const active = preset.id === selectedPresetId;
               return (
@@ -477,11 +581,43 @@ export const CorporateGiftingPage: React.FC = () => {
                   <span>{t(`Chiết khấu số lượng (-${discountPct}%)`, `Volume Savings (-${discountPct}%)`)}</span>
                   <span className="font-mono tabular-nums">-{formatPrice(discountVnd)}</span>
                 </div>
+                <div className="flex justify-between text-xs text-[#202020]/65 dark:text-[#F1EFEA]/65">
+                  <span>{t('Đơn giá sau chiết khấu / hộp', 'Discounted Unit / Box')}</span>
+                  <span className="font-mono font-bold text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                    {formatPrice(discountedUnitVnd)}
+                  </span>
+                </div>
                 <div className="flex justify-between items-baseline pt-2 border-t border-[#202020]/8 dark:border-white/8">
-                  <span className="font-bold">{t('Tổng dự toán', 'Estimated Total')}</span>
+                  <span className="font-bold">{t('Tổng dự toán (chưa VAT)', 'Estimated Total (ex. VAT)')}</span>
                   <span className="font-mono text-xl font-bold text-[#00552B] dark:text-[#C6A667] tabular-nums">
                     {formatPrice(finalTotalVnd)}
                   </span>
+                </div>
+                {needVatInvoice && (
+                  <div className="flex justify-between text-[11px] text-[#202020]/65 dark:text-[#F1EFEA]/65">
+                    <span>{t('Gồm VAT 8% dự kiến', 'Incl. est. 8% VAT')}</span>
+                    <span className="font-mono font-semibold tabular-nums">{formatPrice(grandTotalWithVatVnd)}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3">
+                  <button
+                    type="button"
+                    onClick={handleCopyInstantBudgetZalo}
+                    className="py-2.5 px-3 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    {copiedInstantBudget ? <Check className="w-3.5 h-3.5 text-[#C6A667]" /> : <Copy className="w-3.5 h-3.5 text-[#C6A667]" />}
+                    <span>{copiedInstantBudget ? t('Đã chép gửi HR!', 'Copied!') : t('Chép báo giá Zalo', 'Copy Zalo Estimate')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exportingProposal}
+                    onClick={handleExportProposalCard}
+                    className="py-2.5 px-3 rounded-xl border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/6 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{exportingProposal ? t('Đang xuất...', 'Rendering...') : t('Thẻ Proposal 9:16', '9:16 Proposal Card')}</span>
+                  </button>
                 </div>
               </div>
             </div>

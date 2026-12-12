@@ -117,7 +117,13 @@ export type GameKey =
   | 'roaryatzy'
   | 'roarstroop'
   | 'roarkakuro'
-  | 'roardashserve';
+  | 'roardashserve'
+  | 'roarbrewdef'
+  | 'roarcafejump'
+  | 'roarespressoshot'
+  | 'roarmusicbeat'
+  | 'roarflipsaga'
+  | 'roarsprintcup';
 
 export type GameCategoryKey =
   | 'all'
@@ -161,6 +167,12 @@ export const GAME_CATEGORY_MAP: Record<GameKey, Exclude<GameCategoryKey, 'all'>>
   roarstroop: 'brain',
   roarkakuro: 'puzzle',
   roardashserve: 'arcade',
+  roarbrewdef: 'strategy',
+  roarcafejump: 'arcade',
+  roarespressoshot: 'action',
+  roarmusicbeat: 'arcade',
+  roarflipsaga: 'puzzle',
+  roarsprintcup: 'action',
   roarcyberbeat: 'action',
   roargalaxy: 'action',
   roardrift: 'action',
@@ -380,6 +392,12 @@ export const GAME_URL_SLUGS: Record<GameKey, string> = {
   roarstroop: 'roar-aroma-stroop',
   roarkakuro: 'roar-brew-sum',
   roardashserve: 'roar-bean-conveyor',
+  roarbrewdef: 'roar-brew-defense',
+  roarcafejump: 'roar-bean-jump',
+  roarespressoshot: 'roar-espresso-ricochet',
+  roarmusicbeat: 'roar-dj-beat-rush',
+  roarflipsaga: 'roar-bean-chain-pop',
+  roarsprintcup: 'roar-barista-sprint',
 };
 
 export function resolveGameKeyFromParam(raw?: string | null): GameKey | null {
@@ -1857,6 +1875,72 @@ export const DEFAULT_GAME_CONFIGS: GameConfigRecord[] = [
     title_en: 'ROAR Bean Conveyor · 60fps 3-Lane Sorter',
     subtitle_vi: 'Arcade 60fps điều khiển 3 cửa gạt khí nén (A/S/D) thu hạt Arabica & Hạt Vàng, loại đá lỗi trong 50 giây!',
     subtitle_en: '60fps 3-lane conveyor sorter: flip gates (A/S/D) to collect golden beans & eject defect stones!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 450,
+    active: 1,
+  },
+  {
+    game_key: 'roarbrewdef',
+    title_vi: 'ROAR Thủ Thành Cao Nguyên · Brew Defense 5 Vòng',
+    title_en: 'ROAR Highland Brew Defense · 5-Wave TD',
+    subtitle_vi: 'Xây Tháp Phin, Sữa Đá làm chậm & Espresso Tia Laser chặn 5 đợt sâu bọ & Boss bảo vệ xưởng rang!',
+    subtitle_en: 'Build Phin Cannons, Iced Slow & Espresso Lasers across 5 escalating waves & Boss battles!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 400,
+    active: 1,
+  },
+  {
+    game_key: 'roarcafejump',
+    title_vi: 'ROAR Hạt Nhảy Tầng Mây · Sky Bean Jump',
+    title_en: 'ROAR Highland Sky Jump · 5 Zones',
+    subtitle_vi: 'Bật nhảy 60fps vượt 5 tầng mây Cao Nguyên với đệm lò xo, Jet Espresso tăng tốc & Combo Vàng!',
+    subtitle_en: '60fps vertical altitude climber across 5 highland sky zones with Espresso Jetpacks & spring pads!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 450,
+    active: 1,
+  },
+  {
+    game_key: 'roarespressoshot',
+    title_vi: 'ROAR Pháo Đạn Espresso · Ricochet 5 Màn',
+    title_en: 'ROAR Espresso Ricochet · Physics Cannon',
+    subtitle_vi: 'Ngắm góc nảy đạn vật lý qua 5 màn tường thép phá toàn bộ Cốc Bạc & Hạt Vàng kích hoạt Fever!',
+    subtitle_en: 'Aim ricochet bank shots across 5 steel-bumper stages to shatter all Coffee Targets & Gold Stars!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 400,
+    active: 1,
+  },
+  {
+    game_key: 'roarmusicbeat',
+    title_vi: 'ROAR DJ Nhịp Điệu Rang · Beat Rush 5 Sàn',
+    title_en: 'ROAR DJ Beat Rush · 5 Club Stages',
+    subtitle_vi: 'Gõ 4 làn nhạc (D/F/J/K hoặc chạm) khớp 5 bản DJ Funk, Samba, Future Bass & Dragon Trance 150 BPM!',
+    subtitle_en: '4-lane DJ rhythm stage (D/F/J/K or tap) synced to 5 upbeat Funk, Samba, Future Bass & Trance tracks!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 450,
+    active: 1,
+  },
+  {
+    game_key: 'roarflipsaga',
+    title_vi: 'ROAR Nổ Chuỗi Hạt Vàng · Bean Chain Pop',
+    title_en: 'ROAR Golden Bean Chain Pop · 6×6',
+    subtitle_vi: 'Chạm nâng cấp hạt Lv.3 phát nổ 4 hướng kích hoạt dây chuyền Combo khổng lồ & FEVER x2 qua 5 màn!',
+    subtitle_en: 'Tap pods to burst Lv.3 coffee beans in 4 directions triggering massive chain-reaction combos across 5 stages!',
+    daily_free_plays: 3,
+    extra_play_cost_points: 15,
+    min_score_to_win: 400,
+    active: 1,
+  },
+  {
+    game_key: 'roarsprintcup',
+    title_vi: 'ROAR Shipper Siêu Tốc · Barista Sprint 5 Chặng',
+    title_en: 'ROAR Barista Sprint · 5-District Runner',
+    subtitle_vi: 'Lạng lách 3 làn giao cà phê nóng từ Đà Lạt tới Cao Tốc Sài Gòn: ăn Khiên & Nitro x2 húc bay vật cản!',
+    subtitle_en: '3-lane high-speed coffee courier runner through 5 districts with Shields & obstacle-smashing Nitro!',
     daily_free_plays: 3,
     extra_play_cost_points: 15,
     min_score_to_win: 450,

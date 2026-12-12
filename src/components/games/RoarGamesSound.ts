@@ -22,7 +22,11 @@ export type DjTrackId =
   | 'highland_fest'
   | 'chill_lofi'
   | 'eurobeat_nitro'
-  | 'highland_hardstyle';
+  | 'highland_hardstyle'
+  | 'hyper_future_bass'
+  | 'tokyo_funk_disco'
+  | 'samba_carnival_rush'
+  | 'dragon_cyber_trance';
 
 export interface DjTrackMeta {
   id: DjTrackId;
@@ -106,6 +110,42 @@ export const DJ_SOUNDTRACKS: DjTrackMeta[] = [
     vibeVi: 'Reverse Bass căng đét · Kèn trận Tây Nguyên săn Boss',
     vibeEn: '144 BPM reverse-bass hardstyle & highland battle lead',
     accent: '#F59E0B',
+  },
+  {
+    id: 'hyper_future_bass',
+    bpm: 140,
+    nameVi: 'Hyper Future Bass Drop 140',
+    nameEn: 'Hyper Future Bass Drop 140',
+    vibeVi: 'Chords bùng nổ · Arpeggio siêu cuốn cho mọi game hành động',
+    vibeEn: '140 BPM euphoric future bass chords & sparkling drops',
+    accent: '#A855F7',
+  },
+  {
+    id: 'tokyo_funk_disco',
+    bpm: 128,
+    nameVi: 'Tokyo Nu-Disco Funk 128',
+    nameEn: 'Tokyo Nu-Disco Funk 128',
+    vibeVi: 'Slap bass nhún nhảy cực vui · Hợp Puzzle, Barista & Arcade',
+    vibeEn: '128 BPM funky disco bassline & brassy retro synths',
+    accent: '#FB7185',
+  },
+  {
+    id: 'samba_carnival_rush',
+    bpm: 138,
+    nameVi: 'Lễ Hội Samba Carnival 138',
+    nameEn: 'Samba Carnival Rush 138',
+    vibeVi: 'Trống lễ hội dồn dập · Giai điệu vui nhộn phấn khích',
+    vibeEn: '138 BPM carnival percussion & celebratory brass hooks',
+    accent: '#10B981',
+  },
+  {
+    id: 'dragon_cyber_trance',
+    bpm: 150,
+    nameVi: 'Rồng Lửa Cyber Trance 150',
+    nameEn: 'Dragon Cyber Trance 150',
+    vibeVi: '150 BPM bốc lửa · Bass dồn 16 nốt cực đã khi bật Fever',
+    vibeEn: '150 BPM uplifting cyber trance & rolling 16th bass',
+    accent: '#38BDF8',
   },
 ];
 
@@ -2661,6 +2701,110 @@ class RoarGameSoundEngine {
       if (step === 0 || step === 8) {
         this.playSynthChord([roots[bar] * 2, roots[bar] * 3, roots[bar] * 4], 0.3, 'sawtooth', 0.024, 2100);
       }
+      return;
+    }
+
+    if (track === 'hyper_future_bass') {
+      // 140 BPM Euphoric Future Bass (Lush 7th supersaw wubs + bright vocal-like bell lead + trap snare)
+      const chords = [
+        [261.63, 329.63, 392.0, 493.88], // Cmaj7
+        [293.66, 349.23, 440.0, 523.25], // Dm7
+        [220.0, 261.63, 329.63, 392.0], // Am7
+        [196.0, 246.94, 293.66, 392.0], // G
+      ];
+      const leadA = [1046.5, 0, 987.77, 783.99, 0, 880.0, 783.99, 659.25, 783.99, 0, 880.0, 1046.5, 1318.51, 0, 1046.5, 987.77];
+      const leadB = [1318.51, 0, 1174.66, 1046.5, 987.77, 0, 783.99, 880.0, 1046.5, 0, 1174.66, 1318.51, 1567.98, 0, 1318.51, 1046.5];
+      if (step === 0 || step === 6 || step === 10) {
+        this.playPitchSweep(165, 36, 0.16, 'sine', 0.13, 0);
+        this.playSynthChord(chords[bar], 0.32, 'sawtooth', 0.03, 2900);
+      }
+      if (step === 4 || step === 12) {
+        this.playNoiseBurst(0.11, 3200, 'highpass', 0.058, 0, 1200);
+        this.playPitchSweep(245, 115, 0.08, 'triangle', 0.05, 0);
+      }
+      if (step % 2 === 1) {
+        this.playNoiseBurst(0.022, 8200, 'highpass', 0.018, 0, 5200);
+      }
+      const ln = (phrase === 0 ? leadA : leadB)[step];
+      if (ln > 0) {
+        this.playTone(ln, 0.15, 'triangle', 0.04, 0, true);
+      }
+      return;
+    }
+
+    if (track === 'tokyo_funk_disco') {
+      // 128 BPM Tokyo Nu-Disco Funk (4/4 groove + octave slap bass + brassy retro hooks)
+      const roots = [146.83, 130.81, 110.0, 123.47]; // Dm - C - Am - Bm7
+      const funkLead = [587.33, 0, 659.25, 783.99, 0, 880.0, 783.99, 659.25, 587.33, 659.25, 0, 783.99, 987.77, 0, 880.0, 783.99];
+      if (step % 4 === 0) {
+        this.playPitchSweep(152, 42, 0.13, 'sine', 0.11, 0);
+      }
+      if (step === 4 || step === 12) {
+        this.playNoiseBurst(0.085, 2900, 'bandpass', 0.052, 0, 1200);
+      }
+      if (step % 4 === 2) {
+        this.playNoiseBurst(0.06, 7600, 'highpass', 0.028, 0, 4600);
+      }
+      // Bouncy slap octave bass
+      const bassMul = step % 2 === 1 ? 2 : 1;
+      if (step % 2 === 0 || step === 7 || step === 15) {
+        this.playTone(roots[bar] * bassMul, 0.12, 'triangle', 0.052, 0);
+        this.playTone(roots[bar] * bassMul * 2, 0.08, 'sawtooth', 0.02, 0);
+      }
+      const fn = funkLead[step];
+      if (fn > 0) {
+        this.playTone(fn, 0.13, 'triangle', 0.036, 0, true);
+      }
+      if (step === 2 || step === 10) {
+        this.playSynthChord([roots[bar] * 2, roots[bar] * 2.5, roots[bar] * 3, roots[bar] * 3.5], 0.2, 'sawtooth', 0.022, 2600);
+      }
+      return;
+    }
+
+    if (track === 'samba_carnival_rush') {
+      // 138 BPM Carnival Samba Fiesta (Syncopated surdo + shaker + joyous brass melody)
+      const roots = [130.81, 146.83, 164.81, 196.0];
+      const sambaLead = [523.25, 659.25, 783.99, 0, 880.0, 783.99, 659.25, 523.25, 587.33, 739.99, 880.0, 0, 987.77, 880.0, 783.99, 659.25];
+      if (step === 0 || step === 3 || step === 8 || step === 11) {
+        this.playPitchSweep(148, 46, 0.13, 'sine', 0.115, 0);
+      }
+      if (step % 2 === 0) {
+        this.playNoiseBurst(0.035, 6200, 'highpass', 0.025, 0, 3400);
+      }
+      if (step === 4 || step === 10 || step === 14) {
+        this.playTone(920, 0.04, 'triangle', 0.035, 0); // agogo bell accent
+      }
+      const sn = sambaLead[(step + bar * 2) % sambaLead.length];
+      if (sn > 0) {
+        this.playTone(sn, 0.13, 'triangle', 0.038, 0, true);
+      }
+      if (step === 0 || step === 6 || step === 12) {
+        this.playSynthChord([roots[bar] * 2, roots[bar] * 2.5, roots[bar] * 3], 0.2, 'triangle', 0.026, 2500);
+      }
+      return;
+    }
+
+    if (track === 'dragon_cyber_trance') {
+      // 150 BPM Dragon Cyber Trance (Rolling 16th psy-trance bass + soaring anthemic lead)
+      const roots = [110.0, 130.81, 146.83, 98.0]; // Am - C - Dm - G
+      const tranceLead = [880.0, 0, 1046.5, 880.0, 1174.66, 0, 1318.51, 1174.66, 1046.5, 0, 880.0, 783.99, 880.0, 1046.5, 1318.51, 1567.98];
+      if (step % 4 === 0) {
+        this.playPitchSweep(176, 38, 0.11, 'sine', 0.125, 0);
+      } else {
+        // Rolling 16th psy-trance offbeat bass
+        this.playTone(roots[bar] * (step % 4 === 2 ? 2 : 1), 0.085, 'sawtooth', 0.034, 0);
+      }
+      if (step === 4 || step === 12) {
+        this.playNoiseBurst(0.08, 3600, 'highpass', 0.048, 0, 1600);
+      }
+      const tn = tranceLead[(step + phrase * 4) % tranceLead.length];
+      if (tn > 0) {
+        this.playTone(tn, 0.13, 'sawtooth', 0.028, 0, true);
+        this.playTone(tn * 0.5, 0.13, 'triangle', 0.024, 0);
+      }
+      if (step === 0 || step === 8) {
+        this.playSynthChord([roots[bar] * 2, roots[bar] * 3, roots[bar] * 4], 0.28, 'sawtooth', 0.022, 2700);
+      }
     }
   }
 
@@ -2694,12 +2838,62 @@ class RoarGameSoundEngine {
       highland_fest: 114, // 132 BPM
       eurobeat_nitro: 101, // 148 BPM
       highland_hardstyle: 104, // 144 BPM
+      hyper_future_bass: 107, // 140 BPM
+      tokyo_funk_disco: 117, // 128 BPM
+      samba_carnival_rush: 108, // 138 BPM
+      dragon_cyber_trance: 100, // 150 BPM
     };
     this.tickDjTrack(track);
     this.djTimer = window.setInterval(() => {
       this.tickDjTrack(track);
     }, stepMsMap[track]);
     return true;
+  }
+
+  feverActivate() {
+    this.emitVfx('lightning', 1.65, '#F472B6', 'FEVER OVERDRIVE ×2!');
+    this.playPitchSweep(240, 1280, 0.28, 'sawtooth', 0.065, 0);
+    [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, idx) => {
+      this.playTone(f, 0.22, 'triangle', 0.075, idx * 0.04, true);
+    });
+  }
+
+  stageClearFanfare(stage = 1) {
+    this.emitVfx('victory', 1.5, '#FDE047', `STAGE ${stage} CLEAR!`);
+    this.playPitchSweep(160, 42, 0.3, 'sine', 0.14, 0);
+    [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, idx) => {
+      this.playTone(f, idx === 5 ? 0.55 : 0.18, idx % 2 === 0 ? 'triangle' : 'sine', 0.08, idx * 0.06, true);
+    });
+  }
+
+  bossAlertSiren() {
+    this.emitVfx('boss', 1.55, '#EF4444', 'BOSS INCOMING!');
+    this.playPitchSweep(310, 145, 0.28, 'sawtooth', 0.075, 0);
+    this.playPitchSweep(340, 150, 0.28, 'sawtooth', 0.075, 0.32);
+    this.playPitchSweep(140, 38, 0.4, 'sine', 0.15, 0.02);
+  }
+
+  powerupCollect() {
+    this.emitVfx('combo', 1.15, '#34D399', 'POWER UP!');
+    [659.25, 880.0, 1046.5, 1318.51].forEach((f, idx) => {
+      this.playTone(f, 0.14, 'sine', 0.07, idx * 0.04, true);
+    });
+  }
+
+  shieldDeflect() {
+    this.emitVfx('impact', 1.0, '#38BDF8', 'SHIELD!');
+    this.playPitchSweep(620, 1240, 0.12, 'triangle', 0.075, 0);
+    this.playNoiseBurst(0.08, 3200, 'bandpass', 0.05, 0, 1400);
+  }
+
+  perfectTimingHit(streak = 1) {
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.51];
+    const base = scale[Math.min(Math.max(streak - 1, 0), scale.length - 1)];
+    if (streak >= 3) {
+      this.emitVfx('combo', Math.min(1.5, 0.75 + streak * 0.09), '#FACC15', streak >= 8 ? `FEVER ×${streak}` : `PERFECT ×${streak}`);
+    }
+    this.playTone(base, 0.12, 'triangle', 0.075, 0, true);
+    this.playTone(base * 1.5, 0.15, 'sine', 0.06, 0.035);
   }
 
   triggerEpicShowcase() {

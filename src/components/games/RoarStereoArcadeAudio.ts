@@ -12,7 +12,7 @@ import {
   registerLoudspeakerContext,
 } from '../../lib/mobileLoudspeakerAudio';
 
-export type BgmTrackId = 'synthwave' | 'funk' | 'tropical' | 'lofi' | 'dnb' | 'off';
+export type BgmTrackId = 'synthwave' | 'funk' | 'tropical' | 'futurebass' | 'disco' | 'lofi' | 'dnb' | 'off';
 
 export interface BgmTrackMeta {
   id: BgmTrackId;
@@ -22,6 +22,8 @@ export interface BgmTrackMeta {
 }
 
 export const BGM_TRACK_LIST: BgmTrackMeta[] = [
+  { id: 'futurebass', labelVi: 'Future Bass Bùng Nổ', labelEn: 'Hyper Future Bass', bpm: 136 },
+  { id: 'disco', labelVi: 'Nu-Disco Sôi Động', labelEn: 'Nu-Disco Groove', bpm: 124 },
   { id: 'synthwave', labelVi: 'Synthwave Neon', labelEn: 'Neon Synthwave', bpm: 128 },
   { id: 'funk', labelVi: 'Funky Sôi Động', labelEn: 'Funky Bounce', bpm: 116 },
   { id: 'tropical', labelVi: 'Tropical House', labelEn: 'Tropical House', bpm: 112 },
@@ -142,6 +144,44 @@ const PATTERNS: Record<Exclude<BgmTrackId, 'off'>, TrackPattern> = {
     hatSteps: [0.5, 0.3, 0.7, 0.3, 0.5, 0.3, 0.7, 0.4, 0.5, 0.3, 0.7, 0.3, 0.5, 0.4, 0.8, 0.45],
     bassWave: 'sawtooth',
     leadWave: 'square',
+    chordWave: 'sawtooth',
+  },
+  futurebass: {
+    bpm: 136,
+    // Uplifting Cmaj7 - Am7 - Fmaj7 - G euphoric bounce
+    bassNotes: [48, 0, 60, 48, 45, 0, 57, 45, 41, 0, 53, 41, 43, 0, 55, 47],
+    chordProg: [
+      [60, 64, 67, 71],
+      [57, 60, 64, 67],
+      [53, 57, 60, 64],
+      [55, 59, 62, 67],
+    ],
+    leadNotes: [76, 0, 79, 84, 0, 79, 76, 72, 74, 0, 76, 79, 84, 0, 81, 79],
+    arpNotes: [84, 88, 91, 96, 81, 84, 88, 91, 77, 81, 84, 88, 79, 83, 86, 91],
+    kickSteps: [1, 0, 0, 0, 0, 0, 0.8, 0, 0, 0, 0.9, 0, 0, 0, 0.5, 0],
+    snareSteps: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0.3, 0],
+    hatSteps: [0.4, 0.25, 0.75, 0.3, 0.4, 0.25, 0.75, 0.35, 0.4, 0.25, 0.75, 0.3, 0.4, 0.4, 0.85, 0.4],
+    bassWave: 'sawtooth',
+    leadWave: 'triangle',
+    chordWave: 'sawtooth',
+  },
+  disco: {
+    bpm: 124,
+    // Catchy G major / Em Nu-Disco groove with octave bass
+    bassNotes: [43, 55, 43, 55, 40, 52, 40, 52, 45, 57, 45, 57, 38, 50, 43, 50],
+    chordProg: [
+      [55, 59, 62, 66],
+      [52, 55, 59, 62],
+      [57, 60, 64, 67],
+      [50, 54, 57, 60],
+    ],
+    leadNotes: [74, 0, 76, 79, 0, 81, 79, 76, 74, 76, 0, 79, 83, 0, 81, 79],
+    arpNotes: [79, 83, 86, 91, 76, 79, 83, 88, 81, 84, 88, 93, 74, 78, 81, 86],
+    kickSteps: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+    snareSteps: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0.4],
+    hatSteps: [0.35, 0.2, 0.85, 0.2, 0.35, 0.2, 0.85, 0.25, 0.35, 0.2, 0.85, 0.2, 0.35, 0.3, 0.9, 0.3],
+    bassWave: 'triangle',
+    leadWave: 'triangle',
     chordWave: 'sawtooth',
   },
 };

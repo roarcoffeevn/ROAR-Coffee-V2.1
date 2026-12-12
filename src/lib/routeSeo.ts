@@ -424,6 +424,38 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
     descEn:
       'Nationwide B2B coffee supply for cafes, distributors and corporate buyers with volume contract pricing.',
   },
+  '/bao-gia-si': {
+    titleVi: 'Bảng Giá Sỉ Cà Phê Hạt Rang Mộc Cho Quán & Máy Tính Lợi Nhuận | ROAR COFFEE®',
+    titleEn: 'Wholesale Roasted Bean Price List & Café Profit Calculator | ROAR COFFEE®',
+    descVi:
+      'Xem ngay bảng giá sỉ hạt rang mộc 5 bậc từ 1kg đến ≥100kg cho quán Espresso & Pha Phin, tính cost/ly, xuất báo giá Zalo 1 chạm & nhận bộ 3 mẫu thử.',
+    descEn:
+      'Live 5-tier factory wholesale pricing (1kg to 100kg+) for cafés and HORECA, live cup-cost profit simulator, 1-click Zalo quote & 3-lot sample kit.',
+  },
+  '/bang-gia-si': {
+    titleVi: 'Bảng Giá Sỉ Cà Phê Hạt Rang Mộc Cho Quán & Máy Tính Lợi Nhuận | ROAR COFFEE®',
+    titleEn: 'Wholesale Roasted Bean Price List & Café Profit Calculator | ROAR COFFEE®',
+    descVi:
+      'Xem ngay bảng giá sỉ hạt rang mộc 5 bậc từ 1kg đến ≥100kg cho quán Espresso & Pha Phin, tính cost/ly, xuất báo giá Zalo 1 chạm & nhận bộ 3 mẫu thử.',
+    descEn:
+      'Live 5-tier factory wholesale pricing (1kg to 100kg+) for cafés and HORECA, live cup-cost profit simulator, 1-click Zalo quote & 3-lot sample kit.',
+  },
+  '/dung-thu-99k': {
+    titleVi: 'Gói Dùng Thử Cà Phê Rang Mộc 99K · Rang Mới 48H Không Tẩm | ROAR COFFEE®',
+    titleEn: '99K First-Time Pure-Roasted Coffee Trial Pack · Fresh 48H | ROAR COFFEE®',
+    descVi:
+      'Trải nghiệm cà phê rang mộc 100% lần đầu chỉ từ 99K (~5.500₫/ly): chọn gói 250g, Combo 2 Gu 179K hoặc Phin Giấy 10 gói 119K. Chọn gu & cỡ xay 3 bước, áp mã giảm ngay.',
+    descEn:
+      'Try 100% pure-roasted Vietnamese coffee from 99K VND (~5.5K/cup): 250g Single-Origin, 2-Profile Duo 179K, or 10-Sachet Drip Box 119K. 3-step picker with instant voucher.',
+  },
+  '/combo-dung-thu': {
+    titleVi: 'Combo Dùng Thử Cà Phê Rang Mộc 99K – 179K · Chọn Gu & Cỡ Xay | ROAR COFFEE®',
+    titleEn: '99K–179K Pure-Roasted Coffee Trial Combos · Custom Grind | ROAR COFFEE®',
+    descVi:
+      'Combo dùng thử cà phê rang mộc lần đầu chỉ từ 99K: Robusta Đắk Lắk đậm gu, Arabica Cầu Đất 1.500m thanh thoát hoặc Phin Giấy văn phòng 90 giây. Rang mới 48h, hoàn tiền nếu không hợp gu.',
+    descEn:
+      'First-time pure-roasted coffee tasting packs from 99K VND: Dak Lak Robusta, Cau Dat 1,500m Arabica, or 90-second Drip Bags roasted fresh within 48 hours.',
+  },
   '/mau-thu-quan-cafe': {
     titleVi: 'Nhận Bộ Mẫu Thử Quán Café & Báo Giá Sỉ Hạt Rang (PDF) | ROAR COFFEE®',
     titleEn: 'Free Café Coffee Sample Kit & Instant Wholesale Quote (PDF) | ROAR COFFEE®',

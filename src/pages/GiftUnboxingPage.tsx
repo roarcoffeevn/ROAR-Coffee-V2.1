@@ -1276,6 +1276,83 @@ export const GiftUnboxingPage: React.FC = () => {
               <SubscriptionGiftActivateCard initialCode={subGiftCode} />
             )}
 
+            {/* RECIPIENT-TO-CUSTOMER LOOP: 60s Brew Guide + -15% Welcome Voucher + 0₫ Thank-You Morning Card */}
+            <div className="rounded-2xl border border-emerald-400/25 bg-gradient-to-br from-[#0F241A] via-[#0B1913] to-[#0A130F] p-4 sm:p-5 space-y-3.5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-0.5">
+                  <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#7CE0A8]">
+                    {t('ĐẶC QUYỀN NGƯỜI NHẬN QUÀ ROAR', 'EXCLUSIVE RECIPIENT WELCOME PERK')}
+                  </p>
+                  <h2 className="text-base sm:text-lg font-serif font-bold text-white">
+                    {t('Pha ngon trong 60 giây & Quà làm quen -15% cho riêng bạn', '60s Quick Brew Guide + Your Private -15% Gift')}
+                  </h2>
+                </div>
+                <Link
+                  to={localePath('/brew-timer')}
+                  className="text-xs font-semibold text-[#C6A667] hover:underline shrink-0"
+                >
+                  {t('Mở Brew Timer →', 'Brew Timer →')}
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-xl bg-black/25 border border-white/10 p-3 space-y-1">
+                  <p className="font-semibold text-[#E6CC93]">
+                    {t('☕ Phin Truyền Thống (25g · 93°C)', '☕ Vietnamese Phin (25g · 93°C)')}
+                  </p>
+                  <p className="text-white/75 leading-relaxed">
+                    {t('Ủ nở 20ml trong 45s rồi châm thêm 50ml — đậm đà hậu ngọt socola, không gắt cổ.', 'Bloom 20ml for 45s then pour 50ml — rich cocoa sweetness, smooth finish.')}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-black/25 border border-white/10 p-3 space-y-1">
+                  <p className="font-semibold text-[#7CE0A8]">
+                    {t('⚡ Espresso / Moka (18g · 36ml)', '⚡ Espresso / Moka (18g · 36ml)')}
+                  </p>
+                  <p className="text-white/75 leading-relaxed">
+                    {t('Chiết xuất 28 giây ở 92°C cho lớp crema dày mịn, cực hợp uống đá hoặc sữa tươi.', 'Extract 28s at 92°C for velvety crema — ideal iced or with fresh milk.')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#C6A667]/12 border border-[#C6A667]/40 p-3 flex flex-wrap items-center justify-between gap-2.5">
+                <div>
+                  <p className="text-[11px] text-white/75">
+                    {t('Mã đặc quyền -15% cho đơn tự đặt đầu tiên của người nhận:', 'Your exclusive -15% welcome code for your first ROAR order:')}
+                  </p>
+                  <p className="font-mono text-base font-bold text-[#E6CC93] tracking-wider mt-0.5">ROARGIFT15</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingVoucherCode('ROARGIFT15');
+                      navigator.clipboard?.writeText('ROARGIFT15').catch(() => {});
+                      showToast(t('Đã áp dụng mã ROARGIFT15 (-15%) vào giỏ hàng!', 'Applied ROARGIFT15 (-15%) to your cart!'));
+                      navigate(localePath('/mua-ngay?voucher=ROARGIFT15'));
+                    }}
+                    className="px-3.5 py-2 rounded-lg bg-[#C6A667] hover:bg-[#b59454] text-[#0E1512] text-xs font-bold cursor-pointer"
+                  >
+                    {t('Dùng ngay -15%', 'Apply -15% Now')}
+                  </button>
+                  <Link
+                    to={localePath(
+                      `/qua-tang?to=${encodeURIComponent(
+                        gift.senderIdentityMode === 'anonymous' ? '' : displaySenderAfterOpen
+                      )}&from=${encodeURIComponent(gift.recipientName || '')}&preset=thank_you`
+                    )}
+                    className="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Heart className="w-3.5 h-3.5 text-rose-300" />
+                    <span>
+                      {displaySenderAfterOpen && gift.senderIdentityMode !== 'anonymous'
+                        ? t(`Gửi Thiệp Sáng 0₫ cảm ơn ${displaySenderAfterOpen}`, `Send 0₫ Morning Thanks to ${displaySenderAfterOpen}`)
+                        : t('Gửi Thiệp Sáng 0₫ cảm ơn', 'Send 0₫ Morning Thanks')}
+                    </span>
+                  </Link>
+                </div>
+              </div>
+            </div>
+
             {/* SCENE 06 – PASS THE WARMTH FORWARD (Organic Viral Loop — Never Forced!) */}
             <div className="rounded-2xl border border-[#C6A667]/30 bg-gradient-to-br from-[#0F241A] to-[#0B1410] p-4 sm:p-5 space-y-3">
               <div className="space-y-0.5">

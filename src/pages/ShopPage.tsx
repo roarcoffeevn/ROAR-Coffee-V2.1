@@ -25,6 +25,7 @@ import { TOTAL_GAMES_COUNT } from '../lib/gamesCatalog';
 import { prefetchRoute } from '../lib/routePrefetch';
 import { isGiftOrVoucherOrMerchProduct } from '../lib/dossiers/merchandiseDossiers';
 import { getProductCategoryLabel, resolveProductCategories } from '../lib/productCategories';
+import { upsertJsonLd } from '../lib/routeSeo';
 
 function deriveMiniSensory(p: Product): { body: number; aroma: number; sweet: number } {
   const txt = `${p.name_vi} ${p.coffee_type} ${p.roast_profile_vi} ${p.tasting_notes_vi} ${p.processing_method}`.toLowerCase();
@@ -263,6 +264,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
   const [tasteMatchOnly, setTasteMatchOnly] = useState(false);
   const [tasteQuickFilter, setTasteQuickFilter] = useState<'all' | 'bold' | 'balanced' | 'floral' | 'caffeine_free'>('all');
   const [brewQuickFilter, setBrewQuickFilter] = useState<'all' | 'phin' | 'espresso' | 'pourover' | 'coldbrew' | 'instant'>('all');
+  const [intentQuickFilter, setIntentQuickFilter] = useState<'all' | 'eat_clean' | 'under_200k' | 'low_acid' | 'gift'>('all');
   const [tasteDna, setTasteDna] = useState(() => readTasteDna(user?.id));
   const sharedWishlistSlugs = useMemo(() => {
     const raw = searchParams.get('wishlist');
@@ -323,8 +325,57 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
         return true;
       });
     }
+    if (intentQuickFilter !== 'all') {
+      list = list.filter((p) => {
+        const hay = `${p.name_vi} ${p.name_en} ${p.subtitle_vi} ${p.coffee_type} ${p.tasting_notes_vi} ${p.category} ${p.sub_category || ''}`.toLowerCase();
+        const lowestPrice = p.variants?.[0]?.priceVnd || p.price_vnd || 0;
+        if (intentQuickFilter === 'eat_clean') {
+          return (
+            p.category === 'roasted' ||
+            p.category === 'drip_bag' ||
+            p.category === 'nuts_snacks_cacao' ||
+            /rang mộc|nguyên chất|eat|cacao|macca|điều|hạnh nhân/.test(hay)
+          );
+        }
+        if (intentQuickFilter === 'under_200k') {
+          return lowestPrice > 0 && lowestPrice <= 200000;
+        }
+        if (intentQuickFilter === 'low_acid') {
+          return /robusta|culi|honey|đậm|caramel|sô-cô-la|cân bằng|phin/.test(hay) && !/chua sáng|citric/.test(hay);
+        }
+        if (intentQuickFilter === 'gift') {
+          return (
+            p.category === 'gift_voucher' ||
+            p.category === 'drip_bag' ||
+            p.category === 'nuts_snacks_cacao' ||
+            /quà|gift|reserve|signature|hộp|set|voucher/.test(hay)
+          );
+        }
+        return true;
+      });
+    }
     return list;
-  }, [products, sharedWishlistSlugs, tasteMatchOnly, tasteDna, tasteQuickFilter, brewQuickFilter]);
+  }, [products, sharedWishlistSlugs, tasteMatchOnly, tasteDna, tasteQuickFilter, brewQuickFilter, intentQuickFilter]);
+
+  useEffect(() => {
+    if (displayedProducts.length === 0) return;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
+    upsertJsonLd('roar-shop-itemlist-jsonld', {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: t('Danh mục Cà Phê Rang Mộc & Hạt Tây Nguyên ROAR COFFEE', 'ROAR COFFEE Pure-Roasted & Highland Catalog'),
+      numberOfItems: Math.min(displayedProducts.length, 24),
+      itemListElement: displayedProducts.slice(0, 24).map((p, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        url: `${origin}${localePath(`/product/${p.slug}`)}`,
+        name: lang === 'vi' ? p.name_vi : p.name_en,
+      })),
+    });
+    return () => {
+      upsertJsonLd('roar-shop-itemlist-jsonld', null);
+    };
+  }, [displayedProducts, lang, localePath, t]);
 
   const handleToggleCompare = (product: Product) => {
     const res = toggleCompareItem(product);
@@ -724,7 +775,37 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
             );
           })}
 
-          {(tasteQuickFilter !== 'all' || brewQuickFilter !== 'all') && (
+          <span className="h-3.5 w-px bg-[#202020]/15 dark:bg-white/15 mx-0.5 shrink-0" />
+
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#202020]/50 dark:text-[#F1EFEA]/50 shrink-0">
+            {t('Nhu cầu:', 'Need:')}
+          </span>
+          {(
+            [
+              { id: 'eat_clean', vi: 'Eat-Clean 2 Kcal', en: 'Eat-Clean 2 Kcal' },
+              { id: 'low_acid', vi: 'Ít chua · Êm dạ dày', en: 'Low Acid' },
+              { id: 'under_200k', vi: 'Dưới 200K', en: 'Under 200K' },
+              { id: 'gift', vi: 'Biếu tặng', en: 'Gifting' },
+            ] as const
+          ).map((item) => {
+            const active = intentQuickFilter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setIntentQuickFilter(active ? 'all' : item.id)}
+                className={`px-2.5 py-1 rounded-md border font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#003D25] text-[#F3D79B] border-[#C6A667] font-semibold'
+                    : 'bg-white dark:bg-[#16221C] text-[#202020]/80 dark:text-[#F1EFEA]/80 border-[#202020]/12 dark:border-white/12 hover:border-[#00552B]'
+                }`}
+              >
+                {t(item.vi, item.en)}
+              </button>
+            );
+          })}
+
+          {(tasteQuickFilter !== 'all' || brewQuickFilter !== 'all' || intentQuickFilter !== 'all') && (
             <>
               <span className="font-mono text-[10.5px] font-semibold text-[#00552B] dark:text-[#C6A667] tabular-nums shrink-0 ml-1">
                 {displayedProducts.length} {t('SP', 'items')}
@@ -734,6 +815,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                 onClick={() => {
                   setTasteQuickFilter('all');
                   setBrewQuickFilter('all');
+                  setIntentQuickFilter('all');
                 }}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[#202020]/65 dark:text-[#F1EFEA]/65 hover:text-red-600 dark:hover:text-red-400 cursor-pointer whitespace-nowrap shrink-0"
               >

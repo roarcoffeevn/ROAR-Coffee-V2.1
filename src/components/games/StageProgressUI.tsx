@@ -56,6 +56,8 @@ interface StageProgressBarProps {
   progressTarget: number;
   unitLabel?: string;
   challengeNote?: string;
+  combo?: number;
+  feverActive?: boolean;
   isVi: boolean;
   onSelectStage?: (nextStage: number) => void;
   disabledSwitch?: boolean;
@@ -68,6 +70,8 @@ export const StageProgressBar: React.FC<StageProgressBarProps> = ({
   progressTarget,
   unitLabel = '',
   challengeNote,
+  combo,
+  feverActive = false,
   isVi,
   onSelectStage,
   disabledSwitch = false,
@@ -76,7 +80,13 @@ export const StageProgressBar: React.FC<StageProgressBarProps> = ({
   const pct = Math.min(100, Math.max(0, Math.round((progressCurrent / Math.max(1, progressTarget)) * 100)));
 
   return (
-    <div className="mb-3 rounded-xl border border-white/10 bg-[#0b1f16]/85 px-3.5 py-2.5 text-white">
+    <div
+      className={`mb-3 rounded-xl border px-3.5 py-2.5 text-white transition-colors ${
+        feverActive
+          ? 'border-amber-300/70 bg-gradient-to-r from-[#241c05]/95 via-[#0f291c]/95 to-[#2b1022]/95 shadow-[0_0_20px_rgba(251,191,36,0.22)]'
+          : 'border-white/10 bg-[#0b1f16]/85'
+      }`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs">
           {onSelectStage && (
@@ -108,6 +118,22 @@ export const StageProgressBar: React.FC<StageProgressBarProps> = ({
           <span className={`font-semibold whitespace-nowrap ${tier.textClass}`}>
             {isVi ? tier.labelVi : tier.labelEn}
           </span>
+          {typeof combo === 'number' && combo >= 2 && (
+            <>
+              <span className="text-white/30" aria-hidden="true">·</span>
+              <span className="font-mono font-bold text-amber-300 tabular-nums whitespace-nowrap">
+                {combo}× Combo
+              </span>
+            </>
+          )}
+          {feverActive && (
+            <>
+              <span className="text-white/30" aria-hidden="true">·</span>
+              <span className="font-black text-yellow-300 animate-pulse whitespace-nowrap">
+                ⚡ FEVER x2
+              </span>
+            </>
+          )}
           {challengeNote && (
             <>
               <span className="hidden sm:inline text-white/30" aria-hidden="true">·</span>
@@ -129,7 +155,9 @@ export const StageProgressBar: React.FC<StageProgressBarProps> = ({
 
       <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
         <div
-          className={`h-full rounded-full bg-gradient-to-r ${tier.barClass} transition-all duration-200`}
+          className={`h-full rounded-full bg-gradient-to-r ${
+            feverActive ? 'from-amber-300 via-pink-400 to-cyan-300' : tier.barClass
+          } transition-all duration-200`}
           style={{ width: `${pct}%` }}
         />
       </div>

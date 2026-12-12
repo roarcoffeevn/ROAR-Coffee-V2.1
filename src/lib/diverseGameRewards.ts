@@ -395,6 +395,12 @@ const EXTENDED_GAME_REWARD_PROFILES: GameFlavorMeta[] = [
   { key: 'roarstroop', themeVi: 'Bẫy Sắc Màu Hương Vị', themeEn: 'Aroma Stroop', archetype: 6, giftPrimaryIdx: 6, giftSecondaryIdx: 15 },
   { key: 'roarkakuro', themeVi: 'Ma Trận Pha Chế', themeEn: 'Brew Sum 4×4', archetype: 2, giftPrimaryIdx: 12, giftSecondaryIdx: 19 },
   { key: 'roardashserve', themeVi: 'Dây Chuyền Rang Xay', themeEn: 'Bean Conveyor 50s', archetype: 4, giftPrimaryIdx: 3, giftSecondaryIdx: 13 },
+  { key: 'roarbrewdef', themeVi: 'Thủ Thành Cao Nguyên', themeEn: 'Highland Brew Defense', archetype: 1, giftPrimaryIdx: 5, giftSecondaryIdx: 14 },
+  { key: 'roarcafejump', themeVi: 'Hạt Nhảy Tầng Mây', themeEn: 'Highland Sky Jump', archetype: 3, giftPrimaryIdx: 7, giftSecondaryIdx: 16 },
+  { key: 'roarespressoshot', themeVi: 'Pháo Đạn Espresso', themeEn: 'Espresso Ricochet', archetype: 5, giftPrimaryIdx: 9, giftSecondaryIdx: 18 },
+  { key: 'roarmusicbeat', themeVi: 'DJ Nhịp Điệu Rang', themeEn: 'DJ Beat Rush', archetype: 7, giftPrimaryIdx: 11, giftSecondaryIdx: 2 },
+  { key: 'roarflipsaga', themeVi: 'Nổ Chuỗi Hạt Vàng', themeEn: 'Golden Bean Chain', archetype: 0, giftPrimaryIdx: 15, giftSecondaryIdx: 6 },
+  { key: 'roarsprintcup', themeVi: 'Shipper Siêu Tốc', themeEn: 'Barista Sprint', archetype: 2, giftPrimaryIdx: 17, giftSecondaryIdx: 8 },
 ];
 
 function makeGiftSlot(

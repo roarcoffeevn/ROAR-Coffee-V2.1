@@ -13,6 +13,7 @@ import { useStore, type Product } from '../context/StoreContext';
 import { useCompareProducts } from '../lib/compareStore';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { MediaImage } from '../components/MediaImage';
+import { MarketComparisonMatrix } from '../components/MarketComparisonMatrix';
 
 const SERIES_COLORS = [
   { stroke: '#00552B', fill: 'rgba(0, 85, 43, 0.22)', dot: '#00552B', badge: 'bg-[#00552B]' },
@@ -494,6 +495,9 @@ export const CoffeeComparePage: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* Market Benchmark: ROAR Pure Roast vs 45K Cafe Chains vs Adulterated Coffee */}
+        <MarketComparisonMatrix />
 
         {/* Quick B2B Callout */}
         <div className="rounded-2xl bg-[#10241C] text-white p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">

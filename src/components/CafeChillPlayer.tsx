@@ -109,8 +109,8 @@ export const CafeChillPlayer: React.FC = () => {
   const [tab, setTab] = useState<'mixer' | 'focus'>('mixer');
   const [genreFilter, setGenreFilter] = useState<CafeGenreId>('all');
   const [playing, setPlaying] = useState(false);
-  const [track, setTrack] = useState<CafeTrackId>('highland_dawn');
-  const [lofi, setLofi] = useState(65);
+  const [track, setTrack] = useState<CafeTrackId>('roar_morning_energy');
+  const [lofi, setLofi] = useState(72);
   const [rain, setRain] = useState(35);
   const [cafe, setCafe] = useState(25);
 
@@ -249,13 +249,13 @@ export const CafeChillPlayer: React.FC = () => {
             <div className="flex items-center gap-2 min-w-0">
               <Headphones className="w-4 h-4 text-[#C6A667] shrink-0" />
               <div className="min-w-0">
-                <p className="text-xs font-bold truncate">ROAR Café Chill · {CAFE_TRACK_LIST.length} Tracks</p>
+                <p className="text-xs font-bold truncate">ROAR Café Sound · {CAFE_TRACK_LIST.length} Tracks</p>
                 <p className="text-[10px] text-[#C6A667] truncate tabular-nums">
                   {focusRunning
                     ? `${focusMode === 'work' ? 'Focus' : 'Break'} · ${focusMm}:${focusSs}`
                     : playing
                     ? `${lang === 'vi' ? activeTrackMeta.labelVi : activeTrackMeta.labelEn} · ${lang === 'vi' ? activeTrackMeta.moodVi : activeTrackMeta.moodEn}`
-                    : t('Hit Việt · Jazz · Pop · Ballad · Lo-Fi', 'V-Pop Hits · Jazz · Pop · Ballad · Lo-Fi')}
+                    : t('Sôi Động · Nu-Disco · Hit Việt · Jazz · Lo-Fi', 'Upbeat · Nu-Disco · V-Pop · Jazz · Lo-Fi')}
                 </p>
               </div>
             </div>
@@ -330,7 +330,7 @@ export const CafeChillPlayer: React.FC = () => {
                     className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                   >
                     {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                    <span>{playing ? t('Tạm dừng', 'Pause') : t('Bật Chill', 'Play Chill')}</span>
+                    <span>{playing ? t('Tạm dừng', 'Pause') : t('Phát Nhạc', 'Play Music')}</span>
                   </button>
                   <button
                     type="button"

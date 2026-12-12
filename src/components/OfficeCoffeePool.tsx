@@ -5,6 +5,7 @@ import {
   Check,
   Coffee,
   Copy,
+  Download,
   Plus,
   ShoppingBag,
   Trash2,
@@ -14,6 +15,7 @@ import {
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
+import { exportViralStoryCardPng } from '../lib/viralResultCardExporter';
 
 type BrewStyle = 'phin' | 'espresso' | 'v60' | 'coldbrew';
 
@@ -41,11 +43,12 @@ const DEFAULT_MEMBERS: OfficeMember[] = [
 export const OfficeCoffeePool: React.FC = () => {
   const { lang, t } = useI18n();
   const isVi = lang === 'vi';
-  const { addToCart, showToast } = useStore();
+  const { addToCart, setPendingVoucherCode, setCartOpen, showToast } = useStore();
 
   const [teamName, setTeamName] = useState('Team Product & Tech');
   const [workDays, setWorkDays] = useState(22);
   const [splitMode, setSplitMode] = useState<'proportional' | 'equal'>('proportional');
+  const [applyCombo15, setApplyCombo15] = useState(true);
   const [bankNote, setBankNote] = useState('Vietcombank 0123456789 - NGUYEN MINH ANH');
   const [members, setMembers] = useState<OfficeMember[]>(DEFAULT_MEMBERS);
   const [newMemberName, setNewMemberName] = useState('');
@@ -55,6 +58,7 @@ export const OfficeCoffeePool: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedSlug, setSelectedSlug] = useState<string>('');
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [exportingCard, setExportingCard] = useState(false);
   const [qrUrl, setQrUrl] = useState('');
 
   useEffect(() => {
@@ -95,7 +99,10 @@ export const OfficeCoffeePool: React.FC = () => {
       if (matchedTier) unitPriceVnd = matchedTier.priceVnd;
     }
 
-    const totalBillVnd = recommendedKg * unitPriceVnd;
+    const rawBillVnd = recommendedKg * unitPriceVnd;
+    const comboEligible = applyCombo15 && rawBillVnd >= 450000;
+    const discountVnd = comboEligible ? Math.round((rawBillVnd * 0.15) / 1000) * 1000 : 0;
+    const totalBillVnd = Math.max(0, rawBillVnd - discountVnd);
     const costPerCupVnd = totalCups > 0 ? Math.round(totalBillVnd / totalCups) : 0;
     const daysPerKg = totalGrams > 0 ? Math.max(3, Math.round((1000 / (totalGrams / workDays)))) : 10;
 
@@ -116,19 +123,25 @@ export const OfficeCoffeePool: React.FC = () => {
       totalCups,
       recommendedKg,
       unitPriceVnd,
+      rawBillVnd,
+      discountVnd,
+      comboEligible,
       totalBillVnd,
       costPerCupVnd,
       daysPerKg,
       shares,
     };
-  }, [members, workDays, selectedProduct, splitMode]);
+  }, [members, workDays, selectedProduct, splitMode, applyCombo15]);
 
   const summaryText = useMemo(() => {
     const productTitle = selectedProduct ? (isVi ? selectedProduct.name_vi : selectedProduct.name_en) : 'ROAR Coffee 1kg';
     const lines = [
-      `☕ CHỐT KÈO CÀ PHÊ THÁNG — ${teamName.toUpperCase()}`,
+      `☕ CHỐT KÈO GOM ĐƠN CÀ PHÊ — ${teamName.toUpperCase()}`,
       `• Dòng hạt: ${productTitle} × ${calc.recommendedKg} kg (${calc.unitPriceVnd.toLocaleString('vi-VN')}₫/kg)`,
-      `• Tổng bill: ${calc.totalBillVnd.toLocaleString('vi-VN')}₫ (~${calc.costPerCupVnd.toLocaleString('vi-VN')}₫/ly cho ${calc.totalCups} ly/${workDays} ngày)`,
+      calc.comboEligible
+        ? `• Ưu đãi ROARCOMBO15 (-15% + Freeship): tiết kiệm ${calc.discountVnd.toLocaleString('vi-VN')}₫`
+        : `• Freeship 0₫ toàn quốc cho đơn nhóm`,
+      `• Tổng bill sau giảm: ${calc.totalBillVnd.toLocaleString('vi-VN')}₫ (~${calc.costPerCupVnd.toLocaleString('vi-VN')}₫/ly cho ${calc.totalCups} ly/${workDays} ngày)`,
       `• Nhịp tiếp hạt: cứ ${calc.daysPerKg} ngày làm việc hết 1kg`,
       `---`,
       ...calc.shares.map(
@@ -184,12 +197,50 @@ export const OfficeCoffeePool: React.FC = () => {
       unit: 'kg',
       pricingTiers: selectedProduct.pricing_tiers,
     });
+    if (calc.comboEligible) {
+      setPendingVoucherCode('ROARCOMBO15');
+    }
+    setCartOpen(true);
     showToast(
       t(
-        `Đã nạp ${calc.recommendedKg}kg ${selectedProduct.name_vi} cho ${teamName} vào giỏ hàng!`,
-        `Added ${calc.recommendedKg}kg of ${selectedProduct.name_en} to cart!`
+        `Đã nạp ${calc.recommendedKg}kg ${selectedProduct.name_vi}${calc.comboEligible ? ' + áp sẵn ROARCOMBO15 (-15%)' : ''} cho ${teamName}!`,
+        `Added ${calc.recommendedKg}kg of ${selectedProduct.name_en}${calc.comboEligible ? ' + ROARCOMBO15 (-15%)' : ''} to cart!`
       )
     );
+  };
+
+  const handleExportPoolCard = async () => {
+    setExportingCard(true);
+    try {
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
+      const avgShare = calc.shares.length > 0 ? Math.round(calc.totalBillVnd / calc.shares.length) : calc.totalBillVnd;
+      await exportViralStoryCardPng({
+        kicker: `QUỸ CÀ PHÊ VĂN PHÒNG · ${teamName.toUpperCase()}`,
+        title: `Gom Đơn ${calc.recommendedKg}kg Rang Mộc · Chia Bill Tự Động`,
+        heroValue: `${calc.costPerCupVnd.toLocaleString('vi-VN')}₫`,
+        heroUnit: `MỖI LY SẠCH · ${calc.totalCups} LY / THÁNG`,
+        verdictBadge: calc.comboEligible
+          ? `ĐÃ GIẢM -15% (${calc.discountVnd.toLocaleString('vi-VN')}₫) + FREESHIP`
+          : `${members.length} THÀNH VIÊN · FREESHIP 0₫`,
+        verdictTone: 'emerald',
+        verdictSummary: `Tổng quỹ ${calc.totalBillVnd.toLocaleString('vi-VN')}₫ (~${avgShare.toLocaleString('vi-VN')}₫/người). Chuyển khoản thủ quỹ: ${bankNote}.`,
+        metrics: [
+          { label: 'Tổng quỹ nhóm', value: `${calc.totalBillVnd.toLocaleString('vi-VN')}₫`, accent: 'gold' },
+          { label: 'Số thành viên', value: `${members.length} người`, accent: 'emerald' },
+          { label: 'Tiết kiệm mã nhóm', value: calc.comboEligible ? `-${calc.discountVnd.toLocaleString('vi-VN')}₫` : 'Freeship 0₫', accent: 'amber' },
+        ],
+        targetUrl: `${origin}/van-phong`,
+        voucherCode: 'ROARCOMBO15',
+        voucherSubtitle: 'Giảm 15% + Freeship khi văn phòng đặt gộp cùng ROAR',
+        ctaLine: 'Gửi vào nhóm Zalo/Slack để đồng nghiệp chuyển khoản nhanh!',
+        fileSlug: `roar-gom-don-van-phong-${calc.recommendedKg}kg`,
+      });
+      showToast(t('Đã tải ảnh bảng chia tiền 9:16! Gửi ngay vào nhóm Zalo công ty.', '9:16 office split card downloaded!'));
+    } catch {
+      showToast(t('Không thể xuất ảnh lúc này.', 'Unable to export split card right now.'));
+    } finally {
+      setExportingCard(false);
+    }
   };
 
   return (
@@ -382,11 +433,34 @@ export const OfficeCoffeePool: React.FC = () => {
             </div>
 
             <div className="rounded-xl bg-black/25 border border-[#C6A667]/35 p-4 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="opacity-75">{t('Tổng quỹ cà phê cả nhóm', 'Total Monthly Team Bill')}</span>
-                <span className="font-mono text-xl font-extrabold text-[#E7C983] tabular-nums">
-                  {calc.totalBillVnd.toLocaleString('vi-VN')} ₫
-                </span>
+              <div className="flex items-center justify-between text-xs gap-2">
+                <label className="inline-flex items-center gap-2 cursor-pointer text-[11px] font-semibold text-[#F3D79B]">
+                  <input
+                    type="checkbox"
+                    checked={applyCombo15}
+                    onChange={(e) => setApplyCombo15(e.target.checked)}
+                    className="accent-[#C6A667] w-3.5 h-3.5 rounded cursor-pointer"
+                  />
+                  <span>{t('Áp mã gom nhóm ROARCOMBO15 (-15% + Freeship)', 'Apply Group Code ROARCOMBO15 (-15%)')}</span>
+                </label>
+                {calc.comboEligible && (
+                  <span className="font-mono text-[11px] font-bold text-emerald-300 tabular-nums shrink-0">
+                    -{calc.discountVnd.toLocaleString('vi-VN')}₫
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center justify-between text-xs pt-2 border-t border-white/10">
+                <span className="opacity-75">{t('Tổng quỹ sau ưu đãi', 'Discounted Monthly Team Bill')}</span>
+                <div className="text-right tabular-nums">
+                  {calc.comboEligible && (
+                    <span className="font-mono text-xs line-through opacity-55 mr-2">
+                      {calc.rawBillVnd.toLocaleString('vi-VN')}₫
+                    </span>
+                  )}
+                  <span className="font-mono text-xl font-extrabold text-[#E7C983]">
+                    {calc.totalBillVnd.toLocaleString('vi-VN')} ₫
+                  </span>
+                </div>
               </div>
               <div className="flex items-center justify-between text-xs pt-2 border-t border-white/10">
                 <span className="inline-flex items-center gap-1.5 opacity-80">
@@ -413,23 +487,39 @@ export const OfficeCoffeePool: React.FC = () => {
             </div>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <button
               type="button"
               onClick={handleAddTeamOrderToCart}
               className="w-full py-3 px-4 rounded-xl bg-[#C6A667] hover:bg-[#b59556] text-[#111111] font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
             >
               <ShoppingBag className="w-4 h-4" />
-              <span>{t(`Đặt gộp ${calc.recommendedKg}kg cho cả nhóm ngay`, `Add Team Order (${calc.recommendedKg}kg) to Cart`)}</span>
+              <span>
+                {t(
+                  `Đặt gộp ${calc.recommendedKg}kg${calc.comboEligible ? ' (-15%)' : ''} cho cả nhóm`,
+                  `Add Team Order (${calc.recommendedKg}kg) to Cart`
+                )}
+              </span>
             </button>
-            <button
-              type="button"
-              onClick={handleCopySummary}
-              className="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs inline-flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
-            >
-              {copiedSummary ? <Check className="w-4 h-4 text-[#C6A667]" /> : <Copy className="w-4 h-4 text-[#C6A667]" />}
-              <span>{copiedSummary ? t('Đã chép bảng chia tiền!', 'Copied Breakdown!') : t('Chép bảng chia bill gửi Zalo / Slack', 'Copy Bill Summary for Team Chat')}</span>
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+              >
+                {copiedSummary ? <Check className="w-3.5 h-3.5 text-[#C6A667]" /> : <Copy className="w-3.5 h-3.5 text-[#C6A667]" />}
+                <span>{copiedSummary ? t('Đã chép Zalo!', 'Copied!') : t('Chép bill Zalo', 'Copy Zalo Text')}</span>
+              </button>
+              <button
+                type="button"
+                disabled={exportingCard}
+                onClick={handleExportPoolCard}
+                className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-[#C6A667]/35 text-[#F3D79B] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap disabled:opacity-60"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{exportingCard ? t('Đang xuất...', 'Rendering...') : t('Ảnh chia bill 9:16', '9:16 Split Card')}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

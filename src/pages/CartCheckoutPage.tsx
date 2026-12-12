@@ -3274,7 +3274,7 @@ export const CheckoutPage: React.FC = () => {
 
 export const OrderTrackPage: React.FC = () => {
   const { t, lang, localePath } = useI18n();
-  const { formatPrice, apiFetch, user, settings, addToCart, setCartOpen, showToast } = useStore();
+  const { formatPrice, apiFetch, user, settings, addToCart, setCartOpen, setPendingVoucherCode, showToast } = useStore();
   const [searchParams] = useSearchParams();
 
   const handleReorderOneTap = useCallback(
@@ -3313,16 +3313,17 @@ export const OrderTrackPage: React.FC = () => {
         addedCount += 1;
       }
       if (addedCount > 0) {
+        setPendingVoucherCode('ROARREFILL5');
         setCartOpen(true);
         showToast(
           t(
-            `Đã thêm lại ${addedCount} món từ đơn ${orderObj.order_number} vào giỏ!`,
-            `Re-added ${addedCount} item(s) from ${orderObj.order_number} to your cart!`
+            `Đã thêm lại ${addedCount} món từ đơn ${orderObj.order_number} & áp sẵn mã ROARREFILL5 (-5%)!`,
+            `Re-added ${addedCount} item(s) from ${orderObj.order_number} with ROARREFILL5 (-5%) applied!`
           )
         );
       }
     },
-    [addToCart, setCartOpen, showToast, t]
+    [addToCart, setCartOpen, setPendingVoucherCode, showToast, t]
   );
 
   // Unified Compact Tab Mode ('quick' = Order/Phone/Email invoice & status | 'live' = Live Carrier + ETA)
@@ -3843,18 +3844,16 @@ export const OrderTrackPage: React.FC = () => {
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
                       >
                         <ShoppingBag className="w-3.5 h-3.5" />
-                        <span>{t('Mua lại 1 chạm', 'Reorder')}</span>
+                        <span>{t('Mua lại 3s (-5%)', '3s Reorder (-5%)')}</span>
                       </button>
                     )}
-                    {String(order.order_status || '').toLowerCase().includes('complet') && (
-                      <Link
-                        to={localePath('/shop')}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#C6A667]/20 text-[#003D25] dark:text-[#F3D79B] text-xs font-semibold whitespace-nowrap"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>{t('Đánh giá +30đ', 'Review')}</span>
-                      </Link>
-                    )}
+                    <Link
+                      to={localePath('/anh-danh-gia')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#C6A667]/20 hover:bg-[#C6A667]/30 text-[#003D25] dark:text-[#F3D79B] text-xs font-semibold whitespace-nowrap transition-colors"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{t('Gửi ảnh nhận -20K', 'Photo Review -20K')}</span>
+                    </Link>
                     <button
                       type="button"
                       onClick={() =>

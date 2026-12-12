@@ -17,6 +17,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { MediaImage } from '../components/MediaImage';
+import { MarketComparisonMatrix } from '../components/MarketComparisonMatrix';
 import landingHeroImg from '../assets/images/landing_hero_roar_coffee.jpg';
 import landingRoasteryImg from '../assets/images/landing_roastery_craft.jpg';
 import landingBundleImg from '../assets/images/landing_tasting_bundle.jpg';
@@ -126,41 +127,6 @@ const CURATED_PACKS: CuratedPack[] = [
     ],
     fallbackCompareVnd: 1550000,
     fallbackSaleVnd: 1209000,
-  },
-];
-
-const COMPARISON_ROWS = [
-  {
-    criterionVi: 'Thành phần nguyên liệu',
-    criterionEn: 'Ingredients',
-    roarVi: '100% hạt cà phê chín cây Tây Nguyên, không phụ gia',
-    roarEn: '100% ripe highland coffee beans, zero additives',
-    marketVi: 'Thường độn 20–40% đậu nành, bắp rang cháy, bơ công nghiệp & caramel',
-    marketEn: 'Often blended with soy, charred corn, margarine & caramel syrup',
-  },
-  {
-    criterionVi: 'Mùi hương & Nước cốt',
-    criterionEn: 'Aroma & Cup Clarity',
-    roarVi: 'Hương chocolate đen, hạt dẻ, trái cây chín tự nhiên; nước màu cánh gián trong',
-    roarEn: 'Natural dark chocolate, hazelnut & ripe fruit notes; clear amber body',
-    marketVi: 'Mùi bơ/vani gắt ngay khi mở túi, nước đen kịt, đặc sánh bất thường',
-    marketEn: 'Overpowering artificial butter smell, pitch-black muddy liquid',
-  },
-  {
-    criterionVi: 'Cảm giác sau khi uống',
-    criterionEn: 'After-Drink Feel',
-    roarVi: 'Tỉnh táo bền bỉ 4–6 giờ, hậu ngọt sạch, không cồn cào dạ dày',
-    roarEn: 'Clean 4–6h alertness, sweet finish, gentle on the stomach',
-    marketVi: 'Dễ khát nước, đắng khét cổ họng, tim đập nhanh do phụ gia & hạt cháy',
-    marketEn: 'Harsh burnt bitterness, dry throat, jittery crash',
-  },
-  {
-    criterionVi: 'Độ tươi & Truy xuất',
-    criterionEn: 'Freshness & Traceability',
-    roarVi: 'Rang mới mỗi tuần, in rõ NSX và QR tra cứu mẻ rang từng túi',
-    roarEn: 'Roasted fresh weekly with exact roast date & batch QR code',
-    marketVi: 'Hàng tồn kho 6–12 tháng trên kệ, không rõ vùng trồng hay ngày rang',
-    marketEn: '6–12 months shelf-aged stock with unknown origin or roast date',
   },
 ];
 
@@ -830,50 +796,8 @@ export const SalesLandingPage: React.FC = () => {
           4. PROOF — Comparison Matrix + Attributable Customer Stories
       ===================================================================== */}
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 py-14 sm:py-20 space-y-14">
-        {/* Clean Comparison Table */}
-        <div className="space-y-4">
-          <div className="max-w-2xl space-y-1.5">
-            <p className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667]">
-              {t('So sánh minh bạch bằng trải nghiệm thật', 'Transparent Quality Comparison')}
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-balance">
-              {t('Sự khác biệt bạn nhận ra ngay từ ngụm cà phê đầu tiên.', 'The difference you notice from the very first sip.')}
-            </h2>
-          </div>
-
-          <div className="rounded-2xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[640px] text-xs sm:text-sm">
-              <thead>
-                <tr className="border-b border-[#202020]/10 dark:border-white/10">
-                  <th className="py-3.5 px-5 font-semibold text-[#202020]/60 dark:text-[#F1EFEA]/60 w-[24%]">
-                    {t('Tiêu chí kiểm chứng', 'Criteria')}
-                  </th>
-                  <th className="py-3.5 px-5 font-bold bg-[#003D25] text-[#E8D5A8] w-[38%]">
-                    {t('ROAR COFFEE® Rang Mộc 100%', 'ROAR COFFEE® 100% Pure Roast')}
-                  </th>
-                  <th className="py-3.5 px-5 font-semibold text-[#202020]/65 dark:text-[#F1EFEA]/65 w-[38%]">
-                    {t('Cà phê tẩm trộn thông thường', 'Typical Flavored / Blended Market Coffee')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#202020]/8 dark:divide-white/8">
-                {COMPARISON_ROWS.map((row, idx) => (
-                  <tr key={idx}>
-                    <td className="py-3.5 px-5 font-semibold text-[#202020] dark:text-[#F1EFEA]">
-                      {lang === 'vi' ? row.criterionVi : row.criterionEn}
-                    </td>
-                    <td className="py-3.5 px-5 bg-[#00552B]/6 dark:bg-[#00552B]/20 text-[#003D25] dark:text-[#F8F5EF] font-medium">
-                      {lang === 'vi' ? row.roarVi : row.roarEn}
-                    </td>
-                    <td className="py-3.5 px-5 text-[#202020]/65 dark:text-[#F1EFEA]/65">
-                      {lang === 'vi' ? row.marketVi : row.marketEn}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        {/* Upgraded 3-Column Market Benchmark Matrix + 9:16 Infographic Export */}
+        <MarketComparisonMatrix hideQuickBuyCta />
 
         {/* 3 Attributable Customer Stories */}
         <div className="space-y-5">

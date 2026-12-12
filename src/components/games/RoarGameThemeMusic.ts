@@ -174,6 +174,12 @@ const RAW_GAME_THEMES: RawThemeDef[] = [
   ['roarflipcard', 'Ma Trận Ánh Sáng Xưởng Rang', 'Roastery Matrix Pulse', 'Crystal Synth Chill', 116, 64, 'lydian', 'sine', 'halftime', '#F59E0B'],
   ['roarmole', 'Lễ Hội Canh Vườn Cao Nguyên', 'Highland Harvest Rush', 'Upbeat Folk Arcade', 138, 67, 'major', 'square', 'march', '#34D399'],
   ['roarvault', 'Mật Mã Két Rang Bí Ẩn', 'Secret Roast Codebreaker', 'Noir Mystery Synth', 118, 57, 'harmonic', 'triangle', 'halftime', '#38BDF8'],
+  ['roarbrewdef', 'Pháo Đài Cao Nguyên Rực Lửa', 'Highland Brew Citadel', 'Heroic Synth March', 140, 60, 'minor', 'sawtooth', 'march', '#F59E0B'],
+  ['roarcafejump', 'Bật Nhảy Tầng Mây Bazan', 'Highland Sky Bounce', 'Tropical Future Pop', 134, 65, 'major', 'triangle', 'four_floor', '#38BDF8'],
+  ['roarespressoshot', 'Đạn Nảy Espresso 9-Bar', '9-Bar Ricochet Groove', 'Electro Funk Bounce', 136, 62, 'mixolydian', 'square', 'breakbeat', '#F97316'],
+  ['roarmusicbeat', 'Sàn DJ Dragon Trance 150', 'Dragon Club Beat Rush', 'Hyper Future Bass', 148, 64, 'minor', 'sawtooth', 'four_floor', '#F472B6'],
+  ['roarflipsaga', 'Chuỗi Nổ Hạt Hoàng Kim', 'Golden Cascade Spark', 'Kawaii Nu-Disco', 130, 67, 'major', 'triangle', 'latin', '#FACC15'],
+  ['roarsprintcup', 'Siêu Tốc Shipper Sài Gòn', 'Saigon Express Turbo', 'Eurobeat Rush', 152, 59, 'minor', 'sawtooth', 'four_floor', '#34D399'],
 ];
 
 export const GAME_THEME_CATALOG: Record<GameKey, GameThemeSpec> = RAW_GAME_THEMES.reduce(

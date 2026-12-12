@@ -1647,9 +1647,49 @@ export const JournalArticlePage: React.FC = () => {
       description: excerptText,
       image: Array.from(new Set([fullImg, ...galleryUrls])),
       author: { '@type': 'Organization', name: article.author || 'ROAR COFFEE®' },
-      publisher: { '@type': 'Organization', name: 'ROAR COFFEE®' },
+      publisher: {
+        '@type': 'Organization',
+        name: 'ROAR COFFEE®',
+        logo: { '@type': 'ImageObject', url: `${window.location.origin}/roar-icon-512.png` },
+      },
       datePublished: article.published_at || '2026-01-01',
+      dateModified: article.updated_at || article.published_at || '2026-01-01',
       mainEntityOfPage: window.location.href,
+    });
+
+    upsertJsonLd('roar-article-faq-ld', {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: [
+        {
+          '@type': 'Question',
+          name:
+            lang === 'vi'
+              ? `Làm sao chọn đúng dòng cà phê ROAR theo hướng dẫn "${titleText}"?`
+              : `How do I choose the right ROAR coffee based on "${titleText}"?`,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text:
+              lang === 'vi'
+                ? 'Bạn có thể dùng Trắc Nghiệm Gu Cà Phê 30 giây tại /tim-gu-ca-phe hoặc chọn cỡ xay pha Phin / Espresso trực tiếp khi đặt hàng. Toàn bộ cà phê ROAR rang mộc 100% không tẩm bơ đậu nành, rang mới trong 48h.'
+                : 'Take our 30-second Coffee Taste Quiz at /tim-gu-ca-phe or select Phin/Espresso grind directly at checkout. All ROAR coffees are 100% pure-roasted within 48 hours with zero additives.',
+          },
+        },
+        {
+          '@type': 'Question',
+          name:
+            lang === 'vi'
+              ? 'Cà phê rang mộc ROAR có hỗ trợ đổi gu và giao nhanh toàn quốc không?'
+              : 'Does ROAR offer taste exchange and fast nationwide shipping?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text:
+              lang === 'vi'
+                ? 'Có. ROAR áp dụng bảo hành Đổi Gu Miễn Phí trong 7 ngày, Freeship toàn quốc và giao nhanh 2h–24h tại TP.HCM, 2–3 ngày tại Hà Nội.'
+                : 'Yes. ROAR includes a 7-day Free Taste Exchange, nationwide free shipping thresholds, and 2–24h express delivery in HCMC.',
+          },
+        },
+      ],
     });
 
     setCustomBreadcrumb([
@@ -1665,6 +1705,7 @@ export const JournalArticlePage: React.FC = () => {
     return () => {
       setCustomBreadcrumb(null);
       upsertJsonLd('roar-article-ld', null);
+      upsertJsonLd('roar-article-faq-ld', null);
     };
   }, [article, lang, nodeMeta, setCustomBreadcrumb]);
 

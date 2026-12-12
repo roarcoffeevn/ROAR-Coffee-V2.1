@@ -2,18 +2,24 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Award,
+  Camera,
   CheckCircle2,
+  Coffee,
+  Download,
   Flame,
   MapPin,
   QrCode,
   RefreshCw,
   Search,
   ShoppingBag,
-  Thermometer,
+  Sparkles,
+  Timer,
   Wind,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useI18n } from '../i18n/I18nContext';
+import { fetchProductsWithFallback } from '../lib/staticFallback';
+import { exportViralStoryCardPng } from '../lib/viralResultCardExporter';
 
 interface RoastCurvePoint {
   min: number;
@@ -59,11 +65,59 @@ const PHASE_NOTES: Record<string, { vi: string; en: string }> = {
   Drop: { vi: 'Xả mẻ làm nguội nhanh trong 3 phút để khóa trọn hương vị đỉnh cao.', en: 'Rapid cooling tray drop locks peak sweetness and clean finish.' },
 };
 
+type BrewMethodTab = 'phin' | 'espresso' | 'v60' | 'coldbrew';
+
+const BATCH_BREW_RECIPES: Record<
+  BrewMethodTab,
+  { labelVi: string; labelEn: string; dose: string; water: string; temp: string; time: string; tipVi: string; tipEn: string }
+> = {
+  phin: {
+    labelVi: 'Phin Việt Nam',
+    labelEn: 'Vietnamese Phin',
+    dose: '25g',
+    water: '70ml',
+    temp: '93°C',
+    time: '5–6 phút',
+    tipVi: 'Ủ nở 20ml nước nóng trong 45 giây trước khi châm tiếp 50ml để chiết xuất lớp crema nâu cánh gián.',
+    tipEn: 'Bloom 20ml hot water for 45s before pouring remaining 50ml for syrupy caramel body.',
+  },
+  espresso: {
+    labelVi: 'Espresso 9-Bar',
+    labelEn: '9-Bar Espresso',
+    dose: '18g',
+    water: '36ml',
+    temp: '92°C',
+    time: '27–30s',
+    tipVi: 'Xay mịn chuẩn 9-Bar, tỷ lệ 1:2 giúp cân bằng hậu ngọt socola đen và lớp crema dày mịn.',
+    tipEn: 'Fine grind at 9-Bar, 1:2 yield balances dark cocoa sweetness and velvety crema.',
+  },
+  v60: {
+    labelVi: 'Pour-Over V60',
+    labelEn: 'V60 Pour-Over',
+    dose: '15g',
+    water: '240ml',
+    temp: '91°C',
+    time: '2:45',
+    tipVi: 'Rót xoáy ốc 3 nhịp nhẹ nhàng giúp bùng hương hoa quả chín và hậu vị thanh sạch.',
+    tipEn: 'Three gentle spiral pours highlight bright orchard aromatics and a clean sweet finish.',
+  },
+  coldbrew: {
+    labelVi: 'Cold Brew 14h',
+    labelEn: '14h Cold Brew',
+    dose: '50g',
+    water: '500ml',
+    temp: '4°C',
+    time: '14 giờ',
+    tipVi: 'Xay thô, ủ lạnh trong ngăn mát qua đêm — mượt êm, giảm 60% độ gắt, uống cùng cam vàng cực ngon.',
+    tipEn: 'Coarse grind steeped overnight in the fridge — silky smooth, low acidity, great over citrus.',
+  },
+};
+
 export const RoastBatchTrackerPage: React.FC = () => {
   const { code } = useParams<{ code?: string }>();
   const navigate = useNavigate();
   const { lang, t, localePath } = useI18n();
-  const { apiFetch } = useStore();
+  const { apiFetch, addToCart, setPendingVoucherCode, showToast } = useStore();
 
   const [batches, setBatches] = useState<RoastBatchDto[]>([]);
   const [selectedBatch, setSelectedBatch] = useState<RoastBatchDto | null>(null);
@@ -71,6 +125,9 @@ export const RoastBatchTrackerPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [notFoundMsg, setNotFoundMsg] = useState('');
   const [activePointIdx, setActivePointIdx] = useState<number>(4);
+  const [brewTab, setBrewTab] = useState<BrewMethodTab>('phin');
+  const [reordering, setReordering] = useState(false);
+  const [exportingStory, setExportingStory] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -155,6 +212,77 @@ export const RoastBatchTrackerPage: React.FC = () => {
     const totalWindow = Math.max(50, selectedBatch.best_to_day + 10);
     return Math.max(4, Math.min(96, Math.round((selectedBatch.daysSinceRoast / totalWindow) * 100)));
   }, [selectedBatch]);
+
+  const peakDaysRemaining = useMemo(() => {
+    if (!selectedBatch) return 0;
+    return Math.max(0, selectedBatch.best_to_day - selectedBatch.daysSinceRoast);
+  }, [selectedBatch]);
+
+  const handleOneTapReorder = async () => {
+    if (!selectedBatch || reordering) return;
+    setReordering(true);
+    try {
+      const products = await fetchProductsWithFallback();
+      const matched =
+        products.find((p) => p.slug === selectedBatch.product_slug) ||
+        products.find((p) => p.status !== 'draft' && p.category !== 'green_bean');
+      if (matched) {
+        const firstVar = matched.variants?.[0];
+        addToCart({
+          productId: matched.id,
+          slug: matched.slug,
+          sku: matched.sku,
+          nameVi: matched.name_vi,
+          nameEn: matched.name_en,
+          variantLabel: firstVar?.label || '250g',
+          unitPriceVnd: Number(firstVar?.priceVnd || matched.price_vnd),
+          unitPriceUsd: Number(firstVar?.priceUsd || matched.price_usd),
+          quantity: 1,
+          imageKey: matched.image_key,
+        });
+        setPendingVoucherCode('ROARREFILL5');
+        showToast(
+          t(
+            `Đã thêm mẻ rang mới nhất (${matched.name_vi}) + tự động áp mã -5% ROARREFILL5!`,
+            `Added fresh ${matched.name_en} + applied 5% refill code ROARREFILL5!`
+          )
+        );
+        navigate(localePath('/checkout'));
+      }
+    } finally {
+      setReordering(false);
+    }
+  };
+
+  const handleExportBatchStory = async () => {
+    if (!selectedBatch || exportingStory) return;
+    setExportingStory(true);
+    try {
+      const originUrl = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
+      await exportViralStoryCardPng({
+        kicker: `ROAR BATCH UNBOXING · LOT #${selectedBatch.batch_code}`,
+        title: `Tôi đang khui lô rang ${selectedBatch.product_name_vi}`,
+        heroValue: `${selectedBatch.cupping_score.toFixed(1)}`,
+        heroUnit: 'ĐIỂM CUPPING SCA · RANG MỘC MỚI TẠI XƯỞNG',
+        verdictBadge: `${selectedBatch.roast_level.toUpperCase()} · AGTRON #${selectedBatch.agtron_score}`,
+        verdictTone: 'amber',
+        verdictSummary: selectedBatch.tasting_notes_vi,
+        metrics: [
+          { label: 'Ngày rang', value: selectedBatch.roast_date, accent: 'gold' },
+          { label: 'Vùng trồng', value: selectedBatch.origin_region, accent: 'emerald' },
+          { label: 'Đỉnh hương vị', value: `Còn ${peakDaysRemaining} ngày`, accent: 'amber' },
+        ],
+        targetUrl: `${originUrl}/trace/${selectedBatch.batch_code}`,
+        voucherCode: 'ROARREFILL5',
+        voucherSubtitle: 'Quét mã lô trên bao bì ROAR nhận ưu đãi -5% mẻ rang kế tiếp',
+        ctaLine: '100% Hạt Đặc Sản Tây Nguyên · Minh Bạch Từng Mẻ Rang',
+        fileSlug: `roar-lot-${selectedBatch.batch_code.toLowerCase()}`,
+      });
+      showToast(t('Đã tải Story 9:16 khui lô rang! Đăng ngay khoe gu cà phê sạch.', '9:16 Batch Unboxing Story downloaded!'));
+    } finally {
+      setExportingStory(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F8F5EF] dark:bg-[#0E1512] pb-20">
@@ -322,11 +450,135 @@ export const RoastBatchTrackerPage: React.FC = () => {
                     {lang === 'vi' ? selectedBatch.freshnessLabelVi : selectedBatch.freshnessLabelEn}
                   </span>
                   <span className="text-[#202020]/60 dark:text-white/60 font-mono tabular-nums">
-                    {t(
-                      `Đỉnh hương vị: Ngày ${selectedBatch.best_from_day} – Ngày ${selectedBatch.best_to_day}`,
-                      `Peak window: Day ${selectedBatch.best_from_day} – Day ${selectedBatch.best_to_day}`
-                    )}
+                    {peakDaysRemaining > 0
+                      ? t(
+                          `Còn ${peakDaysRemaining} ngày đỉnh hương vị (Ngày ${selectedBatch.best_from_day}–${selectedBatch.best_to_day})`,
+                          `${peakDaysRemaining} peak flavor days left (Day ${selectedBatch.best_from_day}–${selectedBatch.best_to_day})`
+                        )
+                      : t(
+                          `Đỉnh hương vị: Ngày ${selectedBatch.best_from_day} – Ngày ${selectedBatch.best_to_day}`,
+                          `Peak window: Day ${selectedBatch.best_from_day} – Day ${selectedBatch.best_to_day}`
+                        )}
                   </span>
+                </div>
+              </div>
+            </div>
+
+            {/* BAG QR UNBOXING HUB: Brew Guide + 1-Tap Refill (-5%) + Photo Review (-20K) + 9:16 Story */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Tailored 60s Brew Recipe */}
+              <div className="lg:col-span-7 bg-white dark:bg-[#131D19] border border-[#202020]/12 dark:border-white/12 rounded-2xl p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-mono uppercase tracking-widest text-[#00552B] dark:text-[#C6A667] flex items-center gap-1.5">
+                      <Coffee className="w-3.5 h-3.5" />
+                      {t('TRẠM KHUI TÚI · CÔNG THỨC PHA CHUẨN MẺ NÀY', 'BAG UNBOXING HUB · TAILORED BREW GUIDE')}
+                    </p>
+                    <h3 className="text-lg font-serif font-semibold text-[#202020] dark:text-white mt-0.5">
+                      {t('Pha ngon ngay ly đầu tiên trong 60 giây', 'Dial in your first cup in 60 seconds')}
+                    </h3>
+                  </div>
+                  <Link
+                    to={localePath('/brew-timer')}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline"
+                  >
+                    <Timer className="w-3.5 h-3.5" />
+                    {t('Mở đồng hồ bấm giờ pha →', 'Open Brew Timer →')}
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {(['phin', 'espresso', 'v60', 'coldbrew'] as BrewMethodTab[]).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setBrewTab(m)}
+                      className={`px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                        brewTab === m
+                          ? 'bg-[#00552B] text-white border-[#00552B]'
+                          : 'bg-[#F8F5EF] dark:bg-[#0E1512] text-[#202020] dark:text-white/80 border-[#202020]/10 dark:border-white/10 hover:border-[#C6A667]'
+                      }`}
+                    >
+                      {lang === 'vi' ? BATCH_BREW_RECIPES[m].labelVi : BATCH_BREW_RECIPES[m].labelEn}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-4 gap-2 text-center">
+                  {[
+                    { k: t('Cà phê', 'Dose'), v: BATCH_BREW_RECIPES[brewTab].dose },
+                    { k: t('Nước', 'Water'), v: BATCH_BREW_RECIPES[brewTab].water },
+                    { k: t('Nhiệt độ', 'Temp'), v: BATCH_BREW_RECIPES[brewTab].temp },
+                    { k: t('Thời gian', 'Time'), v: BATCH_BREW_RECIPES[brewTab].time },
+                  ].map((item) => (
+                    <div
+                      key={item.k}
+                      className="rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 py-2.5 px-2"
+                    >
+                      <p className="text-[10px] text-[#202020]/60 dark:text-white/55">{item.k}</p>
+                      <p className="text-sm font-mono font-bold text-[#00552B] dark:text-[#C6A667] mt-0.5 tabular-nums">
+                        {item.v}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="text-xs text-[#202020]/80 dark:text-white/80 leading-relaxed">
+                  {lang === 'vi' ? BATCH_BREW_RECIPES[brewTab].tipVi : BATCH_BREW_RECIPES[brewTab].tipEn}
+                </p>
+              </div>
+
+              {/* 1-Tap Refill + Photo Review + 9:16 Story */}
+              <div className="lg:col-span-5 bg-gradient-to-br from-[#003D25] to-[#0E1E17] text-white rounded-2xl p-5 sm:p-6 border border-[#C6A667]/30 flex flex-col justify-between space-y-4">
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#C6A667] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {t('ĐẶC QUYỀN CHỦ TÚI CÀ PHÊ · QR UNBOXING', 'BAG OWNER PERKS · QR UNBOXING')}
+                  </p>
+                  <h3 className="text-lg font-serif font-semibold">
+                    {t('Đặt lại mẻ rang mới nhất -5% hoặc nhận quà ảnh -20K', '1-Tap Fresh Refill (-5%) & Review Perks')}
+                  </h3>
+                  <p className="text-xs text-white/75 leading-relaxed">
+                    {t(
+                      'Mỗi túi ROAR đều tặng sẵn mã đặt lại ROARREFILL5 (-5%) vào giỏ hàng chỉ với 1 chạm, cộng thêm voucher -20.000₫ khi chia sẻ ảnh tách cà phê của bạn.',
+                      'Every ROAR bag unlocks instant 1-tap refill with ROARREFILL5 (-5%), plus a 20K VND reward when you share your brew photo.'
+                    )}
+                  </p>
+                </div>
+
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    disabled={reordering}
+                    onClick={handleOneTapReorder}
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#C6A667] hover:bg-[#b59454] text-[#0E1512] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60"
+                  >
+                    <ShoppingBag className="w-4 h-4" />
+                    <span>
+                      {reordering
+                        ? t('Đang thêm mẻ mới nhất...', 'Adding freshest lot...')
+                        : t('Đặt lại mẻ mới nhất (-5% ROARREFILL5)', '1-Tap Refill Latest Lot (-5% ROARREFILL5)')}
+                    </span>
+                  </button>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <Link
+                      to={localePath('/anh-danh-gia')}
+                      className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
+                    >
+                      <Camera className="w-3.5 h-3.5 text-[#C6A667]" />
+                      <span>{t('Gửi ảnh nhận -20K', 'Photo Review -20K')}</span>
+                    </Link>
+                    <button
+                      type="button"
+                      disabled={exportingStory}
+                      onClick={handleExportBatchStory}
+                      className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition disabled:opacity-60"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#7CE0A8]" />
+                      <span>{exportingStory ? t('Đang tạo...', 'Creating...') : t('Tải Story 9:16', '9:16 Story Card')}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

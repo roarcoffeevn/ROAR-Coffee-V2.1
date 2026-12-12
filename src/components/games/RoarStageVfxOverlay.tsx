@@ -267,14 +267,19 @@ export const RoarStageVfxOverlay: React.FC<RoarStageVfxOverlayProps> = ({
         bolts.push(buildPlasmaBolt(width * 0.04, height * 0.14, width * 0.96, height * 0.26, c));
         if (isUltra) {
           bolts.push(buildPlasmaBolt(width * 0.95, height * 0.72, width * 0.06, height * 0.84, '#FDE047'));
-          waves.push({ x: width * 0.5, y: height * 0.24, r: 10, maxR: 135 * intensity, color: c, life: 0.95, width: 4.5, shape: 'hex' });
+          waves.push(
+            { x: width * 0.5, y: height * 0.24, r: 10, maxR: 155 * intensity, color: c, life: 0.98, width: 5.0, shape: 'hex' },
+            { x: width * 0.5, y: height * 0.5, r: 14, maxR: 220 * intensity, color: '#FDE047', life: 0.9, width: 3.5, shape: 'circle' }
+          );
+          sunburstAlpha = Math.max(sunburstAlpha, 0.24);
+          sunburstColor = c;
         }
-        spawnBurst(width * 0.5, height * 0.22, isUltra ? 32 : 16, ['#FFFFFF', c, '#FDE047'], 1.3);
-        shakePower = Math.max(shakePower, isUltra ? 7.2 * intensity : 3.8);
-        flashAlpha = Math.max(flashAlpha, 0.22);
+        spawnBurst(width * 0.5, height * 0.22, isUltra ? 38 : 18, ['#FFFFFF', c, '#FDE047', '#38BDF8', '#F472B6'], 1.4, true);
+        shakePower = Math.max(shakePower, isUltra ? 7.8 * intensity : 4.0);
+        flashAlpha = Math.max(flashAlpha, 0.24);
         flashColor = c;
         if (evt.label) {
-          spawnCallout(evt.label, width * 0.5, height * 0.28, c, 1.12);
+          spawnCallout(evt.label, width * 0.5, height * 0.28, c, 1.18);
         }
         return;
       }
