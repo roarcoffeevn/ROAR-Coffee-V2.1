@@ -132,6 +132,7 @@ const EcommerceFeeCalculatorPage = lazyNamedWithRetry(() => import('./pages/Ecom
 const CoffeeLabelStudioPage = lazyNamedWithRetry(() => import('./pages/EcommerceLabelToolsPage'), 'CoffeeLabelStudioPage');
 const RoastRorAnalyzerPage = lazyNamedWithRetry(() => import('./pages/RoasteryEquipmentToolsPage'), 'RoastRorAnalyzerPage');
 const CoffeeMachineAdvisorPage = lazyNamedWithRetry(() => import('./pages/RoasteryEquipmentToolsPage'), 'CoffeeMachineAdvisorPage');
+const SalesLandingPage = lazyNamedWithRetry(() => import('./pages/SalesLandingPage'), 'SalesLandingPage');
 
 function RouteLoadingFallback() {
   return (
@@ -322,6 +323,10 @@ function renderPublicRoutes() {
   return (
     <>
     <Route index element={<HomePage />} />
+    <Route path="mua-ngay" element={<SalesLandingPage />} />
+    <Route path="landing" element={<SalesLandingPage />} />
+    <Route path="offer" element={<SalesLandingPage />} />
+    <Route path="bo-suu-tap-rang-moc" element={<SalesLandingPage />} />
     <Route path="shop" element={<ShopPage />} />
     <Route path="coffee/roasted" element={<ShopPage defaultCategory="roasted" />} />
     <Route path="coffee/roasted-beans" element={<ShopPage defaultCategory="roasted_beans" />} />

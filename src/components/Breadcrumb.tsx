@@ -301,7 +301,14 @@ export const Breadcrumb: React.FC = () => {
 
   const cleanPath = stripLocale(pathname);
 
-  if (cleanPath === '/' || cleanPath.startsWith('/admin')) {
+  if (
+    cleanPath === '/' ||
+    cleanPath.startsWith('/admin') ||
+    cleanPath === '/mua-ngay' ||
+    cleanPath === '/landing' ||
+    cleanPath === '/offer' ||
+    cleanPath === '/bo-suu-tap-rang-moc'
+  ) {
     return null;
   }
 

@@ -35,7 +35,7 @@
       "destination": "/api/og?path=/journal/:slug"
     },
     {
-      "source": "/(shop|b2b|coffee-lab|gift|gia-thi-truong|lich-nhac-giong-noi|play|he-thong-cua-hang|tinh-calo-ly-ca-phe|soi-nhan-ca-phe-sach|ca-phe-du-lich|can-pha-che-bluetooth|kiem-dinh-nhan-xanh|eudr-xuat-khau|cham-diem-mat-bang-quan|tinh-gia-san-tmdt|thiet-ke-tem-nhan-ca-phe|phan-tich-me-rang-ror|chon-may-pha-ca-phe)",
+      "source": "/(shop|b2b|coffee-lab|gift|gia-thi-truong|lich-nhac-giong-noi|play|he-thong-cua-hang|tinh-calo-ly-ca-phe|soi-nhan-ca-phe-sach|ca-phe-du-lich|can-pha-che-bluetooth|kiem-dinh-nhan-xanh|eudr-xuat-khau|cham-diem-mat-bang-quan|tinh-gia-san-tmdt|thiet-ke-tem-nhan-ca-phe|phan-tich-me-rang-ror|chon-may-pha-ca-phe|mua-ngay|landing)",
       "has": [
         {
           "type": "header",

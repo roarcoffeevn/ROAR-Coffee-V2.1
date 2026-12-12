@@ -13,6 +13,7 @@ export interface RoarRouteCatalogEntry {
 const RAW_ROUTES: Array<Omit<RoarRouteCatalogEntry, 'stt'>> = [
   // 1. Trang chủ & Cửa hàng / Sản phẩm
   { group: '1. Cửa hàng & Sản phẩm', nameVi: 'Trang chủ ROAR Coffee', primaryPath: '/', aliases: '/vi, /en', audience: 'Tất cả', description: 'Trang chủ thương hiệu, sản phẩm nổi bật, câu chuyện và tiện ích nhanh' },
+  { group: '1. Cửa hàng & Sản phẩm', nameVi: 'Landing Page Bán Hàng Rang Mộc (-15% & Freeship)', primaryPath: '/mua-ngay', aliases: '/landing, /offer, /bo-suu-tap-rang-moc', audience: 'Khách hàng / Chạy Ads', description: 'Trang bán hàng chuyển đổi cao: chọn cỡ xay, 3 gói combo ưu đãi, so sánh cà phê mộc & đặt nhanh 30 giây' },
   { group: '1. Cửa hàng & Sản phẩm', nameVi: 'Cửa hàng tất cả sản phẩm', primaryPath: '/shop', aliases: '/cua-hang, /san-pham', audience: 'Khách hàng', description: 'Danh mục đầy đủ sản phẩm ROAR Coffee có bộ lọc & tìm kiếm' },
   { group: '1. Cửa hàng & Sản phẩm', nameVi: 'Cà phê Rang Xay', primaryPath: '/coffee/roasted', aliases: '/category/roasted-coffee', audience: 'Khách hàng', description: 'Các dòng cà phê rang xay pha phin, pha máy nguyên bản' },
   { group: '1. Cửa hàng & Sản phẩm', nameVi: 'Cà phê Hạt Rang', primaryPath: '/coffee/roasted-beans', aliases: '/category/roasted-beans', audience: 'Khách hàng / Quán', description: 'Cà phê nguyên hạt (Whole Bean) rang mới theo mẻ' },

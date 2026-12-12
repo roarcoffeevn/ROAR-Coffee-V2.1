@@ -131,6 +131,7 @@ export const PINNABLE_UTILITIES_CATALOG: PinnableUtilityItem[] = [
   { id: 'coffee_label_studio', path: '/thiet-ke-tem-nhan-ca-phe', labelVi: 'In Tem Nhãn & EAN-13', labelEn: 'Legal Label Studio', category: 'b2b', tagVi: 'Tem nhãn', tagEn: 'EAN-13' },
   { id: 'roast_ror_analyzer', path: '/phan-tich-me-rang-ror', labelVi: 'Phân Tích Mẻ Rang RoR/DTR', labelEn: 'Roast RoR Analyzer', category: 'b2b', tagVi: 'Xưởng rang', tagEn: 'RoR Lab' },
   { id: 'machine_grinder_advisor', path: '/chon-may-pha-ca-phe', labelVi: 'Chọn Máy Pha & Máy Xay', labelEn: 'Machine Advisor', category: 'cafe', tagVi: 'Thiết bị', tagEn: 'Equipment' },
+  { id: 'sales_landing', path: '/mua-ngay', labelVi: 'Trang Ưu Đãi Rang Mộc', labelEn: 'Pure Roast Offer Page', category: 'user', tagVi: 'Ưu đãi -15%', tagEn: 'Offer -15%' },
 ];
 
 const VALID_PIN_IDS = new Set(PINNABLE_UTILITIES_CATALOG.map((item) => item.id));

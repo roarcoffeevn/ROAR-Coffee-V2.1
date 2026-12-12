@@ -246,6 +246,18 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; sc
       'Gợi ý cấu hình máy pha Espresso, máy xay và hệ lọc nước tối ưu cho Gia đình, Văn phòng, Xe Take-away và Quán 1–2 Group kèm bảng hoàn vốn.',
     schemaType: 'WebApplication',
   },
+  '/mua-ngay': {
+    title: 'Cà Phê Rang Mộc 100% Hái Chín Tây Nguyên — Combo Ưu Đãi Đến 22% | ROAR COFFEE®',
+    description:
+      'Không tẩm bơ, không độn đậu nành/bắp. Giao tươi trong 48h sau hạ mẻ, chọn cỡ xay theo dụng cụ pha, Freeship 0₫ & đổi gu miễn phí 7 ngày.',
+    schemaType: 'OfferCatalog',
+  },
+  '/landing': {
+    title: 'Cà Phê Rang Mộc 100% Hái Chín Tây Nguyên — Combo Ưu Đãi Đến 22% | ROAR COFFEE®',
+    description:
+      'Không tẩm bơ, không độn đậu nành/bắp. Giao tươi trong 48h sau hạ mẻ, chọn cỡ xay theo dụng cụ pha, Freeship 0₫ & đổi gu miễn phí 7 ngày.',
+    schemaType: 'OfferCatalog',
+  },
 };
 
 function buildRouteMeta(reqPath: string): RouteMeta {
