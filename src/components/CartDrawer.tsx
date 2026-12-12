@@ -48,6 +48,7 @@ export const CartDrawer: React.FC = () => {
   });
   const [giftCardNote, setGiftCardNote] = useState('');
   const [giftNoteEditorOpen, setGiftNoteEditorOpen] = useState(false);
+  const [manualVoucherInput, setManualVoucherInput] = useState('');
   const [neighborPassArea, setNeighborPassArea] = useState<string>('');
   const [lastOrder, setLastOrder] = useState<{
     order_number: string;
@@ -289,9 +290,9 @@ export const CartDrawer: React.FC = () => {
   }, [upsellCatalog, cart, freeShipRemaining, needsNutsPairing, needsCoffeePairing]);
 
   const quickVoucherOptions = useMemo(() => {
-    const items: Array<{ code: string; label: string; isGame: boolean }> = [];
+    const items: Array<{ code: string; label: string; badge: string; minOrderVnd: number; isGame: boolean }> = [];
     const seen = new Set<string>();
-    const pushUnique = (item: { code: string; label: string; isGame: boolean }) => {
+    const pushUnique = (item: { code: string; label: string; badge: string; minOrderVnd: number; isGame: boolean }) => {
       if (seen.has(item.code)) return;
       seen.add(item.code);
       items.push(item);
@@ -299,7 +300,9 @@ export const CartDrawer: React.FC = () => {
     if (hasNeighborPass && cartSubtotalVnd >= 150000) {
       pushUnique({
         code: 'ROARNEIGHBOR12',
-        label: t('ROARNEIGHBOR12 · Thẻ Hàng Xóm (-12%)', 'ROARNEIGHBOR12 · Neighbor Pass (-12%)'),
+        label: t('Thẻ Hàng Xóm', 'Neighbor Pass'),
+        badge: '-12%',
+        minOrderVnd: 150000,
         isGame: false,
       });
     }
@@ -307,7 +310,9 @@ export const CartDrawer: React.FC = () => {
     if (quest.claimed) {
       pushUnique({
         code: DAILY_QUEST_REWARD_CODE,
-        label: t(`${DAILY_QUEST_REWARD_CODE} · Quà Nhiệm vụ -10%`, `${DAILY_QUEST_REWARD_CODE} · Quest -10%`),
+        label: t('Quà Nhiệm vụ', 'Daily Quest'),
+        badge: '-10%',
+        minOrderVnd: 0,
         isGame: true,
       });
     }
@@ -315,31 +320,73 @@ export const CartDrawer: React.FC = () => {
       if (!c.promo_code) continue;
       pushUnique({
         code: c.promo_code,
-        label: `${c.promo_code} · ${lang === 'en' ? c.reward_label_en : c.reward_label_vi}`,
+        label: lang === 'en' ? c.reward_label_en : c.reward_label_vi,
+        badge: t('Quà Game', 'Game'),
+        minOrderVnd: 0,
         isGame: true,
       });
     }
-    if (hasCoffeeInCart && hasNutsInCart && cartSubtotalVnd >= 200000) {
+    if (hasCoffeeInCart && hasNutsInCart) {
       pushUnique({
         code: 'ROARCOMBO10',
-        label: t('ROARCOMBO10 · Ghép cặp Cà Phê × Hạt (-10%)', 'ROARCOMBO10 · Coffee × Nuts Pair (-10%)'),
+        label: t('Cà Phê × Hạt', 'Coffee × Nuts'),
+        badge: '-10%',
+        minOrderVnd: 200000,
         isGame: false,
       });
     }
-    if (cartSubtotalVnd >= 450000 && cartCount >= 5) {
-      pushUnique({ code: 'ROARCOMBO15', label: 'ROARCOMBO15 · Combo 5+ (-15%)', isGame: false });
-    }
-    if (cartSubtotalVnd >= 250000 && cartCount >= 3) {
-      pushUnique({ code: 'ROARCOMBO10', label: 'ROARCOMBO10 · Combo 3+ (-10%)', isGame: false });
-    }
-    if (cartSubtotalVnd >= 400000) {
-      pushUnique({ code: 'ROARCOMBO12', label: 'ROARCOMBO12 · -12%', isGame: false });
-    }
-    if (cartSubtotalVnd >= 300000) {
-      pushUnique({ code: 'ROARWELCOME10', label: 'ROARWELCOME10 · -10%', isGame: false });
-    }
-    return items.slice(0, 5);
-  }, [activeGameClaims, cartSubtotalVnd, cartCount, hasCoffeeInCart, hasNutsInCart, hasNeighborPass, lang, t]);
+    // Always-visible 1-Tap ROAR Voucher Wallet chips
+    pushUnique({
+      code: 'ROARWELCOME10',
+      label: t('Khách mới', 'Welcome'),
+      badge: '-10%',
+      minOrderVnd: 200000,
+      isGame: false,
+    });
+    pushUnique({
+      code: 'ROARCOMBO15',
+      label: t('Combo tiết kiệm', 'Combo Deal'),
+      badge: '-15%',
+      minOrderVnd: 450000,
+      isGame: false,
+    });
+    pushUnique({
+      code: 'ROARCOMBO12',
+      label: t('Đơn từ 400K', '400K+ Order'),
+      badge: '-12%',
+      minOrderVnd: 400000,
+      isGame: false,
+    });
+    pushUnique({
+      code: 'ROARSAVE30',
+      label: t('Tự pha tại nhà', 'Home Brew'),
+      badge: '-30K',
+      minOrderVnd: 250000,
+      isGame: false,
+    });
+    pushUnique({
+      code: 'ROARGU15',
+      label: t('Chuẩn Gu MBTI', 'Quiz Match'),
+      badge: '-15%',
+      minOrderVnd: 250000,
+      isGame: false,
+    });
+    pushUnique({
+      code: 'ROARREFILL5',
+      label: t('Mua lại 3s', '3s Refill'),
+      badge: '-5%',
+      minOrderVnd: 0,
+      isGame: false,
+    });
+    pushUnique({
+      code: 'ROARNHOM50',
+      label: t('Mở khóa nhóm', 'Group Unlock'),
+      badge: '-50K',
+      minOrderVnd: 350000,
+      isGame: false,
+    });
+    return items.slice(0, 8);
+  }, [activeGameClaims, cartSubtotalVnd, hasCoffeeInCart, hasNutsInCart, hasNeighborPass, lang, t]);
 
   const availablePoints = user?.points?.available || 0;
   const maxRedeemPts = user && availablePoints > 0 && cartSubtotalVnd > 0
@@ -788,52 +835,111 @@ export const CartDrawer: React.FC = () => {
 
         {cart.length > 0 && (
           <div className="p-5 sm:p-6 bg-white dark:bg-[#16221C] border-t border-[#202020]/10 dark:border-white/10 space-y-3.5">
-            {/* Quick Game & Store Voucher Picker */}
+            {/* 1-Tap ROAR Voucher Wallet Picker */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-[#202020]/80 dark:text-[#F1EFEA]/80 inline-flex items-center gap-1.5">
+                <span className="font-semibold text-[#202020]/85 dark:text-[#F1EFEA]/85 inline-flex items-center gap-1.5">
                   <Tag className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667]" />
-                  <span>{t('Mã giảm giá & Quà Game', 'Vouchers & Game Rewards')}</span>
+                  <span>{t('Ví Voucher 1 Chạm (Không cần nhập)', '1-Tap Voucher Wallet')}</span>
                 </span>
-                {quickVoucherOptions.length === 0 && (
-                  <Link
-                    to={localePath('/play')}
-                    onClick={() => setCartOpen(false)}
-                    className="text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
-                  >
-                    <Gamepad2 className="w-3 h-3" />
-                    <span>{t('Săn mã ngay →', 'Win Codes →')}</span>
-                  </Link>
-                )}
+                <Link
+                  to={localePath('/mo-khoa-qua-nhom')}
+                  onClick={() => setCartOpen(false)}
+                  className="text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <Gamepad2 className="w-3 h-3" />
+                  <span>{t('Mở mã -50K →', 'Unlock 50K →')}</span>
+                </Link>
               </div>
 
               {quickVoucherOptions.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
                   {quickVoucherOptions.map((opt) => {
                     const active = pendingVoucherCode === opt.code;
+                    const needsMore = opt.minOrderVnd > 0 && cartSubtotalVnd < opt.minOrderVnd;
                     return (
                       <button
                         key={opt.code}
                         type="button"
-                        onClick={() => setPendingVoucherCode(active ? '' : opt.code)}
+                        onClick={() => {
+                          if (active) {
+                            setPendingVoucherCode('');
+                            return;
+                          }
+                          setPendingVoucherCode(opt.code);
+                          if (needsMore) {
+                            showToast(
+                              t(
+                                `Đã chọn ${opt.code} — thêm ${formatPrice(opt.minOrderVnd - cartSubtotalVnd)} để đủ mức áp dụng!`,
+                                `Selected ${opt.code} — add ${formatPrice(opt.minOrderVnd - cartSubtotalVnd)} more to unlock!`
+                              )
+                            );
+                          }
+                        }}
                         className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[#00552B] border-[#00552B] text-white'
-                            : 'bg-[#F8F5EF] dark:bg-[#0E1512] border-[#202020]/15 dark:border-white/15 text-[#202020] dark:text-[#F1EFEA] hover:border-[#00552B]'
+                            ? 'bg-[#00552B] border-[#00552B] text-white shadow-sm'
+                            : needsMore
+                            ? 'bg-[#F8F5EF]/60 dark:bg-[#0E1512]/60 border-dashed border-[#202020]/20 dark:border-white/20 text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:border-[#00552B]'
+                            : 'bg-[#F8F5EF] dark:bg-[#0E1512] border-[#00552B]/25 dark:border-[#C6A667]/30 text-[#202020] dark:text-[#F1EFEA] hover:border-[#00552B]'
                         }`}
                       >
                         {active && <Check className="w-3 h-3 text-[#C6A667]" />}
-                        <span>{opt.label}</span>
+                        <span className="font-mono font-bold">{opt.code}</span>
+                        <span
+                          className={`px-1 py-0.5 rounded text-[10px] font-bold ${
+                            active
+                              ? 'bg-[#C6A667] text-[#111111]'
+                              : 'bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#C6A667]'
+                          }`}
+                        >
+                          {opt.badge}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
               )}
 
+              {/* Compact Manual Voucher Code Input */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const cleaned = manualVoucherInput.trim().toUpperCase();
+                  if (!cleaned) return;
+                  setPendingVoucherCode(cleaned);
+                  setManualVoucherInput('');
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={manualVoucherInput}
+                  onChange={(e) => setManualVoucherInput(e.target.value)}
+                  placeholder={t('Hoặc nhập mã riêng (VD: ROARWELCOME10)...', 'Or enter custom code...')}
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-[#F8F5EF]/70 dark:bg-[#0E1512] text-[11px] font-mono uppercase placeholder:normal-case placeholder:font-sans text-[#202020] dark:text-[#F1EFEA] focus:outline-none focus:border-[#00552B]"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-lg bg-[#202020] dark:bg-[#C6A667] text-white dark:text-[#111111] text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+                >
+                  {t('Áp mã', 'Apply')}
+                </button>
+              </form>
+
               {pendingVoucherCode && previewVoucherMsg && (
-                <p className="text-[11px] font-medium text-[#00552B] dark:text-[#C6A667]">
-                  {t(`Mã ${pendingVoucherCode}: `, `Code ${pendingVoucherCode}: `)}
-                  <span className="font-bold">{previewVoucherMsg}</span>
+                <p className="text-[11px] font-medium text-[#00552B] dark:text-[#C6A667] flex items-center justify-between gap-2">
+                  <span>
+                    {t(`Mã ${pendingVoucherCode}: `, `Code ${pendingVoucherCode}: `)}
+                    <span className="font-bold">{previewVoucherMsg}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPendingVoucherCode('')}
+                    className="text-[10px] underline opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+                  >
+                    {t('Bỏ chọn', 'Remove')}
+                  </button>
                 </p>
               )}
             </div>

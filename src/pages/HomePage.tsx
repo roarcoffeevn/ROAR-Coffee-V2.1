@@ -63,6 +63,7 @@ import { AdaptiveLogo } from '../components/AdaptiveLogo';
 import { LazyViewportSection } from '../components/LazyViewportSection';
 import { MediaImage } from '../components/MediaImage';
 import { ProductQuickViewModal } from '../components/ProductQuickViewModal';
+import { SEO_LANDING_HUBS } from '../lib/seoLandingCatalog';
 import { ScrollReveal } from '../components/ScrollReveal';
 import { lazyNamedWithRetry } from '../lib/lazyWithRetry';
 
@@ -4071,6 +4072,107 @@ export const HomePage: React.FC = () => {
               </Link>
             </ScrollReveal>
           ))}
+        </div>
+      </section>
+
+      {/* 15. QUICK-ACCESS SEO SOLUTION HUBS & VIRAL GROWTH STRIP */}
+      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 pb-8 pt-2">
+        <div className="rounded-2xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#00552B] dark:text-[#C6A667]">
+                {t('Chọn Cà Phê Chuẩn Gu · Công Cụ Viral', 'Curated Coffee Hubs · Viral Tools')}
+              </p>
+              <h2 className="text-lg sm:text-xl font-bold text-[#202020] dark:text-[#F1EFEA] mt-0.5">
+                {t('Tìm nhanh đúng dòng cà phê & ưu đãi tiết kiệm nhất', 'Jump straight to your brew style & best-value tools')}
+              </h2>
+            </div>
+            <Link
+              to={localePath('/giai-phap')}
+              className="text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <span>{t('Xem tất cả 9 Chuyên trang', 'Browse all 9 Hubs')}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {[
+              {
+                to: '/so-sanh-chi-phi-1-ly',
+                kickerVi: 'TIẾT KIỆM TỚI 14 TRIỆU/NĂM',
+                kickerEn: 'SAVE UP TO 14M VND/YEAR',
+                titleVi: 'Tính Tiền Cà Phê 1 Năm',
+                titleEn: '1-Year Coffee Cost Calculator',
+                descVi: 'So sánh giá 1 ly quán 45K vs tự pha ROAR chỉ từ 6.000₫ + xuất thẻ 9:16.',
+                descEn: 'Compare 45K cafe cups vs 6K home brew + export 9:16 card.',
+              },
+              {
+                to: '/mo-khoa-qua-nhom',
+                kickerVi: 'MỜI 2 BẠN · NHẬN QUÀ NGAY',
+                kickerEn: 'INVITE 2 FRIENDS · INSTANT GIFT',
+                titleVi: 'Mở Khóa 50K / Phin Giấy 0₫',
+                titleEn: 'Unlock 50K / Free Drip Bag',
+                descVi: 'Chia sẻ mã ROARNHOM50 cho bạn bè cùng thưởng thức cà phê rang mộc sạch.',
+                descEn: 'Share ROARNHOM50 with friends to unlock instant clean-roast rewards.',
+              },
+              {
+                to: '/tim-gu-ca-phe',
+                kickerVi: 'TRẮC NGHIỆM 30 GIÂY · -15%',
+                kickerEn: '30-SEC TASTE QUIZ · -15%',
+                titleVi: 'Tìm Đúng Gu Cà Phê MBTI',
+                titleEn: 'MBTI Coffee Taste Quiz',
+                descVi: 'Gợi ý Combo 2 túi hợp gu nhất kèm mã ROARGU15 và ảnh Story 9:16.',
+                descEn: 'Get a 2-bag matched bundle with ROARGU15 & 9:16 Story export.',
+              },
+              {
+                to: '/tuyen-koc-ctv',
+                kickerVi: 'VỐN 0₫ · HOA HỒNG TỚI 12%',
+                kickerEn: 'ZERO CAPITAL · UP TO 12%',
+                titleVi: 'Làm KOC / CTV ROAR COFFEE',
+                titleEn: 'Join ROAR KOC & Affiliate',
+                descVi: 'Lấy link + QR + 4 kịch bản quay TikTok 15s sẵn dùng chỉ trong 10 giây.',
+                descEn: 'Generate your link, QR & 4 ready-to-film 15s TikTok scripts.',
+              },
+            ].map((item) => (
+              <Link
+                key={item.to}
+                to={localePath(item.to)}
+                className="group rounded-xl border border-[#202020]/10 dark:border-white/10 bg-[#F8F5EF]/70 dark:bg-[#0E1512]/80 hover:border-[#00552B] dark:hover:border-[#C6A667] p-3.5 flex flex-col justify-between gap-2 transition-colors"
+              >
+                <div className="space-y-1">
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#00552B] dark:text-[#C6A667]">
+                    {lang === 'vi' ? item.kickerVi : item.kickerEn}
+                  </p>
+                  <p className="text-sm font-bold text-[#202020] dark:text-[#F1EFEA] group-hover:text-[#00552B] dark:group-hover:text-[#F3D79B] transition-colors">
+                    {lang === 'vi' ? item.titleVi : item.titleEn}
+                  </p>
+                  <p className="text-[11px] text-[#202020]/65 dark:text-[#F1EFEA]/65 leading-relaxed">
+                    {lang === 'vi' ? item.descVi : item.descEn}
+                  </p>
+                </div>
+                <span className="text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667] inline-flex items-center gap-1">
+                  <span>{t('Mở ngay', 'Open now')}</span>
+                  <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+            ))}
+          </div>
+
+          <div className="pt-3 border-t border-[#202020]/8 dark:border-white/8 flex flex-wrap items-center gap-x-2.5 gap-y-2">
+            <span className="text-[11px] font-semibold text-[#202020]/60 dark:text-[#F1EFEA]/60">
+              {t('Theo nhu cầu:', 'By intent:')}
+            </span>
+            {SEO_LANDING_HUBS.map((hub) => (
+              <Link
+                key={hub.slug}
+                to={localePath(hub.directPath)}
+                className="text-xs font-medium text-[#202020]/80 dark:text-[#F1EFEA]/85 hover:text-[#00552B] dark:hover:text-[#F3D79B] px-2.5 py-1 rounded-md border border-[#202020]/10 dark:border-white/10 hover:border-[#00552B]/40 dark:hover:border-[#C6A667]/40 bg-[#F8F5EF]/50 dark:bg-[#0E1512]/50 transition-colors"
+              >
+                {lang === 'vi' ? hub.keywordTagVi : hub.keywordTagEn}
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 

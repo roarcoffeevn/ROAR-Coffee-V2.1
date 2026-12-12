@@ -110,6 +110,7 @@ export const ProductDetailPage: React.FC = () => {
   const [restockEmail, setRestockEmail] = useState('');
   const [restockSubmitting, setRestockSubmitting] = useState(false);
   const [restockSaved, setRestockSaved] = useState(false);
+  const [etaRegion, setEtaRegion] = useState<'hcm' | 'hn' | 'other'>('hcm');
 
   useEffect(() => {
     fetchJournalWithFallback()
@@ -1491,6 +1492,91 @@ export const ProductDetailPage: React.FC = () => {
                 );
               })()}
 
+              {/* Live Roast Dispatch & Regional Delivery ETA Box */}
+              {!isGreen && !isGiftVoucher && (() => {
+                const now = new Date();
+                const cutoffBefore14 = now.getHours() < 14;
+                const formatShortDate = (daysAhead: number) => {
+                  const d = new Date(now.getTime() + daysAhead * 86400000);
+                  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+                };
+                const dispatchOffset = cutoffBefore14 ? 0 : 1;
+                const dispatchTextVi = cutoffBefore14
+                  ? `Rang & đóng gói hôm nay (${formatShortDate(0)})`
+                  : `Rang mẻ sáng mai (${formatShortDate(1)})`;
+                const dispatchTextEn = cutoffBefore14
+                  ? `Roasted & packed today (${formatShortDate(0)})`
+                  : `Fresh morning roast tomorrow (${formatShortDate(1)})`;
+
+                const etaConfig = {
+                  hcm: {
+                    labelVi: 'TP.HCM',
+                    labelEn: 'HCMC',
+                    windowVi: `Nhận hàng ${formatShortDate(dispatchOffset)} – ${formatShortDate(dispatchOffset + 1)} (Hỏa tốc 2h–24h)`,
+                    windowEn: `Arrives ${formatShortDate(dispatchOffset)} – ${formatShortDate(dispatchOffset + 1)} (Express 2–24h)`,
+                  },
+                  hn: {
+                    labelVi: 'Hà Nội',
+                    labelEn: 'Hanoi',
+                    windowVi: `Nhận hàng ${formatShortDate(dispatchOffset + 2)} – ${formatShortDate(dispatchOffset + 3)} (2–3 ngày)`,
+                    windowEn: `Arrives ${formatShortDate(dispatchOffset + 2)} – ${formatShortDate(dispatchOffset + 3)} (2–3 days)`,
+                  },
+                  other: {
+                    labelVi: 'Toàn quốc',
+                    labelEn: 'Nationwide',
+                    windowVi: `Nhận hàng ${formatShortDate(dispatchOffset + 2)} – ${formatShortDate(dispatchOffset + 4)} (2–4 ngày)`,
+                    windowEn: `Arrives ${formatShortDate(dispatchOffset + 2)} – ${formatShortDate(dispatchOffset + 4)} (2–4 days)`,
+                  },
+                }[etaRegion];
+
+                return (
+                  <div className="rounded-xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#16221C] p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-[#003D25] dark:text-[#F3D79B] inline-flex items-center gap-1.5">
+                        <Flame className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667] shrink-0" />
+                        <span>{t(dispatchTextVi, dispatchTextEn)}</span>
+                      </p>
+                      <div className="inline-flex items-center rounded-lg border border-[#202020]/12 dark:border-white/12 p-0.5 bg-[#F8F5EF] dark:bg-[#0E1512]">
+                        {(['hcm', 'hn', 'other'] as const).map((regionKey) => {
+                          const active = etaRegion === regionKey;
+                          const label =
+                            regionKey === 'hcm'
+                              ? t('TP.HCM', 'HCMC')
+                              : regionKey === 'hn'
+                              ? t('Hà Nội', 'Hanoi')
+                              : t('Tỉnh khác', 'Other');
+                          return (
+                            <button
+                              key={regionKey}
+                              type="button"
+                              onClick={() => setEtaRegion(regionKey)}
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-semibold cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-[#00552B] text-white'
+                                  : 'text-[#202020]/70 dark:text-[#F1EFEA]/70 hover:text-[#00552B]'
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#202020]/80 dark:text-[#F1EFEA]/80 pt-1.5 border-t border-[#202020]/8 dark:border-white/8">
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Truck className="w-3.5 h-3.5 text-[#00552B] dark:text-[#C6A667] shrink-0" />
+                        <span>{t(etaConfig.windowVi, etaConfig.windowEn)}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#00552B] dark:text-[#C6A667]">
+                        <Clock className="w-3 h-3 shrink-0" />
+                        <span>{t('Đổi trả 7 ngày · Van 1 chiều', '7-day guarantee · 1-way valve')}</span>
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Back-in-Stock / Fresh Batch Alert Box */}
               {(effectiveVariantStock <= 0 || restockOpen) ? (
                 <form
@@ -2720,6 +2806,12 @@ export const ProductDetailPage: React.FC = () => {
                   {!isGreen && (
                     <span className="text-[11px] text-[#202020]/65 dark:text-[#F1EFEA]/65 truncate">
                       · {hasVolumeTiers ? `${quantity} kg` : localizeVariantLabel(activeVariant.label, lang)}
+                    </span>
+                  )}
+                  {!isGreen && !isGiftVoucher && (
+                    <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-semibold text-[#00552B] dark:text-[#C6A667] bg-[#00552B]/8 dark:bg-[#C6A667]/12 px-2 py-0.5 rounded-md shrink-0">
+                      <Flame className="w-3 h-3 shrink-0" />
+                      <span>{t('Rang mới 48h · Giao 24h', 'Fresh Roast 48h · Fast Ship')}</span>
                     </span>
                   )}
                 </div>

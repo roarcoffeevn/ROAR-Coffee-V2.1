@@ -25,6 +25,7 @@ import { MediaImage } from './MediaImage';
 import { fetchJournalWithFallback, fetchProductsWithFallback } from '../lib/staticFallback';
 import { DEFAULT_GAME_CONFIGS, GAME_URL_SLUGS } from '../lib/gamesCatalog';
 import { ROAR_SITEMAP_ROUTES } from '../lib/sitemapRoutesCatalog';
+import { SEO_LANDING_HUBS } from '../lib/seoLandingCatalog';
 
 interface GlobalSearchModalProps {
   open: boolean;
@@ -44,6 +45,106 @@ interface SearchShortcut {
 }
 
 const BREW_AND_FEATURE_SHORTCUTS: SearchShortcut[] = [
+  {
+    id: 'seo-solutions-hub',
+    group: 'feature',
+    titleVi: '9 Chuyên Trang Chọn Cà Phê Theo Nhu Cầu & Khu Vực',
+    titleEn: '9 Curated Coffee Solution Hubs (Brew Style & Region)',
+    subtitleVi: 'Pha phin, Espresso cho quán, Eat-Clean 2 kcal, Phin giấy văn phòng, TP.HCM & Hà Nội',
+    subtitleEn: 'Phin, Espresso wholesale, Eat-Clean 2 kcal, Office Drip Bags, HCMC & Hanoi',
+    path: '/giai-phap',
+    keywords: 'giai phap chon ca phe pha phin espresso eat clean giam can tphcm ha noi van phong',
+  },
+  {
+    id: 'quick-buy-30s',
+    group: 'feature',
+    titleVi: 'Mua Nhanh 30 Giây · Combo Bán Chạy (-15% + Freeship)',
+    titleEn: '30-Sec Quick Buy · Best-Selling Combos (-15%)',
+    subtitleVi: 'Chốt nhanh top dòng cà phê rang mộc sạch với mã ROARCOMBO15',
+    subtitleEn: 'Fast-track checkout for ROAR top pure-roasted coffees with ROARCOMBO15',
+    path: '/mua-ngay',
+    keywords: 'mua ngay mua nhanh deal hot flash sale combo giam 15%',
+  },
+  {
+    id: 'coffee-savings-1yr',
+    group: 'feature',
+    titleVi: 'Tính Tiền Tiết Kiệm Cà Phê 1 Năm (Quán vs Tự Pha)',
+    titleEn: '1-Year Coffee Savings Calculator (Cafe vs Home Brew)',
+    subtitleVi: 'So sánh 45K/ly quán vs 6K/ly ROAR rang mộc + xuất thẻ Story 9:16 + mã ROARSAVE30',
+    subtitleEn: 'Compare cafe spend vs home brew + export 9:16 card + ROARSAVE30',
+    path: '/so-sanh-chi-phi-1-ly',
+    keywords: 'tinh tien ca phe 1 nam so sanh chi phi 1 ly tiet kiem roarsave30 viral',
+  },
+  {
+    id: 'group-gift-unlock',
+    group: 'feature',
+    titleVi: 'Mời 2 Bạn Mở Khóa Quà 50K / Phin Giấy 0₫',
+    titleEn: 'Invite 2 Friends · Unlock 50K Voucher / Free Drip Bag',
+    subtitleVi: 'Rủ đồng nghiệp/bạn bè cùng uống cà phê sạch để mở khóa ngay mã ROARNHOM50',
+    subtitleEn: 'Share clean-roast link with 2 friends to unlock ROARNHOM50 instantly',
+    path: '/mo-khoa-qua-nhom',
+    keywords: 'mo khoa qua nhom moi 2 ban tang 50k phin giay 0d roarnhom50 ru ban',
+  },
+  {
+    id: 'koc-ctv-zero-capital',
+    group: 'feature',
+    titleVi: 'Tuyển KOC / CTV Vốn 0₫ · Hoa Hồng Tới 12%',
+    titleEn: 'ROAR KOC & Affiliate Program (0 Capital · Up to 12%)',
+    subtitleVi: 'Tính thu nhập tháng, lấy link + QR trong 10s & 4 kịch bản quay TikTok 15s sẵn dùng',
+    subtitleEn: 'Commission simulator, 10s link/QR generator & 4 ready-to-film 15s scripts',
+    path: '/tuyen-koc-ctv',
+    keywords: 'tuyen koc ctv cong tac vien affiliate von 0d hoa hong tiktok kiem tien',
+  },
+  {
+    id: 'taste-quiz-mbti',
+    group: 'feature',
+    titleVi: 'Trắc Nghiệm Gu Cà Phê MBTI (30 Giây · -15%)',
+    titleEn: '30-Sec MBTI Coffee Taste Quiz (-15%)',
+    subtitleVi: 'Tìm chuẩn 2 túi cà phê hợp gu + xuất thẻ 9:16 + áp mã ROARGU15',
+    subtitleEn: 'Match your ideal 2-bag bundle + 9:16 Story card + ROARGU15',
+    path: '/tim-gu-ca-phe',
+    keywords: 'tim gu ca phe trac nghiem mbti quiz chon ca phe roargu15',
+  },
+  {
+    id: 'calorie-eat-clean',
+    group: 'feature',
+    titleVi: 'Tính Calo Ly Cà Phê · Chế Độ Eat-Clean 2 Kcal',
+    titleEn: 'Coffee Calorie Calculator · 2 Kcal Eat-Clean',
+    subtitleVi: 'So sánh calo bạc xỉu, cà phê sữa đá vs cà phê đen rang mộc 2 kcal',
+    subtitleEn: 'Compare milk coffee vs 2 kcal pure black roasted coffee',
+    path: '/tinh-calo-ly-ca-phe',
+    keywords: 'tinh calo ly ca phe eat clean giam can gym 2 kcal ca phe den',
+  },
+  {
+    id: 'pure-coffee-scanner',
+    group: 'feature',
+    titleVi: 'Soi Nhãn Cà Phê Sạch vs Cà Phê Tẩm Đậu Nành',
+    titleEn: 'Pure vs Adulterated Coffee Label Scanner',
+    subtitleVi: 'Kiểm tra dấu hiệu cà phê rang mộc 100% không tẩm bơ bắp hóa chất',
+    subtitleEn: 'Verify 100% pure roast vs soy/corn/butter adulterated coffee',
+    path: '/soi-nhan-ca-phe-sach',
+    keywords: 'soi nhan ca phe sach nguyen chat khong tam bo dau nanh phan biet',
+  },
+  {
+    id: 'smart-restock-3s',
+    group: 'feature',
+    titleVi: 'Nhắc Hết Hạt Thông Minh · Mua Lại 3s (-5%)',
+    titleEn: 'Smart Restock Reminder · 3s Reorder (-5%)',
+    subtitleVi: 'Tính ngày hết túi cà phê & đặt lại đúng gu kèm mã ROARREFILL5',
+    subtitleEn: 'Calculate bag run-out date & reorder in 3s with ROARREFILL5',
+    path: '/nhac-het-hat',
+    keywords: 'nhac het hat mua lai 3s roarefill5 roarrefill5 dinh ky',
+  },
+  ...SEO_LANDING_HUBS.map((hub) => ({
+    id: `seo-hub-${hub.slug}`,
+    group: 'guide' as const,
+    titleVi: hub.keywordTagVi,
+    titleEn: hub.keywordTagEn,
+    subtitleVi: hub.heroHeadingVi,
+    subtitleEn: hub.heroHeadingEn,
+    path: hub.directPath,
+    keywords: `${hub.slug.replace(/-/g, ' ')} ${hub.keywordTagVi} ${hub.keywordTagEn} ${hub.promoCode}`,
+  })),
   {
     id: 'barista-vision-ai',
     group: 'feature',
@@ -949,24 +1050,24 @@ const BREW_AND_FEATURE_SHORTCUTS: SearchShortcut[] = [
 ];
 
 const TRENDING_TERMS_VI = [
-  'Điều rang muối',
-  'Mắc ca',
+  'Cà phê pha phin',
+  'Tính tiền cà phê 1 năm',
+  'Mở khóa quà 50K',
+  'Eat-Clean 2 kcal',
+  'Làm KOC vốn 0₫',
+  'Espresso cho quán',
+  'Tìm gu MBTI',
   'Combo tiết kiệm',
-  'Dinh dưỡng 7 ngày',
-  'Đậm vị ít chua',
-  'Bột cacao',
-  'Phin giấy',
-  'Quà tặng 300k',
 ];
 const TRENDING_TERMS_EN = [
-  'Salted Cashews',
-  'Macadamias',
-  'Combo Builder',
-  '7-Day Nutrition',
-  'Bold low acid',
-  'Cacao powder',
-  'Drip Bag',
-  'Gift under 300k',
+  'Phin Coffee',
+  '1-Year Savings',
+  'Unlock 50K Gift',
+  'Eat-Clean 2 kcal',
+  'KOC Program',
+  'Cafe Espresso',
+  'Taste Quiz',
+  'Combo Deals',
 ];
 
 const RECENT_SEARCH_KEY = 'roar_recent_searches';

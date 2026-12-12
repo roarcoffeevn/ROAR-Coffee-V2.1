@@ -14,6 +14,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { recordAndFetchSiteTraffic } from '../lib/productionTrafficAnalytics';
 import { hardRefreshToHome } from '../lib/hardRefreshHome';
+import { SEO_LANDING_HUBS } from '../lib/seoLandingCatalog';
 
 interface VisitStatsState {
   onlineNow: number;
@@ -119,12 +120,19 @@ const FOOTER_DIRECTORY: FooterTopGroup[] = [
         titleVi: 'Pha chế, Tương tác & Ưu đãi',
         titleEn: 'Brewing, Interactive & Perks',
         links: [
-          { to: '/tools', labelVi: 'Trung tâm Tiện ích theo vai trò', labelEn: 'Role-Based Tools Directory', highlight: true },
+          { to: '/giai-phap', labelVi: '9 Chuyên Trang Chọn Cà Phê Theo Gu', labelEn: '9 Curated Coffee Solution Hubs', highlight: true },
+          { to: '/mua-ngay', labelVi: 'Mua Nhanh 30 Giây (Deal Hot)', labelEn: '30-Sec Quick Buy Deals', highlight: true },
+          { to: '/so-sanh-chi-phi-1-ly', labelVi: 'Tính Tiền Tiết Kiệm Cà Phê 1 Năm', labelEn: '1-Year Coffee Savings Calculator', highlight: true },
+          { to: '/mo-khoa-qua-nhom', labelVi: 'Mời 2 Bạn Mở Khóa 50K / Phin 0₫', labelEn: 'Invite 2 Friends · Unlock 50K Gift', highlight: true },
+          { to: '/tim-gu-ca-phe', labelVi: 'Trắc Nghiệm Gu Cà Phê (30s)', labelEn: '30s Coffee Taste Quiz' },
+          { to: '/tinh-calo-ly-ca-phe', labelVi: 'Tính Calo Ly Cà Phê Eat-Clean', labelEn: 'Coffee Calorie Calculator' },
+          { to: '/soi-nhan-ca-phe-sach', labelVi: 'Soi Nhãn Cà Phê Sạch vs Tẩm', labelEn: 'Pure vs Adulterated Coffee Scanner' },
+          { to: '/tools', labelVi: 'Trung tâm Tiện ích theo vai trò', labelEn: 'Role-Based Tools Directory' },
           { to: '/brewing', labelVi: 'Hướng dẫn pha chế', labelEn: 'Brewing Guide' },
-          { to: '/brewing-handbook', labelVi: 'Cẩm nang pha chế (15 bài)', labelEn: 'Brewing Handbook (15 Guides)', highlight: true },
-          { to: '/coffee-lab', labelVi: 'Coffee Lab · Tìm Gu & Phối Trộn', labelEn: 'Coffee Lab · Taste & Blend', highlight: true },
+          { to: '/brewing-handbook', labelVi: 'Cẩm nang pha chế (15 bài)', labelEn: 'Brewing Handbook (15 Guides)' },
+          { to: '/coffee-lab', labelVi: 'Coffee Lab · Tìm Gu & Phối Trộn', labelEn: 'Coffee Lab · Taste & Blend' },
           { to: '/dau-gia', labelVi: 'Đấu Giá Live ROAR', labelEn: 'ROAR Live Auction' },
-          { to: '/promotions', labelVi: 'Ưu đãi & Khuyến mãi', labelEn: 'Promotions & Vouchers', highlight: true },
+          { to: '/promotions', labelVi: 'Ưu đãi & Khuyến mãi', labelEn: 'Promotions & Vouchers' },
           { to: '/play', labelVi: 'ROAR Play & Win (Nhận Quà)', labelEn: 'ROAR Play & Win (Gifts)' },
         ],
       },
@@ -140,6 +148,7 @@ const FOOTER_DIRECTORY: FooterTopGroup[] = [
         titleVi: 'Đại lý, B2B & Gia công OEM',
         titleEn: 'Distributors, B2B & OEM',
         links: [
+          { to: '/tuyen-koc-ctv', labelVi: 'Tuyển KOC / CTV Vốn 0₫ (Hoa hồng 12%)', labelEn: 'KOC & Affiliate Program (Up to 12%)', highlight: true },
           { to: '/dai-ly', labelVi: 'Đăng ký Đại lý Phân phối', labelEn: 'Become a Distributor', highlight: true },
           { to: '/cong-dai-ly', labelVi: 'Cổng Đại Lý & Bảng Giá Sỉ', labelEn: 'Distributor Self-Service Portal' },
           { to: '/partners', labelVi: 'Bán sỉ & HORECA', labelEn: 'Wholesale & HORECA' },
@@ -547,6 +556,69 @@ export const Footer: React.FC = () => {
           })}
         </div>
       </div>
+
+      {/* Always-Crawlable Sitewide SEO Hub & Viral Tools Link Matrix */}
+      <nav
+        aria-label={t('Chuyên trang chọn cà phê và công cụ tiện ích', 'Coffee solution hubs and viral tools')}
+        className="border-b border-white/10 bg-[#00331E]/60"
+      >
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-4 space-y-3">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-[11px] leading-relaxed">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#C6A667] shrink-0">
+              {t('Tìm kiếm phổ biến:', 'Popular Searches:')}
+            </span>
+            <Link
+              to={localePath('/giai-phap')}
+              className="text-[#F3D79B] font-semibold hover:text-white hover:underline underline-offset-2 transition-colors"
+            >
+              {t('Tất cả 9 Chuyên trang Gu Cà Phê', 'All 9 Coffee Solution Hubs')}
+            </Link>
+            {SEO_LANDING_HUBS.map((hub) => (
+              <React.Fragment key={hub.slug}>
+                <span className="text-white/25" aria-hidden="true">·</span>
+                <Link
+                  to={localePath(hub.directPath)}
+                  className="text-[#F8F5EF]/80 hover:text-white hover:underline underline-offset-2 transition-colors"
+                >
+                  {t(hub.keywordTagVi, hub.keywordTagEn)}
+                </Link>
+              </React.Fragment>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-[11px] leading-relaxed pt-2 border-t border-white/8">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#C6A667] shrink-0">
+              {t('Công cụ & Ưu đãi Viral:', 'Viral Tools & Deals:')}
+            </span>
+            {[
+              { to: '/mua-ngay', vi: 'Mua nhanh 30s (-15%)', en: '30s Quick Buy (-15%)', gold: true },
+              { to: '/so-sanh-chi-phi-1-ly', vi: 'Tính tiền cà phê 1 năm', en: '1-Year Coffee Savings' },
+              { to: '/mo-khoa-qua-nhom', vi: 'Mời 2 bạn mở khóa 50K', en: 'Invite 2 Friends · 50K Gift' },
+              { to: '/tim-gu-ca-phe', vi: 'Trắc nghiệm Gu Cà Phê 30s', en: '30s Taste Quiz' },
+              { to: '/tinh-calo-ly-ca-phe', vi: 'Tính Calo Eat-Clean', en: 'Coffee Calorie Calc' },
+              { to: '/soi-nhan-ca-phe-sach', vi: 'Soi nhãn Cà phê Sạch', en: 'Pure Coffee Scanner' },
+              { to: '/thu-thach-7-ngay', vi: 'Thử thách 7 Ngày Rang Mộc', en: '7-Day Pure Roast Challenge' },
+              { to: '/anh-danh-gia', vi: 'Ảnh đánh giá khách thật (4.9★)', en: 'Verified Photo Reviews (4.9★)' },
+              { to: '/nhac-het-hat', vi: 'Nhắc hết hạt & Mua lại 3s', en: '3s Smart Restock (-5%)' },
+              { to: '/tuyen-koc-ctv', vi: 'Tuyển KOC / CTV vốn 0₫', en: 'KOC & Affiliate Program' },
+            ].map((item, idx) => (
+              <React.Fragment key={item.to}>
+                {idx > 0 && <span className="text-white/25" aria-hidden="true">·</span>}
+                <Link
+                  to={localePath(item.to)}
+                  className={
+                    item.gold
+                      ? 'text-[#F3D79B] font-semibold hover:text-white hover:underline underline-offset-2 transition-colors'
+                      : 'text-[#F8F5EF]/80 hover:text-white hover:underline underline-offset-2 transition-colors'
+                  }
+                >
+                  {t(item.vi, item.en)}
+                </Link>
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+      </nav>
 
       {/* Admin-Only Live Website Traffic Bar (Hidden from standard users & guests) */}
       {isAdmin && (

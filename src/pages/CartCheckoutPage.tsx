@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   FileText,
   Gamepad2,
   Gift,
@@ -29,6 +30,7 @@ import {
   Tag,
   Trash2,
   Truck,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { MediaImage } from '../components/MediaImage';
@@ -48,6 +50,7 @@ import {
   validateRoarCubeVoucher,
 } from '../lib/roarCubeStore';
 import { getActiveAmbassadorCode } from '../lib/staticAffiliateRuntime';
+import { exportViralStoryCardPng } from '../lib/viralResultCardExporter';
 import {
   buildDynamicVietQrUrl,
   fireAdminNotify,
@@ -1616,6 +1619,7 @@ export const CheckoutPage: React.FC = () => {
   const [confirmedDeliveryPlan, setConfirmedDeliveryPlan] = useState<DeliveryPlan>('once');
   const [confirmedSubDiscount, setConfirmedSubDiscount] = useState<number>(0);
   const [hasNeighborPass, setHasNeighborPass] = useState<boolean>(false);
+  const [exportingOrderCard, setExportingOrderCard] = useState<boolean>(false);
 
   const isDigitalVoucherCartItem = (c: any) => {
     const sku = String(c?.sku || '').toUpperCase();
@@ -2238,6 +2242,87 @@ export const CheckoutPage: React.FC = () => {
             >
               {t('Tạo Bao Lì Xì 5 Suất →', 'Create 5-Slot Envelope →')}
             </Link>
+          </div>
+
+          {/* Post-Checkout Viral Loop: 9:16 Clean-Roast Order Story Card + Invite 2 Friends Unlock 50K */}
+          <div className="rounded-lg bg-[#003D25] text-[#F8F5EF] border border-[#C6A667]/35 px-4 py-3.5 text-xs text-left space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-2.5">
+              <div className="flex items-start gap-2.5">
+                <Sparkles className="w-4 h-4 text-[#C6A667] shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-[#F3D79B]">
+                    {t(
+                      'Khoe Đơn "100% Cà Phê Sạch" Lên Story · Mở Khóa Quà 50K Cho Đơn Sau',
+                      'Share Your 100% Pure-Roast Order Story · Unlock 50K Next Order'
+                    )}
+                  </p>
+                  <p className="text-[11px] text-[#F8F5EF]/80 mt-0.5">
+                    {t(
+                      'Tải ngay thẻ Story 9:16 kèm mã đơn & QR mời bạn, hoặc rủ 2 đồng nghiệp cùng mở khóa voucher ROARNHOM50 (-50K) / Phin Giấy 0₫.',
+                      'Download a 9:16 Story badge stamped with your order & QR, or invite 2 friends to unlock ROARNHOM50 (-50K) / Free Drip Bag.'
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={exportingOrderCard}
+                onClick={async () => {
+                  setExportingOrderCard(true);
+                  try {
+                    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
+                    const inviteUrl = `${origin}/mo-khoa-qua-nhom?ref=${encodeURIComponent(confirmedOrder.orderNumber)}`;
+                    const itemCount = confirmedItems.reduce((sum, it) => sum + Number(it?.quantity || 1), 0) || 1;
+                    await exportViralStoryCardPng({
+                      kicker: 'ROAR COFFEE® · CHỨNG NHẬN ĐƠN RANG MỘC',
+                      title: 'Tôi Chọn 100% Cà Phê Rang Mộc Sạch',
+                      heroValue: '100%',
+                      heroUnit: 'KHÔNG TẨM BƠ · KHÔNG ĐẬU NÀNH',
+                      verdictBadge: `ĐƠN ${confirmedOrder.orderNumber} · RANG MỚI 48H`,
+                      verdictTone: 'emerald',
+                      verdictSummary: `Vừa chốt ${itemCount} sản phẩm rang mộc chuẩn Tây Nguyên — rang mới theo đơn & đóng van 1 chiều giữ trọn hương nguyên bản.`,
+                      metrics: [
+                        { label: 'Mã đơn xác thực', value: confirmedOrder.orderNumber, accent: 'gold' },
+                        { label: 'Cam kết rang', value: 'Rang mới 48h', accent: 'emerald' },
+                        { label: 'Quà mời bạn', value: 'ROARNHOM50 (-50K)', accent: 'amber' },
+                      ],
+                      targetUrl: inviteUrl,
+                      voucherCode: 'ROARNHOM50',
+                      voucherSubtitle: 'Quét QR nhận ngay mã -50K hoặc Phin Giấy 0₫',
+                      ctaLine: 'Quét QR để nhận quà cà phê sạch cùng mình!',
+                      fileSlug: `roar-don-ca-phe-sach-${confirmedOrder.orderNumber}`,
+                    });
+                    showToast(
+                      t(
+                        'Đã tải thẻ Story 9:16! Đăng lên Facebook/IG/TikTok ngay nhé.',
+                        '9:16 Story card downloaded! Ready to post on IG/TikTok.'
+                      )
+                    );
+                  } catch {
+                    showToast(t('Không thể xuất ảnh thẻ lúc này, thử lại sau.', 'Unable to export card right now.'));
+                  } finally {
+                    setExportingOrderCard(false);
+                  }
+                }}
+                className="px-3.5 py-2 rounded-lg bg-[#C6A667] hover:bg-[#d8b878] text-[#111111] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {exportingOrderCard
+                    ? t('Đang xuất thẻ 9:16...', 'Rendering 9:16 card...')
+                    : t('Tải Thẻ Story 9:16 Khoe Đơn', 'Download 9:16 Order Story Card')}
+                </span>
+              </button>
+              <Link
+                to={localePath(`/mo-khoa-qua-nhom?ref=${encodeURIComponent(confirmedOrder.orderNumber)}`)}
+                className="px-3.5 py-2 rounded-lg bg-white/12 hover:bg-white/20 text-white border border-white/20 font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Users className="w-3.5 h-3.5 text-[#E6CB8A] shrink-0" />
+                <span>{t('Mời 2 Bạn Mở Khóa 50K / Phin 0₫ →', 'Invite 2 Friends · Unlock 50K →')}</span>
+              </Link>
+            </div>
           </div>
           <div className="bg-[#F8F5EF] dark:bg-[#0E1512] p-4 rounded-lg text-sm space-y-1 text-left">
             <div className="flex justify-between">
