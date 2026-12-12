@@ -21,6 +21,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { MediaImage } from '../components/MediaImage';
 import { PromoReelExporterModal } from '../components/PromoReelExporterModal';
+import { KocRecruitmentKit } from '../components/KocRecruitmentKit';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { MAX_AFFILIATE_PRODUCTS, saveActiveAmbassadorCode, type AmbassadorShopData } from '../lib/staticAffiliateRuntime';
 
@@ -569,35 +570,36 @@ export const AffiliateMiniShopPage: React.FC = () => {
         )
       ) : /* ---------------- AMBASSADOR CREATOR STUDIO VIEW ---------------- */
       !user ? (
-        <div className="rounded-2xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 p-8 sm:p-10 text-center space-y-5 max-w-xl mx-auto">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-[#00552B]/10 dark:bg-[#C6A667]/15 text-[#00552B] dark:text-[#C6A667] flex items-center justify-center">
-            <Store className="w-6 h-6" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-xl font-bold text-[#202020] dark:text-[#F1EFEA]">
-              {t('Đăng nhập để kích hoạt Gian Hàng Đại Sứ ROAR', 'Sign In to Activate Your Ambassador Mini-Shop')}
-            </h2>
-            <p className="text-sm text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-relaxed">
-              {t(
-                'Sở hữu đường link cá nhân roarcoffee.vn/dai-su/TEN-BAN, giới thiệu Top 3 gu cà phê yêu thích và nhận ngay 8% hoa hồng vào Ví ROAR khi bạn bè đặt hàng.',
-                'Claim your personal link, showcase your Top 3 coffees, and automatically earn 8% wallet commission whenever friends order.'
-              )}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to={localePath('/account')}
-              className="px-5 py-2.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-sm font-semibold transition-colors"
-            >
-              {t('Đăng nhập / Đăng ký miễn phí', 'Sign In / Join Free')}
-            </Link>
-            <button
-              type="button"
-              onClick={() => navigate(localePath('/dai-su/ROAROFFICIAL'))}
-              className="px-5 py-2.5 rounded-lg border border-[#202020]/20 dark:border-white/20 text-sm font-medium cursor-pointer"
-            >
-              {t('Xem gian hàng mẫu', 'Preview Sample Shop')}
-            </button>
+        <div className="space-y-6">
+          <KocRecruitmentKit />
+
+          <div className="rounded-2xl bg-white dark:bg-[#16221C] border border-[#202020]/10 dark:border-white/10 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="space-y-1.5 max-w-2xl">
+              <h2 className="text-lg sm:text-xl font-bold text-[#202020] dark:text-[#F1EFEA]">
+                {t('Đăng nhập để mở Gian Hàng Đại Sứ & theo dõi hoa hồng tự động', 'Sign In to Activate Live Commission Tracking')}
+              </h2>
+              <p className="text-xs sm:text-sm text-[#202020]/70 dark:text-[#F1EFEA]/70 leading-relaxed">
+                {t(
+                  'Lưu gian hàng cá nhân roarcoffee.vn/dai-su/TEN-BAN, chọn Top 3 sản phẩm bạn yêu thích và tự động rút 8% hoa hồng về Ví ROAR mỗi ngày.',
+                  'Save your personal Mini-Shop link, pick your Top 3 coffees, and withdraw 8% commission to your ROAR Wallet anytime.'
+                )}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <Link
+                to={localePath('/account')}
+                className="px-5 py-2.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs sm:text-sm font-bold transition-colors whitespace-nowrap"
+              >
+                {t('Đăng ký KOC / CTV miễn phí', 'Join KOC / CTV Free')}
+              </Link>
+              <button
+                type="button"
+                onClick={() => navigate(localePath('/dai-su/ROAROFFICIAL'))}
+                className="px-4 py-2.5 rounded-lg border border-[#202020]/20 dark:border-white/20 text-xs sm:text-sm font-medium cursor-pointer whitespace-nowrap"
+              >
+                {t('Xem gian hàng mẫu', 'Preview Sample Shop')}
+              </button>
+            </div>
           </div>
         </div>
       ) : (
@@ -966,6 +968,8 @@ export const AffiliateMiniShopPage: React.FC = () => {
               </div>
             </aside>
           </div>
+
+          <KocRecruitmentKit initialHandle={myShop?.handle || handleInput} />
         </div>
       )}
 

@@ -406,6 +406,8 @@ function renderPublicRoutes() {
     <Route path="tra-cuu-don-hang" element={<OrderTrackPage />} />
     <Route path="dai-su" element={<AffiliateMiniShopPage />} />
     <Route path="dai-su/:code" element={<AffiliateMiniShopPage />} />
+    <Route path="tuyen-koc-ctv" element={<AffiliateMiniShopPage />} />
+    <Route path="ctv" element={<AffiliateMiniShopPage />} />
     <Route path="ambassador" element={<AffiliateMiniShopPage />} />
     <Route path="ambassador/:code" element={<AffiliateMiniShopPage />} />
     <Route path="product/:slug" element={<ProductDetailPage />} />

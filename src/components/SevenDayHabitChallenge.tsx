@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Award, CalendarCheck2, Check, Download, Gift, Share2, ShoppingBag, Sparkles } from 'lucide-react';
+import { Award, CalendarCheck2, Camera, Check, Download, Gift, Share2, ShoppingBag, Sparkles } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { OFFICIAL_LOGOS } from '../lib/media';
@@ -124,7 +124,13 @@ export const SevenDayHabitChallenge: React.FC = () => {
   const [nameInput, setNameInput] = useState(store.participantName || user?.fullName || '');
   const [pageCopied, setPageCopied] = useState(false);
   const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
+  const [cardMode, setCardMode] = useState<'polaroid' | 'certificate'>('polaroid');
+  const [cupPhotoImg, setCupPhotoImg] = useState<HTMLImageElement | null>(null);
+  const [polaroidCaption, setPolaroidCaption] = useState(
+    isVi ? 'Sáng tỉnh táo với 100% cà phê rang mộc không pha tạp' : 'Pure highland roast to start the morning clean'
+  );
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const img = new Image();
@@ -132,6 +138,22 @@ export const SevenDayHabitChallenge: React.FC = () => {
     img.onload = () => setLogoImg(img);
     img.src = OFFICIAL_LOGOS.horizontal;
   }, []);
+
+  const handleCupPhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        setCupPhotoImg(img);
+        setCardMode('polaroid');
+        showToast(t('Đã ghép ảnh ly cà phê sáng vào khung Polaroid 9:16!', 'Framed your morning cup in the 9:16 Polaroid!'));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
 
   const persist = (next: HabitStorage) => {
     setStore(next);
@@ -246,6 +268,154 @@ export const SevenDayHabitChallenge: React.FC = () => {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
+    if (cardMode === 'polaroid') {
+      const todayLabel = new Date().toLocaleDateString(isVi ? 'vi-VN' : 'en-US', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+      // Outer dark emerald backdrop
+      ctx.strokeStyle = 'rgba(198, 166, 103, 0.45)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(48, 48, W - 96, H - 96);
+
+      // Top Day Streak & Brand Header
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#C6A667';
+      ctx.font = '700 28px "Be Vietnam Pro", sans-serif';
+      ctx.fillText(
+        isVi
+          ? `CHECK-IN SÁNG · NGÀY ${Math.max(1, completedCount)}/7 SẠCH GU`
+          : `MORNING CHECK-IN · DAY ${Math.max(1, completedCount)}/7 STREAK`,
+        W / 2,
+        155
+      );
+      ctx.fillStyle = '#F8F5EF';
+      ctx.font = '700 54px "Playfair Display", serif';
+      ctx.fillText('ROAR MORNING RITUAL', W / 2, 232);
+
+      // Cream Polaroid Card Frame
+      const cardX = 104;
+      const cardY = 290;
+      const cardW = W - 208;
+      const cardH = 1140;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = 40;
+      ctx.shadowOffsetY = 18;
+      ctx.fillStyle = '#FAF6EE';
+      ctx.fillRect(cardX, cardY, cardW, cardH);
+      ctx.restore();
+
+      // Photo Window inside Polaroid
+      const photoX = cardX + 44;
+      const photoY = cardY + 44;
+      const photoW = cardW - 88;
+      const photoH = 820;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(photoX, photoY, photoW, photoH);
+      ctx.clip();
+
+      if (cupPhotoImg) {
+        const scale = Math.max(photoW / cupPhotoImg.width, photoH / cupPhotoImg.height);
+        const dw = cupPhotoImg.width * scale;
+        const dh = cupPhotoImg.height * scale;
+        ctx.drawImage(cupPhotoImg, photoX + (photoW - dw) / 2, photoY + (photoH - dh) / 2, dw, dh);
+      } else {
+        const cupGrad = ctx.createLinearGradient(photoX, photoY, photoX + photoW, photoY + photoH);
+        cupGrad.addColorStop(0, '#1B3B2B');
+        cupGrad.addColorStop(0.55, '#0F251A');
+        cupGrad.addColorStop(1, '#2C1B10');
+        ctx.fillStyle = cupGrad;
+        ctx.fillRect(photoX, photoY, photoW, photoH);
+        ctx.fillStyle = 'rgba(198, 166, 103, 0.16)';
+        ctx.beginPath();
+        ctx.arc(photoX + photoW / 2, photoY + photoH / 2 - 20, 200, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#F3D79B';
+        ctx.font = '700 44px "Playfair Display", serif';
+        ctx.fillText(isVi ? '100% RANG MỘC' : '100% PURE ROAST', photoX + photoW / 2, photoY + photoH / 2 - 15);
+        ctx.fillStyle = 'rgba(248, 245, 239, 0.78)';
+        ctx.font = '500 26px "Be Vietnam Pro", sans-serif';
+        ctx.fillText(
+          isVi ? 'Tải ảnh ly cà phê sáng của bạn lên đây' : 'Upload your morning cup photo here',
+          photoX + photoW / 2,
+          photoY + photoH / 2 + 42
+        );
+      }
+
+      // Film Date Stamp overlay (bottom-right of photo)
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+      ctx.fillRect(photoX + photoW - 245, photoY + photoH - 64, 225, 44);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#F5C45E';
+      ctx.font = '700 24px monospace';
+      ctx.fillText(`● ${todayLabel}`, photoX + photoW - 36, photoY + photoH - 34);
+      ctx.restore();
+
+      // Polaroid Bottom Handwritten Caption Area
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#003D25';
+      ctx.font = '700 36px "Playfair Display", serif';
+      ctx.fillText(displayName, photoX, photoY + photoH + 74, photoW - 200);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#8A6728';
+      ctx.font = '700 26px monospace';
+      ctx.fillText(`DAY ${Math.max(1, completedCount)} / 7`, photoX + photoW, photoY + photoH + 72);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#2A2A2A';
+      ctx.font = '500 28px "Be Vietnam Pro", sans-serif';
+      const cap = polaroidCaption.trim() || (isVi ? 'Tỉnh táo êm, không pha tạp.' : 'Clean highland energy.');
+      ctx.fillText(`“${cap.slice(0, 56)}”`, photoX, photoY + photoH + 132, photoW);
+
+      ctx.fillStyle = '#00552B';
+      ctx.font = '600 24px monospace';
+      ctx.fillText(
+        completedCount >= 7
+          ? 'UNLOCKED: ROAR7DAY20 (-20%)'
+          : completedCount >= 3
+          ? 'UNLOCKED: ROARHABIT10 (-10%)'
+          : `+${totalBeansEarned} ROAR BEANS EARNED`,
+        photoX,
+        photoY + photoH + 195
+      );
+
+      // 7-Day Mini Progress Pills below Polaroid
+      const dotStart = 210;
+      CHALLENGE_DAYS.forEach((d, idx) => {
+        const cx = dotStart + idx * 110;
+        const cy = 1545;
+        const done = store.completedDays.includes(d.day);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+        ctx.fillStyle = done ? '#C6A667' : 'rgba(255,255,255,0.08)';
+        ctx.fill();
+        ctx.strokeStyle = '#C6A667';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = done ? '#111111' : '#F8F5EF';
+        ctx.font = '700 24px "Be Vietnam Pro", sans-serif';
+        ctx.fillText(`D${d.day}`, cx, cy + 8);
+      });
+
+      if (logoImg) {
+        const crestW = 200;
+        const crestH = (logoImg.height / logoImg.width) * crestW;
+        ctx.drawImage(logoImg, (W - crestW) / 2, 1645, crestW, crestH);
+      }
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#C6A667';
+      ctx.font = '600 28px monospace';
+      ctx.fillText('roarcoffee.vn/thu-thach-7-ngay', W / 2, 1815);
+      return;
+    }
+
     if (logoImg) {
       ctx.save();
       ctx.globalAlpha = 0.055;
@@ -339,7 +509,7 @@ export const SevenDayHabitChallenge: React.FC = () => {
     ctx.fillStyle = '#C6A667';
     ctx.font = '600 30px "Be Vietnam Pro", sans-serif';
     ctx.fillText('roarcoffee.vn/thu-thach-7-ngay', W / 2, 1730);
-  }, [completedCount, displayName, logoImg, isVi, store.completedDays, totalBeansEarned]);
+  }, [cardMode, completedCount, cupPhotoImg, displayName, logoImg, isVi, polaroidCaption, store.completedDays, totalBeansEarned]);
 
   useEffect(() => {
     void document.fonts?.ready.then(() => drawCertificate());
@@ -514,16 +684,49 @@ export const SevenDayHabitChallenge: React.FC = () => {
           })}
         </div>
 
-        {/* Certificate Exporter */}
+        {/* Polaroid Check-in & Certificate 9:16 Exporter */}
         <div className="lg:col-span-4 space-y-4">
-          <div className="p-5 rounded-xl bg-[#003D25] text-[#F8F5EF] space-y-4 border border-[#C6A667]/30">
+          <div className="p-5 rounded-xl bg-[#003D25] text-[#F8F5EF] space-y-3.5 border border-[#C6A667]/30">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-black/25 border border-white/10">
+              <button
+                type="button"
+                onClick={() => setCardMode('polaroid')}
+                className={`py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                  cardMode === 'polaroid' ? 'bg-[#C6A667] text-[#111111]' : 'text-white/75 hover:text-white'
+                }`}
+              >
+                {t('Polaroid Ly Sáng', 'Morning Polaroid')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCardMode('certificate')}
+                className={`py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                  cardMode === 'certificate' ? 'bg-[#C6A667] text-[#111111]' : 'text-white/75 hover:text-white'
+                }`}
+              >
+                {t('Chứng Nhận 7 Ngày', '7-Day Certificate')}
+              </button>
+            </div>
+
             <div className="space-y-1">
               <p className="text-xs font-semibold text-[#C6A667] flex items-center gap-1.5">
-                <Award className="w-4 h-4" />
-                <span>{t('Chứng Nhận 9:16 Của Bạn', 'Your 9:16 Certificate')}</span>
+                {cardMode === 'polaroid' ? <Camera className="w-4 h-4" /> : <Award className="w-4 h-4" />}
+                <span>
+                  {cardMode === 'polaroid'
+                    ? t('Khung Ảnh Polaroid Check-in Sáng 9:16', 'Morning Cup Polaroid Frame 9:16')
+                    : t('Chứng Nhận 7 Ngày 9:16 Của Bạn', 'Your 9:16 Certificate')}
+                </span>
               </p>
-              <p className="text-xs text-white/75">
-                {t('Nhập tên muốn in trên chứng nhận rồi tải ảnh 1080×1920 đăng Story khoe thành tích.', 'Enter your name and download your 1080×1920 certificate card.')}
+              <p className="text-[11px] text-white/75 leading-relaxed">
+                {cardMode === 'polaroid'
+                  ? t(
+                      'Chụp hoặc chọn ảnh ly cà phê sáng để tự động đóng dấu ngày, số chuỗi Check-in & đăng Story khoe gu.',
+                      'Snap or upload your morning coffee to auto-stamp the date, streak count, and share to Stories.'
+                    )
+                  : t(
+                      'Nhập tên muốn in trên chứng nhận rồi tải ảnh 1080×1920 đăng Story khoe thành tích.',
+                      'Enter your name and download your 1080×1920 certificate card.'
+                    )}
               </p>
             </div>
 
@@ -531,9 +734,42 @@ export const SevenDayHabitChallenge: React.FC = () => {
               type="text"
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
-              placeholder={t('Tên in trên Chứng Nhận...', 'Name on certificate...')}
+              placeholder={t('Tên in trên thẻ...', 'Name on card...')}
               className="w-full px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-xs text-white placeholder:text-white/50"
             />
+
+            {cardMode === 'polaroid' && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleCupPhotoUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full py-2 px-3 rounded-lg border border-dashed border-[#C6A667]/70 bg-white/8 hover:bg-white/14 text-[#F3D79B] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Camera className="w-4 h-4" />
+                  <span>
+                    {cupPhotoImg
+                      ? t('Đổi ảnh ly cà phê sáng khác', 'Change Morning Cup Photo')
+                      : t('Chụp / Chọn ảnh ly cà phê sáng', 'Snap / Upload Morning Cup')}
+                  </span>
+                </button>
+                <input
+                  type="text"
+                  value={polaroidCaption}
+                  onChange={(e) => setPolaroidCaption(e.target.value)}
+                  maxLength={60}
+                  placeholder={t('Ghi chú ngắn dưới khung ảnh...', 'Short caption under photo...')}
+                  className="w-full px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-xs text-white placeholder:text-white/50"
+                />
+              </>
+            )}
 
             <div className="flex justify-center">
               <canvas
@@ -547,15 +783,26 @@ export const SevenDayHabitChallenge: React.FC = () => {
               onClick={() => {
                 if (!canvasRef.current) return;
                 const a = document.createElement('a');
-                a.download = `roar-7-ngay-chuan-gu-${completedCount}of7.png`;
+                a.download =
+                  cardMode === 'polaroid'
+                    ? `roar-morning-polaroid-day${Math.max(1, completedCount)}.png`
+                    : `roar-7-ngay-chuan-gu-${completedCount}of7.png`;
                 a.href = canvasRef.current.toDataURL('image/png');
                 a.click();
-                showToast(t('Đã tải Chứng Nhận 7 Ngày 9:16!', 'Downloaded 9:16 7-Day Certificate!'));
+                showToast(
+                  cardMode === 'polaroid'
+                    ? t('Đã tải khung Polaroid Ly Sáng 9:16 — đăng Story ngay!', 'Downloaded 9:16 Morning Polaroid!')
+                    : t('Đã tải Chứng Nhận 7 Ngày 9:16!', 'Downloaded 9:16 7-Day Certificate!')
+                );
               }}
               className="w-full py-2.5 px-4 rounded-xl bg-[#C6A667] hover:bg-[#d8ba7a] text-[#111111] font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
               <Download className="w-4 h-4" />
-              <span>{t('Tải Chứng Nhận 9:16', 'Download 9:16 Certificate')}</span>
+              <span>
+                {cardMode === 'polaroid'
+                  ? t('Tải Ảnh Polaroid 9:16 Đăng Story', 'Download 9:16 Polaroid PNG')
+                  : t('Tải Chứng Nhận 9:16', 'Download 9:16 Certificate')}
+              </span>
             </button>
           </div>
         </div>

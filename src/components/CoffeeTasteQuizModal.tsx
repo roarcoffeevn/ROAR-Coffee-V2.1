@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, RotateCcw, ShoppingBag, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Download, RotateCcw, Share2, ShoppingBag, Sparkles, Ticket } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
+import { exportViralStoryCardPng } from '../lib/viralResultCardExporter';
 import { MediaImage } from './MediaImage';
 import { StoryCardGenerator } from './StoryCardGeneratorModal';
 
@@ -270,7 +271,7 @@ const QUIZ_STORAGE_KEY = 'roar_taste_quiz_result_v1';
 
 export const CoffeeTasteQuiz: React.FC = () => {
   const { lang, t, localePath } = useI18n();
-  const { addToCart, formatPrice, showToast } = useStore();
+  const { addToCart, setCartOpen, setPendingVoucherCode, formatPrice, showToast } = useStore();
   const [products, setProducts] = useState<Product[]>([]);
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, QuizOption>>({});
@@ -282,6 +283,7 @@ export const CoffeeTasteQuiz: React.FC = () => {
     }
   });
   const [storyOpen, setStoryOpen] = useState(false);
+  const [exportingPng, setExportingPng] = useState(false);
 
   useEffect(() => {
     fetchProductsWithFallback()
@@ -348,13 +350,112 @@ export const CoffeeTasteQuiz: React.FC = () => {
   }, [matchedArchetype, products]);
 
   if (matchedArchetype) {
+    const comboTotalVnd = recommendedProducts.reduce((sum, p) => {
+      const firstVar = p.variants?.[0];
+      const isKg = (p.pricing_tiers && p.pricing_tiers.length > 0) || p.category === 'roasted_beans';
+      return sum + (isKg ? p.pricing_tiers?.[0]?.priceVnd || p.price_vnd : firstVar?.priceVnd || p.price_vnd);
+    }, 0);
+    const comboDiscountedVnd = Math.round(comboTotalVnd * 0.85);
+
+    const handleAddMatchedCombo = () => {
+      recommendedProducts.forEach((p) => {
+        const firstVar = p.variants?.[0];
+        const isKg = (p.pricing_tiers && p.pricing_tiers.length > 0) || p.category === 'roasted_beans';
+        addToCart({
+          productId: p.id,
+          slug: p.slug,
+          sku: p.sku,
+          nameVi: p.name_vi,
+          nameEn: p.name_en,
+          variantLabel: isKg ? '1 kg' : firstVar?.label || 'Standard',
+          unitPriceVnd: isKg ? p.pricing_tiers?.[0]?.priceVnd || p.price_vnd : firstVar?.priceVnd || p.price_vnd,
+          unitPriceUsd: isKg ? p.pricing_tiers?.[0]?.priceUsd || p.price_usd : firstVar?.priceUsd || p.price_usd,
+          quantity: 1,
+          imageKey: p.image_key,
+          unit: isKg ? 'kg' : 'unit',
+          pricingTiers: isKg ? p.pricing_tiers : undefined,
+        });
+      });
+      setPendingVoucherCode('ROARGU15');
+      setCartOpen(true);
+      showToast(
+        t(
+          'Đã thêm Combo Chuẩn Gu (2 sản phẩm) & gắn mã ROARGU15 (-15%) vào giỏ hàng!',
+          'Added your matched 2-item Combo & applied ROARGU15 (-15%)!'
+        )
+      );
+    };
+
+    const handleExportMbtiPng = async () => {
+      setExportingPng(true);
+      try {
+        await exportViralStoryCardPng({
+          kicker: lang === 'vi' ? 'ROAR COFFEE® · HỒ SƠ GU CÀ PHÊ 30 GIÂY' : 'ROAR COFFEE® · 30S COFFEE ARCHETYPE',
+          title: lang === 'vi' ? matchedArchetype.nameVi : matchedArchetype.nameEn,
+          heroValue: '98%',
+          heroUnit: lang === 'vi' ? 'ĐỘ CHUẨN GU CÀ PHÊ' : 'TASTE MATCH SCORE',
+          verdictBadge: lang === 'vi' ? matchedArchetype.taglineVi : matchedArchetype.taglineEn,
+          verdictTone: 'emerald',
+          verdictSummary: lang === 'vi' ? matchedArchetype.brewTipVi : matchedArchetype.brewTipEn,
+          metrics: [
+            {
+              label: lang === 'vi' ? 'Dòng hợp gu #1' : 'Top Match #1',
+              value: (lang === 'vi' ? recommendedProducts[0]?.name_vi : recommendedProducts[0]?.name_en) || 'ROAR Pure Roast',
+              accent: 'gold',
+            },
+            {
+              label: lang === 'vi' ? 'Dòng hợp gu #2' : 'Top Match #2',
+              value: (lang === 'vi' ? recommendedProducts[1]?.name_vi : recommendedProducts[1]?.name_en) || 'ROAR Arabica',
+              accent: 'emerald',
+            },
+            {
+              label: lang === 'vi' ? 'Mã ưu đãi riêng' : 'Personal Code',
+              value: 'ROARGU15 (-15%)',
+              accent: 'gold',
+            },
+          ],
+          targetUrl: `https://roarcoffee.vn/tim-gu-ca-phe?gu=${matchedArchetype.slug}&utm_source=story_9x16`,
+          voucherCode: 'ROARGU15',
+          voucherSubtitle:
+            lang === 'vi'
+              ? 'Giảm 15% Combo 2 túi chuẩn gu + Đổi gu miễn phí 7 ngày'
+              : '15% OFF your matched 2-bag combo + 7-day free exchange',
+          ctaLine: lang === 'vi' ? 'Quét QR tìm gu cà phê 30s tại roarcoffee.vn/tim-gu-ca-phe' : 'Scan QR to take the 30s quiz at roarcoffee.vn/tim-gu-ca-phe',
+          fileSlug: `gu-ca-phe-${matchedArchetype.slug}`,
+        });
+        showToast(t('Đã tải Thẻ Gu Cà Phê 9:16 sắc nét — sẵn sàng đăng Story/TikTok!', 'Downloaded 9:16 Coffee Archetype PNG!'));
+      } catch {
+        showToast(t('Không thể xuất ảnh lúc này.', 'Could not export image right now.'));
+      } finally {
+        setExportingPng(false);
+      }
+    };
+
+    const handleShareArchetype = async () => {
+      const shareUrl = `https://roarcoffee.vn/tim-gu-ca-phe?utm_source=user_share&gu=${matchedArchetype.slug}`;
+      const text =
+        lang === 'vi'
+          ? `Gu cà phê của mình là ${matchedArchetype.nameVi}! Thử trắc nghiệm 30 giây tại ROAR COFFEE® để tìm gu & nhận mã giảm 15% ROARGU15:`
+          : `My ROAR Coffee archetype is ${matchedArchetype.nameEn}! Take the 30s taste quiz & get 15% off with ROARGU15:`;
+      try {
+        if (typeof navigator !== 'undefined' && navigator.share) {
+          await navigator.share({ title: matchedArchetype.nameVi, text, url: shareUrl });
+          return;
+        }
+        await navigator.clipboard?.writeText(`${text} ${shareUrl}`);
+        showToast(t('Đã sao chép kết quả Gu Cà Phê — dán gửi bạn bè ngay!', 'Copied quiz result link to share!'));
+      } catch {
+        // user cancelled share
+      }
+    };
+
     return (
       <section className="bg-white dark:bg-[#16221C] rounded-2xl border border-[#202020]/10 dark:border-[#C6A667]/25 overflow-hidden">
         <div className="bg-[#003D25] text-[#F8F5EF] p-6 sm:p-8 flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-2xl space-y-2.5">
             <p className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#C6A667] flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{t('KẾT QUẢ BẢN ĐỒ GU CÀ PHÊ CỦA BẠN', 'YOUR ROAR COFFEE ARCHETYPE')}</span>
+              <span>{t('KẾT QUẢ BẢN ĐỒ GU CÀ PHÊ CỦA BẠN · CHUẨN GU 98%', 'YOUR ROAR COFFEE ARCHETYPE · 98% MATCH')}</span>
             </p>
             <h2 className="text-2xl sm:text-3xl font-bold">
               {lang === 'vi' ? matchedArchetype.nameVi : matchedArchetype.nameEn}
@@ -367,27 +468,79 @@ export const CoffeeTasteQuiz: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={exportingPng}
+              onClick={handleExportMbtiPng}
+              className="px-4 py-2.5 rounded-lg bg-[#C6A667] hover:bg-[#d7b97b] text-[#111111] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>
+                {exportingPng
+                  ? t('Đang xuất 9:16...', 'Exporting...')
+                  : t('Tải Thẻ Gu 9:16 + QR', 'Download 9:16 Card')}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => setStoryOpen(true)}
-              className="px-4 py-2.5 rounded-lg bg-[#C6A667] hover:bg-[#d7b97b] text-[#111111] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="px-3.5 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{t('Xuất Thẻ Gu Story 9:16', 'Export 9:16 Story Card')}</span>
+              <Sparkles className="w-3.5 h-3.5 text-[#C6A667]" />
+              <span>{t('Tùy chỉnh Story', 'Customize Story')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleShareArchetype}
+              className="px-3.5 py-2.5 rounded-lg border border-white/25 hover:bg-white/10 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>{t('Khoe bạn bè', 'Share Result')}</span>
             </button>
             <button
               type="button"
               onClick={handleRestart}
-              className="px-3.5 py-2.5 rounded-lg border border-white/25 hover:bg-white/10 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="px-3.5 py-2.5 rounded-lg border border-white/20 hover:bg-white/10 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>{t('Làm lại trắc nghiệm', 'Retake Quiz')}</span>
+              <span>{t('Làm lại', 'Retake')}</span>
             </button>
           </div>
         </div>
 
         <div className="p-6 sm:p-8 space-y-6">
+          {/* 1-Tap Matched Combo Offer Bar */}
+          {recommendedProducts.length >= 2 && (
+            <div className="rounded-xl bg-gradient-to-r from-[#003D25] to-[#00552B] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-[#C6A667]/40">
+              <div className="space-y-1">
+                <p className="text-[11px] font-mono uppercase tracking-wider text-[#F3D79B] inline-flex items-center gap-1.5">
+                  <Ticket className="w-3.5 h-3.5" />
+                  <span>{t('ƯU ĐÃI RIÊNG SAU TRẮC NGHIỆM · MÃ ROARGU15 (-15%)', 'POST-QUIZ EXCLUSIVE · CODE ROARGU15 (-15%)')}</span>
+                </p>
+                <p className="text-sm sm:text-base font-bold">
+                  {t(
+                    'Đặt trọn Bộ Đôi Chuẩn Gu — Không sợ mua nhầm vị, đổi gu miễn phí 7 ngày',
+                    'Grab Your Matched 2-Bag Combo — 7-Day Free Taste Exchange'
+                  )}
+                </p>
+                <p className="text-xs text-emerald-100/85 font-mono tabular-nums">
+                  <span className="line-through opacity-70 mr-2">{formatPrice(comboTotalVnd)}</span>
+                  <strong className="text-[#F3D79B] text-sm">{formatPrice(comboDiscountedVnd)}</strong>
+                  <span className="ml-2 text-emerald-200">{t('(Đã áp mã -15%)', '(15% OFF applied)')}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddMatchedCombo}
+                className="px-5 py-3 rounded-xl bg-[#C6A667] hover:bg-[#d8b979] text-[#111111] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0 shadow-md"
+              >
+                <ShoppingBag className="w-4 h-4" />
+                <span>{t('Thêm Combo Chuẩn Gu (-15%)', 'Add Matched Combo (-15%)')}</span>
+              </button>
+            </div>
+          )}
+
           <div className="rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 p-4 text-xs sm:text-sm">
             <span className="font-bold text-[#00552B] dark:text-[#C6A667]">
               {t('Gợi ý pha chế chuẩn gu:', 'Recommended Brew Tip:')}

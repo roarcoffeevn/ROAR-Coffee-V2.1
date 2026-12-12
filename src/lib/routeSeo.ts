@@ -1514,6 +1514,22 @@ const STATIC_ROUTE_SEO: Record<string, RouteSeoMeta> = {
     schemaType: 'WebApplication',
     appCategory: 'LifestyleApplication',
   },
+  '/tuyen-koc-ctv': {
+    titleVi: 'Tuyển KOC & Cộng Tác Viên Bán Cà Phê Không Cần Vốn — Hoa Hồng 8% | ROAR',
+    titleEn: 'Zero-Capital Coffee Affiliate & KOC Program — Earn 8% Commission | ROAR COFFEE®',
+    descVi: 'Làm CTV / KOC bán cà phê rang mộc ROAR không cần vốn, không ôm hàng: tính thu nhập thụ động, lấy kho kịch bản TikTok 15s và tạo Link/QR giới thiệu trong 10 giây.',
+    descEn: 'Join the ROAR COFFEE® zero-capital KOC & affiliate program: estimate monthly earnings, copy 15s TikTok scripts, and generate your tracking QR in 10 seconds.',
+    schemaType: 'WebApplication',
+    appCategory: 'BusinessApplication',
+    faqItems: [
+      {
+        qVi: 'Làm Cộng Tác Viên / KOC bán cà phê ROAR có cần bỏ vốn nhập hàng không?',
+        aVi: 'Hoàn toàn 0₫ vốn và không cần ôm hàng. Bạn chỉ cần tạo Link/QR Gian Hàng Đại Sứ cá nhân; khi khách đặt hàng qua link, ROAR trực tiếp rang mới, đóng gói giao hàng và cộng tự động 8% hoa hồng vào Ví ROAR.',
+        qEn: 'Do I need upfront capital or inventory to join ROAR KOC / Affiliate?',
+        aEn: 'Zero capital required. Share your personal tracking link or QR code; ROAR roasts and ships every order while crediting 8% commission automatically.',
+      },
+    ],
+  },
 };
 
 function upsertMetaTag(attr: 'name' | 'property', key: string, content: string) {

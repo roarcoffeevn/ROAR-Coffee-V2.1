@@ -6,6 +6,7 @@ import {
   Check,
   Coffee,
   Copy,
+  MessageCircle,
   ShoppingBag,
   Sparkles,
 } from 'lucide-react';
@@ -44,7 +45,7 @@ function formatIcsDate(d: Date): string {
 
 export const SmartRestockBirthdayHub: React.FC = () => {
   const { lang, t } = useI18n();
-  const { addToCart, formatPrice, setPendingVoucherCode, showToast } = useStore();
+  const { addToCart, setCartOpen, formatPrice, setPendingVoucherCode, showToast } = useStore();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [state, setState] = useState<CoffeePassportState>(() => loadLocalPassport());
@@ -185,12 +186,33 @@ export const SmartRestockBirthdayHub: React.FC = () => {
       quantity: 1,
       imageKey: selectedProduct.image_key,
     });
+    setPendingVoucherCode('ROARREFILL5');
+    setCartOpen(true);
     showToast(
       t(
-        `Đã thêm ${selectedProduct.name_vi} đúng gu vào giỏ hàng!`,
-        `Added ${selectedProduct.name_en} to your cart!`
+        `Đã đặt lại ${selectedProduct.name_vi} đúng gu + tự áp mã khách quen ROARREFILL5 (-5%)!`,
+        `Reordered ${selectedProduct.name_en} + auto-applied ROARREFILL5 (-5%)!`
       )
     );
+  };
+
+  const handleCopyZaloReminder = async () => {
+    const prodName = selectedProduct ? (lang === 'vi' ? selectedProduct.name_vi : selectedProduct.name_en) : 'ROAR Coffee';
+    const msg =
+      lang === 'vi'
+        ? `⏰ Lịch nhắc hết cà phê ROAR: Túi ${prodName} (${state.restockBagGrams}g) dự kiến hết ngày ${runOutDate.toLocaleDateString('vi-VN')}. Đặt mẻ rang mới đẹp nhất ngày ${optimalReorderDate.toLocaleDateString('vi-VN')} (mã khách quen -5%: ROARREFILL5) tại https://roarcoffee.vn/nhac-het-hat`
+        : `⏰ ROAR Refill Reminder: ${prodName} (${state.restockBagGrams}g) runs out around ${runOutDate.toLocaleDateString('en-US')}. Reorder fresh roast on ${optimalReorderDate.toLocaleDateString('en-US')} with 5% off code ROARREFILL5 at https://roarcoffee.vn/nhac-het-hat`;
+    try {
+      await navigator.clipboard?.writeText(msg);
+      showToast(
+        t(
+          'Đã sao chép lịch nhắc! Dán vào Zalo "Cloud của tôi" hoặc nhóm văn phòng nhé.',
+          'Copied reminder text! Paste it into Zalo or your team chat.'
+        )
+      );
+    } catch {
+      showToast(msg);
+    }
   };
 
   const handleActivateBirthdayClub = () => {
@@ -367,7 +389,7 @@ export const SmartRestockBirthdayHub: React.FC = () => {
               className="px-4 py-2.5 rounded-xl bg-[#C6A667] hover:bg-[#b59454] text-[#0E1512] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4" />
-              <span>{t('Mua Lại Đúng Gu Ngay', '1-Tap Reorder Now')}</span>
+              <span>{t('Mua Lại Đúng Gu Trong 3s (-5%)', '3-Sec 1-Tap Reorder (-5%)')}</span>
             </button>
             <button
               type="button"
@@ -375,7 +397,15 @@ export const SmartRestockBirthdayHub: React.FC = () => {
               className="px-3.5 py-2.5 rounded-xl border border-[#C6A667]/60 text-[#E6CC93] hover:bg-[#C6A667]/15 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
               <CalendarPlus className="w-4 h-4" />
-              <span>{t('Tải Lịch Nhắc (.ics)', 'Add Calendar (.ics)')}</span>
+              <span>{t('Lịch Điện Thoại (.ics)', 'Calendar (.ics)')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyZaloReminder}
+              className="px-3.5 py-2.5 rounded-xl border border-emerald-300/40 text-emerald-200 hover:bg-emerald-400/15 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>{t('Gửi Nhắc Zalo', 'Copy Zalo Reminder')}</span>
             </button>
             <button
               type="button"

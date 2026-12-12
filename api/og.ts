@@ -276,6 +276,18 @@ const STATIC_ROUTE_META: Record<string, { title: string; description: string; sc
       'Tạo phòng nhóm 3 người kèm mã QR gửi Zalo/Messenger. Khi đủ 3/3 thành viên, cả nhóm mở khóa mã ROARNHOM50 (-50K) hoặc ROARPHINGIAY0D.',
     schemaType: 'WebApplication',
   },
+  '/tuyen-koc-ctv': {
+    title: 'Tuyển KOC & Cộng Tác Viên Bán Cà Phê Không Cần Vốn — Hoa Hồng 8% | ROAR COFFEE®',
+    description:
+      'Làm CTV / KOC bán cà phê rang mộc ROAR 0₫ vốn: bảng tính thu nhập thụ động, 4 kịch bản quay TikTok 15 giây & tạo Link/QR giới thiệu cá nhân trong 10 giây.',
+    schemaType: 'WebApplication',
+  },
+  '/tim-gu-ca-phe': {
+    title: 'Trắc Nghiệm Tìm Gu Cà Phê 30 Giây + Xuất Thẻ Tính Cách 9:16 | ROAR COFFEE®',
+    description:
+      'Trả lời 4 câu hỏi nhanh khám phá bản đồ gu cà phê cá nhân (Hổ, Sư Tử, Cáo, Đại Bàng...), tải thẻ Story 9:16 kèm QR & đặt Combo chuẩn gu giảm 15% (ROARGU15).',
+    schemaType: 'WebApplication',
+  },
   '/ca-phe-rang-moc-pha-phin': {
     title: 'Cà Phê Rang Mộc Pha Phin Ngon — 100% Hái Chín Tây Nguyên | ROAR COFFEE®',
     description:
