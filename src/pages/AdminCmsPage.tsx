@@ -98,6 +98,7 @@ import { AdminCustomerExportPanel } from '../components/admin/AdminCustomerExpor
 import { AdminHeroBannerManager } from '../components/admin/AdminHeroBannerManager';
 import { AdminGamesManager } from '../components/admin/AdminGamesManager';
 import { AdminCombosManager } from '../components/admin/AdminCombosManager';
+import { TOTAL_GAMES_COUNT } from '../lib/gamesCatalog';
 import { AdminSlashAuctionManager } from '../components/admin/AdminSlashAuctionManager';
 import { AdminNotificationsCenter } from '../components/admin/AdminNotificationsCenter';
 import { AdminInventoryManager } from '../components/admin/AdminInventoryManager';
@@ -1197,7 +1198,7 @@ export const AdminCmsPage: React.FC = () => {
       items: [
         { id: 'promotions', label: t('Khuyến mãi & Voucher', 'Promotions & Vouchers'), icon: <Tag className="w-4 h-4" />, count: promotions.length },
         { id: 'socialflow', label: t('SocialFlow V1.1 Hub (AI & Đa kênh)', 'SocialFlow V1.1 Hub'), icon: <Megaphone className="w-4 h-4" /> },
-        { id: 'games', label: t('ROAR Play & Win (79 Games)', 'ROAR Play & Win (79 Games)'), icon: <Gamepad2 className="w-4 h-4" /> },
+        { id: 'games', label: t(`ROAR Play & Win (${TOTAL_GAMES_COUNT} Games)`, `ROAR Play & Win (${TOTAL_GAMES_COUNT} Games)`), icon: <Gamepad2 className="w-4 h-4" /> },
         { id: 'roar_gift', label: t('ROAR Gift V2 CMS', 'ROAR Gift V2 CMS'), icon: <Gift className="w-4 h-4" /> },
         { id: 'roar_cube', label: t('ROAR Cube 3D CMS', 'ROAR Cube 3D CMS'), icon: <Boxes className="w-4 h-4" /> },
         { id: 'short_links', label: t('Rút gọn Link (/s/)', 'Short URL Tool (/s/)'), icon: <Link2 className="w-4 h-4" /> },

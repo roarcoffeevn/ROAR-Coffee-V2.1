@@ -150,6 +150,14 @@ const TrialPack99kPage = lazyNamedWithRetry(
   () => import('./pages/TrialPack99kPage'),
   'TrialPack99kPage'
 );
+const GrindDialInTroubleshooterPage = lazyNamedWithRetry(
+  () => import('./pages/UtilityToolsSuitePage'),
+  'GrindDialInTroubleshooterPage'
+);
+const PartnerWifiStandeePage = lazyNamedWithRetry(
+  () => import('./pages/UtilityToolsSuitePage'),
+  'PartnerWifiStandeePage'
+);
 
 function RouteLoadingFallback() {
   return (
@@ -591,6 +599,10 @@ function renderPublicRoutes() {
     <Route path="custom-blend" element={<CoffeeLabPage defaultTab="blend" />} />
     <Route path="bac-si-pha-che" element={<CoffeeLabPage defaultTab="troubleshoot" />} />
     <Route path="barista-doctor" element={<CoffeeLabPage defaultTab="troubleshoot" />} />
+    <Route path="chuan-hoa-chiet-xuat" element={<GrindDialInTroubleshooterPage />} />
+    <Route path="dial-in-troubleshooter" element={<GrindDialInTroubleshooterPage />} />
+    <Route path="tao-standee-wifi-quan" element={<PartnerWifiStandeePage />} />
+    <Route path="partner-wifi-standee" element={<PartnerWifiStandeePage />} />
     <Route path="lich-caffeine" element={<CoffeeLabPage defaultTab="caffeine" />} />
     <Route path="caffeine-planner" element={<CoffeeLabPage defaultTab="caffeine" />} />
     <Route path="banh-xe-huong-vi" element={<CoffeeLabPage defaultTab="wheel" />} />

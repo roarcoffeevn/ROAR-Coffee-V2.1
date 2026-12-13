@@ -11,6 +11,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Repeat,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { useStore } from '../../context/StoreContext';
+import { AdminSmartRestockRadar } from './AdminSmartRestockRadar';
 import {
   CRM_TRIGGER_OPTIONS,
   getDefaultCrmRules,
@@ -66,6 +68,7 @@ export const AdminCrmAutomationManager: React.FC = () => {
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [cloudReady, setCloudReady] = useState<boolean>(() => canSyncCrmToFirestore());
   const [cloudSyncedAt, setCloudSyncedAt] = useState<string | null>(null);
+  const [crmView, setCrmView] = useState<'workflows' | 'restock_radar'>('workflows');
 
   useEffect(() => {
     const unsub = subscribeFirebaseAuth(() => {
@@ -366,6 +369,38 @@ export const AdminCrmAutomationManager: React.FC = () => {
 
   return (
     <div className="space-y-4">
+      {/* Sub-mode switcher: Workflows vs Smart Restock Radar */}
+      <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-2">
+        <button
+          type="button"
+          onClick={() => setCrmView('workflows')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap transition ${
+            crmView === 'workflows'
+              ? 'bg-[#00552B] text-white'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E2E27]'
+          }`}
+        >
+          <HeartHandshake className="w-4 h-4 text-[#C6A667]" />
+          {t('Kịch bản CSKH Tự Động', 'Automated CRM Workflows')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setCrmView('restock_radar')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap transition ${
+            crmView === 'restock_radar'
+              ? 'bg-[#00552B] text-white'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E2E27]'
+          }`}
+        >
+          <Repeat className="w-4 h-4 text-[#C6A667]" />
+          {t('Radar Nhắc Mua Lại Thông Minh', 'Smart Restock & Re-Order Radar')}
+        </button>
+      </div>
+
+      {crmView === 'restock_radar' ? (
+        <AdminSmartRestockRadar />
+      ) : (
+        <>
       {/* Header Banner */}
       <div className="bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -1051,6 +1086,8 @@ export const AdminCrmAutomationManager: React.FC = () => {
             </div>
           </form>
         </div>
+      )}
+        </>
       )}
     </div>
   );

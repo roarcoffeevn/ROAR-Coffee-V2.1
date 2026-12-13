@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Check, Download, Flame, RotateCcw, Share2, ShoppingBag, Sliders } from 'lucide-react';
+import { Building2, Check, Download, Flame, RotateCcw, Send, Share2, ShoppingBag, Sliders } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { buildCanonicalShareUrl, copyShareText } from '../lib/socialShare';
@@ -169,7 +169,7 @@ function clamp(v: number, min: number, max: number) {
 
 export const CustomBlendStudio: React.FC = () => {
   const { lang, t, localePath } = useI18n();
-  const { user, addToCart, formatPrice, showToast } = useStore();
+  const { user, addToCart, apiFetch, formatPrice, showToast } = useStore();
   const [searchParams] = useSearchParams();
   const isVi = lang === 'vi';
 
@@ -188,6 +188,11 @@ export const CustomBlendStudio: React.FC = () => {
   const [dedication, setDedication] = useState<string>('');
   const [copiedFormula, setCopiedFormula] = useState(false);
   const [tilt, setTilt] = useState<{ rx: number; ry: number; sx: number; sy: number }>({ rx: 0, ry: 0, sx: 50, sy: 35 });
+  const [b2bOpen, setB2bOpen] = useState(false);
+  const [b2bShopName, setB2bShopName] = useState('');
+  const [b2bPhone, setB2bPhone] = useState('');
+  const [b2bMonthlyKg, setB2bMonthlyKg] = useState('30');
+  const [b2bSubmitting, setB2bSubmitting] = useState(false);
 
   // Hydrate shared custom blend from URL query params if present
   useEffect(() => {
@@ -846,33 +851,115 @@ export const CustomBlendStudio: React.FC = () => {
               </button>
             </div>
 
-            {/* Live 5-Axis Sensory Forecast */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-semibold text-[#202020] dark:text-[#F1EFEA]">
-                {t('Dự báo cảm quan ly cà phê sau rang', 'Live Sensory Cup Forecast')}
-              </h4>
-              {[
-                { label: t('Độ đậm (Body)', 'Body'), val: computed.body },
-                { label: t('Hương thơm (Aroma)', 'Aroma'), val: computed.aroma },
-                { label: t('Hậu ngọt (Sweetness)', 'Sweetness'), val: computed.sweetness },
-                { label: t('Chua thanh (Acidity)', 'Acidity'), val: computed.acidity },
-                { label: t('Độ tỉnh táo (Intensity)', 'Intensity'), val: computed.intensity },
-              ].map((row) => (
-                <div key={row.label} className="grid grid-cols-12 items-center gap-2">
-                  <span className="col-span-5 text-xs text-[#202020]/75 dark:text-[#F1EFEA]/80 truncate">
-                    {row.label}
-                  </span>
-                  <div className="col-span-5 h-1.5 rounded-full bg-[#202020]/10 dark:bg-white/12 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#00552B] dark:bg-[#C6A667] transition-all duration-150"
-                      style={{ width: `${(row.val / 5) * 100}%` }}
-                    />
-                  </div>
-                  <span className="col-span-2 text-right font-mono text-xs font-bold tabular-nums text-[#202020] dark:text-[#F1EFEA]">
-                    {row.val.toFixed(1)}
-                  </span>
+            {/* Live 5-Axis Sensory Forecast + SVG Radar */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-semibold text-[#202020] dark:text-[#F1EFEA]">
+                  {t('Biểu đồ Radar Cảm Quan 5 Trục', '5-Axis Sensory Radar Forecast')}
+                </h4>
+                <span className="text-[11px] font-mono text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                  ~{Math.round(computed.caffeineMgCup)} mg Caffeine/ly
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-3 items-center">
+                {(() => {
+                  const axes = [
+                    { label: 'Body', val: computed.body },
+                    { label: 'Aroma', val: computed.aroma },
+                    { label: 'Sweet', val: computed.sweetness },
+                    { label: 'Acid', val: computed.acidity },
+                    { label: 'Strong', val: computed.intensity },
+                  ];
+                  const cx = 75;
+                  const cy = 75;
+                  const R = 52;
+                  const pt = (idx: number, ratio: number) => {
+                    const ang = (-Math.PI / 2) + (idx * 2 * Math.PI) / axes.length;
+                    return `${(cx + Math.cos(ang) * R * ratio).toFixed(1)},${(cy + Math.sin(ang) * R * ratio).toFixed(1)}`;
+                  };
+                  const polyPoints = axes.map((a, i) => pt(i, Math.min(1, a.val / 5))).join(' ');
+                  return (
+                    <svg viewBox="0 0 150 150" className="w-[144px] h-[144px] mx-auto">
+                      {[0.33, 0.66, 1].map((lvl) => (
+                        <polygon
+                          key={lvl}
+                          points={axes.map((_, i) => pt(i, lvl)).join(' ')}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeOpacity="0.14"
+                          strokeWidth="1"
+                        />
+                      ))}
+                      {axes.map((_, i) => {
+                        const [x2, y2] = pt(i, 1).split(',');
+                        return (
+                          <line
+                            key={i}
+                            x1={cx}
+                            y1={cy}
+                            x2={x2}
+                            y2={y2}
+                            stroke="currentColor"
+                            strokeOpacity="0.14"
+                            strokeWidth="1"
+                          />
+                        );
+                      })}
+                      <polygon
+                        points={polyPoints}
+                        fill="rgba(0, 85, 43, 0.28)"
+                        stroke="#C6A667"
+                        strokeWidth="2"
+                      />
+                      {axes.map((a, i) => {
+                        const ang = (-Math.PI / 2) + (i * 2 * Math.PI) / axes.length;
+                        const lx = cx + Math.cos(ang) * (R + 14);
+                        const ly = cy + Math.sin(ang) * (R + 14) + 3;
+                        return (
+                          <text
+                            key={a.label}
+                            x={lx}
+                            y={ly}
+                            textAnchor="middle"
+                            fontSize="8.5"
+                            fontWeight="700"
+                            fill="currentColor"
+                            opacity="0.72"
+                          >
+                            {a.label}
+                          </text>
+                        );
+                      })}
+                    </svg>
+                  );
+                })()}
+
+                <div className="space-y-2">
+                  {[
+                    { label: t('Độ đậm (Body)', 'Body'), val: computed.body },
+                    { label: t('Hương thơm (Aroma)', 'Aroma'), val: computed.aroma },
+                    { label: t('Hậu ngọt (Sweetness)', 'Sweetness'), val: computed.sweetness },
+                    { label: t('Chua thanh (Acidity)', 'Acidity'), val: computed.acidity },
+                    { label: t('Độ tỉnh táo (Intensity)', 'Intensity'), val: computed.intensity },
+                  ].map((row) => (
+                    <div key={row.label} className="grid grid-cols-12 items-center gap-2">
+                      <span className="col-span-5 text-xs text-[#202020]/75 dark:text-[#F1EFEA]/80 truncate">
+                        {row.label}
+                      </span>
+                      <div className="col-span-5 h-1.5 rounded-full bg-[#202020]/10 dark:bg-white/12 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#00552B] dark:bg-[#C6A667] transition-all duration-150"
+                          style={{ width: `${(row.val / 5) * 100}%` }}
+                        />
+                      </div>
+                      <span className="col-span-2 text-right font-mono text-xs font-bold tabular-nums text-[#202020] dark:text-[#F1EFEA]">
+                        {row.val.toFixed(1)}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
             </div>
           </div>
 
@@ -922,6 +1009,89 @@ export const CustomBlendStudio: React.FC = () => {
                 {copiedFormula ? <Check className="w-3.5 h-3.5 text-[#00552B]" /> : <Share2 className="w-3.5 h-3.5" />}
                 <span>{copiedFormula ? t('Đã chép', 'Copied') : t('Chia sẻ', 'Share')}</span>
               </button>
+            </div>
+
+            {/* B2B Wholesale House-Blend Sample Strip */}
+            <div className="rounded-xl border border-[#C6A667]/40 bg-[#FAF8F3] dark:bg-[#0E1512] p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs">
+                  <span className="font-bold text-[#00552B] dark:text-[#C6A667] inline-flex items-center gap-1">
+                    <Building2 className="w-3.5 h-3.5" />
+                    {t('Chủ quán đặt House-Blend B2B?', 'Café Owner B2B House-Blend?')}
+                  </span>
+                  <div className="text-[11px] font-mono tabular-nums text-[#202020]/70 dark:text-[#F1EFEA]/70 mt-0.5">
+                    {(() => {
+                      const baseKg = Math.round((computed.priceVnd / (weight / 1000)) * 0.92);
+                      return `10kg: ${formatPrice(Math.round(baseKg * 0.84))}/kg · 30kg: ${formatPrice(Math.round(baseKg * 0.77))}/kg · 100kg: ${formatPrice(Math.round(baseKg * 0.71))}/kg`;
+                    })()}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setB2bOpen((v) => !v)}
+                  className="px-3 py-1.5 rounded-lg bg-[#C6A667] hover:bg-[#d8b878] text-[#111] text-xs font-bold cursor-pointer whitespace-nowrap"
+                >
+                  {b2bOpen ? t('Đóng form', 'Close') : t('Yêu cầu rang mẫu thử B2B', 'Request B2B Sample')}
+                </button>
+              </div>
+
+              {b2bOpen && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                  <input
+                    value={b2bShopName}
+                    onChange={(e) => setB2bShopName(e.target.value)}
+                    placeholder={t('Tên quán / công ty', 'Café / Company name')}
+                    className="rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    value={b2bPhone}
+                    onChange={(e) => setB2bPhone(e.target.value)}
+                    placeholder={t('Số điện thoại / Zalo', 'Phone / Zalo')}
+                    className="rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] px-2.5 py-1.5 text-xs font-mono"
+                  />
+                  <button
+                    type="button"
+                    disabled={b2bSubmitting}
+                    onClick={async () => {
+                      if (!b2bShopName.trim() || !b2bPhone.trim()) {
+                        showToast(t('Vui lòng nhập tên quán và số điện thoại/Zalo!', 'Please enter café name and phone!'));
+                        return;
+                      }
+                      setB2bSubmitting(true);
+                      try {
+                        const formulaSummary = `House-Blend B2B (${computed.formulaCode}): Robusta ${ratios.robusta}% · Arabica ${ratios.arabica}% · Culi ${ratios.culi}% · Anaerobic ${ratios.anaerobic}% | Mức rang: ${roast} | Sản lượng dự kiến: ${b2bMonthlyKg}kg/tháng`;
+                        const res = await apiFetch('/api/inquiries', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            inquiry_type: 'cafe_wholesale',
+                            company_name: b2bShopName.trim(),
+                            contact_name: b2bShopName.trim(),
+                            phone: b2bPhone.trim(),
+                            email: user?.email || '',
+                            monthly_volume_kg: Number(b2bMonthlyKg) || 30,
+                            notes: formulaSummary,
+                          }),
+                        });
+                        if (res.ok) {
+                          showToast(t('Đã gửi yêu cầu rang mẫu thử B2B về xưởng ROAR! Bộ phận HORECA sẽ liên hệ ngay.', 'Sent custom B2B sample request to ROAR Roastery!'));
+                          setB2bOpen(false);
+                          setB2bShopName('');
+                          setB2bPhone('');
+                        } else {
+                          showToast(t('Không gửi được lúc này — vui lòng thử lại.', 'Could not submit right now.'));
+                        }
+                      } finally {
+                        setB2bSubmitting(false);
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white px-3 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <Send className="w-3.5 h-3.5 text-[#C6A667]" />
+                    <span>{b2bSubmitting ? '...' : t('Gửi xưởng ROAR', 'Send to Roastery')}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

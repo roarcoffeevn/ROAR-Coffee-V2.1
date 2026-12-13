@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calculator, Check, Copy, Flame, Package, Share2, Table2 } from 'lucide-react';
+import { ArrowRight, Calculator, Check, Copy, Flame, Package, Share2, Table2, Wifi } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { type Product, useStore } from '../context/StoreContext';
 import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { productHasCategory } from '../lib/productCategories';
 import { CafeMarginCalculator } from '../components/CafeMarginCalculator';
+import { CafeDrinkMenuCostingMatrix } from '../components/CafeDrinkMenuCostingMatrix';
 import { VerifiedCafeBadgeStudio } from '../components/VerifiedCafeBadgeStudio';
 import { upsertJsonLd } from '../lib/routeSeo';
 
@@ -133,6 +134,13 @@ export const CafeCalculatorPage: React.FC = () => {
             <Table2 className="w-3.5 h-3.5" />
             <span>{t('Đặt sỉ nhanh', 'Quick Order')}</span>
           </Link>
+          <Link
+            to={localePath('/tao-standee-wifi-quan')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#00552B]/30 dark:border-[#C6A667]/40 text-xs font-semibold text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/5"
+          >
+            <Wifi className="w-3.5 h-3.5" />
+            <span>{t('Tạo Standee Wi-Fi QR', 'Wi-Fi QR Standee')}</span>
+          </Link>
         </div>
       </div>
 
@@ -214,6 +222,9 @@ export const CafeCalculatorPage: React.FC = () => {
       ) : (
         <CafeMarginCalculator products={products} standalone />
       )}
+
+      {/* Drink-by-Drink Menu Costing & Daily Break-Even Matrix */}
+      <CafeDrinkMenuCostingMatrix />
 
       {/* B2B Social Proof Badge Generator */}
       <VerifiedCafeBadgeStudio />

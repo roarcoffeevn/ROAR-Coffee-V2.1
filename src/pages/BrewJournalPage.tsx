@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Download, Plus, Star, Trash2 } from 'lucide-react';
+import { BookOpen, Download, Image as ImageIcon, Plus, Sparkles, Star, Trash2 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 
 interface BrewEntry {
@@ -13,12 +13,38 @@ interface BrewEntry {
   eyPct: number;
   tempC: number;
   brewTimeSec: number;
+  aroma?: number; // 1-5
   acidity: number; // 1-5
   sweetness: number; // 1-5
   body: number; // 1-5
+  aftertaste?: number; // 1-5
+  flavorNotes?: string[];
   rating: number; // 1-5
   note: string;
 }
+
+const FLAVOR_WHEEL_GROUPS = [
+  {
+    familyVi: 'Socola & Hạt',
+    familyEn: 'Cocoa & Nutty',
+    notes: ['Sô-cô-la đen', 'Cacao ấm', 'Hạt dẻ rang', 'Hạnh nhân'],
+  },
+  {
+    familyVi: 'Caramel & Mật',
+    familyEn: 'Sweet & Caramel',
+    notes: ['Caramel mật mía', 'Mật ong rừng', 'Đường nâu', 'Vani dịu'],
+  },
+  {
+    familyVi: 'Trái Cây Chín',
+    familyEn: 'Fruity & Citrus',
+    notes: ['Cam sành', 'Mận chín', 'Dâu tây', 'Nho khô', 'Táo đỏ'],
+  },
+  {
+    familyVi: 'Hoa & Thảo Mộc',
+    familyEn: 'Floral & Spice',
+    notes: ['Hoa nhài', 'Hoa cam', 'Trà đen', 'Quế ấm', 'Thảo mộc'],
+  },
+];
 
 const STORAGE_KEY = 'roar_personal_brew_journal_v1';
 
@@ -105,12 +131,21 @@ export const BrewJournalPage: React.FC = () => {
   const [tdsPct, setTdsPct] = useState(1.28);
   const [tempC, setTempC] = useState(92);
   const [brewTimeSec, setBrewTimeSec] = useState(160);
+  const [aroma, setAroma] = useState(4);
   const [acidity, setAcidity] = useState(4);
   const [sweetness, setSweetness] = useState(4);
   const [body, setBody] = useState(3);
+  const [aftertaste, setAftertaste] = useState(4);
+  const [selectedFlavors, setSelectedFlavors] = useState<string[]>(['Hoa cam', 'Mật ong rừng']);
   const [rating, setRating] = useState(5);
   const [note, setNote] = useState('');
   const [filterMethod, setFilterMethod] = useState<string>('ALL');
+
+  const toggleFlavorNote = (fl: string) => {
+    setSelectedFlavors((prev) =>
+      prev.includes(fl) ? prev.filter((x) => x !== fl) : prev.length < 5 ? [...prev, fl] : prev
+    );
+  };
 
   useEffect(() => {
     try {
@@ -136,9 +171,12 @@ export const BrewJournalPage: React.FC = () => {
       eyPct: liveEY,
       tempC,
       brewTimeSec,
+      aroma,
       acidity,
       sweetness,
       body,
+      aftertaste,
+      flavorNotes: selectedFlavors,
       rating,
       note: note.trim(),
     };
@@ -148,10 +186,123 @@ export const BrewJournalPage: React.FC = () => {
 
   const removeEntry = (id: string) => setEntries((prev) => prev.filter((x) => x.id !== id));
 
+  const exportTastingCardPng = (entry: BrewEntry) => {
+    const canvas = document.createElement('canvas');
+    const S = 1080;
+    canvas.width = S;
+    canvas.height = S;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const grad = ctx.createLinearGradient(0, 0, S, S);
+    grad.addColorStop(0, '#003D25');
+    grad.addColorStop(1, '#0C1410');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, S, S);
+
+    ctx.strokeStyle = 'rgba(198,166,103,0.45)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(42, 42, S - 84, S - 84);
+
+    ctx.fillStyle = '#C6A667';
+    ctx.font = '700 24px monospace';
+    ctx.fillText(`ROAR COFFEE® TASTING CARD · ${entry.method.toUpperCase()} · ${entry.date}`, 78, 118);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 46px system-ui, -apple-system, sans-serif';
+    ctx.fillText(entry.beanName.slice(0, 32), 78, 186);
+
+    ctx.fillStyle = '#FBBF24';
+    ctx.font = '700 34px system-ui, sans-serif';
+    ctx.fillText(`${'★'.repeat(entry.rating)}${'☆'.repeat(5 - entry.rating)}`, 78, 240);
+
+    // Recipe Metrics Bar
+    const metrics = [
+      { l: 'DOSE → YIELD', v: `${entry.doseG}g → ${entry.yieldG}g` },
+      { l: 'EXTRACTION EY', v: `${entry.eyPct}%` },
+      { l: 'TEMP · TIME', v: `${entry.tempC}°C · ${entry.brewTimeSec}s` },
+    ];
+    metrics.forEach((m, i) => {
+      const bx = 78 + i * 314;
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(bx, 276, 294, 114);
+      ctx.fillStyle = '#C6A667';
+      ctx.font = '700 17px monospace';
+      ctx.fillText(m.l, bx + 20, 314);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 30px monospace';
+      ctx.fillText(m.v, bx + 20, 362);
+    });
+
+    // 5-Axis Sensory Bars
+    const axes = [
+      { label: 'Hương thơm (Aroma)', val: entry.aroma ?? 4 },
+      { label: 'Độ đậm (Body)', val: entry.body },
+      { label: 'Độ ngọt (Sweetness)', val: entry.sweetness },
+      { label: 'Độ chua thanh (Acidity)', val: entry.acidity },
+      { label: 'Hậu vị (Aftertaste)', val: entry.aftertaste ?? 4 },
+    ];
+    let y = 456;
+    axes.forEach((ax) => {
+      ctx.fillStyle = '#E2E8F0';
+      ctx.font = '600 22px system-ui, sans-serif';
+      ctx.fillText(ax.label, 78, y);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(390, y - 18, 520, 22);
+      ctx.fillStyle = '#C6A667';
+      ctx.fillRect(390, y - 18, (ax.val / 5) * 520, 22);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 22px monospace';
+      ctx.fillText(`${ax.val}/5`, 932, y);
+      y += 56;
+    });
+
+    // Flavor Notes
+    const notes = entry.flavorNotes && entry.flavorNotes.length > 0 ? entry.flavorNotes : ['Sô-cô-la đen', 'Hậu ngọt sạch'];
+    ctx.fillStyle = '#C6A667';
+    ctx.font = '700 20px system-ui, sans-serif';
+    ctx.fillText(`NỐT HƯƠNG NỔI BẬT: ${notes.join(' · ')}`, 78, 785);
+
+    if (entry.note) {
+      ctx.fillStyle = '#D1FAE5';
+      ctx.font = 'italic 24px system-ui, sans-serif';
+      ctx.fillText(`“${entry.note.slice(0, 62)}”`, 78, 845);
+    }
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '500 20px monospace';
+    ctx.fillText('ROAR COFFEE® BREW JOURNAL · roarcoffee.vn/nhat-ky-pha-che', 78, S - 76);
+
+    const a = document.createElement('a');
+    a.download = `ROAR-Tasting-Card-${entry.date}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  };
+
   const exportCsv = () => {
-    const header = 'Date,Bean,Method,Dose(g),Yield(g),TDS(%),EY(%),Temp(C),Time(s),Rating,Note';
+    const header = 'Date,Bean,Method,Dose(g),Yield(g),TDS(%),EY(%),Temp(C),Time(s),Aroma,Acidity,Sweetness,Body,Aftertaste,Flavors,Rating,Note';
     const rows = entries.map((e) =>
-      [e.date, `"${e.beanName.replace(/"/g, '""')}"`, e.method, e.doseG, e.yieldG, e.tdsPct, e.eyPct, e.tempC, e.brewTimeSec, e.rating, `"${e.note.replace(/"/g, '""')}"`].join(',')
+      [
+        e.date,
+        `"${e.beanName.replace(/"/g, '""')}"`,
+        e.method,
+        e.doseG,
+        e.yieldG,
+        e.tdsPct,
+        e.eyPct,
+        e.tempC,
+        e.brewTimeSec,
+        e.aroma ?? 4,
+        e.acidity,
+        e.sweetness,
+        e.body,
+        e.aftertaste ?? 4,
+        `"${(e.flavorNotes || []).join('; ')}"`,
+        e.rating,
+        `"${e.note.replace(/"/g, '""')}"`,
+      ].join(',')
     );
     const blob = new Blob(['\uFEFF' + [header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -265,20 +416,65 @@ export const BrewJournalPage: React.FC = () => {
             <p className="text-xs text-[#202020]/70 dark:text-[#F4F1EA]/70">{diagnosis.tip}</p>
           </div>
 
-          {/* Sensory Sliders */}
-          <div className="grid grid-cols-3 gap-3 text-xs">
+          {/* 5-Axis Sensory Sliders */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+            <label className="space-y-1">
+              <span>{vi ? `Hương: ${aroma}/5` : `Aroma: ${aroma}/5`}</span>
+              <input type="range" min="1" max="5" value={aroma} onChange={(e) => setAroma(Number(e.target.value))} className="w-full accent-[#00552B]" />
+            </label>
             <label className="space-y-1">
               <span>{vi ? `Độ chua: ${acidity}/5` : `Acidity: ${acidity}/5`}</span>
               <input type="range" min="1" max="5" value={acidity} onChange={(e) => setAcidity(Number(e.target.value))} className="w-full accent-[#00552B]" />
             </label>
             <label className="space-y-1">
-              <span>{vi ? `Độ ngọt: ${sweetness}/5` : `Sweetness: ${sweetness}/5`}</span>
+              <span>{vi ? `Độ ngọt: ${sweetness}/5` : `Sweet: ${sweetness}/5`}</span>
               <input type="range" min="1" max="5" value={sweetness} onChange={(e) => setSweetness(Number(e.target.value))} className="w-full accent-[#00552B]" />
             </label>
             <label className="space-y-1">
-              <span>{vi ? `Độ dày (Body): ${body}/5` : `Body: ${body}/5`}</span>
+              <span>{vi ? `Body: ${body}/5` : `Body: ${body}/5`}</span>
               <input type="range" min="1" max="5" value={body} onChange={(e) => setBody(Number(e.target.value))} className="w-full accent-[#00552B]" />
             </label>
+            <label className="space-y-1">
+              <span>{vi ? `Hậu vị: ${aftertaste}/5` : `Finish: ${aftertaste}/5`}</span>
+              <input type="range" min="1" max="5" value={aftertaste} onChange={(e) => setAftertaste(Number(e.target.value))} className="w-full accent-[#00552B]" />
+            </label>
+          </div>
+
+          {/* Interactive Flavor Wheel Picker */}
+          <div className="rounded-xl bg-[#FAF8F4] dark:bg-[#0D1511] border border-[#202020]/10 dark:border-white/10 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold flex items-center gap-1.5 text-[#00552B] dark:text-[#C6A667]">
+                <Sparkles className="w-3.5 h-3.5" />
+                {vi ? 'Vòng Tròn Hương Vị (chọn tối đa 5 nốt hương)' : 'Flavor Wheel Notes (pick up to 5)'}
+              </span>
+              <span className="font-mono text-[11px] opacity-65">{selectedFlavors.length}/5</span>
+            </div>
+            <div className="space-y-2">
+              {FLAVOR_WHEEL_GROUPS.map((grp) => (
+                <div key={grp.familyVi} className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10.5px] font-semibold text-[#202020]/55 dark:text-[#F4F1EA]/55 w-24 shrink-0">
+                    {vi ? grp.familyVi : grp.familyEn}:
+                  </span>
+                  {grp.notes.map((fl) => {
+                    const active = selectedFlavors.includes(fl);
+                    return (
+                      <button
+                        key={fl}
+                        type="button"
+                        onClick={() => toggleFlavorNote(fl)}
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer transition ${
+                          active
+                            ? 'bg-[#00552B] text-white border-[#00552B]'
+                            : 'bg-white dark:bg-[#131C17] border-[#202020]/15 dark:border-white/15 text-[#202020]/80 dark:text-[#F4F1EA]/80'
+                        }`}
+                      >
+                        {fl}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-[120px_1fr] gap-3 items-end">
@@ -305,13 +501,44 @@ export const BrewJournalPage: React.FC = () => {
                 </button>
               ))}
             </div>
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white font-bold text-xs cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{vi ? 'Lưu Vào Sổ Nhật Ký' : 'Save Brew Entry'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  exportTastingCardPng({
+                    id: 'live',
+                    date: new Date().toISOString().slice(0, 10),
+                    beanName,
+                    method,
+                    doseG,
+                    yieldG,
+                    tdsPct,
+                    eyPct: liveEY,
+                    tempC,
+                    brewTimeSec,
+                    aroma,
+                    acidity,
+                    sweetness,
+                    body,
+                    aftertaste,
+                    flavorNotes: selectedFlavors,
+                    rating,
+                    note,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667] font-bold text-xs cursor-pointer whitespace-nowrap"
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>{vi ? 'Xuất Thẻ Tasting PNG' : 'Export Card PNG'}</span>
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white font-bold text-xs cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{vi ? 'Lưu Vào Sổ Nhật Ký' : 'Save Brew Entry'}</span>
+              </button>
+            </div>
           </div>
         </form>
 
@@ -418,14 +645,25 @@ export const BrewJournalPage: React.FC = () => {
                   </div>
                   <h3 className="font-bold text-base">{item.beanName}</h3>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => removeEntry(item.id)}
-                  className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                  aria-label="Delete brew log"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => exportTastingCardPng(item)}
+                    className="p-1.5 rounded-lg text-[#00552B] dark:text-[#C6A667] hover:bg-[#00552B]/10 cursor-pointer"
+                    title={vi ? 'Xuất thẻ Tasting Card PNG' : 'Export Tasting Card PNG'}
+                    aria-label="Export Tasting Card PNG"
+                  >
+                    <ImageIcon className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeEntry(item.id)}
+                    className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                    aria-label="Delete brew log"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-[#202020]/75 dark:text-[#F4F1EA]/75">
                 <span>{item.doseG}g → {item.yieldG}g</span>
@@ -434,8 +672,15 @@ export const BrewJournalPage: React.FC = () => {
                 <span>{item.tempC}°C · {item.brewTimeSec}s</span>
               </div>
               <div className="text-xs text-[#202020]/65 dark:text-[#F4F1EA]/65">
-                {vi ? `Chua ${item.acidity}/5 · Ngọt ${item.sweetness}/5 · Body ${item.body}/5` : `Acidity ${item.acidity}/5 · Sweetness ${item.sweetness}/5 · Body ${item.body}/5`}
+                {vi
+                  ? `Hương ${item.aroma ?? 4}/5 · Chua ${item.acidity}/5 · Ngọt ${item.sweetness}/5 · Body ${item.body}/5 · Hậu ${item.aftertaste ?? 4}/5`
+                  : `Aroma ${item.aroma ?? 4}/5 · Acidity ${item.acidity}/5 · Sweet ${item.sweetness}/5 · Body ${item.body}/5 · Finish ${item.aftertaste ?? 4}/5`}
               </div>
+              {item.flavorNotes && item.flavorNotes.length > 0 && (
+                <div className="text-[11px] font-semibold text-[#00552B] dark:text-[#C6A667]">
+                  {item.flavorNotes.join(' · ')}
+                </div>
+              )}
               {item.note && <p className="text-xs italic text-[#202020]/80 dark:text-[#F4F1EA]/80">"{item.note}"</p>}
             </article>
           ))}

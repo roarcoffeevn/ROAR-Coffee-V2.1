@@ -8,22 +8,28 @@ import {
   Crosshair,
   Download,
   Eye,
+  Film,
   Image as ImageIcon,
   Layers,
   Plus,
+  QrCode,
   Sparkles,
+  SplitSquareHorizontal,
   Stamp,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { resolveMediaUrl } from '../../lib/media';
+import { SocialFlowVideoAndFeedbackLab } from './SocialFlowVideoAndFeedbackLab';
+import { SocialFlowSalesKitLab } from './SocialFlowSalesKitLab';
 
 interface SocialFlowVisualStudioTabProps {
   products: any[];
+  promotions?: any[];
   showToast: (msg: string) => void;
 }
 
-type VisualSubTab = 'carousel' | 'watermark' | 'smart_crop';
+type VisualSubTab = 'carousel' | 'watermark' | 'smart_crop' | 'video_studio' | 'before_after' | 'sales_kit';
 
 interface CarouselSlide {
   id: string;
@@ -331,6 +337,7 @@ function triggerCanvasDownload(canvas: HTMLCanvasElement, filename: string) {
 
 export const SocialFlowVisualStudioTab: React.FC<SocialFlowVisualStudioTabProps> = ({
   products,
+  promotions = [],
   showToast,
 }) => {
   const [subTab, setSubTab] = useState<VisualSubTab>('carousel');
@@ -894,6 +901,42 @@ export const SocialFlowVisualStudioTab: React.FC<SocialFlowVisualStudioTabProps>
           >
             <Crop className="w-4 h-4 text-[#C6A667]" />
             Smart Crop 6 Tỷ Lệ Đa Kênh
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('video_studio')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap transition ${
+              subTab === 'video_studio'
+                ? 'bg-[#00552B] text-white'
+                : 'bg-slate-100 dark:bg-[#0E1512] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Film className="w-4 h-4 text-[#C6A667]" />
+            Video Studio (0đ API · WebM)
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('before_after')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap transition ${
+              subTab === 'before_after'
+                ? 'bg-[#00552B] text-white'
+                : 'bg-slate-100 dark:bg-[#0E1512] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+            }`}
+          >
+            <SplitSquareHorizontal className="w-4 h-4 text-[#C6A667]" />
+            Trước–Sau & Feedback 5★
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('sales_kit')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap transition ${
+              subTab === 'sales_kit'
+                ? 'bg-[#00552B] text-white'
+                : 'bg-slate-100 dark:bg-[#0E1512] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+            }`}
+          >
+            <QrCode className="w-4 h-4 text-[#C6A667]" />
+            Bảng Giá, QR & vCard
           </button>
         </div>
         <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -1750,6 +1793,18 @@ export const SocialFlowVisualStudioTab: React.FC<SocialFlowVisualStudioTabProps>
             ))}
           </div>
         </div>
+      )}
+
+      {subTab === 'video_studio' && (
+        <SocialFlowVideoAndFeedbackLab mode="video_studio" products={products} showToast={showToast} />
+      )}
+
+      {subTab === 'before_after' && (
+        <SocialFlowVideoAndFeedbackLab mode="before_after" products={products} showToast={showToast} />
+      )}
+
+      {subTab === 'sales_kit' && (
+        <SocialFlowSalesKitLab products={products} promotions={promotions} showToast={showToast} />
       )}
     </div>
   );

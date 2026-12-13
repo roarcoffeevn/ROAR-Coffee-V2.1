@@ -47,6 +47,30 @@ const PINNED_STORAGE_KEY = 'roar_pinned_tools_v1';
 const TOOLS_DIRECTORY: ToolDirectoryItem[] = [
   // Mới ra mắt (Đợt mới nhất — Zero Duplicate)
   {
+    id: 'grind-dial-in-troubleshooter',
+    role: 'barista',
+    titleVi: 'Tính Cỡ Xay & Chuẩn Hóa Chiết Xuất (Grind Dial-In)',
+    titleEn: 'Grind Size & Extraction Dial-In Troubleshooter',
+    descVi: 'Chọn dụng cụ (Phin, Espresso, V60, Cold Brew, Moka) & triệu chứng vị (quá chua, đắng khét, chảy nhanh/nghẹt) — ra ngay dải micron (µm), hướng xoay click, nhiệt độ và tỷ lệ pha.',
+    descEn: 'Pick your brewer and taste symptom to get exact micron ranges, click shifts, water temp, and ratio adjustments.',
+    to: '/chuan-hoa-chiet-xuat',
+    categoryVi: 'Cỡ xay & Chiết xuất',
+    categoryEn: 'Grind & Dial-In',
+    keywords: 'co xay chuan hoa chiet xuat dial in micron click phin espresso v60 cold brew moka qua chua qua dang',
+  },
+  {
+    id: 'partner-wifi-standee',
+    role: 'cafe_owner',
+    titleVi: 'Tạo Bảng Hiệu Wi-Fi QR & Menu Để Bàn Quán Đối Tác (In A5)',
+    titleEn: 'Partner Café Wi-Fi QR & Table Menu Standee Studio (A5)',
+    descVi: 'Nhập tên Wi-Fi, mật khẩu & 4–6 món signature — tự tạo mã QR tự động kết nối Wi-Fi trên khung Standee để bàn chuẩn in A5 (PNG) miễn phí cho quán đối tác ROAR.',
+    descEn: 'Generate a print-ready A5 table standee with an instant auto-connect Wi-Fi QR code and signature menu highlights.',
+    to: '/tao-standee-wifi-quan',
+    categoryVi: 'Standee Wi-Fi QR Quán',
+    categoryEn: 'Wi-Fi QR Standee',
+    keywords: 'standee wifi qr quan menu de ban a5 tu dong ket noi wifi chu quan doi tac b2b in an mien phi',
+  },
+  {
     id: 'barista-vision-ai',
     role: 'barista',
     titleVi: 'Soi Ảnh Chiết Xuất Bằng AI (Barista Vision Scanner)',

@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Layers, Printer, QrCode, ScanBarcode } from 'lucide-react';
+import QRCode from 'qrcode';
+import { Download, Layers, Printer, QrCode, ScanBarcode } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { type Product, useStore } from '../../context/StoreContext';
 import { fetchProductsWithFallback } from '../../lib/staticFallback';
 import { AdaptiveLogo } from '../AdaptiveLogo';
 import { Ean13BarcodeSvg } from '../Ean13BarcodeSvg';
 
-type LabelFormat = 'a4_grid' | 'thermal_80x50' | 'thermal_50x30';
+type LabelFormat = 'a4_grid' | 'thermal_100x70' | 'thermal_80x50' | 'thermal_50x30';
 type PrintMode = 'single' | 'multi_selected';
+type QrTargetMode = 'trace_batch' | 'short_slug';
 
 interface AdminBatchLabelPrinterProps {
   preselectedProductIds?: number[];
@@ -20,35 +22,6 @@ interface LabelEntry {
   barcode: string;
   variantLabel: string;
   priceVnd: number;
-}
-
-function makeQrMatrix(seed: string): boolean[][] {
-  const n = 19;
-  const grid: boolean[][] = Array.from({ length: n }, () => Array(n).fill(false));
-  const finder = (r0: number, c0: number) => {
-    for (let r = 0; r < 5; r++) {
-      for (let c = 0; c < 5; c++) {
-        grid[r0 + r][c0 + c] = r === 0 || r === 4 || c === 0 || c === 4 || (r === 2 && c === 2);
-      }
-    }
-  };
-  finder(0, 0);
-  finder(0, n - 5);
-  finder(n - 5, 0);
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  for (let r = 0; r < n; r++) {
-    for (let c = 0; c < n; c++) {
-      if ((r < 6 && c < 6) || (r < 6 && c >= n - 6) || (r >= n - 6 && c < 6)) continue;
-      h ^= r * 31 + c * 17 + 5;
-      h = Math.imul(h, 16777619);
-      grid[r][c] = (h >>> 0) % 100 < 47;
-    }
-  }
-  return grid;
 }
 
 export const AdminBatchLabelPrinter: React.FC<AdminBatchLabelPrinterProps> = ({
@@ -66,7 +39,9 @@ export const AdminBatchLabelPrinter: React.FC<AdminBatchLabelPrinterProps> = ({
   const [roastDate, setRoastDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [roastLevel, setRoastLevel] = useState('Medium · Agtron #58');
   const [grindType, setGrindType] = useState('Nguyên hạt (Whole Bean)');
+  const [qrMode, setQrMode] = useState<QrTargetMode>('trace_batch');
   const [shortSlug, setShortSlug] = useState('coa-2601');
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [format, setFormat] = useState<LabelFormat>('a4_grid');
   const [copies, setCopies] = useState(6);
   const [copiesPerSku, setCopiesPerSku] = useState(2);
@@ -108,8 +83,27 @@ export const AdminBatchLabelPrinter: React.FC<AdminBatchLabelPrinterProps> = ({
     return d.toISOString().slice(0, 10);
   }, [roastDate]);
 
-  const qrUrl = `https://roarcoffee.vn/s/${shortSlug.replace(/[^a-z0-9_-]/gi, '') || 'shop'}`;
-  const qrCells = useMemo(() => makeQrMatrix(`${qrUrl}|${batchCode}`), [qrUrl, batchCode]);
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
+  const qrUrl =
+    qrMode === 'trace_batch'
+      ? `${origin}/trace?batch=${encodeURIComponent(batchCode.trim() || 'ROAR')}`
+      : `${origin}/s/${shortSlug.replace(/[^a-z0-9_-]/gi, '') || 'shop'}`;
+
+  useEffect(() => {
+    let alive = true;
+    QRCode.toDataURL(qrUrl, {
+      width: 240,
+      margin: 1,
+      color: { dark: '#111111', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (alive) setQrDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [qrUrl]);
 
   const labelEntries = useMemo<LabelEntry[]>(() => {
     if (printMode === 'multi_selected' && preselectedProductIds.length > 0) {
@@ -196,13 +190,15 @@ export const AdminBatchLabelPrinter: React.FC<AdminBatchLabelPrinterProps> = ({
             )}
           </div>
           <div className="shrink-0 p-1 border border-[#111111]/15 rounded bg-white">
-            <svg viewBox="0 0 19 19" className={isCompact ? 'w-9 h-9' : 'w-12 h-12'} shapeRendering="crispEdges">
-              {qrCells.map((row, r) =>
-                row.map((on, c) =>
-                  on ? <rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#111111" /> : null
-                )
-              )}
-            </svg>
+            {qrDataUrl ? (
+              <img
+                src={qrDataUrl}
+                alt="Batch QR"
+                className={isCompact ? 'w-10 h-10' : format === 'thermal_100x70' ? 'w-16 h-16' : 'w-12 h-12'}
+              />
+            ) : (
+              <div className={isCompact ? 'w-10 h-10 bg-slate-100' : 'w-12 h-12 bg-slate-100'} />
+            )}
           </div>
         </div>
 
@@ -224,12 +220,85 @@ export const AdminBatchLabelPrinter: React.FC<AdminBatchLabelPrinterProps> = ({
           <span className="text-right">HSD: {expiryDate}</span>
           {!isCompact && (
             <span className="col-span-2 truncate text-[#202020]/75">
-              {grindType} · {qrUrl.replace('https://', '')}
+              {grindType} · {qrUrl.replace(/^https?:\/\//, '')}
             </span>
           )}
         </div>
       </div>
     );
+  };
+
+  const handleDownloadThermalPng = async () => {
+    const sample = labelEntries[0];
+    if (!sample) return;
+    const canvas = document.createElement('canvas');
+    const W = 1000;
+    const H = 700;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(20, 20, W - 40, H - 40);
+
+    ctx.fillStyle = '#00552B';
+    ctx.font = '800 32px system-ui, sans-serif';
+    ctx.fillText('ROAR COFFEE® · 100% RANG MỘC', 52, 86);
+
+    ctx.fillStyle = '#111111';
+    ctx.font = '800 44px system-ui, sans-serif';
+    ctx.fillText(sample.productName.slice(0, 26), 52, 154);
+
+    ctx.fillStyle = '#00552B';
+    ctx.font = '700 28px monospace';
+    ctx.fillText(`${sample.sku} · ${sample.variantLabel}`, 52, 206);
+
+    if (sample.priceVnd > 0) {
+      ctx.fillStyle = '#111111';
+      ctx.font = '800 36px monospace';
+      ctx.fillText(formatPrice(sample.priceVnd), 52, 262);
+    }
+
+    // Draw real scannable QR on right
+    if (qrDataUrl) {
+      const img = new Image();
+      await new Promise<void>((res) => {
+        img.onload = () => res();
+        img.onerror = () => res();
+        img.src = qrDataUrl;
+      });
+      ctx.drawImage(img, W - 300, 52, 240, 240);
+    }
+
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(52, 326);
+    ctx.lineTo(W - 52, 326);
+    ctx.stroke();
+
+    ctx.fillStyle = '#111111';
+    ctx.font = '700 28px monospace';
+    ctx.fillText(`LOT: ${batchCode}`, 52, 388);
+    ctx.fillText(`NSX: ${roastDate}`, 540, 388);
+    ctx.fillText(`MỨC RANG: ${roastLevel}`, 52, 444);
+    ctx.fillText(`HSD: ${expiryDate}`, 540, 444);
+    ctx.fillText(`QUY CÁCH: ${grindType}`, 52, 500);
+    ctx.fillText(`EAN-13: ${sample.barcode}`, 52, 556);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 22px monospace';
+    ctx.fillText(`QR TRUY XUẤT: ${qrUrl}`, 52, 632);
+
+    const a = document.createElement('a');
+    a.download = `ROAR-Label-${batchCode}-${sample.sku}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    showToast(t('Đã tải ảnh tem nhiệt 100×70mm (PNG) có QR quét thật!', 'Downloaded 100×70mm thermal label PNG!'));
   };
 
   return (
@@ -238,25 +307,36 @@ export const AdminBatchLabelPrinter: React.FC<AdminBatchLabelPrinterProps> = ({
         <div>
           <h2 className="text-xl font-bold text-[#111111] dark:text-white inline-flex items-center gap-2">
             <ScanBarcode className="w-5 h-5 text-[#00552B] dark:text-[#C6A667]" />
-            <span>{t('Trạm In Tem Mã Vạch GS1 (EAN-13) & QR Mẻ Rang', 'GS1 EAN-13 Barcode & Batch QR Label Printer')}</span>
+            <span>{t('Trạm In Tem Mã Vạch GS1 (EAN-13) & QR Mẻ Rang Quét Thật', 'GS1 EAN-13 Barcode & Scannable Batch QR Label Printer')}</span>
           </h2>
           <p className="text-xs text-[#202020]/65 dark:text-white/65 mt-0.5">
             {t(
-              'In tem dán túi có mã vạch vector GS1 893531280xxxx quét thật, tên quy cách, giá bán, ngày rang, hạn dùng và mã QR COA.',
-              'Print bag labels with real scannable GS1 893531280xxxx vector barcodes, SKU, price, roast date, lot code, and COA QR.'
+              'In tem dán túi có mã vạch vector GS1 893531280xxxx & mã QR chuẩn quét trực tiếp vào trang truy xuất mẻ rang (/trace) hoặc link rút gọn (/s/).',
+              'Print bag labels with real scannable GS1 EAN-13 barcodes and authentic scannable QR codes linking to /trace or /s/.'
             )}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handlePrint}
-          disabled={labelEntries.length === 0}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#00552B] hover:bg-[#003D25] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
-        >
-          <Printer className="w-4 h-4" />
-          <span>{t(`In ${labelEntries.length} Tem GS1`, `Print ${labelEntries.length} GS1 Labels`)}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDownloadThermalPng}
+            disabled={labelEntries.length === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#00552B]/30 dark:border-[#C6A667]/40 text-[#00552B] dark:text-[#C6A667] text-xs font-bold cursor-pointer whitespace-nowrap"
+          >
+            <Download className="w-4 h-4" />
+            <span>{t('Tải Tem Nhiệt PNG', 'Download PNG')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handlePrint}
+            disabled={labelEntries.length === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#00552B] hover:bg-[#003D25] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+          >
+            <Printer className="w-4 h-4" />
+            <span>{t(`In ${labelEntries.length} Tem GS1`, `Print ${labelEntries.length} GS1 Labels`)}</span>
+          </button>
+        </div>
       </div>
 
       {/* Mode Switcher when products were selected in Products Tab */}
@@ -412,14 +492,30 @@ export const AdminBatchLabelPrinter: React.FC<AdminBatchLabelPrinterProps> = ({
 
         <div>
           <label className="block text-[11px] font-semibold text-[#202020]/70 dark:text-white/70 mb-1">
-            {t('Đích QR (roarcoffee.vn/s/...)', 'QR Short Slug')}
+            {t('Đích quét mã QR thật', 'Real QR Destination')}
           </label>
-          <input
-            value={shortSlug}
-            onChange={(e) => setShortSlug(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-transparent text-xs font-mono"
-          />
+          <select
+            value={qrMode}
+            onChange={(e) => setQrMode(e.target.value as QrTargetMode)}
+            className="w-full px-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#101A15] text-xs font-semibold"
+          >
+            <option value="trace_batch">Truy xuất Mẻ Rang (/trace?batch=...)</option>
+            <option value="short_slug">Link rút gọn COA (/s/...)</option>
+          </select>
         </div>
+
+        {qrMode === 'short_slug' && (
+          <div>
+            <label className="block text-[11px] font-semibold text-[#202020]/70 dark:text-white/70 mb-1">
+              {t('Slug rút gọn (/s/...)', 'QR Short Slug')}
+            </label>
+            <input
+              value={shortSlug}
+              onChange={(e) => setShortSlug(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-[#202020]/15 dark:border-white/15 bg-transparent text-xs font-mono"
+            />
+          </div>
+        )}
 
         {printMode === 'single' && (
           <div>
@@ -439,10 +535,11 @@ export const AdminBatchLabelPrinter: React.FC<AdminBatchLabelPrinterProps> = ({
 
         {/* Print Sheet Format Selector */}
         <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#202020]/10 dark:border-white/10">
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#F8F5EF] dark:bg-white/5">
+          <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#F8F5EF] dark:bg-white/5">
             {(
               [
                 { id: 'a4_grid', label: 'Khổ A4 (Lưới 3 cột)' },
+                { id: 'thermal_100x70', label: 'Tem nhiệt 100×70mm' },
                 { id: 'thermal_80x50', label: 'Tem nhiệt 80×50mm' },
                 { id: 'thermal_50x30', label: 'Tem nhiệt 50×30mm' },
               ] as { id: LabelFormat; label: string }[]
@@ -451,7 +548,7 @@ export const AdminBatchLabelPrinter: React.FC<AdminBatchLabelPrinterProps> = ({
                 key={f.id}
                 type="button"
                 onClick={() => setFormat(f.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
                   format === f.id
                     ? 'bg-white dark:bg-[#1B2B23] text-[#00552B] dark:text-[#C6A667] shadow-xs'
                     : 'text-[#202020]/70 dark:text-white/70'
@@ -461,8 +558,8 @@ export const AdminBatchLabelPrinter: React.FC<AdminBatchLabelPrinterProps> = ({
               </button>
             ))}
           </div>
-          <span className="text-xs font-mono text-[#202020]/60 dark:text-white/60 inline-flex items-center gap-1">
-            <QrCode className="w-3.5 h-3.5" /> {qrUrl}
+          <span className="text-xs font-mono text-[#202020]/60 dark:text-white/60 inline-flex items-center gap-1 truncate max-w-md">
+            <QrCode className="w-3.5 h-3.5 shrink-0" /> {qrUrl}
           </span>
         </div>
       </div>
@@ -473,9 +570,11 @@ export const AdminBatchLabelPrinter: React.FC<AdminBatchLabelPrinterProps> = ({
           className={`grid gap-3 ${
             format === 'a4_grid'
               ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
-              : format === 'thermal_80x50'
-                ? 'grid-cols-1 sm:grid-cols-2 max-w-2xl'
-                : 'grid-cols-2 sm:grid-cols-3 max-w-2xl'
+              : format === 'thermal_100x70'
+                ? 'grid-cols-1 sm:grid-cols-2 max-w-3xl'
+                : format === 'thermal_80x50'
+                  ? 'grid-cols-1 sm:grid-cols-2 max-w-2xl'
+                  : 'grid-cols-2 sm:grid-cols-3 max-w-2xl'
           }`}
         >
           {labelEntries.map((entry) => renderLabelCard(entry))}

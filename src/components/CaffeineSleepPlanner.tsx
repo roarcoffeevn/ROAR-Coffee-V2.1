@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, BellRing, Clock, Coffee, Moon, Plus, Sunrise, Trash2, Zap } from 'lucide-react';
+import { ArrowRight, BellRing, Clock, Coffee, Download, Moon, Plus, Sunrise, Trash2, Zap } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
 import { applySmartRemindersFromCaffeinePlan } from '../lib/smartReminderEngine';
@@ -115,6 +115,91 @@ export const CaffeineSleepPlanner: React.FC = () => {
         `Logged ${preset.nameEn} (+${preset.mg}mg caffeine)!`
       )
     );
+  };
+
+  const handleExportCaffeineCardPng = () => {
+    const canvas = document.createElement('canvas');
+    const S = 1080;
+    canvas.width = S;
+    canvas.height = S;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const grad = ctx.createLinearGradient(0, 0, S, S);
+    grad.addColorStop(0, '#003D25');
+    grad.addColorStop(1, '#0A1611');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, S, S);
+
+    ctx.strokeStyle = 'rgba(198,166,103,0.45)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(42, 42, S - 84, S - 84);
+
+    ctx.fillStyle = '#C6A667';
+    ctx.font = '700 24px monospace';
+    ctx.fillText('ROAR COFFEE® · CAFFEINE & FOCUS SCHEDULE', 80, 118);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 50px system-ui, -apple-system, sans-serif';
+    ctx.fillText(isVi ? 'LỊCH UỐNG CÀ PHÊ TỈNH TÁO' : 'PERSONAL CAFFEINE FOCUS PLAN', 80, 186);
+
+    ctx.fillStyle = '#CBD5E1';
+    ctx.font = '600 24px monospace';
+    ctx.fillText(
+      `Thức dậy: ${formatHour(wakeHour)} · Giờ cắt Caffeine: ${formatHour(plan.curfewHour)} · Đi ngủ: ${formatHour(bedHour)}`,
+      80,
+      244
+    );
+
+    // 3 Stat boxes
+    const stats = [
+      { label: 'TỔNG CAFFEINE', val: `${plan.totalMg} mg` },
+      { label: 'GIỜ CẮT AN TOÀN', val: formatHour(plan.curfewHour) },
+      { label: 'CÒN LẠI LÚC NGỦ', val: `${plan.mgAtBed} mg` },
+    ];
+    stats.forEach((st, idx) => {
+      const x = 80 + idx * 314;
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(x, 286, 294, 130);
+      ctx.fillStyle = '#C6A667';
+      ctx.font = '700 18px system-ui, sans-serif';
+      ctx.fillText(st.label, x + 22, 330);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 38px monospace';
+      ctx.fillText(st.val, x + 22, 386);
+    });
+
+    // Planned Cups
+    let y = 474;
+    ctx.fillStyle = '#C6A667';
+    ctx.font = '700 22px system-ui, sans-serif';
+    ctx.fillText(isVi ? 'KHUNG GIỜ VÀNG MỖI NGÀY:' : 'DAILY GOLDEN COFFEE WINDOWS:', 80, y);
+    y += 30;
+
+    plan.cups.forEach((c) => {
+      ctx.fillStyle = 'rgba(255,255,255,0.07)';
+      ctx.fillRect(80, y, S - 160, 128);
+      ctx.fillStyle = '#C6A667';
+      ctx.font = '800 34px monospace';
+      ctx.fillText(formatHour(c.hour), 108, y + 54);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 26px system-ui, sans-serif';
+      ctx.fillText(isVi ? c.labelVi : c.labelEn, 245, y + 52);
+      ctx.fillStyle = '#A7F3D0';
+      ctx.font = '600 21px system-ui, sans-serif';
+      ctx.fillText(`${isVi ? c.productNameVi : c.productNameEn} · ${c.mg} mg`, 245, y + 92);
+      y += 148;
+    });
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '500 20px monospace';
+    ctx.fillText('Tạo tại roarcoffee.vn/lich-caffeine · 100% Cà phê rang mộc nguyên chất', 80, S - 76);
+
+    const a = document.createElement('a');
+    a.download = `ROAR-Caffeine-Schedule-${formatHour(wakeHour).replace(':', '')}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    showToast(t('Đã tải Thẻ Lịch Caffeine PNG (1080×1080) để chia sẻ!', 'Downloaded shareable Caffeine Schedule Card PNG!'));
   };
 
   const plan = useMemo(() => {
@@ -491,32 +576,42 @@ export const CaffeineSleepPlanner: React.FC = () => {
                 'Auto-schedule all calculated cup times & your curfew into ROAR Smart Voice Reminders.'
               )}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                applySmartRemindersFromCaffeinePlan(
-                  plan.cups.map((c) => ({
-                    time: formatHour(c.hour),
-                    labelVi: c.labelVi,
-                    labelEn: c.labelEn,
-                    productNameVi: c.productNameVi,
-                    productNameEn: c.productNameEn,
-                  })),
-                  formatHour(plan.curfewHour)
-                );
-                showToast(
-                  t(
-                    `Đã đồng bộ ${plan.cups.length + 1} mốc nhắc giọng nói từ biểu đồ Caffeine của bạn!`,
-                    `Synced ${plan.cups.length + 1} voice reminders from your Caffeine chart!`
-                  )
-                );
-                navigate(localePath('/lich-nhac-giong-noi'));
-              }}
-              className="px-4 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
-            >
-              <BellRing className="w-3.5 h-3.5 text-[#C6A667]" />
-              <span>{t('Bật Lịch Nhắc Giọng Nói Từ Biểu Đồ Này', 'Sync to Smart Voice Reminders')}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportCaffeineCardPng}
+                className="px-3.5 py-2 rounded-lg border border-[#00552B]/30 dark:border-[#C6A667]/40 hover:bg-[#00552B]/10 text-[#00552B] dark:text-[#C6A667] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{t('Tải Thẻ Lịch PNG', 'Download Card PNG')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  applySmartRemindersFromCaffeinePlan(
+                    plan.cups.map((c) => ({
+                      time: formatHour(c.hour),
+                      labelVi: c.labelVi,
+                      labelEn: c.labelEn,
+                      productNameVi: c.productNameVi,
+                      productNameEn: c.productNameEn,
+                    })),
+                    formatHour(plan.curfewHour)
+                  );
+                  showToast(
+                    t(
+                      `Đã đồng bộ ${plan.cups.length + 1} mốc nhắc giọng nói từ biểu đồ Caffeine của bạn!`,
+                      `Synced ${plan.cups.length + 1} voice reminders from your Caffeine chart!`
+                    )
+                  );
+                  navigate(localePath('/lich-nhac-giong-noi'));
+                }}
+                className="px-4 py-2 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+              >
+                <BellRing className="w-3.5 h-3.5 text-[#C6A667]" />
+                <span>{t('Bật Lịch Nhắc Giọng Nói Từ Biểu Đồ Này', 'Sync to Smart Voice Reminders')}</span>
+              </button>
+            </div>
           </div>
 
           {/* Live Daily Cup Logger & Real-Time Active Caffeine Meter */}
@@ -614,6 +709,23 @@ export const CaffeineSleepPlanner: React.FC = () => {
                     </button>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {liveMetrics.atBedMg > 55 && (
+              <div className="rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50/80 dark:bg-amber-950/25 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {t(
+                    `Cảnh báo ngủ ngon: dự kiến lúc ${formatHour(bedHour)} vẫn còn ~${liveMetrics.atBedMg}mg caffeine. Bạn nên uống thêm 300ml nước lọc và chuyển sang Phin Giấy Arabica Vị Thanh cho buổi chiều ngày mai.`,
+                    `Sleep alert: ~${liveMetrics.atBedMg}mg caffeine projected at ${formatHour(bedHour)}. Hydrate with water and switch to Light Floral Arabica for afternoon sessions.`
+                  )}
+                </span>
+                <Link
+                  to={localePath('/product/ca-phe-phin-giay-vi-thanh-hop-10')}
+                  className="font-bold underline whitespace-nowrap"
+                >
+                  {t('Xem Phin Giấy nhẹ caffeine →', 'View Low-Caf Drip →')}
+                </Link>
               </div>
             )}
           </div>

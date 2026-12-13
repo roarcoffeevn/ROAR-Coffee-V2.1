@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BarChart3,
+  BookMarked,
   Bot,
   Briefcase,
   Calendar as CalendarIcon,
   Check,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   CloudDownload,
   CloudUpload,
@@ -34,6 +36,7 @@ import {
   Video,
   Wand2,
   Webhook,
+  Workflow,
   X,
   Zap,
   Image as ImageIcon,
@@ -92,6 +95,11 @@ import {
 } from '../../lib/socialflowCloudSync';
 import { PromoReelExporterModal } from '../PromoReelExporterModal';
 import { SocialFlowViralCampaignModal } from './SocialFlowViralCampaignModal';
+import { SocialFlowAutomationSuiteTab } from './SocialFlowAutomationSuiteTab';
+import { SocialFlowQuickSnippetsDrawer } from './SocialFlowQuickSnippetsDrawer';
+import { SocialFlowTeamApprovalPanel } from './SocialFlowTeamApprovalPanel';
+import { SocialFlowInboxShieldPanel } from './SocialFlowInboxShieldPanel';
+import { SocialFlowProfitRoasSimulator } from './SocialFlowProfitRoasSimulator';
 
 export type SocialFlowTab =
   | 'overview'
@@ -102,7 +110,8 @@ export type SocialFlowTab =
   | 'growth'
   | 'b2b_kanban'
   | 'visual_studio'
-  | 'creator_vault';
+  | 'creator_vault'
+  | 'automation';
 type StudioToolTab = 'campaign' | 'hooks' | 'teleprompter' | 'brand_card';
 
 export interface SocialFlowLaunchPreset {
@@ -186,6 +195,7 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
   const [showExecutiveReport, setShowExecutiveReport] = useState(false);
   const [showReelExporter, setShowReelExporter] = useState(false);
   const [showViralCampaignModal, setShowViralCampaignModal] = useState(false);
+  const [showSnippetsDrawer, setShowSnippetsDrawer] = useState(false);
   const [cloudSyncMeta, setCloudSyncMeta] = useState<SocialFlowCloudMeta | null>(() =>
     readLocalSocialFlowCloudMeta()
   );
@@ -201,7 +211,7 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
   const [aiLoading, setAiLoading] = useState(false);
 
   // Tab 3 · Scheduler state
-  const [schedulerView, setSchedulerView] = useState<'list' | 'calendar'>('list');
+  const [schedulerView, setSchedulerView] = useState<'list' | 'calendar' | 'approval'>('list');
   const [postFilter, setPostFilter] = useState<'all' | SocialFlowPostStatus>('all');
   const [confirmDeletePostId, setConfirmDeletePostId] = useState<number | null>(null);
   const [postForm, setPostForm] = useState({
@@ -220,6 +230,7 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
   // Tab 4 · Inbox & Automation state
   const [inboxFilter, setInboxFilter] = useState<'all' | 'hot' | 'unread'>('all');
   const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({});
+  const [activeInboxMacroTargetId, setActiveInboxMacroTargetId] = useState<number | null>(null);
 
   // Tab 5 · Channels & Campaigns state
   const [newChannelForm, setNewChannelForm] = useState({
@@ -1024,6 +1035,11 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
       label: '9. Voice AI, Policy & Swipe',
       icon: <Mic className="w-4 h-4" />,
     },
+    {
+      id: 'automation',
+      label: '10. Toàn trình & Workflow',
+      icon: <Workflow className="w-4 h-4" />,
+    },
   ];
 
   return (
@@ -1079,6 +1095,14 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
             >
               <Flame className="w-3.5 h-3.5 text-[#C6A667]" />
               Chiến Dịch Viral & UTM
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSnippetsDrawer(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white px-3.5 py-2 text-xs font-bold transition whitespace-nowrap"
+            >
+              <BookMarked className="w-3.5 h-3.5 text-[#C6A667]" />
+              Kho /Macros
             </button>
             <button
               type="button"
@@ -1935,10 +1959,31 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
                   <CalendarIcon className="w-3.5 h-3.5" />
                   Dạng Lịch
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setSchedulerView('approval')}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                    schedulerView === 'approval' ? 'bg-[#00552B] text-white' : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  <ClipboardCheck className="w-3.5 h-3.5" />
+                  Duyệt Nhóm
+                </button>
               </div>
             </div>
 
-            {filteredPosts.length === 0 ? (
+            {schedulerView === 'approval' ? (
+              <SocialFlowTeamApprovalPanel
+                posts={data.posts}
+                busyAction={busyAction}
+                showToast={showToast}
+                onUpdatePostStatus={async (postId, status) => {
+                  const target = data.posts.find((p) => p.id === postId);
+                  if (target) await handleUpdatePostStatus(target, status);
+                }}
+                onSubmitDraft={handleQuickPushPost}
+              />
+            ) : filteredPosts.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-xs text-slate-500">
                 Chưa có bài viết nào ở trạng thái này.
               </div>
@@ -2180,6 +2225,7 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
                       <input
                         type="text"
                         value={replyDrafts[item.id] ?? ''}
+                        onFocus={() => setActiveInboxMacroTargetId(item.id)}
                         onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))}
                         placeholder="Nhập nội dung trả lời nhanh khách hàng..."
                         className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16221D] px-3 py-2 text-xs"
@@ -2187,9 +2233,21 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
+                          onClick={() => {
+                            setActiveInboxMacroTargetId(item.id);
+                            setShowSnippetsDrawer(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#16221D] hover:border-[#00552B] text-slate-700 dark:text-slate-200 px-2.5 py-2 text-xs font-semibold whitespace-nowrap transition"
+                          title="Chèn mẫu trả lời nhanh /Macros"
+                        >
+                          <BookMarked className="w-3.5 h-3.5 text-[#C6A667]" />
+                          /Macros
+                        </button>
+                        <button
+                          type="button"
                           disabled={busyAction === `reply-${item.id}`}
                           onClick={() => handleReplyInbox(item)}
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white px-3 py-2 text-xs font-semibold"
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white px-3 py-2 text-xs font-semibold whitespace-nowrap"
                         >
                           <Send className="w-3.5 h-3.5" />
                           Trả lời
@@ -2213,56 +2271,76 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
             </div>
           </div>
 
-          {/* Automations Column */}
-          <div className="xl:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#16221D] p-5 shadow-sm space-y-4">
-            <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-[#C6A667]" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Tự động hóa Auto-Seeding & Cross-Share</h3>
+          {/* Automations + Comment Shield & Objection Playbook Column */}
+          <div className="xl:col-span-5 space-y-5">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#16221D] p-5 shadow-sm space-y-4">
+              <div className="flex items-center gap-2">
+                <Zap className="w-4 h-4 text-[#C6A667]" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Tự động hóa Auto-Seeding & Cross-Share</h3>
+              </div>
+
+              <div className="space-y-3">
+                {data.automations.map((rule) => {
+                  const enabled = Number(rule.enabled) === 1;
+                  return (
+                    <div
+                      key={rule.id}
+                      className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0E1512] p-4 space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h4 className="text-xs font-bold text-slate-900 dark:text-white">{rule.name}</h4>
+                          <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                            {rule.description}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleAutomation(rule.id, !enabled)}
+                          className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                            enabled
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          {enabled ? 'Đang bật' : 'Đang tắt'}
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[11px]">
+                        <span className="text-slate-500">Đã chạy: {rule.run_count} lần</span>
+                        <button
+                          type="button"
+                          disabled={busyAction === `auto-run-${rule.id}`}
+                          onClick={() => handleRunAutomation(rule.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#00552B]/30 bg-[#00552B]/10 text-[#00552B] dark:text-emerald-300 px-2.5 py-1 font-semibold hover:bg-[#00552B]/20"
+                        >
+                          <Play className="w-3 h-3" />
+                          Chạy thử
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="space-y-3">
-              {data.automations.map((rule) => {
-                const enabled = Number(rule.enabled) === 1;
-                return (
-                  <div
-                    key={rule.id}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0E1512] p-4 space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h4 className="text-xs font-bold text-slate-900 dark:text-white">{rule.name}</h4>
-                        <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {rule.description}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleAutomation(rule.id, !enabled)}
-                        className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition ${
-                          enabled
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                        }`}
-                      >
-                        {enabled ? 'Đang bật' : 'Đang tắt'}
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[11px]">
-                      <span className="text-slate-500">Đã chạy: {rule.run_count} lần</span>
-                      <button
-                        type="button"
-                        disabled={busyAction === `auto-run-${rule.id}`}
-                        onClick={() => handleRunAutomation(rule.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#00552B]/30 bg-[#00552B]/10 text-[#00552B] dark:text-emerald-300 px-2.5 py-1 font-semibold hover:bg-[#00552B]/20"
-                      >
-                        <Play className="w-3 h-3" />
-                        Chạy thử
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <SocialFlowInboxShieldPanel
+              inboxItems={data.inbox}
+              showToast={showToast}
+              onInsertReply={(text) => {
+                const targetId = activeInboxMacroTargetId ?? filteredInbox[0]?.id ?? data.inbox[0]?.id;
+                if (targetId != null) {
+                  setReplyDrafts((prev) => ({
+                    ...prev,
+                    [targetId]: prev[targetId] ? `${prev[targetId]} ${text}` : text,
+                  }));
+                  showToast('Đã chèn kịch bản xử lý từ chối vào ô trả lời hộp thư!');
+                } else {
+                  navigator.clipboard?.writeText(text);
+                  showToast('Đã sao chép kịch bản xử lý từ chối vào khay nhớ tạm!');
+                }
+              }}
+            />
           </div>
         </div>
       )}
@@ -2759,6 +2837,11 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
             onCreateUgcPost={handleCreateUgcPost}
             onOpenBrandCardFromUgc={handleOpenBrandCardFromUgc}
           />
+          <SocialFlowProfitRoasSimulator
+            products={products}
+            promotions={promotions}
+            showToast={showToast}
+          />
           <SocialFlowGrowthAutopilotTab
             posts={data.posts}
             orders={orders}
@@ -2785,7 +2868,7 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
 
       {/* ===================== TAB 8: MEDIA & VISUAL LAB (CAROUSEL, WATERMARK, CROP) ===================== */}
       {activeTab === 'visual_studio' && (
-        <SocialFlowVisualStudioTab products={products} showToast={showToast} />
+        <SocialFlowVisualStudioTab products={products} promotions={promotions} showToast={showToast} />
       )}
 
       {/* ===================== TAB 9: VOICE AI, 27-SCRIPT REMIX, POLICY GUARD & SWIPE VAULT ===================== */}
@@ -2799,6 +2882,48 @@ export const SocialFlowHubPanel: React.FC<SocialFlowHubPanelProps> = ({
           onPushToScheduler={handleQuickPushPost}
         />
       )}
+
+      {/* ===================== TAB 10: FULL-FUNNEL ORCHESTRATOR, WORKFLOW CANVAS & CHANNEL HEALTH ===================== */}
+      {activeTab === 'automation' && data && (
+        <SocialFlowAutomationSuiteTab
+          products={products}
+          promotions={promotions}
+          channels={data.channels}
+          posts={data.posts}
+          inquiries={inquiries}
+          showToast={showToast}
+          onPushToScheduler={handleQuickPushPost}
+        />
+      )}
+
+      {/* Quick Snippets & /Macros Drawer */}
+      <SocialFlowQuickSnippetsDrawer
+        open={showSnippetsDrawer}
+        onClose={() => {
+          setShowSnippetsDrawer(false);
+          setActiveInboxMacroTargetId(null);
+        }}
+        showToast={showToast}
+        onInsertText={(text) => {
+          if (activeTab === 'inbox' && activeInboxMacroTargetId !== null) {
+            setReplyDrafts((prev) => ({
+              ...prev,
+              [activeInboxMacroTargetId]: prev[activeInboxMacroTargetId]
+                ? `${prev[activeInboxMacroTargetId]}\n${text}`
+                : text,
+            }));
+            setActiveInboxMacroTargetId(null);
+            showToast('Đã chèn mẫu /Macro trực tiếp vào ô trả lời hộp thư!');
+            return;
+          }
+          setPostForm((prev) => ({
+            ...prev,
+            content: prev.content ? `${prev.content}\n\n${text}` : text,
+          }));
+          setActiveTab('scheduler');
+          showToast('Đã chèn mẫu /Macro vào khung soạn bài Lịch đăng!');
+        }}
+      />
 
       {/* Executive Social Report Modal */}
       {data && (
