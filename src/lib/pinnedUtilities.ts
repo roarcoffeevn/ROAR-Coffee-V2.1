@@ -131,6 +131,10 @@ export const PINNABLE_UTILITIES_CATALOG: PinnableUtilityItem[] = [
   { id: 'coffee_label_studio', path: '/thiet-ke-tem-nhan-ca-phe', labelVi: 'In Tem Nhãn & EAN-13', labelEn: 'Legal Label Studio', category: 'b2b', tagVi: 'Tem nhãn', tagEn: 'EAN-13' },
   { id: 'roast_ror_analyzer', path: '/phan-tich-me-rang-ror', labelVi: 'Phân Tích Mẻ Rang RoR/DTR', labelEn: 'Roast RoR Analyzer', category: 'b2b', tagVi: 'Xưởng rang', tagEn: 'RoR Lab' },
   { id: 'machine_grinder_advisor', path: '/chon-may-pha-ca-phe', labelVi: 'Chọn Máy Pha & Máy Xay', labelEn: 'Machine Advisor', category: 'cafe', tagVi: 'Thiết bị', tagEn: 'Equipment' },
+  { id: 'milk_steaming_lab', path: '/chuan-hoa-sua-danh-bot', labelVi: 'Chuẩn Hóa Đánh Sữa & Sữa Hạt', labelEn: 'Milk Steaming Lab', category: 'cafe', tagVi: 'Barista', tagEn: 'Milk Lab' },
+  { id: 'blind_tasting_kit', path: '/thu-nem-mu-ca-phe', labelVi: 'Thử Nếm Mù & Party Kit', labelEn: 'Blind Tasting Kit', category: 'user', tagVi: 'Thử nếm', tagEn: 'Tasting' },
+  { id: 'grind_dial_in', path: '/chuan-hoa-chiet-xuat', labelVi: 'Cỡ Xay & Xử Lý Chiết Xuất', labelEn: 'Grind Dial-In Lab', category: 'user', tagVi: 'Cỡ xay', tagEn: 'Dial-In' },
+  { id: 'partner_wifi_standee', path: '/tao-standee-wifi-quan', labelVi: 'In Standee Wi-Fi QR A5', labelEn: 'Wi-Fi QR Standee', category: 'cafe', tagVi: 'Chủ quán', tagEn: 'Standee' },
   { id: 'sales_landing', path: '/mua-ngay', labelVi: 'Trang Ưu Đãi Rang Mộc', labelEn: 'Pure Roast Offer Page', category: 'user', tagVi: 'Ưu đãi -15%', tagEn: 'Offer -15%' },
 ];
 

@@ -7,6 +7,10 @@ import { getProductCategoryLabel, productHasCategory, resolveProductCategories }
 import { parsePackaging3DConfig } from '../lib/packaging3dConfig';
 import { downloadSitemapExcel, ROAR_SITEMAP_ROUTES } from '../lib/sitemapRoutesCatalog';
 import { AdminOrderReceiptModal, type PrintableOrder } from '../components/admin/AdminOrderReceiptModal';
+import { AdminPromoImpactSimulator } from '../components/admin/AdminPromoImpactSimulator';
+import { AdminB2bQuoteBuilderPanel } from '../components/admin/AdminB2bQuoteBuilderPanel';
+import { AdminExecutiveMorningBrief } from '../components/admin/AdminExecutiveMorningBrief';
+import { AdminCustomerRfmPanel } from '../components/admin/AdminCustomerRfmPanel';
 import {
   Archive,
   Bell,
@@ -230,7 +234,7 @@ export const AdminCmsPage: React.FC = () => {
   const [promotions, setPromotions] = useState<any[]>([]);
   const [inquiries, setInquiries] = useState<any[]>([]);
   const [newsletterSubscribers, setNewsletterSubscribers] = useState<any[]>([]);
-  const [b2bSubTab, setB2bSubTab] = useState<'inquiries' | 'newsletter'>('inquiries');
+  const [b2bSubTab, setB2bSubTab] = useState<'inquiries' | 'newsletter' | 'quote_builder'>('inquiries');
   const [siteSettings, setSiteSettings] = useState<Record<string, string>>({});
   const [shippingRules, setShippingRules] = useState<ShippingRuleTier[]>(DEFAULT_SHIPPING_RULES);
   const [teamAdmins, setTeamAdmins] = useState<AdminTeamMember[]>([]);
@@ -1870,17 +1874,28 @@ export const AdminCmsPage: React.FC = () => {
         <main className="flex-1 p-3.5 sm:p-6 pb-10 max-w-[1440px] w-full mx-auto space-y-4 sm:space-y-6">
           {/* 1. OVERVIEW DASHBOARD */}
           {resolvedSection === 'overview' && hasAdminPermission(user, 'overview') && (
-            <AdminOverviewDashboard
-              overview={overview}
-              user={user}
-              onRefresh={loadAll}
-              onSelectSection={selectSection}
-              onCreateNewProduct={() => {
-                setEditingProduct(null);
-                selectSection('products');
-                setProductModalOpen(true);
-              }}
-            />
+            <div className="space-y-5">
+              <AdminExecutiveMorningBrief
+                orders={orders}
+                products={products}
+                inquiries={inquiries}
+                customers={customers}
+                promotions={promotions}
+                onNavigate={selectSection}
+                showToast={showToast}
+              />
+              <AdminOverviewDashboard
+                overview={overview}
+                user={user}
+                onRefresh={loadAll}
+                onSelectSection={selectSection}
+                onCreateNewProduct={() => {
+                  setEditingProduct(null);
+                  selectSection('products');
+                  setProductModalOpen(true);
+                }}
+              />
+            </div>
           )}
 
           {/* 1B. STOREFRONT SUBPAGES EDITOR (TRANG CON WEBSITE) */}
@@ -2827,6 +2842,12 @@ export const AdminCmsPage: React.FC = () => {
                 </button>
               </div>
 
+              <AdminCustomerRfmPanel
+                customers={customers}
+                orders={orders}
+                showToast={showToast}
+              />
+
               {loyaltySettings && (
                 <form
                   onSubmit={saveLoyaltyPolicy}
@@ -3176,6 +3197,7 @@ export const AdminCmsPage: React.FC = () => {
           {resolvedSection === 'promotions' && hasAdminPermission(user, 'promotions') && (
             <div className="space-y-3.5 sm:space-y-5">
               <AdminWalletPointsPanel onGoProducts={() => { setProdCatFilter('gift_voucher'); selectSection('products'); }} />
+              <AdminPromoImpactSimulator products={products} />
               <form
                 onSubmit={createPromo}
                 className="bg-white dark:bg-[#16221D] p-3.5 sm:p-5 rounded-xl border border-slate-200 dark:border-[#2C4238] grid grid-cols-1 sm:grid-cols-6 gap-2.5 sm:gap-3 text-xs items-end"
@@ -3471,6 +3493,16 @@ export const AdminCmsPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setB2bSubTab('quote_builder')}
+                    className={`px-3.5 py-2 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1.5 ${
+                      b2bSubTab === 'quote_builder' ? 'bg-[#00552B] text-white' : 'bg-slate-100 dark:bg-[#22342C] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#2D453A]'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>{t('Báo Giá A4 (PDF / Zalo)', 'A4 Quote Builder')}</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => selectSection('distributors')}
                     className="px-3.5 py-2 rounded-lg font-semibold cursor-pointer bg-[#C6A667]/20 text-[#00552B] dark:text-[#E5C98B] border border-[#C6A667]/40 hover:bg-[#C6A667]/30 inline-flex items-center gap-1.5"
                   >
@@ -3495,7 +3527,9 @@ export const AdminCmsPage: React.FC = () => {
                 )}
               </div>
 
-              {b2bSubTab === 'inquiries' ? (
+              {b2bSubTab === 'quote_builder' ? (
+                <AdminB2bQuoteBuilderPanel products={products} inquiries={inquiries} showToast={showToast} />
+              ) : b2bSubTab === 'inquiries' ? (
                 inquiries.length === 0 ? (
                   <div className="bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-10 text-center text-xs text-slate-500 dark:text-slate-400">
                     {t('Chưa có yêu cầu B2B hoặc liên hệ hợp tác nào.', 'No B2B inquiries received yet.')}

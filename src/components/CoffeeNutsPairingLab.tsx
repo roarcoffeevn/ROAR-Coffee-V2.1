@@ -10,6 +10,7 @@ import {
   Share2,
   ShoppingBag,
   Sparkles,
+  UtensilsCrossed,
   Zap,
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
@@ -182,6 +183,181 @@ interface PairingCombo {
   focusHours: string;
 }
 
+interface VietFoodPairingSpec {
+  id: string;
+  category: 'breakfast' | 'pastry';
+  nameVi: string;
+  nameEn: string;
+  subVi: string;
+  subEn: string;
+  idealBrewVi: string;
+  idealBrewEn: string;
+  coffeeKeywords: string[];
+  matchScore: number;
+  fatCut: number;
+  acidBalance: number;
+  aftertasteLift: number;
+  scienceVi: string;
+  scienceEn: string;
+  serveTipVi: string;
+  serveTipEn: string;
+}
+
+const VIET_FOOD_PAIRINGS: VietFoodPairingSpec[] = [
+  {
+    id: 'banh-mi-pate',
+    category: 'breakfast',
+    nameVi: 'Bánh Mì Thịt Pate Sài Gòn',
+    nameEn: 'Saigon Pork & Paté Bánh Mì',
+    subVi: 'Đậm béo pate · Đồ chua · Vỏ giòn',
+    subEn: 'Rich paté · Pickled crunch · Crusty',
+    idealBrewVi: 'Phin Đậm Robusta / Culi Đá',
+    idealBrewEn: 'Bold Iced Robusta / Culi Phin',
+    coffeeKeywords: ['robusta', 'culi', 'phin', 'đậm', 'sói'],
+    matchScore: 98,
+    fatCut: 96,
+    acidBalance: 88,
+    aftertasteLift: 95,
+    scienceVi: 'Độ đắng cacao sạch và body dày của Robusta rang vừa-đậm cắt ngọt lớp béo của pate bơ trứng, đồng thời làm nổi bật mùi rau mùi và tiêu xay.',
+    scienceEn: 'Clean cacao bitterness and heavy Robusta body slice right through rich paté and mayo while amplifying cilantro and cracked pepper.',
+    serveTipVi: 'Pha Phin 25g / 60ml nước cốt + đá già, giảm sữa đặc 20% để vị bánh mì không bị ngấy.',
+    serveTipEn: 'Brew 25g phin concentrate over solid ice with 20% less condensed milk to keep the palate crisp.',
+  },
+  {
+    id: 'xoi-man',
+    category: 'breakfast',
+    nameVi: 'Xôi Mặn Lạp Xưởng Hành Phi',
+    nameEn: 'Savory Sticky Rice & Lap Cheong',
+    subVi: 'Dẻo nếp · Mặn ngọt · Mỡ hành',
+    subEn: 'Glutinous · Sweet-savory · Scallion oil',
+    idealBrewVi: 'Cà Phê Sữa Đá / Blend Đậm Đà',
+    idealBrewEn: 'Iced Milk Coffee / Classic Blend',
+    coffeeKeywords: ['blend', 'sữa', 'robusta', 'hổ', 'truyền thống'],
+    matchScore: 95,
+    fatCut: 92,
+    acidBalance: 86,
+    aftertasteLift: 94,
+    scienceVi: 'Nốt caramel cháy nhẹ của dòng Blend 70/30 bắt nhịp cực chuẩn với vị ngọt mặn của lạp xưởng nướng và hành phi giòn.',
+    scienceEn: 'Toasted caramel notes in a 70/30 blend echo the glazed sweetness of lap cheong and fragrant fried shallots.',
+    serveTipVi: 'Uống từng ngụm cà phê sữa đá lạnh sau 2–3 thìa xôi giúp làm sạch khoang miệng tức thì.',
+    serveTipEn: 'Sip chilled milk coffee between spoonfuls to refresh the palate from rich glutinous rice.',
+  },
+  {
+    id: 'pho-bun-bo',
+    category: 'breakfast',
+    nameVi: 'Phở Bò / Bún Bò Huế Sáng',
+    nameEn: 'Beef Phở / Spicy Bún Bò Huế',
+    subVi: 'Nước dùng hồi quế · Thảo mộc nóng',
+    subEn: 'Star anise & cinnamon · Aromatic broth',
+    idealBrewVi: 'Cold Brew 16h / Pour-Over Cầu Đất',
+    idealBrewEn: '16h Cold Brew / Cầu Đất Pour-Over',
+    coffeeKeywords: ['arabica', 'cầu đất', 'cold', 'honey', 'cú mèo'],
+    matchScore: 94,
+    fatCut: 89,
+    acidBalance: 96,
+    aftertasteLift: 93,
+    scienceVi: 'Sau tô nước dùng nóng đậm gia vị hồi quế sả ớt, một ly Arabica Cầu Đất ủ lạnh chua thanh cam quýt sẽ hạ nhiệt và mở hậu vị sạch mượt.',
+    scienceEn: 'After warm spiced broth, chilled Cầu Đất Arabica with bright citrus acidity cools the palate and leaves a clean floral finish.',
+    serveTipVi: 'Uống cách bữa phở 10 phút, ưu tiên Cold Brew không đường hoặc thêm lát cam vàng.',
+    serveTipEn: 'Enjoy 10 minutes after finishing broth, neat over large ice or with an orange peel twist.',
+  },
+  {
+    id: 'croissant-bo',
+    category: 'pastry',
+    nameVi: 'Croissant Bơ Pháp Nướng Giòn',
+    nameEn: 'Flaky French Butter Croissant',
+    subVi: 'Ngàn lớp bơ lạt · Thơm vỏ nướng',
+    subEn: 'Cultured butter layers · Toasty crust',
+    idealBrewVi: 'Espresso / Flat White Arabica Blend',
+    idealBrewEn: 'Espresso / Flat White Arabica Blend',
+    coffeeKeywords: ['espresso', 'gold', 'arabica', 'báo', 'rồng'],
+    matchScore: 98,
+    fatCut: 95,
+    acidBalance: 94,
+    aftertasteLift: 97,
+    scienceVi: 'Crema Espresso giàu dầu thơm hòa quyện trực tiếp với bơ sữa lên men tạo cảm giác tan chảy hạt phỉ — cặp đôi kinh điển chuẩn châu Âu.',
+    scienceEn: 'Aromatic espresso crema emulsifies with cultured French butter to unlock roasted hazelnut richness.',
+    serveTipVi: 'Hâm nóng croissant 170°C trong 2 phút, dùng kèm Flat White sữa 60°C microfoam mịn.',
+    serveTipEn: 'Warm croissant at 170°C for 2 mins alongside a 60°C velvety Flat White.',
+  },
+  {
+    id: 'tiramisu',
+    category: 'pastry',
+    nameVi: 'Tiramisu Mascarpone Cacao',
+    nameEn: 'Classic Mascarpone Tiramisu',
+    subVi: 'Kem phô mai béo · Bột cacao đắng',
+    subEn: 'Velvety mascarpone · Dusting cocoa',
+    idealBrewVi: 'Ristretto / Phin Đen Không Đường',
+    idealBrewEn: 'Ristretto / Unsweetened Black Phin',
+    coffeeKeywords: ['espresso', 'robusta', 'đậm', 'rồng', 'signature'],
+    matchScore: 96,
+    fatCut: 97,
+    acidBalance: 90,
+    aftertasteLift: 96,
+    scienceVi: 'Hậu vị đen sâu không đường cắt lớp béo ngậy của mascarpone, đồng thời cộng hưởng nốt cacao Tây Nguyên kéo dài vị ngọt tinh tế.',
+    scienceEn: 'Unsweetened dark intensity balances creamy mascarpone while echoing Highland cocoa notes.',
+    serveTipVi: 'Tránh dùng chung cà phê quá ngọt; chọn Espresso nguyên bản hoặc Americano nóng.',
+    serveTipEn: 'Skip sweet lattes here—pair with straight espresso or hot black Americano.',
+  },
+  {
+    id: 'banh-flan',
+    category: 'pastry',
+    nameVi: 'Bánh Flan Caramel Sữa Trứng',
+    nameEn: 'Vietnamese Caramel Crème Flan',
+    subVi: 'Mềm mịn trứng sữa · Caramel đắng nhẹ',
+    subEn: 'Silky egg custard · Burnt caramel',
+    idealBrewVi: 'Phin Đen Đá Rưới Trực Tiếp',
+    idealBrewEn: 'Iced Black Phin Pour-Over Flan',
+    coffeeKeywords: ['phin', 'robusta', 'culi', 'sói', 'blend'],
+    matchScore: 96,
+    fatCut: 91,
+    acidBalance: 92,
+    aftertasteLift: 98,
+    scienceVi: 'Đường thắng caramel và nước cốt cà phê Phin đen chia sẻ cùng nhóm hợp chất Maillard rang thơm — rưới trực tiếp 15ml cốt lên mặt bánh là đỉnh cao Sài Gòn.',
+    scienceEn: 'Burnt caramel and dark phin concentrate share roasted Maillard aromatics—drizzling 15ml over custard is a Saigon icon.',
+    serveTipVi: 'Rưới 1 thìa cà phê cốt Phin ROAR + đá bào nhuyễn trực tiếp lên đĩa bánh flan lạnh.',
+    serveTipEn: 'Spoon 15ml fresh ROAR phin extract and crushed ice directly over chilled flan.',
+  },
+  {
+    id: 'banh-mi-bo-toi',
+    category: 'pastry',
+    nameVi: 'Bánh Mì Bơ Tỏi Phô Mai',
+    nameEn: 'Korean Cream Cheese Garlic Bread',
+    subVi: 'Phô mai béo ngậy · Tỏi bơ thơm nồng',
+    subEn: 'Sweet cream cheese · Savory garlic butter',
+    idealBrewVi: 'Iced Americano / V60 Chua Thanh',
+    idealBrewEn: 'Iced Americano / Crisp V60 Filter',
+    coffeeKeywords: ['arabica', 'cầu đất', 'espresso', 'cú mèo', 'reserve'],
+    matchScore: 93,
+    fatCut: 95,
+    acidBalance: 94,
+    aftertasteLift: 90,
+    scienceVi: 'Độ chua sáng tự nhiên của Arabica rang vừa giải phóng vị ngấy của cream cheese và khử mùi tỏi bơ cực nhanh sau mỗi miếng.',
+    scienceEn: 'Bright natural acidity in medium-roast Arabica lifts heavy cream cheese and cleanses savory garlic aromatics fast.',
+    serveTipVi: 'Dùng Iced Americano tỷ lệ 1:5 nhiều đá, không siro để giữ độ thanh sắc nét.',
+    serveTipEn: 'Serve as a crisp 1:5 Iced Americano with zero syrup for maximum palate lift.',
+  },
+  {
+    id: 'yogurt-granola',
+    category: 'breakfast',
+    nameVi: 'Yến Mạch Sữa Chua & Trái Cây',
+    nameEn: 'Greek Yogurt Oat & Berry Bowl',
+    subVi: 'Thanh nhẹ Eat-Clean · Chua dịu trái cây',
+    subEn: 'Eat-Clean light · Bright berry tang',
+    idealBrewVi: 'Pour-Over V60 / Cold Brew Trái Cây',
+    idealBrewEn: 'V60 Floral Pour-Over / Fruity Cold Brew',
+    coffeeKeywords: ['arabica', 'honey', 'sơn la', 'hươu', 'reserve'],
+    matchScore: 97,
+    fatCut: 86,
+    acidBalance: 98,
+    aftertasteLift: 95,
+    scienceVi: 'Arabica chế biến Honey/Washed giữ trọn hương hoa trắng và quả mọng đỏ, nâng tầm vị sữa chua thanh mà không làm át độ tươi của trái cây.',
+    scienceEn: 'Honey/Washed Arabica mirrors berry and floral notes in yogurt bowls without overpowering fresh fruit.',
+    serveTipVi: 'Pha V60 15g : 240ml ở 91°C hoặc Cold Brew tỷ lệ 1:12 uống sáng sớm chuẩn Eat-Clean.',
+    serveTipEn: 'Brew 15g:240ml V60 at 91°C or 1:12 Cold Brew for an energized Eat-Clean breakfast.',
+  },
+];
+
 function getEffectiveVnd(p: Product): number {
   const firstVar = Array.isArray(p.variants) && p.variants.length > 0 ? p.variants[0] : null;
   return Number(firstVar?.priceVnd || p.price_vnd || 0);
@@ -213,6 +389,8 @@ export const CoffeeNutsPairingLab: React.FC = () => {
   const { addToCart, setCartOpen, setPendingVoucherCode, formatPrice, showToast } = useStore();
   const isVi = lang === 'vi';
 
+  const [labMode, setLabMode] = useState<'nuts' | 'viet_food'>('nuts');
+  const [foodFilter, setFoodFilter] = useState<'all' | 'breakfast' | 'pastry'>('all');
   const [catalog, setCatalog] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedStyle, setSelectedStyle] = useState<CoffeeStyleId>('phin');
@@ -360,6 +538,46 @@ export const CoffeeNutsPairingLab: React.FC = () => {
     window.setTimeout(() => setCopiedId(null), 2000);
   };
 
+  const vietFoodCards = useMemo(() => {
+    const coffeePool = catalog.filter((p) =>
+      ['roasted', 'roasted_beans', 'drip_bag', 'instant'].includes(p.category)
+    );
+    return VIET_FOOD_PAIRINGS.filter((f) => foodFilter === 'all' || f.category === foodFilter).map((food) => {
+      const matchedCoffee =
+        coffeePool.length > 0
+          ? [...coffeePool].sort(
+              (a, b) => scoreProduct(b, food.coffeeKeywords) - scoreProduct(a, food.coffeeKeywords)
+            )[0]
+          : null;
+      return { food, matchedCoffee };
+    });
+  }, [catalog, foodFilter]);
+
+  const handleAddSingleCoffee = (product: Product, foodName: string) => {
+    const firstVar = product.variants?.[0];
+    addToCart({
+      productId: product.id,
+      slug: product.slug,
+      sku: firstVar?.sku || product.sku,
+      nameVi: product.name_vi,
+      nameEn: product.name_en,
+      imageKey: firstVar?.imageKey || product.image_key,
+      variantLabel: firstVar?.label || '250g',
+      unitPriceVnd: getEffectiveVnd(product),
+      unitPriceUsd: getEffectiveUsd(product),
+      quantity: 1,
+      category: product.category,
+    });
+    gameSound.playWin();
+    showToast(
+      t(
+        `Đã thêm ${product.name_vi} — phối chuẩn cùng ${foodName}!`,
+        `Added ${product.name_en} — matched for ${foodName}!`
+      )
+    );
+    setCartOpen(true);
+  };
+
   return (
     <section className="space-y-6">
       {/* Studio Hero Header */}
@@ -368,100 +586,277 @@ export const CoffeeNutsPairingLab: React.FC = () => {
           <div className="space-y-2 max-w-2xl">
             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#E8CA86] flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>{t('ROAR PAIRING LAB · CÀ PHÊ × 22 LOẠI HẠT DINH DƯỠNG & CACAO', 'ROAR PAIRING LAB · COFFEE × 22 HIGHLAND NUTS & CACAO')}</span>
+              <span>{t('ROAR PAIRING LAB · HẠT DINH DƯỠNG & BỮA SÁNG VIỆT', 'ROAR PAIRING LAB · HIGHLAND NUTS & VIETNAMESE BREAKFAST')}</span>
             </p>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-balance">
-              {t('Trạm Ghép Cặp Cà Phê × Hạt Dinh Dưỡng Chuẩn Dinh Dưỡng & Cảm Quan', 'Precision Coffee × Highland Nuts & Cacao Pairing Lab')}
+              {labMode === 'nuts'
+                ? t('Trạm Ghép Cặp Cà Phê × Hạt Dinh Dưỡng Chuẩn Cảm Quan', 'Precision Coffee × Highland Nuts & Cacao Pairing Lab')
+                : t('Bản Đồ Phối Cà Phê × Bữa Sáng Việt & Bánh Ngọt Chuẩn Vị', 'Vietnamese Breakfast & Pastry × Coffee Pairing Guide')}
             </h2>
             <p className="text-xs sm:text-sm text-[#F8F5EF]/75 leading-relaxed">
-              {t(
-                'Chọn cách pha cà phê và khung giờ thưởng thức — hệ thống ghép trực tiếp 2 sản phẩm thật từ kho ROAR kèm chỉ số Caffeine, Kcal, Protein và tự động kích hoạt mã ROARCOMBO10 (-10%) khi thêm cả cặp.',
-                'Pick your brew style and moment — we pair two live ROAR catalog items with Caffeine, Kcal, and Protein metrics plus automatic ROARCOMBO10 (-10%) combo savings.'
-              )}
+              {labMode === 'nuts'
+                ? t(
+                    'Chọn cách pha cà phê và khung giờ thưởng thức — hệ thống ghép trực tiếp 2 sản phẩm thật từ kho ROAR kèm chỉ số Caffeine, Kcal, Protein và tự động kích hoạt mã ROARCOMBO10 (-10%) khi thêm cả cặp.',
+                    'Pick your brew style and moment — we pair two live ROAR catalog items with Caffeine, Kcal, and Protein metrics plus automatic ROARCOMBO10 (-10%) combo savings.'
+                  )
+                : t(
+                    'Khám phá 8 món ăn sáng & bánh ngọt kinh điển tại Việt Nam phối cùng dòng hạt ROAR lý tưởng — phân tích chi tiết độ cắt béo, cân bằng chua-ngọt và mẹo pha giúp giữ hậu vị sạch mượt.',
+                    'Explore 8 iconic Vietnamese breakfast & pastry pairings with live ROAR bean recommendations, fat-cut & acid balance scores, and barista serving tips.'
+                  )}
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setShuffleOffset((n) => n + 1);
-              gameSound.playClick();
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-xs font-bold text-[#F8F5EF] cursor-pointer transition shrink-0"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-[#E8CA86]" />
-            <span>{t('Đổi cặp gợi ý khác', 'Shuffle Pairings')}</span>
-          </button>
-        </div>
-
-        {/* Step 1: Coffee Style Picker */}
-        <div className="space-y-2.5">
-          <p className="text-xs font-bold text-[#E8CA86] flex items-center gap-1.5">
-            <Coffee className="w-3.5 h-3.5" />
-            <span>{t('1. Chọn kiểu pha cà phê bạn yêu thích', '1. Choose Your Coffee Style')}</span>
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            {COFFEE_STYLES.map((style) => {
-              const active = selectedStyle === style.id;
-              return (
-                <button
-                  key={style.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedStyle(style.id);
-                    setShuffleOffset(0);
-                    gameSound.playClick();
-                  }}
-                  className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                    active
-                      ? 'bg-[#C6A667] text-[#081710] border-[#E8CA86] shadow-md'
-                      : 'bg-white/6 hover:bg-white/12 text-white border-white/12'
-                  }`}
-                >
-                  <p className="text-xs font-black leading-tight">{t(style.vi, style.en)}</p>
-                  <p className={`text-[10.5px] mt-1 leading-snug ${active ? 'text-[#081710]/75' : 'text-white/60'}`}>
-                    {t(style.subVi, style.subEn)}
-                  </p>
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex rounded-xl bg-white/8 border border-white/15 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setLabMode('nuts');
+                  gameSound.playClick();
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap ${
+                  labMode === 'nuts'
+                    ? 'bg-[#C6A667] text-[#081710]'
+                    : 'text-[#F8F5EF]/80 hover:text-white'
+                }`}
+              >
+                <Nut className="w-3.5 h-3.5" />
+                <span>{t('Hạt & Quà Vặt ROAR', 'ROAR Nuts & Cacao')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLabMode('viet_food');
+                  gameSound.playClick();
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap ${
+                  labMode === 'viet_food'
+                    ? 'bg-[#C6A667] text-[#081710]'
+                    : 'text-[#F8F5EF]/80 hover:text-white'
+                }`}
+              >
+                <UtensilsCrossed className="w-3.5 h-3.5" />
+                <span>{t('Bữa Sáng Việt & Bánh Ngọt', 'Viet Breakfast & Pastry')}</span>
+              </button>
+            </div>
+            {labMode === 'nuts' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShuffleOffset((n) => n + 1);
+                  gameSound.playClick();
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-xs font-bold text-[#F8F5EF] cursor-pointer transition shrink-0 whitespace-nowrap"
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-[#E8CA86]" />
+                <span>{t('Đổi cặp gợi ý khác', 'Shuffle Pairings')}</span>
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Step 2: Occasion Picker */}
-        <div className="space-y-2.5">
-          <p className="text-xs font-bold text-[#E8CA86] flex items-center gap-1.5">
-            <Nut className="w-3.5 h-3.5" />
-            <span>{t('2. Chọn mục tiêu & thời điểm thưởng thức', '2. Choose Occasion & Nutrition Goal')}</span>
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {OCCASIONS.map((occ) => {
-              const active = selectedOccasion === occ.id;
-              return (
-                <button
-                  key={occ.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedOccasion(occ.id);
-                    setShuffleOffset(0);
-                    gameSound.playClick();
-                  }}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                    active
-                      ? 'bg-emerald-400 text-[#071A12] border-emerald-300'
-                      : 'bg-white/6 hover:bg-white/12 text-white/85 border-white/12'
-                  }`}
-                >
-                  {t(occ.vi, occ.en)}
-                </button>
-              );
-            })}
+        {labMode === 'nuts' ? (
+          <>
+            {/* Step 1: Coffee Style Picker */}
+            <div className="space-y-2.5">
+              <p className="text-xs font-bold text-[#E8CA86] flex items-center gap-1.5">
+                <Coffee className="w-3.5 h-3.5" />
+                <span>{t('1. Chọn kiểu pha cà phê bạn yêu thích', '1. Choose Your Coffee Style')}</span>
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                {COFFEE_STYLES.map((style) => {
+                  const active = selectedStyle === style.id;
+                  return (
+                    <button
+                      key={style.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedStyle(style.id);
+                        setShuffleOffset(0);
+                        gameSound.playClick();
+                      }}
+                      className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                        active
+                          ? 'bg-[#C6A667] text-[#081710] border-[#E8CA86] shadow-md'
+                          : 'bg-white/6 hover:bg-white/12 text-white border-white/12'
+                      }`}
+                    >
+                      <p className="text-xs font-black leading-tight">{t(style.vi, style.en)}</p>
+                      <p className={`text-[10.5px] mt-1 leading-snug ${active ? 'text-[#081710]/75' : 'text-white/60'}`}>
+                        {t(style.subVi, style.subEn)}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Step 2: Occasion Picker */}
+            <div className="space-y-2.5">
+              <p className="text-xs font-bold text-[#E8CA86] flex items-center gap-1.5">
+                <Nut className="w-3.5 h-3.5" />
+                <span>{t('2. Chọn mục tiêu & thời điểm thưởng thức', '2. Choose Occasion & Nutrition Goal')}</span>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {OCCASIONS.map((occ) => {
+                  const active = selectedOccasion === occ.id;
+                  return (
+                    <button
+                      key={occ.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedOccasion(occ.id);
+                        setShuffleOffset(0);
+                        gameSound.playClick();
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        active
+                          ? 'bg-emerald-400 text-[#071A12] border-emerald-300'
+                          : 'bg-white/6 hover:bg-white/12 text-white/85 border-white/12'
+                      }`}
+                    >
+                      {t(occ.vi, occ.en)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {(
+              [
+                ['all', t('Tất cả 8 món kinh điển', 'All 8 Classics')],
+                ['breakfast', t('Bữa Sáng Việt (Bánh mì · Xôi · Phở · Yến mạch)', 'Vietnamese Breakfast')],
+                ['pastry', t('Bánh Ngọt & Tráng Miệng (Croissant · Flan · Tiramisu)', 'Pastries & Desserts')],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setFoodFilter(key);
+                  gameSound.playClick();
+                }}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                  foodFilter === key
+                    ? 'bg-emerald-400 text-[#071A12] border-emerald-300'
+                    : 'bg-white/6 hover:bg-white/12 text-white/85 border-white/12'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Results: Top 3 Live Pairings */}
-      {loading ? (
+      {/* Results: Vietnamese Breakfast & Pastry Mode OR Top 3 Nuts Pairings */}
+      {labMode === 'viet_food' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {vietFoodCards.map(({ food, matchedCoffee }) => (
+            <article
+              key={food.id}
+              className="rounded-2xl bg-white dark:bg-[#131F19] border border-[#202020]/10 dark:border-white/10 p-5 flex flex-col justify-between gap-4 shadow-sm"
+            >
+              <div className="space-y-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[10.5px] font-mono uppercase tracking-[0.14em] text-[#00552B] dark:text-[#E8CA86] font-bold">
+                      {food.category === 'breakfast' ? t('BỮA SÁNG VIỆT', 'VIET BREAKFAST') : t('BÁNH NGỌT & PASTRY', 'PASTRY & DESSERT')}
+                    </p>
+                    <h3 className="text-base font-black text-[#202020] dark:text-[#F1EFEA] mt-0.5">
+                      {t(food.nameVi, food.nameEn)}
+                    </h3>
+                    <p className="text-xs text-[#202020]/65 dark:text-white/60">{t(food.subVi, food.subEn)}</p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-xl font-black font-mono tabular-nums text-[#00552B] dark:text-[#E8CA86]">
+                      {food.matchScore}%
+                    </p>
+                    <p className="text-[10px] uppercase tracking-wider text-[#202020]/55 dark:text-white/50">
+                      {t('Độ hợp vị', 'Match')}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Ideal Brew Callout */}
+                <div className="rounded-xl bg-[#00552B]/8 dark:bg-[#00552B]/25 border border-[#00552B]/20 dark:border-[#C6A667]/25 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-[#202020]/70 dark:text-white/75 flex items-center gap-1.5">
+                    <Coffee className="w-3.5 h-3.5 text-[#00552B] dark:text-[#E8CA86]" />
+                    {t('Kiểu pha chuẩn vị:', 'Ideal Brew:')}
+                  </span>
+                  <span className="font-extrabold text-[#00552B] dark:text-[#E8CA86] text-right">
+                    {t(food.idealBrewVi, food.idealBrewEn)}
+                  </span>
+                </div>
+
+                {/* 3-Axis Flavor Balance */}
+                <div className="grid grid-cols-3 gap-2 text-[11px]">
+                  {[
+                    { label: t('Cắt béo', 'Fat-Cut'), val: food.fatCut },
+                    { label: t('Cân bằng chua-ngọt', 'Acid-Sweet'), val: food.acidBalance },
+                    { label: t('Kéo hậu vị', 'Aftertaste'), val: food.aftertasteLift },
+                  ].map((m) => (
+                    <div key={m.label} className="rounded-lg bg-[#F8F5EF] dark:bg-[#0E1512] p-2 space-y-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] opacity-70 truncate">{m.label}</span>
+                        <span className="font-mono font-bold tabular-nums text-[#00552B] dark:text-[#E8CA86]">{m.val}</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                        <div className="h-full bg-[#00552B] dark:bg-[#C6A667]" style={{ width: `${m.val}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="text-xs text-[#202020]/80 dark:text-[#F1EFEA]/80 leading-relaxed">
+                  {t(food.scienceVi, food.scienceEn)}
+                </p>
+
+                <div className="rounded-xl bg-[#FAF7EF] dark:bg-[#0E1512] border border-[#C6A667]/30 px-3 py-2 text-[11.5px] text-[#202020]/80 dark:text-[#F1EFEA]/80">
+                  <strong className="text-[#00552B] dark:text-[#E8CA86]">{t('Mẹo Barista:', 'Barista Tip:')}</strong>{' '}
+                  {t(food.serveTipVi, food.serveTipEn)}
+                </div>
+              </div>
+
+              {matchedCoffee && (
+                <div className="pt-3 border-t border-[#202020]/10 dark:border-white/10 flex items-center justify-between gap-3">
+                  <Link
+                    to={localePath(`/product/${matchedCoffee.slug}`)}
+                    className="flex items-center gap-2.5 min-w-0 group"
+                  >
+                    <div className="w-11 h-11 rounded-lg overflow-hidden bg-[#F8F5EF] dark:bg-[#0E1512] shrink-0">
+                      <MediaImage
+                        imageKey={matchedCoffee.image_key}
+                        alt={isVi ? matchedCoffee.name_vi : matchedCoffee.name_en}
+                        className="w-full h-full object-cover group-hover:scale-105 transition"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#202020] dark:text-[#F1EFEA] truncate group-hover:text-[#00552B] dark:group-hover:text-[#E8CA86]">
+                        {isVi ? matchedCoffee.name_vi : matchedCoffee.name_en}
+                      </p>
+                      <p className="text-[11px] font-mono font-bold text-[#00552B] dark:text-[#C6A667] tabular-nums">
+                        {formatPrice(getEffectiveVnd(matchedCoffee), getEffectiveUsd(matchedCoffee))}
+                      </p>
+                    </div>
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => handleAddSingleCoffee(matchedCoffee, isVi ? food.nameVi : food.nameEn)}
+                    className="px-3.5 py-2 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5 text-[#E8CA86]" />
+                    <span>{t('Chọn dòng hạt này', 'Add Bean')}</span>
+                  </button>
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      ) : loading ? (
         <div className="rounded-2xl border border-[#202020]/10 dark:border-white/10 bg-white dark:bg-[#131F19] p-8 text-center text-sm text-[#202020]/65 dark:text-white/65">
           {t('Đang đồng bộ kho Cà Phê & 22 dòng Hạt Dinh Dưỡng ROAR...', 'Syncing live Coffee & 22 Highland Nuts catalog...')}
         </div>

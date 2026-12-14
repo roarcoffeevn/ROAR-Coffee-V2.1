@@ -1,25 +1,17 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { Breadcrumb } from './components/Breadcrumb';
-import { CafeChillPlayer } from './components/CafeChillPlayer';
 import { CartDrawer } from './components/CartDrawer';
-import { CartRecoveryBar } from './components/CartRecoveryBar';
-import { CoffeeCompareDock } from './components/CoffeeCompareBar';
-import { FloatingAssistDock } from './components/FloatingAssistDock';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
-import { LiveActivityToast } from './components/LiveActivityToast';
 import { MemberPushListener } from './components/MemberPushListener';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { MorningFocusLoungeModal } from './components/MorningFocusLoungeModal';
 import { SmartReminderDaemon } from './components/SmartReminderDaemon';
 import { OfflineIndicator, PWAInstallBanner } from './components/PWAInstallPrompt';
-import { UnfinishedOrderReminder } from './components/UnfinishedOrderReminder';
 import { InvisibleOnboardingDaemon } from './components/InvisibleOnboardingDaemon';
 import { TrackingPixelsManager } from './components/TrackingPixelsManager';
-import { StoreProvider } from './context/StoreContext';
+import { StoreProvider, useStore } from './context/StoreContext';
 import { I18nProvider, stripLocalePrefix, useI18n } from './i18n/I18nContext';
-import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { captureReferralFromUrl } from './lib/roarCubeEngine';
 import { captureSocialFlowUtmFromUrl } from './lib/utmTracker';
@@ -31,6 +23,21 @@ import {
   lazyNamedWithRetry,
   triggerGuardedChunkReload,
 } from './lib/lazyWithRetry';
+
+const HomePage = lazyNamedWithRetry(() => import('./pages/HomePage'), 'HomePage');
+const CafeChillPlayer = lazyNamedWithRetry(() => import('./components/CafeChillPlayer'), 'CafeChillPlayer');
+const CartRecoveryBar = lazyNamedWithRetry(() => import('./components/CartRecoveryBar'), 'CartRecoveryBar');
+const CoffeeCompareDock = lazyNamedWithRetry(() => import('./components/CoffeeCompareBar'), 'CoffeeCompareDock');
+const FloatingAssistDock = lazyNamedWithRetry(() => import('./components/FloatingAssistDock'), 'FloatingAssistDock');
+const LiveActivityToast = lazyNamedWithRetry(() => import('./components/LiveActivityToast'), 'LiveActivityToast');
+const MorningFocusLoungeModal = lazyNamedWithRetry(
+  () => import('./components/MorningFocusLoungeModal'),
+  'MorningFocusLoungeModal'
+);
+const UnfinishedOrderReminder = lazyNamedWithRetry(
+  () => import('./components/UnfinishedOrderReminder'),
+  'UnfinishedOrderReminder'
+);
 
 const AccountPage = lazyNamedWithRetry(() => import('./pages/AccountPage'), 'AccountPage');
 const AdminCmsPage = lazyNamedWithRetry(() => import('./pages/AdminCmsPage'), 'AdminCmsPage');
@@ -157,6 +164,14 @@ const GrindDialInTroubleshooterPage = lazyNamedWithRetry(
 const PartnerWifiStandeePage = lazyNamedWithRetry(
   () => import('./pages/UtilityToolsSuitePage'),
   'PartnerWifiStandeePage'
+);
+const MilkSteamingLabPage = lazyNamedWithRetry(
+  () => import('./pages/SpecialtyUtilitiesWave2Page'),
+  'MilkSteamingLabPage'
+);
+const BlindTastingPartyPage = lazyNamedWithRetry(
+  () => import('./pages/SpecialtyUtilitiesWave2Page'),
+  'BlindTastingPartyPage'
 );
 
 function RouteLoadingFallback() {
@@ -738,6 +753,10 @@ function renderPublicRoutes() {
     <Route path="theo-doi-caffeine-ngan-sach" element={<UserCoffeeUtilitiesPage initialTool="caffeine_budget" />} />
     <Route path="roar-focus-cafe" element={<UserCoffeeUtilitiesPage initialTool="focus_cafe" />} />
     <Route path="quay-mon-hom-nay" element={<UserCoffeeUtilitiesPage initialTool="mood_picker" />} />
+    <Route path="chuan-hoa-sua-danh-bot" element={<MilkSteamingLabPage />} />
+    <Route path="milk-steaming-lab" element={<MilkSteamingLabPage />} />
+    <Route path="thu-nem-mu-ca-phe" element={<BlindTastingPartyPage />} />
+    <Route path="blind-tasting-kit" element={<BlindTastingPartyPage />} />
     <Route path="tools" element={<ToolsHubPage initialRole="all" />} />
     <Route path="tien-ich" element={<ToolsHubPage initialRole="all" />} />
     <Route path="cho-user" element={<ToolsHubPage initialRole="drinker" />} />
@@ -754,6 +773,60 @@ function renderPublicRoutes() {
     <Route path="terms" element={<LegalPage doc="terms" />} />
     <Route path="shipping" element={<LegalPage doc="shipping" />} />
     <Route path="*" element={<NotFoundPage />} />
+    </>
+  );
+}
+
+function DeferredOverlayCoordinator({ cleanRoute }: { cleanRoute: string }) {
+  const { cartOpen } = useStore();
+  const [idleReady, setIdleReady] = useState(false);
+
+  useEffect(() => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(() => setIdleReady(true), { timeout: 900 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => setIdleReady(true), 450);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Focused checkout, conversion, game & TV kiosk routes suppress non-essential promotional popups
+  const isFocusedSurface =
+    cartOpen ||
+    cleanRoute.startsWith('/cart') ||
+    cleanRoute.startsWith('/checkout') ||
+    cleanRoute.startsWith('/mua-ngay') ||
+    cleanRoute.startsWith('/dung-thu-99k') ||
+    cleanRoute.startsWith('/menu-tv-quan') ||
+    cleanRoute.startsWith('/cafe-tv-menu') ||
+    cleanRoute.startsWith('/play');
+
+  return (
+    <>
+      <SmartReminderDaemon />
+      <MemberPushListener />
+      <OfflineIndicator />
+      <InvisibleOnboardingDaemon />
+      {idleReady && (
+        <Suspense fallback={null}>
+          <CafeChillPlayer />
+          <MorningFocusLoungeModal />
+          <FloatingAssistDock />
+          <CoffeeCompareDock />
+          {!isFocusedSurface && (
+            <>
+              <LiveActivityToast />
+              <PWAInstallBanner />
+              <UnfinishedOrderReminder />
+              <CartRecoveryBar />
+            </>
+          )}
+        </Suspense>
+      )}
     </>
   );
 }
@@ -815,18 +888,7 @@ function AppLayout() {
       </main>
       <Footer />
       <MobileBottomNav />
-      <CafeChillPlayer />
-      <MorningFocusLoungeModal />
-      <SmartReminderDaemon />
-      <LiveActivityToast />
-      <MemberPushListener />
-      <FloatingAssistDock />
-      <PWAInstallBanner />
-      <UnfinishedOrderReminder />
-      <OfflineIndicator />
-      <CoffeeCompareDock />
-      <InvisibleOnboardingDaemon />
-      <CartRecoveryBar />
+      <DeferredOverlayCoordinator cleanRoute={cleanRoute} />
       <CartDrawer />
     </div>
   );

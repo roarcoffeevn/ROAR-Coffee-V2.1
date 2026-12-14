@@ -47,6 +47,30 @@ const PINNED_STORAGE_KEY = 'roar_pinned_tools_v1';
 const TOOLS_DIRECTORY: ToolDirectoryItem[] = [
   // Mới ra mắt (Đợt mới nhất — Zero Duplicate)
   {
+    id: 'milk-steaming-lab',
+    role: 'barista',
+    titleVi: 'Chuẩn Hóa Đánh Bọt Sữa & Phối Sữa Hạt (Milk Steaming Lab)',
+    titleEn: 'Milk Steaming & Plant-Milk Pairing Lab',
+    descVi: 'Tra cứu nhiệt độ đánh bọt chuẩn (°C), thời gian tạo khí, tránh tách lớp kết tủa cho sữa tươi thanh trùng, Oatly/Yến mạch, Hạnh nhân, Đậu nành và tính ngay định mức thùng sữa tuần cho quán.',
+    descEn: 'Dial in exact steaming temperatures, aeration times, and anti-curdle tips for dairy, oat, almond, and soy milks plus weekly café procurement math.',
+    to: '/chuan-hoa-sua-danh-bot',
+    categoryVi: 'Đánh sữa & Sữa hạt',
+    categoryEn: 'Milk & Plant-Milk Lab',
+    keywords: 'danh sua tao bot microfoam latte art sua hat oatly yen mach hanh nhan dau nanh nhiet do tach lop barista',
+  },
+  {
+    id: 'blind-tasting-kit',
+    role: 'drinker',
+    titleVi: 'Bộ Thử Nếm Mù & Triangulation Cuối Tuần (Blind Tasting Kit)',
+    titleEn: 'Blind Tasting & Triangulation Party Kit',
+    descVi: 'Tổ chức buổi thử nếm mù 2–8 người với mã ẩn A/B/C chuẩn SCA: đồng bộ đếm giờ 4 phút, chấm điểm mù 5 tiêu chí, lật đáp án tìm nhà vô địch khẩu vị và tải ảnh PNG kỷ niệm.',
+    descEn: 'Host a 2–8 player blind coffee cupping or triangulation game with hidden A/B/C labels, 4-min timer, blind scoring, reveal podium, and PNG scorecard export.',
+    to: '/thu-nem-mu-ca-phe',
+    categoryVi: 'Thử nếm mù & Party',
+    categoryEn: 'Blind Tasting Kit',
+    keywords: 'thu nem mu blind tasting triangulation cupping cuoi tuan nhom ban choi do vi ca phe a b c png scorecard',
+  },
+  {
     id: 'grind-dial-in-troubleshooter',
     role: 'barista',
     titleVi: 'Tính Cỡ Xay & Chuẩn Hóa Chiết Xuất (Grind Dial-In)',

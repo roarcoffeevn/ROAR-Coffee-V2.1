@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { useStore } from '../context/StoreContext';
+import { ContextualBeanBridgeBar } from '../components/ContextualBeanBridgeBar';
 
 /* =========================================================================
  * 1. GRIND & DIAL-IN TROUBLESHOOTER (/chuan-hoa-chiet-xuat)
@@ -496,6 +497,26 @@ export const GrindDialInTroubleshooterPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <ContextualBeanBridgeBar
+        titleVi={`Top 3 Dòng Hạt ROAR Tối Ưu Cho ${spec.labelVi}`}
+        titleEn={`Top 3 ROAR Roasts Matched For ${spec.labelEn}`}
+        subtitleVi={`Rang mộc chuẩn dải ${spec.baseMicron[0]}–${spec.baseMicron[1]}µm — dễ chỉnh chiết xuất sạch vị, hạn chế channeling & bọt mịn.`}
+        subtitleEn={`Pure-roasted for ${spec.baseMicron[0]}–${spec.baseMicron[1]}µm extraction — consistent flow and clean sweetness.`}
+        keywords={
+          brewer === 'phin'
+            ? ['robusta', 'culi', 'phin', 'đậm', 'sói']
+            : brewer === 'espresso'
+              ? ['espresso', 'gold', 'blend', 'rồng', 'báo']
+              : brewer === 'v60'
+                ? ['arabica', 'cầu đất', 'signature', 'reserve', 'cú mèo']
+                : brewer === 'coldbrew'
+                  ? ['arabica', 'honey', 'hươu', 'sơn la']
+                  : ['espresso', 'blend', 'robusta', 'hổ']
+        }
+        grindHintVi={`Cỡ xay mục tiêu: ${spec.baseMicron[0]}–${spec.baseMicron[1]}µm`}
+        grindHintEn={`Target grind: ${spec.baseMicron[0]}–${spec.baseMicron[1]}µm`}
+      />
     </div>
   );
 };

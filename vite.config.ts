@@ -146,6 +146,41 @@ export default defineConfig(() => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+    build: {
+      chunkSizeWarningLimit: 900,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/react-router')) {
+              return 'vendor-react';
+            }
+            if (id.includes('/firebase/') || id.includes('/@firebase/')) {
+              return 'vendor-firebase';
+            }
+            if (id.includes('/three/')) {
+              return 'vendor-three';
+            }
+            if (id.includes('/recharts/') || id.includes('/d3-')) {
+              return 'vendor-recharts';
+            }
+            if (id.includes('/xlsx/')) {
+              return 'vendor-xlsx';
+            }
+            if (id.includes('/leaflet/')) {
+              return 'vendor-leaflet';
+            }
+            if (id.includes('/lucide-react/')) {
+              return 'vendor-lucide';
+            }
+            if (id.includes('/qrcode/')) {
+              return 'vendor-qrcode';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     optimizeDeps: {
       // Prevent mid-session re-optimization from minting a second ?v= hash for react/react-router-dom
       // when DISABLE_HMR=true prevents automatic browser reloads.

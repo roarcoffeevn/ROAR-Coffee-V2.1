@@ -9,6 +9,7 @@ import { fetchProductsWithFallback } from '../lib/staticFallback';
 import { buildShareCartUrl } from '../lib/memberPreferences';
 import { DAILY_QUEST_REWARD_CODE, getDailyQuestState } from '../lib/dailyQuestEngine';
 import { calculateShippingFee } from '../lib/pricing';
+import { loadLocalPassport } from '../lib/growthCloudService';
 
 const TIER2_PHIN_VND = 650000;
 const TIER3_MUG_VND = 1200000;
@@ -146,6 +147,63 @@ export const CartDrawer: React.FC = () => {
       alive = false;
     };
   }, [cartOpen, user, cart.length, apiFetch]);
+
+  const restockAlert = useMemo(() => {
+    if (!cartOpen) return null;
+    try {
+      const passport = loadLocalPassport();
+      if (!passport?.restockStartDate || !passport.restockBagGrams) return null;
+      const gramsPerCup =
+        passport.restockMethod === 'phin' ? 22 : passport.restockMethod === 'coldbrew' ? 25 : 18;
+      const dailyGrams = Math.max(10, gramsPerCup * Math.max(1, passport.restockCupsPerDay || 2));
+      const startMs = new Date(passport.restockStartDate).getTime();
+      if (Number.isNaN(startMs)) return null;
+      const elapsedDays = Math.max(0, Math.floor((Date.now() - startMs) / 86400000));
+      const remainingGrams = Math.max(0, passport.restockBagGrams - elapsedDays * dailyGrams);
+      const remainingDays = Math.ceil(remainingGrams / dailyGrams);
+      if (remainingDays > 6) return null;
+      const matchedProduct =
+        upsellCatalog.find((p) => p.slug === passport.restockProductSlug) || upsellCatalog[0] || null;
+      if (!matchedProduct) return null;
+      const alreadyInCart = cart.some((c) => c.slug === matchedProduct.slug);
+      if (alreadyInCart) return null;
+      return {
+        remainingDays,
+        remainingGrams,
+        bagGrams: passport.restockBagGrams,
+        product: matchedProduct,
+      };
+    } catch {
+      return null;
+    }
+  }, [cartOpen, upsellCatalog, cart]);
+
+  const handleOneTapRestock = () => {
+    if (!restockAlert) return;
+    const p = restockAlert.product;
+    const matchedVar =
+      p.variants?.find((v) => v.label.includes(String(restockAlert.bagGrams))) || p.variants?.[0];
+    addToCart({
+      productId: p.id,
+      slug: p.slug,
+      sku: matchedVar?.sku || p.sku,
+      nameVi: p.name_vi,
+      nameEn: p.name_en,
+      imageKey: matchedVar?.imageKey || p.image_key,
+      variantLabel: matchedVar?.label || `${restockAlert.bagGrams}g`,
+      unitPriceVnd: Number(matchedVar?.priceVnd || p.price_vnd || 0),
+      unitPriceUsd: Number(matchedVar?.priceUsd || p.price_usd || 0),
+      quantity: 1,
+      category: p.category,
+    });
+    setPendingVoucherCode('ROARREFILL5');
+    showToast(
+      t(
+        `Đã thêm ${p.name_vi} & áp mã khách quen ROARREFILL5 (-5%)!`,
+        `Added ${p.name_en} & applied refill code ROARREFILL5 (-5%)!`
+      )
+    );
+  };
 
   const handleOneClickReorderLast = async () => {
     if (!lastOrder || !lastOrder.items.length || reorderingLast) return;
@@ -508,6 +566,41 @@ export const CartDrawer: React.FC = () => {
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
+          {restockAlert && (
+            <div className="rounded-xl bg-[#FAF7EF] dark:bg-[#16221C] border border-[#C6A667]/45 p-3.5 space-y-2 shadow-sm">
+              <div className="flex items-start justify-between gap-2 text-xs">
+                <div className="space-y-0.5 min-w-0">
+                  <p className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#00552B] dark:text-[#E6C987]">
+                    {t('DỰ BÁO HẾT HẠT THÔNG MINH', 'SMART RESTOCK PREDICTOR')}
+                  </p>
+                  <p className="font-bold text-[#202020] dark:text-[#F1EFEA] truncate">
+                    {restockAlert.remainingDays === 0
+                      ? t(`Túi ${restockAlert.product.name_vi} dự kiến đã hết hạt`, `${restockAlert.product.name_en} is due for refill`)
+                      : t(
+                          `Túi ${restockAlert.product.name_vi} còn ~${restockAlert.remainingDays} ngày (${restockAlert.remainingGrams}g)`,
+                          `${restockAlert.product.name_en} has ~${restockAlert.remainingDays}d (${restockAlert.remainingGrams}g) left`
+                        )}
+                  </p>
+                </div>
+                <Link
+                  to={localePath('/nhac-het-hat')}
+                  onClick={() => setCartOpen(false)}
+                  className="text-[10.5px] font-semibold text-[#00552B] dark:text-[#C6A667] hover:underline shrink-0"
+                >
+                  {t('Chỉnh lịch', 'Adjust')}
+                </Link>
+              </div>
+              <button
+                type="button"
+                onClick={handleOneTapRestock}
+                className="w-full py-2 px-3 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#E6C987]" />
+                <span>{t('Đặt tiếp hạt rang mới (-5% ROARREFILL5)', '1-Tap Fresh Refill (-5% ROARREFILL5)')}</span>
+              </button>
+            </div>
+          )}
+
           {cart.length === 0 ? (
             <div className="py-8 text-center space-y-4">
               <ShoppingBag className="w-10 h-10 mx-auto text-[#202020]/25 dark:text-[#F1EFEA]/25" />

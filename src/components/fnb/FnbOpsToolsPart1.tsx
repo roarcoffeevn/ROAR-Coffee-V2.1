@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   Calendar,
+  Camera,
   CheckCircle2,
   CheckSquare,
   ClipboardCheck,
   Clock,
   Coffee,
+  Copy,
   Download,
   Package,
   Plus,
@@ -699,6 +701,154 @@ export const ShiftChecklistInventoryTool: React.FC = () => {
     showToast(t('Đã lưu biên bản kiểm kê & giao ca!', 'Saved shift handover record!'));
   };
 
+  const phaseLabelVi = phase === 'open' ? 'MỞ CA SÁNG' : phase === 'handover' ? 'GIAO CA GIỮA NGÀY' : 'ĐÓNG CA TỐI';
+
+  const handleCopyShiftZalo = async () => {
+    const nowStr = new Date().toLocaleString('vi-VN');
+    const unchecked = phaseTasks.filter((x) => !x.done).map((x) => `- [ ] ${x.text}`).join('\n');
+    const summary = [
+      `[BÁO CÁO ${phaseLabelVi} · ROAR PARTNER BAR]`,
+      `Nhân sự: ${staffName.trim() || 'Barista'} | Thời gian: ${nowStr}`,
+      `Checklist quầy bar: ${doneCount}/${phaseTasks.length} (${pct}%)`,
+      `Kiểm kê hạt: Thực dùng ${actualBeansUsedG}g vs Lý thuyết ${theoreticalBeansG}g (Lệch ${beanVarianceG > 0 ? `+${beanVarianceG}` : beanVarianceG}g / ${beanVariancePct}%)`,
+      `Chốt két tiền mặt: Thực đếm ${actualCashVnd.toLocaleString('vi-VN')}₫ vs Phải có ${expectedCashVnd.toLocaleString('vi-VN')}₫ (${cashDiffVnd === 0 ? 'KHỚP 100%' : `${cashDiffVnd > 0 ? 'Thừa +' : 'Thiếu -'}${Math.abs(cashDiffVnd).toLocaleString('vi-VN')}₫`})`,
+      unchecked ? `Việc chưa tick:\n${unchecked}` : 'Tất cả đầu việc ca đã hoàn tất ✓',
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(summary);
+      showToast(t('Đã chép báo cáo bàn giao ca gửi Zalo!', 'Copied shift handover report for Zalo!'));
+    } catch {
+      showToast(t('Không thể sao chép tự động.', 'Unable to copy automatically.'));
+    }
+  };
+
+  const handleExportShiftPng = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1350;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Background
+    ctx.fillStyle = '#091A13';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle gold frame
+    ctx.strokeStyle = 'rgba(198,166,103,0.45)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
+
+    // Header
+    ctx.fillStyle = '#E6C987';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('ROAR PARTNER BAR · SHIFT HANDOVER REPORT', 72, 92);
+
+    ctx.fillStyle = '#F8F5EF';
+    ctx.font = 'bold 40px sans-serif';
+    ctx.fillText(`BIÊN BẢN ${phaseLabelVi}`, 72, 146);
+
+    const nowStr = new Date().toLocaleString('vi-VN');
+    ctx.fillStyle = '#B8C7BF';
+    ctx.font = '22px sans-serif';
+    ctx.fillText(`Nhân sự phụ trách: ${staffName.trim() || 'Barista'}   ·   ${nowStr}`, 72, 188);
+
+    // Progress card
+    ctx.fillStyle = '#11291F';
+    ctx.fillRect(72, 218, 936, 118);
+    ctx.strokeStyle = 'rgba(198,166,103,0.3)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(72, 218, 936, 118);
+
+    ctx.fillStyle = '#E6C987';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(`TIẾN ĐỘ CHECKLIST QUẦY BAR: ${doneCount}/${phaseTasks.length} (${pct}%)`, 102, 262);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(102, 282, 876, 24);
+    ctx.fillStyle = pct >= 100 ? '#34D399' : '#C6A667';
+    ctx.fillRect(102, 282, Math.round((876 * pct) / 100), 24);
+
+    // Checklist items
+    let y = 382;
+    ctx.fillStyle = '#E6C987';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('CHI TIẾT ĐẦU VIỆC SOP TRONG CA', 72, y);
+    y += 34;
+
+    phaseTasks.slice(0, 9).forEach((item) => {
+      ctx.fillStyle = item.done ? '#34D399' : '#F59E0B';
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText(item.done ? '[✓]' : '[ ]', 72, y);
+
+      ctx.fillStyle = item.done ? '#DCE7E1' : '#F8F5EF';
+      ctx.font = '21px sans-serif';
+      const clipped = item.text.length > 64 ? `${item.text.slice(0, 62)}…` : item.text;
+      ctx.fillText(clipped, 128, y);
+      y += 40;
+    });
+
+    // Audit cards at bottom
+    const auditY = Math.max(y + 24, 790);
+    // Bean Variance Box
+    ctx.fillStyle = '#11291F';
+    ctx.fillRect(72, auditY, 452, 250);
+    ctx.strokeStyle = 'rgba(198,166,103,0.35)';
+    ctx.strokeRect(72, auditY, 452, 250);
+
+    ctx.fillStyle = '#E6C987';
+    ctx.font = 'bold 21px sans-serif';
+    ctx.fillText('1. KIỂM KÊ HẠT CÀ PHÊ', 98, auditY + 42);
+    ctx.fillStyle = '#F8F5EF';
+    ctx.font = '20px sans-serif';
+    ctx.fillText(`Thực dùng: ${actualBeansUsedG.toLocaleString('vi-VN')} g`, 98, auditY + 90);
+    ctx.fillText(`Lý thuyết (${cupsSoldShift} ly): ${theoreticalBeansG.toLocaleString('vi-VN')} g`, 98, auditY + 130);
+    ctx.fillStyle = Math.abs(beanVariancePct) > 8 ? '#F87171' : '#34D399';
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText(
+      `Chênh lệch: ${beanVarianceG > 0 ? `+${beanVarianceG}` : beanVarianceG}g (${beanVariancePct}%)`,
+      98,
+      auditY + 190
+    );
+
+    // Cash Reconciliation Box
+    ctx.fillStyle = '#11291F';
+    ctx.fillRect(556, auditY, 452, 250);
+    ctx.strokeStyle = 'rgba(198,166,103,0.35)';
+    ctx.strokeRect(556, auditY, 452, 250);
+
+    ctx.fillStyle = '#E6C987';
+    ctx.font = 'bold 21px sans-serif';
+    ctx.fillText('2. ĐỐI SOÁT KÉT TIỀN MẶT', 582, auditY + 42);
+    ctx.fillStyle = '#F8F5EF';
+    ctx.font = '20px sans-serif';
+    ctx.fillText(`Phải có: ${expectedCashVnd.toLocaleString('vi-VN')} ₫`, 582, auditY + 90);
+    ctx.fillText(`Thực đếm: ${actualCashVnd.toLocaleString('vi-VN')} ₫`, 582, auditY + 130);
+    ctx.fillStyle = cashDiffVnd === 0 ? '#34D399' : '#FBBF24';
+    ctx.font = 'bold 24px monospace';
+    ctx.fillText(
+      cashDiffVnd === 0
+        ? 'TRẠNG THÁI: KHỚP 100% ✓'
+        : `${cashDiffVnd > 0 ? 'THỪA +' : 'THIẾU -'}${Math.abs(cashDiffVnd).toLocaleString('vi-VN')} ₫`,
+      582,
+      auditY + 190
+    );
+
+    // Footer & Signature
+    ctx.fillStyle = '#9BB0A5';
+    ctx.font = '19px sans-serif';
+    ctx.fillText('Xác nhận Ca giao: ______________________     Xác nhận Ca nhận: ______________________', 72, 1185);
+
+    ctx.fillStyle = '#E6C987';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('ROAR COFFEE® · F&B OPERATIONS SUITE · roarcoffee.vn', 72, 1265);
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `ROAR-Ban-Giao-Ca-${phase}-${new Date().toISOString().slice(0, 10)}.png`;
+    a.click();
+    showToast(t('Đã tải ảnh PNG Báo Cáo Bàn Giao Ca sẵn sàng gửi Zalo!', 'Exported Shift Handover PNG for Zalo!'));
+  };
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -916,9 +1066,23 @@ export const ShiftChecklistInventoryTool: React.FC = () => {
             <button
               type="button"
               onClick={handleSaveLog}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white font-bold cursor-pointer inline-flex items-center justify-center gap-1.5"
+              className="flex-1 min-w-[180px] py-2.5 px-3 rounded-xl bg-[#00552B] hover:bg-[#003D25] text-white font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              <CheckCircle2 className="w-4 h-4 text-[#E6C987]" /> {t('Lưu Biên Bản Bàn Giao Ca', 'Save Shift Handover Log')}
+              <CheckCircle2 className="w-4 h-4 text-[#E6C987]" /> {t('Lưu Biên Bản Ca', 'Save Shift Log')}
+            </button>
+            <button
+              type="button"
+              onClick={handleExportShiftPng}
+              className="px-3 py-2.5 rounded-xl bg-[#C6A667] hover:bg-[#b59454] text-[#091A13] text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <Camera className="w-3.5 h-3.5" /> {t('Xuất Ảnh PNG (Zalo)', 'Export PNG')}
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyShiftZalo}
+              className="px-3 py-2.5 rounded-xl border border-[#202020]/15 dark:border-white/15 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap hover:border-[#00552B]"
+            >
+              <Copy className="w-3.5 h-3.5" /> {t('Chép Zalo', 'Copy Text')}
             </button>
             {(['k80', 'k58'] as ThermalPaperFormat[]).map((fmt) => (
               <button
@@ -1107,6 +1271,128 @@ export const StaffShiftPayrollTool: React.FC = () => {
     showToast(t('Đã xuất file Excel/CSV lịch ca & bảng lương!', 'Exported shift & payroll CSV!'));
   };
 
+  const handleExportSchedulePng = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1400;
+    canvas.height = 900;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Background
+    ctx.fillStyle = '#091A13';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = 'rgba(198,166,103,0.45)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(28, 28, canvas.width - 56, canvas.height - 56);
+
+    // Header
+    ctx.fillStyle = '#E6C987';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('ROAR F&B PARTNER SUITE · WEEKLY SHIFT SCHEDULE', 60, 78);
+
+    ctx.fillStyle = '#F8F5EF';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.fillText('BẢNG LỊCH PHÂN CA TUẦN NHÂN SỰ QUÁN', 60, 126);
+
+    ctx.fillStyle = '#A6B9AF';
+    ctx.font = '18px sans-serif';
+    ctx.fillText(
+      `Ngày xuất: ${new Date().toLocaleDateString('vi-VN')}  ·  Tổng giờ tuần: ${totalWeekHours}h  ·  Quỹ lương dự kiến: ${totalPayroll.toLocaleString('vi-VN')}₫ (${laborPct}% DT)`,
+      60,
+      162
+    );
+
+    // Table Header
+    const startX = 60;
+    const tableY = 196;
+    const nameColW = 300;
+    const dayColW = 104;
+    const hrsColW = 110;
+    const payColW = 188;
+    const rowH = 66;
+
+    ctx.fillStyle = '#143326';
+    ctx.fillRect(startX, tableY, 1280, 52);
+
+    ctx.fillStyle = '#E6C987';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('NHÂN VIÊN / VỊ TRÍ', startX + 16, tableY + 33);
+    DAYS.forEach((d, idx) => {
+      ctx.fillText(d, startX + nameColW + idx * dayColW + 34, tableY + 33);
+    });
+    ctx.fillText('GIỜ/TUẦN', startX + nameColW + 7 * dayColW + 10, tableY + 33);
+    ctx.fillText('LƯƠNG DỰ KIẾN', startX + nameColW + 7 * dayColW + hrsColW + 12, tableY + 33);
+
+    const shiftColors: Record<string, { bg: string; fg: string; label: string }> = {
+      S: { bg: '#065F46', fg: '#ECFDF5', label: 'S (5h)' },
+      C: { bg: '#1D4ED8', fg: '#EFF6FF', label: 'C (5h)' },
+      T: { bg: '#7C3AED', fg: '#F5F3FF', label: 'T (5.5h)' },
+      F: { bg: '#C6A667', fg: '#091A13', label: 'F (8h)' },
+      '': { bg: 'rgba(255,255,255,0.06)', fg: '#6B7F74', label: 'Off' },
+    };
+
+    rows.slice(0, 8).forEach((r, rowIdx) => {
+      const y = tableY + 52 + rowIdx * rowH;
+      ctx.fillStyle = rowIdx % 2 === 0 ? '#0E231A' : '#11291F';
+      ctx.fillRect(startX, y, 1280, rowH);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(startX, y, 1280, rowH);
+
+      ctx.fillStyle = '#F8F5EF';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText(r.name.slice(0, 24), startX + 16, y + 28);
+      ctx.fillStyle = '#9BB0A5';
+      ctx.font = '14px sans-serif';
+      ctx.fillText(r.role.slice(0, 28), startX + 16, y + 50);
+
+      r.shifts.forEach((code, dIdx) => {
+        const cx = startX + nameColW + dIdx * dayColW + 8;
+        const cy = y + 14;
+        const st = shiftColors[code] || shiftColors[''];
+        ctx.fillStyle = st.bg;
+        ctx.fillRect(cx, cy, dayColW - 16, 38);
+        ctx.fillStyle = st.fg;
+        ctx.font = 'bold 16px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(st.label, cx + (dayColW - 16) / 2, cy + 25);
+        ctx.textAlign = 'left';
+      });
+
+      ctx.fillStyle = '#E6C987';
+      ctx.font = 'bold 18px monospace';
+      ctx.fillText(`${r.weekHours}h`, startX + nameColW + 7 * dayColW + 24, y + 40);
+
+      ctx.fillStyle = '#7CE0A6';
+      ctx.font = 'bold 17px monospace';
+      ctx.fillText(
+        `${r.totalPay.toLocaleString('vi-VN')}₫`,
+        startX + nameColW + 7 * dayColW + hrsColW + 12,
+        y + 40
+      );
+    });
+
+    // Legend & Footer
+    ctx.fillStyle = '#D7E2DC';
+    ctx.font = '16px sans-serif';
+    ctx.fillText(
+      'Chú thích ca:  S = Ca Sáng (5h)   ·   C = Ca Chiều (5h)   ·   T = Ca Tối (5.5h)   ·   F = Full-time (8h)   ·   Off = Nghỉ',
+      60,
+      815
+    );
+    ctx.fillStyle = '#E6C987';
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillText('ROAR COFFEE® · BẢNG CHIA CA NHÂN SỰ SẴN SÀNG GỬI NHÓM ZALO · roarcoffee.vn', 60, 850);
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `ROAR-Lich-Ca-Tuan-${new Date().toISOString().slice(0, 10)}.png`;
+    a.click();
+    showToast(t('Đã tải ảnh PNG Lịch Ca Tuần sẵn sàng gửi nhóm Zalo!', 'Downloaded Weekly Shift PNG for Zalo!'));
+  };
+
   return (
     <div className="bg-white dark:bg-[#16221C] rounded-2xl border border-[#202020]/10 dark:border-white/10 p-5 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1125,15 +1411,22 @@ export const StaffShiftPayrollTool: React.FC = () => {
         <div className="print:hidden flex flex-wrap gap-2">
           <button
             type="button"
+            onClick={handleExportSchedulePng}
+            className="px-3 py-1.5 rounded-lg bg-[#C6A667] hover:bg-[#b59454] text-[#091A13] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+          >
+            <Camera className="w-3.5 h-3.5" /> {t('Tải Lịch Ca PNG (Zalo)', 'Export Schedule PNG')}
+          </button>
+          <button
+            type="button"
             onClick={handleExportPayroll}
-            className="px-3 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-[#202020]/15 dark:border-white/15 text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" /> CSV
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="px-3 py-1.5 rounded-lg bg-[#00552B] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-[#00552B] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" /> {t('In Lịch Ca / Bảng Lương', 'Print Schedule')}
           </button>

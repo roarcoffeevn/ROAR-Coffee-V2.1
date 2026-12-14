@@ -1814,6 +1814,10 @@
           "type": "object",
           "description": "Smart Voice Reminder Hub voice settings and scheduled reminders (up to 30 reminders)."
         },
+        "equipmentCare": {
+          "type": "object",
+          "description": "Espresso & Home Barista Equipment Maintenance Tracker profile (mode, waterHardness, models, dailyCups, last maintenance dates)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

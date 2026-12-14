@@ -8,7 +8,7 @@ import {
   subscribeFirebaseAuth,
 } from './firebaseClient';
 
-export type UserToolSyncKey = 'tvMenu' | 'habit7' | 'voiceReminders';
+export type UserToolSyncKey = 'tvMenu' | 'habit7' | 'voiceReminders' | 'equipmentCare';
 export type CloudSyncStatus = 'local' | 'syncing' | 'synced' | 'offline';
 
 interface CachedUserDoc {
@@ -67,6 +67,21 @@ function sanitizeToolPayload(key: UserToolSyncKey, raw: any): Record<string, any
       waterGlasses: Math.max(0, Math.min(50, Math.round(Number(raw?.waterGlasses) || 0))),
       caffeineMg: Math.max(0, Math.min(1500, Math.round(Number(raw?.caffeineMg) || 0))),
       holderName: clampStr(raw?.holderName, 80),
+    };
+  }
+
+  if (key === 'equipmentCare') {
+    return {
+      mode: raw?.mode === 'home' ? 'home' : 'cafe',
+      waterHardness: ['soft', 'medium', 'hard'].includes(raw?.waterHardness) ? raw.waterHardness : 'medium',
+      machineModel: clampStr(raw?.machineModel, 120),
+      grinderModel: clampStr(raw?.grinderModel, 120),
+      filterModel: clampStr(raw?.filterModel, 120),
+      dailyCups: Math.max(1, Math.min(2000, Math.round(Number(raw?.dailyCups) || 1))),
+      lastBackflushDate: clampStr(raw?.lastBackflushDate, 16),
+      lastGasketDate: clampStr(raw?.lastGasketDate, 16),
+      lastBurrDate: clampStr(raw?.lastBurrDate, 16),
+      lastFilterDate: clampStr(raw?.lastFilterDate, 16),
     };
   }
 
