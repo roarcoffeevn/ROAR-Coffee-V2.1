@@ -2,28 +2,35 @@ import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Barcode,
+  Bot,
+  Braces,
   Check,
   CheckSquare,
+  Copy,
   Download,
   FileSpreadsheet,
   FileText,
   Filter,
   Search,
+  Sparkles,
   Square,
   X,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { resolveMediaUrl } from '../../lib/media';
 import {
+  buildCatalogAiStudioJsonString,
+  buildCatalogAiStudioPrompt,
   buildCatalogCsvString,
   buildCatalogExcelWorkbook,
   buildCatalogExportDataset,
   GS1_CATEGORY_RANGES,
   normalizeCatalogSkuAndBarcodes,
+  type AiStudioCatalogExportOptions,
   type CatalogProductLike,
 } from '../../lib/catalogSkuBarcode';
 
-export type CatalogExportFormat = 'xlsx' | 'csv';
+export type CatalogExportFormat = 'xlsx' | 'csv' | 'json' | 'ai_prompt';
 
 function buildDateStamp(): string {
   const now = new Date();
@@ -41,7 +48,8 @@ function buildDateStamp(): string {
 export async function triggerCatalogFileDownload(
   allProducts: CatalogProductLike[],
   selectedIds: Set<number> | null,
-  format: CatalogExportFormat
+  format: CatalogExportFormat,
+  aiOptions?: AiStudioCatalogExportOptions
 ): Promise<{ totalProducts: number; totalSkus: number; filename: string }> {
   const isSubset = Boolean(selectedIds && selectedIds.size > 0);
   const dataset = buildCatalogExportDataset(allProducts, isSubset ? selectedIds : null);
@@ -49,10 +57,8 @@ export async function triggerCatalogFileDownload(
     ? `ChonLoc-${dataset.totalProducts}SP-${buildDateStamp()}`
     : `893531280-${buildDateStamp()}`;
 
-  if (format === 'csv') {
-    const csv = buildCatalogCsvString(dataset);
-    const filename = `ROAR-COFFEE-SKU-Barcode-${suffix}.csv`;
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const triggerTextDownload = (content: string, filename: string, mimeType: string) => {
+    const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -61,6 +67,26 @@ export async function triggerCatalogFileDownload(
     link.click();
     document.body.removeChild(link);
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  if (format === 'csv') {
+    const csv = buildCatalogCsvString(dataset);
+    const filename = `ROAR-COFFEE-SKU-Barcode-${suffix}.csv`;
+    triggerTextDownload(csv, filename, 'text/csv;charset=utf-8;');
+    return { totalProducts: dataset.totalProducts, totalSkus: dataset.totalSkus, filename };
+  }
+
+  if (format === 'json') {
+    const jsonText = buildCatalogAiStudioJsonString(dataset, aiOptions);
+    const filename = `ROAR-COFFEE-Catalog-AIStudio-${suffix}.json`;
+    triggerTextDownload(jsonText, filename, 'application/json;charset=utf-8;');
+    return { totalProducts: dataset.totalProducts, totalSkus: dataset.totalSkus, filename };
+  }
+
+  if (format === 'ai_prompt') {
+    const promptMd = buildCatalogAiStudioPrompt(dataset, { ...aiOptions, embedData: true });
+    const filename = `ROAR-COFFEE-AIStudio-Prompt-${suffix}.md`;
+    triggerTextDownload(promptMd, filename, 'text/markdown;charset=utf-8;');
     return { totalProducts: dataset.totalProducts, totalSkus: dataset.totalSkus, filename };
   }
 
@@ -105,6 +131,9 @@ export const AdminCatalogExportModal: React.FC<AdminCatalogExportModalProps> = (
   const [modalCat, setModalCat] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [format, setFormat] = useState<CatalogExportFormat>('xlsx');
+  const [aiDetailLevel, setAiDetailLevel] = useState<'compact' | 'full'>('compact');
+  const [aiTargetNote, setAiTargetNote] = useState('');
+  const [copiedMode, setCopiedMode] = useState<'full' | 'bundle' | null>(null);
   const [exporting, setExporting] = useState<'selected' | 'all' | null>(null);
 
   const normalizedFull = useMemo(() => normalizeCatalogSkuAndBarcodes(products), [products]);
@@ -205,7 +234,11 @@ export const AdminCatalogExportModal: React.FC<AdminCatalogExportModalProps> = (
       const res = await triggerCatalogFileDownload(
         products,
         mode === 'selected' ? selectedIds : null,
-        format
+        format,
+        {
+          detailLevel: aiDetailLevel,
+          targetAppNote: aiTargetNote,
+        }
       );
       onNotify?.(
         t(
@@ -217,6 +250,52 @@ export const AdminCatalogExportModal: React.FC<AdminCatalogExportModalProps> = (
       onNotify?.(t('Không thể xuất file, vui lòng thử lại.', 'Failed to export file, please retry.'));
     } finally {
       setExporting(null);
+    }
+  };
+
+  const handleCopyAiPrompt = async (mode: 'selected' | 'all', bundleWithJsonFile: boolean) => {
+    const idFilter = mode === 'selected' && selectedIds.size > 0 ? selectedIds : null;
+    const dataset = buildCatalogExportDataset(products, idFilter);
+    if (dataset.totalProducts === 0) return;
+
+    let attachedFilename = `ROAR-COFFEE-Catalog-AIStudio-${buildDateStamp()}.json`;
+    if (bundleWithJsonFile) {
+      const downloaded = await triggerCatalogFileDownload(products, idFilter, 'json', {
+        detailLevel: aiDetailLevel,
+        targetAppNote: aiTargetNote,
+      });
+      attachedFilename = downloaded.filename;
+    }
+
+    const promptText = buildCatalogAiStudioPrompt(dataset, {
+      detailLevel: aiDetailLevel,
+      targetAppNote: aiTargetNote,
+      embedData: !bundleWithJsonFile,
+      attachedFilename,
+    });
+
+    try {
+      await navigator.clipboard.writeText(promptText);
+      setCopiedMode(bundleWithJsonFile ? 'bundle' : 'full');
+      window.setTimeout(() => setCopiedMode(null), 2600);
+      onNotify?.(
+        bundleWithJsonFile
+          ? t(
+              `Đã tải ${attachedFilename} & chép Prompt ngắn! Mở app AI Studio kia → đính kèm file JSON vừa tải → dán Prompt là nhập đủ ${dataset.totalProducts} SP (${dataset.totalSkus} SKU).`,
+              `Downloaded ${attachedFilename} & copied companion prompt for ${dataset.totalProducts} products (${dataset.totalSkus} SKUs)!`
+            )
+          : t(
+              `Đã chép Full Prompt + JSON (${dataset.totalProducts} SP · ${dataset.totalSkus} SKU) — dán thẳng vào khung chat AI Studio kia!`,
+              `Copied full AI Studio prompt + JSON (${dataset.totalProducts} products · ${dataset.totalSkus} SKUs)!`
+            )
+      );
+    } catch {
+      onNotify?.(
+        t(
+          'Trình duyệt chặn clipboard — hãy dùng nút Tải file .md ở bên dưới rồi đính kèm vào AI Studio.',
+          'Clipboard blocked — use the .md download button below instead.'
+        )
+      );
     }
   };
 
@@ -464,13 +543,101 @@ export const AdminCatalogExportModal: React.FC<AdminCatalogExportModalProps> = (
           )}
         </div>
 
+        {/* AI Studio Prompt Companion Strip (shown when AI Studio Prompt or JSON is selected) */}
+        {(format === 'ai_prompt' || format === 'json') && (
+          <div className="px-4 sm:px-6 py-3 border-t border-emerald-200 dark:border-[#2C4238] bg-emerald-50/75 dark:bg-[#13241D] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#00552B] dark:text-[#6EE7A8]">
+                <Bot className="w-4 h-4 shrink-0" />
+                <span>
+                  {t(
+                    'Chuyển toàn bộ sản phẩm ROAR Coffee sang phần mềm AI Studio khác (100% giữ nguyên SKU & Barcode)',
+                    'Transfer ROAR Coffee Catalog into another Google AI Studio app (100% lossless SKU & Barcode)'
+                  )}
+                </span>
+              </div>
+              <div className="inline-flex rounded-lg border border-emerald-200 dark:border-[#2C4238] bg-white dark:bg-[#1E2E27] p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setAiDetailLevel('compact')}
+                  className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
+                    aiDetailLevel === 'compact'
+                      ? 'bg-[#00552B] text-white'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {t('Gọn (POS / Kho / ERP)', 'Compact (POS / ERP)')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAiDetailLevel('full')}
+                  className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
+                    aiDetailLevel === 'full'
+                      ? 'bg-[#00552B] text-white'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {t('Đầy đủ (+ Mô tả & Hương vị)', 'Full (+ Descriptions & Notes)')}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
+              <input
+                type="text"
+                value={aiTargetNote}
+                onChange={(e) => setAiTargetNote(e.target.value)}
+                placeholder={t(
+                  'Tuỳ chọn: Mô tả phần mềm AI Studio kia (VD: App POS bán hàng, App quản lý kho & nhập xuất tồn...)',
+                  'Optional: Describe target AI Studio app (e.g. POS app, Inventory/Warehouse manager...)'
+                )}
+                className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-emerald-200 dark:border-[#2C4238] bg-white dark:bg-[#1E2E27] text-slate-800 dark:text-slate-100"
+              />
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopyAiPrompt(selectedIds.size > 0 ? 'selected' : 'all', true)
+                  }
+                  className="px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                >
+                  {copiedMode === 'bundle' ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5 text-[#F3D79B]" />
+                  )}
+                  <span>
+                    {copiedMode === 'bundle'
+                      ? t('Đã tải JSON + Chép Prompt!', 'Downloaded JSON + Copied!')
+                      : t('Tải JSON + Chép Prompt Ngắn (Khuyên dùng)', 'Download JSON + Copy Short Prompt')}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopyAiPrompt(selectedIds.size > 0 ? 'selected' : 'all', false)
+                  }
+                  className="px-3 py-1.5 rounded-lg border border-[#00552B] bg-white dark:bg-[#1E2E27] hover:bg-emerald-50 dark:hover:bg-[#253A31] text-[#00552B] dark:text-[#6EE7A8] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {copiedMode === 'full' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>
+                    {copiedMode === 'full'
+                      ? t('Đã chép Full Prompt!', 'Copied Full Prompt!')
+                      : t('Chép Full Prompt + Data', 'Copy Full Prompt + Data')}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Footer: Format Toggle & Export Buttons */}
         <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-[#2C4238] bg-slate-50 dark:bg-[#121C18] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-semibold text-slate-600 dark:text-slate-300">
               {t('Định dạng xuất:', 'Export Format:')}
             </span>
-            <div className="inline-flex rounded-lg border border-slate-200 dark:border-[#2C4238] bg-white dark:bg-[#1E2E27] p-0.5">
+            <div className="inline-flex flex-wrap rounded-lg border border-slate-200 dark:border-[#2C4238] bg-white dark:bg-[#1E2E27] p-0.5 gap-0.5">
               <button
                 type="button"
                 onClick={() => setFormat('xlsx')}
@@ -481,7 +648,7 @@ export const AdminCatalogExportModal: React.FC<AdminCatalogExportModalProps> = (
                 }`}
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>Excel (.xlsx · 3 sheet)</span>
+                <span>Excel (.xlsx)</span>
               </button>
               <button
                 type="button"
@@ -493,7 +660,31 @@ export const AdminCatalogExportModal: React.FC<AdminCatalogExportModalProps> = (
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
-                <span>CSV (.csv · UTF-8 BOM)</span>
+                <span>CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormat('json')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  format === 'json'
+                    ? 'bg-[#00552B] text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#253A31]'
+                }`}
+              >
+                <Braces className="w-3.5 h-3.5" />
+                <span>JSON</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormat('ai_prompt')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  format === 'ai_prompt'
+                    ? 'bg-[#00552B] text-white'
+                    : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-[#253A31]'
+                }`}
+              >
+                <Bot className="w-3.5 h-3.5" />
+                <span>AI Studio Prompt (.md)</span>
               </button>
             </div>
             <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
@@ -517,8 +708,8 @@ export const AdminCatalogExportModal: React.FC<AdminCatalogExportModalProps> = (
               )}
               <span>
                 {t(
-                  `Xuất ${selectedIds.size} SP đã chọn (${selectedSkuCount} SKU)`,
-                  `Export ${selectedIds.size} Selected (${selectedSkuCount} SKUs)`
+                  `Tải ${selectedIds.size} SP đã chọn (${selectedSkuCount} SKU)`,
+                  `Download ${selectedIds.size} Selected (${selectedSkuCount} SKUs)`
                 )}
               </span>
             </button>
@@ -528,11 +719,11 @@ export const AdminCatalogExportModal: React.FC<AdminCatalogExportModalProps> = (
               onClick={() => void handleExport('all')}
               className="px-3.5 py-2 rounded-lg bg-[#C6A667] hover:bg-[#b59454] disabled:opacity-45 text-[#111111] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5" />
               <span>
                 {t(
-                  `Xuất toàn bộ (${allNormalized.length} SP · ${totalSkuCount} SKU)`,
-                  `Export Full Catalog (${allNormalized.length} · ${totalSkuCount} SKUs)`
+                  `Tải toàn bộ (${allNormalized.length} SP · ${totalSkuCount} SKU)`,
+                  `Download Full (${allNormalized.length} · ${totalSkuCount} SKUs)`
                 )}
               </span>
             </button>

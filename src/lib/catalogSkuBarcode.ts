@@ -970,3 +970,156 @@ export function validateNormalizedCatalog(dataset: CatalogExportDataset): {
     duplicateBarcodes,
   };
 }
+
+export interface AiStudioCatalogExportOptions {
+  detailLevel?: 'compact' | 'full';
+  baseOrigin?: string;
+  targetAppNote?: string;
+  embedData?: boolean;
+  attachedFilename?: string;
+}
+
+function resolveAbsoluteImageUrl(rawKey: unknown, baseOrigin?: string): string {
+  const raw = String(rawKey || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw) || raw.startsWith('data:')) return raw;
+  const normalizedPath = raw.startsWith('/') ? raw : `/${raw}`;
+  const origin = (baseOrigin || '').replace(/\/+$/, '');
+  return origin ? `${origin}${normalizedPath}` : normalizedPath;
+}
+
+/**
+ * Builds a clean, deterministic JSON catalog payload specifically structured for importing
+ * ROAR Coffee products into another Google AI Studio app (POS, ERP, Inventory, Storefront, CRM).
+ */
+export function buildCatalogAiStudioJsonObject(
+  dataset: CatalogExportDataset,
+  options: AiStudioCatalogExportOptions = {}
+) {
+  const detailLevel = options.detailLevel || 'compact';
+  const baseOrigin =
+    options.baseOrigin ||
+    (typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '');
+
+  const categoriesUsed = Array.from(new Set(dataset.normalizedProducts.map((p) => p.category))).map(
+    (catKey) => {
+      const spec = GS1_CATEGORY_MAP[catKey];
+      return {
+        key: catKey,
+        labelVi: spec?.labelVi || catKey,
+        labelEn: spec?.labelEn || catKey,
+      };
+    }
+  );
+
+  const products = dataset.normalizedProducts.map((p) => {
+    const orig = (p.original || {}) as Record<string, unknown>;
+    const catSpec = GS1_CATEGORY_MAP[p.category];
+    const imageUrl = resolveAbsoluteImageUrl(orig.image_key || orig.imageUrl || orig.image, baseOrigin);
+
+    const baseItem: Record<string, unknown> = {
+      id: p.id,
+      slug: p.slug,
+      sku: p.sku,
+      barcode: p.barcode,
+      category: p.category,
+      categoryVi: catSpec?.labelVi || p.category,
+      subCategory: p.sub_category || '',
+      nameVi: p.name_vi,
+      nameEn: p.name_en,
+      priceVnd: p.price_vnd,
+      priceUsd: p.price_usd,
+      inventory: p.inventory,
+      status: p.status,
+      originRegion: p.origin_region || '',
+      imageUrl,
+      variants: p.variants.map((v) => ({
+        sku: v.sku,
+        barcode: v.barcode,
+        label: v.label,
+        labelEn: String(v.labelEn || v.label || ''),
+        priceVnd: Number(v.priceVnd || 0),
+        priceUsd: Number(v.priceUsd || 0),
+        stock:
+          typeof v.stock === 'number' && Number.isFinite(v.stock) ? v.stock : p.inventory,
+      })),
+    };
+
+    if (detailLevel === 'full') {
+      baseItem.roastLevel = String(orig.roast_level || '');
+      baseItem.tastingNotesVi = String(orig.tasting_notes_vi || '');
+      baseItem.tastingNotesEn = String(orig.tasting_notes_en || '');
+      baseItem.descriptionVi = String(orig.description_vi || '').slice(0, 600);
+      baseItem.descriptionEn = String(orig.description_en || '').slice(0, 600);
+      baseItem.featured = Boolean(orig.featured || orig.is_featured);
+    }
+
+    return baseItem;
+  });
+
+  return {
+    schemaVersion: 'roar-coffee-catalog-v2',
+    brand: 'ROAR Coffee Vietnam',
+    gs1CompanyPrefix: GS1_COMPANY_PREFIX,
+    exportedAt: new Date().toISOString(),
+    summary: {
+      totalProducts: dataset.totalProducts,
+      totalSkus: dataset.totalSkus,
+      categoriesCount: categoriesUsed.length,
+    },
+    categories: categoriesUsed,
+    products,
+  };
+}
+
+export function buildCatalogAiStudioJsonString(
+  dataset: CatalogExportDataset,
+  options: AiStudioCatalogExportOptions = {}
+): string {
+  return JSON.stringify(buildCatalogAiStudioJsonObject(dataset, options), null, 2);
+}
+
+/**
+ * Generates a copy-pasteable Vietnamese instruction prompt engineered specifically for Google AI Studio
+ * so another AI Studio app can ingest 100% of ROAR Coffee's products, variant SKUs, prices & GS1 barcodes
+ * without truncation, hallucination, or renumbering.
+ */
+export function buildCatalogAiStudioPrompt(
+  dataset: CatalogExportDataset,
+  options: AiStudioCatalogExportOptions = {}
+): string {
+  const embedData = options.embedData !== false;
+  const attachedFilename = options.attachedFilename || 'ROAR-COFFEE-Catalog-AIStudio.json';
+  const targetNote = options.targetAppNote?.trim();
+
+  const headerLines = [
+    `# YÊU CẦU NHẬP TOÀN BỘ DANH MỤC SẢN PHẨM ROAR COFFEE (${dataset.totalProducts} SP · ${dataset.totalSkus} SKU CHUẨN GS1)`,
+    '',
+    'Hãy đọc kỹ dữ liệu danh mục sản phẩm chính thức của **ROAR Coffee Vietnam** và nhập (seed / upsert) **ĐẦY ĐỦ 100%** vào cơ sở dữ liệu / danh sách sản phẩm của phần mềm hiện tại.',
+    targetNote ? `\n**Ngữ cảnh phần mềm đích:** ${targetNote}` : '',
+    '',
+    '## Quy tắc bắt buộc (KHÔNG ĐƯỢC VI PHẠM):',
+    `1. **Không cắt bớt hoặc rút gọn dữ liệu**: Phải nhập đủ tất cả **${dataset.totalProducts} sản phẩm cha** và toàn bộ **${dataset.totalSkus} biến thể SKU** (tuyệt đối không dùng \`// ... các sản phẩm khác\`).`,
+    `2. **Giữ nguyên 100% mã SKU & Barcode GS1 EAN-13** (\`${GS1_COMPANY_PREFIX}xxxx\`): Không tự đổi số thứ tự, không chuyển barcode sang dạng số khoa học, luôn lưu barcode kiểu \`string\` (13 ký tự).`,
+    '3. **Ánh xạ thông minh theo schema sẵn có của app đích**:',
+    '   - Nếu app đích quản lý theo **Sản phẩm cha + Biến thể (`variants[]`)**: map trực tiếp mảng `products` kèm `variants`.',
+    '   - Nếu app đích quản lý dạng **Bảng phẳng mỗi dòng 1 SKU** (như POS / Kho / Nhập xuất tồn): tách mỗi phần tử trong `variants[]` thành 1 bản ghi SKU riêng với tên `${nameVi} - ${variant.label}`, mã `variant.sku`, mã vạch `variant.barcode`, giá `variant.priceVnd`, tồn kho `variant.stock`.',
+    '4. **Upsert chống trùng lặp**: Dùng `sku` (hoặc `barcode`) làm khóa duy nhất — nếu SKU đã tồn tại thì cập nhật giá/tồn kho/tên thay vì tạo bản ghi trùng.',
+    '5. **Đơn vị tiền tệ**: `priceVnd` là số nguyên VNĐ (ví dụ `185000` = 185.000₫), `priceUsd` là USD.',
+    '6. **Sau khi nhập xong**: Nếu phần mềm dùng Firestore/SQL/localStorage, hãy tạo sẵn một nút hoặc hàm `seedRoarCatalog()` (hoặc import trực tiếp file dữ liệu nguồn vào mã nguồn) để đảm bảo mở app lên là thấy đủ ngay toàn bộ sản phẩm ROAR Coffee, rồi kiểm tra build không lỗi.',
+    '',
+  ].filter(Boolean);
+
+  if (!embedData) {
+    headerLines.push(
+      `## Nguồn dữ liệu đính kèm:`,
+      `Tôi đã đính kèm file **\`${attachedFilename}\`** ngay trong tin nhắn này. Hãy đọc toàn bộ file đó và thực hiện nhập đủ **${dataset.totalProducts} sản phẩm (${dataset.totalSkus} SKU)** theo đúng 6 quy tắc trên.`
+    );
+    return headerLines.join('\n');
+  }
+
+  const jsonPayload = buildCatalogAiStudioJsonString(dataset, options);
+  headerLines.push('## Dữ liệu sản phẩm ROAR Coffee (JSON chuẩn):', '```json', jsonPayload, '```');
+  return headerLines.join('\n');
+}
+

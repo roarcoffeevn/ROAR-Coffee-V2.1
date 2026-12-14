@@ -1972,7 +1972,7 @@ export const AdminCmsPage: React.FC = () => {
                     className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-[#C6A667] hover:bg-[#b59454] text-[#111111] text-xs font-bold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
-                    <span>{t('Xuất Excel SKU & Barcode', 'Export SKU & Barcode')}</span>
+                    <span>{t('Xuất Excel / AI Studio', 'Export Excel / AI Studio')}</span>
                     {selectedExportProductIds.size > 0 && (
                       <span className="px-1.5 py-0.5 rounded bg-[#111111]/15 font-mono text-[10px]">
                         {selectedExportProductIds.size}
