@@ -1,5 +1,5 @@
 import type { Product, CmsPageData, CoffeeOrigin, Personality } from '../context/StoreContext';
-import { BREWING_HANDBOOK_ARTICLES, type BrewingHandbookArticle } from '../data/brewingHandbook';
+import type { BrewingHandbookArticle } from '../data/brewingHandbook';
 import { standardizeCoffeeProductName } from './coffeeProductNaming';
 import { productHasCategory, resolveProductCategories } from './productCategories';
 
@@ -961,8 +961,11 @@ export async function fetchPromotionsWithFallback(): Promise<any[]> {
   );
 }
 
-function hydrateAndMergeHandbook(source: BrewingHandbookArticle[]): BrewingHandbookArticle[] {
-  const canonicalBySlug = new Map(BREWING_HANDBOOK_ARTICLES.map((a) => [a.slug, a]));
+function hydrateAndMergeHandbook(
+  source: BrewingHandbookArticle[],
+  canonicalArticles: BrewingHandbookArticle[]
+): BrewingHandbookArticle[] {
+  const canonicalBySlug = new Map(canonicalArticles.map((a) => [a.slug, a]));
   const result: BrewingHandbookArticle[] = [];
   const seen = new Set<string>();
 
@@ -986,7 +989,7 @@ function hydrateAndMergeHandbook(source: BrewingHandbookArticle[]): BrewingHandb
     }
   }
 
-  for (const canon of BREWING_HANDBOOK_ARTICLES) {
+  for (const canon of canonicalArticles) {
     if (!seen.has(canon.slug)) {
       seen.add(canon.slug);
       result.push(canon);
@@ -997,9 +1000,10 @@ function hydrateAndMergeHandbook(source: BrewingHandbookArticle[]): BrewingHandb
 }
 
 export async function fetchBrewingHandbookWithFallback(): Promise<BrewingHandbookArticle[]> {
+  const { BREWING_HANDBOOK_ARTICLES } = await import('../data/brewingHandbook');
   const live = await fetchJsonSafe('/api/brewing-handbook');
   if (live && Array.isArray(live.articles) && live.articles.length > 0) {
-    return hydrateAndMergeHandbook(live.articles as BrewingHandbookArticle[]);
+    return hydrateAndMergeHandbook(live.articles as BrewingHandbookArticle[], BREWING_HANDBOOK_ARTICLES);
   }
   const snap = await loadStaticSnapshot();
   if (snap?.tables?.brewing_handbook_articles?.length) {
@@ -1031,7 +1035,7 @@ export async function fetchBrewingHandbookWithFallback(): Promise<BrewingHandboo
         upsellReasonVi: String(r.upsell_reason_vi || ''),
         upsellReasonEn: String(r.upsell_reason_en || ''),
       }));
-    return hydrateAndMergeHandbook(mapped);
+    return hydrateAndMergeHandbook(mapped, BREWING_HANDBOOK_ARTICLES);
   }
   return BREWING_HANDBOOK_ARTICLES;
 }

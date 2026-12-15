@@ -77,6 +77,10 @@ const CANONICAL_ALIAS_MAP: Record<string, string> = {
   '/landing': '/mua-ngay',
   '/offer': '/mua-ngay',
   '/bo-suu-tap-rang-moc': '/mua-ngay',
+  '/milk-steaming-lab': '/chuan-hoa-sua-danh-bot',
+  '/blind-tasting-kit': '/thu-nem-mu-ca-phe',
+  '/grind-dial-in': '/chuan-hoa-chiet-xuat',
+  '/partner-wifi-standee': '/tao-standee-wifi-quan',
 };
 
 function resolveCanonicalCleanPath(cleanPath: string): string {

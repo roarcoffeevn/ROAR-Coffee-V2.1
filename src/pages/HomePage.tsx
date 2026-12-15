@@ -1353,6 +1353,7 @@ const HeroBannerSlider: React.FC<{
                   imageKey={slide.imageKey}
                   alt={lang === 'vi' ? slide.titleVi : slide.titleEn}
                   className="w-full h-full object-cover object-center"
+                  priority={idx === 0}
                 />
               </div>
             ))}

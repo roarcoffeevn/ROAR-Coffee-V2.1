@@ -318,6 +318,114 @@ function GlobalReferralCapture() {
   return null;
 }
 
+function GlobalSharedCartHydrator() {
+  const { pathname, search } = useLocation();
+  const { addToCart, setCartOpen, showToast } = useStore();
+  const { t } = useI18n();
+  const handledRef = useRef<string>('');
+
+  useEffect(() => {
+    const cleanRoute = stripLocalePrefix(pathname);
+    // CartPage already handles ?share_cart= directly
+    if (cleanRoute === '/cart') return;
+    const params = new URLSearchParams(search);
+    const token = params.get('share_cart');
+    if (!token || handledRef.current === token) return;
+    handledRef.current = token;
+
+    let cancelled = false;
+    Promise.all([
+      import('./lib/memberPreferences'),
+      import('./lib/staticFallback'),
+      import('./lib/pricing'),
+    ])
+      .then(async ([prefs, fallback, pricing]) => {
+        if (cancelled) return;
+        const entries = prefs.decodeSharedCart(token);
+        if (entries.length === 0) return;
+        const allProducts = await fallback.fetchProductsWithFallback(new URLSearchParams());
+        if (cancelled) return;
+        const bySlug = new Map((allProducts || []).map((p) => [p.slug, p]));
+        let addedCount = 0;
+        for (const entry of entries) {
+          const p = bySlug.get(entry.s);
+          if (!p) continue;
+          const isBulkKg = p.category === 'roasted_beans' || p.category === 'green_bean';
+          const matchedVar = entry.v
+            ? (p.variants || []).find((v) => v.label === entry.v) || p.variants?.[0]
+            : p.variants?.[0];
+          const tier =
+            isBulkKg && p.pricing_tiers?.length ? pricing.resolveVolumeTier(p.pricing_tiers, entry.q) : null;
+          addToCart({
+            productId: p.id,
+            slug: p.slug,
+            sku: matchedVar?.sku || p.sku,
+            nameVi: p.name_vi,
+            nameEn: p.name_en,
+            variantLabel: entry.v || matchedVar?.label || (isBulkKg ? `${entry.q} kg` : '250g'),
+            unitPriceVnd: tier ? tier.priceVnd : matchedVar?.priceVnd || p.price_vnd,
+            unitPriceUsd: tier ? tier.priceUsd : matchedVar?.priceUsd || p.price_usd,
+            quantity: entry.q,
+            imageKey: matchedVar?.imageKey || p.image_key,
+            unit: isBulkKg ? 'kg' : 'unit',
+            pricingTiers: isBulkKg ? p.pricing_tiers : undefined,
+          });
+          addedCount += 1;
+        }
+        if (addedCount > 0) {
+          setCartOpen(true);
+          showToast(
+            t(
+              `Đã nạp ${addedCount} sản phẩm từ liên kết giỏ hàng được chia sẻ!`,
+              `Loaded ${addedCount} products from shared cart link!`
+            )
+          );
+        }
+        try {
+          params.delete('share_cart');
+          const nextSearch = params.toString();
+          const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+          window.history.replaceState(window.history.state, '', nextUrl);
+        } catch {
+          // ignore history replace errors
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, search, addToCart, setCartOpen, showToast, t]);
+
+  return null;
+}
+
+function CartAriaLiveAnnouncer() {
+  const { cartCount, cartSubtotalVnd, formatPrice } = useStore();
+  const { t } = useI18n();
+  const prevCountRef = useRef<number>(cartCount);
+  const [announcement, setAnnouncement] = useState('');
+
+  useEffect(() => {
+    if (prevCountRef.current === cartCount) return;
+    prevCountRef.current = cartCount;
+    setAnnouncement(
+      cartCount === 0
+        ? t('Giỏ hàng hiện đang trống.', 'Your shopping cart is now empty.')
+        : t(
+            `Giỏ hàng đã cập nhật: ${cartCount} sản phẩm, tạm tính ${formatPrice(cartSubtotalVnd)}.`,
+            `Shopping cart updated: ${cartCount} items, subtotal ${formatPrice(cartSubtotalVnd)}.`
+          )
+    );
+  }, [cartCount, cartSubtotalVnd, formatPrice, t]);
+
+  return (
+    <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+      {announcement}
+    </div>
+  );
+}
+
 function RouteProgressBar() {
   const { pathname } = useLocation();
   const [progress, setProgress] = useState(0);
@@ -843,38 +951,50 @@ function AppLayout() {
 
   if (isAdminRoute) {
     return (
-      <Suspense fallback={<RouteLoadingFallback />}>
-        <Routes>
-          <Route path="/admin" element={<AdminCmsPage />} />
-          <Route path="/admin/*" element={<AdminCmsPage />} />
-        </Routes>
-      </Suspense>
+      <AppErrorBoundary resetKey={pathname}>
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <Routes>
+            <Route path="/admin" element={<AdminCmsPage />} />
+            <Route path="/admin/*" element={<AdminCmsPage />} />
+          </Routes>
+        </Suspense>
+        <OfflineIndicator />
+      </AppErrorBoundary>
     );
   }
 
   if (isFullscreenGameRoute) {
     return (
-      <Suspense fallback={<RouteLoadingFallback />}>
-        <Routes>
-          <Route path="/game" element={<RoarCubePage />} />
-          <Route path="/game/*" element={<RoarCubePage />} />
-          <Route path="/roar-cube" element={<RoarCubePage />} />
-          <Route path="/roar-cube/*" element={<RoarCubePage />} />
-          <Route path="/vi/game" element={<RoarCubePage />} />
-          <Route path="/vi/roar-cube" element={<RoarCubePage />} />
-          <Route path="/en/game" element={<RoarCubePage />} />
-          <Route path="/en/roar-cube" element={<RoarCubePage />} />
-        </Routes>
-      </Suspense>
+      <AppErrorBoundary resetKey={pathname}>
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <Routes>
+            <Route path="/game" element={<RoarCubePage />} />
+            <Route path="/game/*" element={<RoarCubePage />} />
+            <Route path="/roar-cube" element={<RoarCubePage />} />
+            <Route path="/roar-cube/*" element={<RoarCubePage />} />
+            <Route path="/vi/game" element={<RoarCubePage />} />
+            <Route path="/vi/roar-cube" element={<RoarCubePage />} />
+            <Route path="/en/game" element={<RoarCubePage />} />
+            <Route path="/en/roar-cube" element={<RoarCubePage />} />
+          </Routes>
+        </Suspense>
+        <OfflineIndicator />
+      </AppErrorBoundary>
     );
   }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F5EF] text-[#202020] dark:bg-[#0E1512] dark:text-[#F1EFEA] transition-colors duration-200">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#00552B] focus:text-white focus:text-xs focus:font-bold focus:shadow-xl focus:outline-none focus:ring-2 focus:ring-[#C6A667]"
+      >
+        Bỏ qua đến nội dung chính / Skip to main content
+      </a>
       <RouteProgressBar />
       <Header />
       <Breadcrumb />
-      <main className="flex-1 min-w-0 w-full">
+      <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 w-full focus:outline-none">
         <AppErrorBoundary resetKey={pathname}>
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
@@ -890,6 +1010,7 @@ function AppLayout() {
       <MobileBottomNav />
       <DeferredOverlayCoordinator cleanRoute={cleanRoute} />
       <CartDrawer />
+      <CartAriaLiveAnnouncer />
     </div>
   );
 }
@@ -906,6 +1027,7 @@ export default function App() {
         <GlobalReferralCapture />
         <I18nProvider>
           <StoreProvider>
+            <GlobalSharedCartHydrator />
             <TrackingPixelsManager />
             <AppLayout />
           </StoreProvider>

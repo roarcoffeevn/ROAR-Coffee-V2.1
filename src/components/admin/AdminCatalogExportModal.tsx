@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   FileText,
   Filter,
+  Link2,
   Search,
   Sparkles,
   Square,
@@ -133,7 +134,7 @@ export const AdminCatalogExportModal: React.FC<AdminCatalogExportModalProps> = (
   const [format, setFormat] = useState<CatalogExportFormat>('xlsx');
   const [aiDetailLevel, setAiDetailLevel] = useState<'compact' | 'full'>('compact');
   const [aiTargetNote, setAiTargetNote] = useState('');
-  const [copiedMode, setCopiedMode] = useState<'full' | 'bundle' | null>(null);
+  const [copiedMode, setCopiedMode] = useState<'full' | 'bundle' | 'api' | 'csv_sheets' | 'promos_api' | null>(null);
   const [exporting, setExporting] = useState<'selected' | 'all' | null>(null);
 
   const normalizedFull = useMemo(() => normalizeCatalogSkuAndBarcodes(products), [products]);
@@ -296,6 +297,68 @@ export const AdminCatalogExportModal: React.FC<AdminCatalogExportModalProps> = (
           'Clipboard blocked — use the .md download button below instead.'
         )
       );
+    }
+  };
+
+  const handleCopyLiveApiFeed = async () => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
+    const qs = new URLSearchParams();
+    if (aiDetailLevel === 'full') qs.set('detail', 'full');
+    if (modalCat !== 'all') qs.set('category', modalCat);
+    const url = `${origin}/api/public/catalog.json${qs.toString() ? `?${qs.toString()}` : ''}`;
+    const snippet = `Hãy kết nối API danh mục sản phẩm ROAR Coffee thời gian thực tại URL:\n${url}\n(Schema roar-coffee-catalog-v2 · chuẩn GS1 EAN-13 893531280xxxx · CORS public · hỗ trợ ETag 304 · trả về mảng products kèm variants, sku, barcode, priceVnd, priceUsd, inventory, imageUrl). Hãy tạo nút "Đồng bộ sản phẩm từ ROAR Coffee" để fetch trực tiếp URL trên và upsert theo sku/barcode.`;
+    try {
+      await navigator.clipboard.writeText(snippet);
+      setCopiedMode('api');
+      window.setTimeout(() => setCopiedMode(null), 2600);
+      onNotify?.(
+        t(
+          `Đã chép Link API đồng bộ trực tiếp (${url}) + câu lệnh kết nối AI Studio!`,
+          `Copied live API sync URL (${url}) + AI Studio integration prompt!`
+        )
+      );
+    } catch {
+      onNotify?.(t(`Link API: ${url}`, `API URL: ${url}`));
+    }
+  };
+
+  const handleCopyGoogleSheetsCsv = async () => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
+    const qs = new URLSearchParams();
+    if (modalCat !== 'all') qs.set('category', modalCat);
+    const url = `${origin}/api/public/catalog.csv${qs.toString() ? `?${qs.toString()}` : ''}`;
+    const formula = `=IMPORTDATA("${url}")`;
+    try {
+      await navigator.clipboard.writeText(formula);
+      setCopiedMode('csv_sheets');
+      window.setTimeout(() => setCopiedMode(null), 2600);
+      onNotify?.(
+        t(
+          `Đã chép công thức Google Sheets! Dán thẳng vào ô A1: ${formula}`,
+          `Copied Google Sheets formula! Paste directly into cell A1: ${formula}`
+        )
+      );
+    } catch {
+      onNotify?.(formula);
+    }
+  };
+
+  const handleCopyPromotionsFeed = async () => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://roarcoffee.vn';
+    const url = `${origin}/api/public/promotions.json`;
+    const snippet = `Hãy kết nối API khuyến mãi & combo tự động của ROAR Coffee tại URL:\n${url}\n(Schema roar-coffee-promotions-v1 · CORS public · ETag 304 · trả về mảng promotions và combos đang hoạt động kèm mã voucher, mức giảm và đơn tối thiểu).`;
+    try {
+      await navigator.clipboard.writeText(snippet);
+      setCopiedMode('promos_api');
+      window.setTimeout(() => setCopiedMode(null), 2600);
+      onNotify?.(
+        t(
+          `Đã chép Link API Khuyến mãi & Combo (${url})!`,
+          `Copied Live Promotions & Combos API URL (${url})!`
+        )
+      );
+    } catch {
+      onNotify?.(url);
     }
   };
 
@@ -543,87 +606,136 @@ export const AdminCatalogExportModal: React.FC<AdminCatalogExportModalProps> = (
           )}
         </div>
 
-        {/* AI Studio Prompt Companion Strip (shown when AI Studio Prompt or JSON is selected) */}
-        {(format === 'ai_prompt' || format === 'json') && (
+        {/* Ecosystem Live Sync & AI Studio Prompt Strip (CSV Google Sheets, JSON & AI Studio Prompt) */}
+        {(format === 'csv' || format === 'ai_prompt' || format === 'json') && (
           <div className="px-4 sm:px-6 py-3 border-t border-emerald-200 dark:border-[#2C4238] bg-emerald-50/75 dark:bg-[#13241D] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold text-[#00552B] dark:text-[#6EE7A8]">
                 <Bot className="w-4 h-4 shrink-0" />
                 <span>
-                  {t(
-                    'Chuyển toàn bộ sản phẩm ROAR Coffee sang phần mềm AI Studio khác (100% giữ nguyên SKU & Barcode)',
-                    'Transfer ROAR Coffee Catalog into another Google AI Studio app (100% lossless SKU & Barcode)'
-                  )}
+                  {format === 'csv'
+                    ? t(
+                        'Đồng bộ Danh mục trực tiếp vào Google Sheets (=IMPORTDATA) hoặc POS/ERP',
+                        'Live Sync Catalog directly into Google Sheets (=IMPORTDATA) or POS/ERP'
+                      )
+                    : t(
+                        'Chuyển toàn bộ sản phẩm ROAR Coffee sang phần mềm AI Studio khác (100% giữ nguyên SKU & Barcode)',
+                        'Transfer ROAR Coffee Catalog into another Google AI Studio app (100% lossless SKU & Barcode)'
+                      )}
                 </span>
               </div>
-              <div className="inline-flex rounded-lg border border-emerald-200 dark:border-[#2C4238] bg-white dark:bg-[#1E2E27] p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => setAiDetailLevel('compact')}
-                  className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
-                    aiDetailLevel === 'compact'
-                      ? 'bg-[#00552B] text-white'
-                      : 'text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {t('Gọn (POS / Kho / ERP)', 'Compact (POS / ERP)')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAiDetailLevel('full')}
-                  className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
-                    aiDetailLevel === 'full'
-                      ? 'bg-[#00552B] text-white'
-                      : 'text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {t('Đầy đủ (+ Mô tả & Hương vị)', 'Full (+ Descriptions & Notes)')}
-                </button>
-              </div>
+              {format !== 'csv' && (
+                <div className="inline-flex rounded-lg border border-emerald-200 dark:border-[#2C4238] bg-white dark:bg-[#1E2E27] p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setAiDetailLevel('compact')}
+                    className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
+                      aiDetailLevel === 'compact'
+                        ? 'bg-[#00552B] text-white'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {t('Gọn (POS / Kho / ERP)', 'Compact (POS / ERP)')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAiDetailLevel('full')}
+                    className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
+                      aiDetailLevel === 'full'
+                        ? 'bg-[#00552B] text-white'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {t('Đầy đủ (+ Mô tả & Hương vị)', 'Full (+ Descriptions & Notes)')}
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
-              <input
-                type="text"
-                value={aiTargetNote}
-                onChange={(e) => setAiTargetNote(e.target.value)}
-                placeholder={t(
-                  'Tuỳ chọn: Mô tả phần mềm AI Studio kia (VD: App POS bán hàng, App quản lý kho & nhập xuất tồn...)',
-                  'Optional: Describe target AI Studio app (e.g. POS app, Inventory/Warehouse manager...)'
-                )}
-                className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-emerald-200 dark:border-[#2C4238] bg-white dark:bg-[#1E2E27] text-slate-800 dark:text-slate-100"
-              />
+              {format !== 'csv' && (
+                <input
+                  type="text"
+                  value={aiTargetNote}
+                  onChange={(e) => setAiTargetNote(e.target.value)}
+                  placeholder={t(
+                    'Tuỳ chọn: Mô tả phần mềm AI Studio kia (VD: App POS bán hàng, App quản lý kho & nhập xuất tồn...)',
+                    'Optional: Describe target AI Studio app (e.g. POS app, Inventory/Warehouse manager...)'
+                  )}
+                  className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-emerald-200 dark:border-[#2C4238] bg-white dark:bg-[#1E2E27] text-slate-800 dark:text-slate-100"
+                />
+              )}
               <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {format !== 'csv' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleCopyAiPrompt(selectedIds.size > 0 ? 'selected' : 'all', true)
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      {copiedMode === 'bundle' ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <Sparkles className="w-3.5 h-3.5 text-[#F3D79B]" />
+                      )}
+                      <span>
+                        {copiedMode === 'bundle'
+                          ? t('Đã tải JSON + Chép Prompt!', 'Downloaded JSON + Copied!')
+                          : t('Tải JSON + Chép Prompt Ngắn (Khuyên dùng)', 'Download JSON + Copy Short Prompt')}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleCopyAiPrompt(selectedIds.size > 0 ? 'selected' : 'all', false)
+                      }
+                      className="px-3 py-1.5 rounded-lg border border-[#00552B] bg-white dark:bg-[#1E2E27] hover:bg-emerald-50 dark:hover:bg-[#253A31] text-[#00552B] dark:text-[#6EE7A8] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedMode === 'full' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>
+                        {copiedMode === 'full'
+                          ? t('Đã chép Full Prompt!', 'Copied Full Prompt!')
+                          : t('Chép Full Prompt + Data', 'Copy Full Prompt + Data')}
+                      </span>
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
-                  onClick={() =>
-                    void handleCopyAiPrompt(selectedIds.size > 0 ? 'selected' : 'all', true)
-                  }
-                  className="px-3 py-1.5 rounded-lg bg-[#00552B] hover:bg-[#003D25] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  onClick={() => void handleCopyLiveApiFeed()}
+                  className="px-3 py-1.5 rounded-lg border border-amber-500/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/70 text-amber-800 dark:text-amber-300 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  {copiedMode === 'bundle' ? (
-                    <Check className="w-3.5 h-3.5" />
-                  ) : (
-                    <Sparkles className="w-3.5 h-3.5 text-[#F3D79B]" />
-                  )}
+                  {copiedMode === 'api' ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
                   <span>
-                    {copiedMode === 'bundle'
-                      ? t('Đã tải JSON + Chép Prompt!', 'Downloaded JSON + Copied!')
-                      : t('Tải JSON + Chép Prompt Ngắn (Khuyên dùng)', 'Download JSON + Copy Short Prompt')}
+                    {copiedMode === 'api'
+                      ? t('Đã chép API Catalog!', 'Copied Catalog API!')
+                      : t('API Catalog JSON', 'Catalog JSON API')}
                   </span>
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    void handleCopyAiPrompt(selectedIds.size > 0 ? 'selected' : 'all', false)
-                  }
-                  className="px-3 py-1.5 rounded-lg border border-[#00552B] bg-white dark:bg-[#1E2E27] hover:bg-emerald-50 dark:hover:bg-[#253A31] text-[#00552B] dark:text-[#6EE7A8] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  onClick={() => void handleCopyGoogleSheetsCsv()}
+                  className="px-3 py-1.5 rounded-lg border border-emerald-600/50 bg-white dark:bg-[#1E2E27] hover:bg-emerald-100/70 dark:hover:bg-[#253A31] text-[#00552B] dark:text-[#6EE7A8] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  {copiedMode === 'full' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedMode === 'csv_sheets' ? <Check className="w-3.5 h-3.5" /> : <FileSpreadsheet className="w-3.5 h-3.5" />}
                   <span>
-                    {copiedMode === 'full'
-                      ? t('Đã chép Full Prompt!', 'Copied Full Prompt!')
-                      : t('Chép Full Prompt + Data', 'Copy Full Prompt + Data')}
+                    {copiedMode === 'csv_sheets'
+                      ? t('Đã chép =IMPORTDATA!', 'Copied =IMPORTDATA!')
+                      : t('Google Sheets (=IMPORTDATA)', 'Google Sheets (=IMPORTDATA)')}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyPromotionsFeed()}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-[#2C4238] bg-white dark:bg-[#1E2E27] hover:bg-slate-100 dark:hover:bg-[#253A31] text-slate-700 dark:text-slate-200 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {copiedMode === 'promos_api' ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                  <span>
+                    {copiedMode === 'promos_api'
+                      ? t('Đã chép API Khuyến mãi!', 'Copied Promos API!')
+                      : t('API Khuyến mãi & Combo', 'Promos & Combos API')}
                   </span>
                 </button>
               </div>

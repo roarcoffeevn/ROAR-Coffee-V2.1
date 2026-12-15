@@ -257,6 +257,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
   const [catBannerIdx, setCatBannerIdx] = useState(0);
   const { isCompared, toggle: toggleCompareItem } = useCompareProducts();
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const [qvGrind, setQvGrind] = useState<'default' | 'whole' | 'phin' | 'espresso' | 'pourover'>('default');
   const [qvVariantIdx, setQvVariantIdx] = useState(0);
   const [qvQty, setQvQty] = useState(1);
   const [qvImageIdx, setQvImageIdx] = useState(0);
@@ -2073,6 +2074,38 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                   </div>
                 )}
 
+                {(quickViewProduct.category === 'roasted' || quickViewProduct.category === 'roasted_beans') && (
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-semibold text-[#202020]/70 dark:text-[#F1EFEA]/70 block">
+                      {t('Yêu cầu cỡ xay miễn phí:', 'Complimentary Grind Preference:')}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: 'default', vi: 'Theo quy cách gốc', en: 'Standard' },
+                          { id: 'whole', vi: 'Nguyên hạt', en: 'Whole Bean' },
+                          { id: 'phin', vi: 'Xay Pha Phin', en: 'Phin Grind' },
+                          { id: 'espresso', vi: 'Xay Espresso', en: 'Espresso Fine' },
+                          { id: 'pourover', vi: 'Xay Pour-over / V60', en: 'Pour-over / V60' },
+                        ] as const
+                      ).map((g) => (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => setQvGrind(g.id)}
+                          className={`px-2 py-1 rounded-md border text-[10.5px] font-semibold cursor-pointer transition-colors ${
+                            qvGrind === g.id
+                              ? 'border-[#C6A667] bg-[#C6A667]/20 text-[#00552B] dark:text-[#F3D79B]'
+                              : 'border-[#202020]/15 dark:border-white/15 text-[#202020]/75 dark:text-[#F1EFEA]/75 hover:border-[#00552B]/40'
+                          }`}
+                        >
+                          {lang === 'vi' ? g.vi : g.en}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {activeBarcode && (
                   <div className="p-2.5 rounded-xl bg-[#F8F5EF] dark:bg-[#0E1512] border border-[#202020]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2.5">
                     <div className="space-y-1 min-w-0">
@@ -2095,13 +2128,26 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                           type="button"
                           onClick={async () => {
                             const url = `${window.location.origin}${localePath(`/product/${quickViewProduct.slug}`)}`;
+                            const title = lang === 'vi' ? quickViewProduct.name_vi : quickViewProduct.name_en;
+                            if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                              try {
+                                await navigator.share({
+                                  title: `${title} — ROAR COFFEE®`,
+                                  text: `${title} (${formatPrice(unitVnd, unitUsd)})`,
+                                  url,
+                                });
+                                return;
+                              } catch {
+                                // fallback to copy
+                              }
+                            }
                             await copyShareText(url);
                             showToast(t('Đã chép link sản phẩm!', 'Product link copied!'));
                           }}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#202020]/15 dark:border-white/15 bg-white dark:bg-[#16221C] text-[10.5px] font-semibold cursor-pointer hover:border-[#00552B]"
                         >
                           <Share2 className="w-3 h-3" />
-                          <span>{t('Chép link', 'Copy Link')}</span>
+                          <span>{t('Chia sẻ', 'Share')}</span>
                         </button>
                       </div>
                     </div>
@@ -2169,15 +2215,27 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                   <button
                     type="button"
                     onClick={() => {
+                      const grindLabels: Record<string, string> = {
+                        whole: 'Nguyên hạt',
+                        phin: 'Xay Pha Phin',
+                        espresso: 'Xay Espresso',
+                        pourover: 'Xay Pour-over / V60',
+                      };
+                      const baseLabel = isKg
+                        ? `${qvQty} kg${activeTier ? ` · ${activeTier.labelVi}` : ''}`
+                        : chosenVar?.label || 'Standard';
+                      const finalLabel =
+                        qvGrind !== 'default' &&
+                        (quickViewProduct.category === 'roasted' || quickViewProduct.category === 'roasted_beans')
+                          ? `${baseLabel} · ${grindLabels[qvGrind]}`
+                          : baseLabel;
                       addToCart({
                         productId: quickViewProduct.id,
                         slug: quickViewProduct.slug,
                         sku: activeSku,
                         nameVi: quickViewProduct.name_vi,
                         nameEn: quickViewProduct.name_en,
-                        variantLabel: isKg
-                          ? `${qvQty} kg${activeTier ? ` · ${activeTier.labelVi}` : ''}`
-                          : chosenVar?.label || 'Standard',
+                        variantLabel: finalLabel,
                         unitPriceVnd: unitVnd,
                         unitPriceUsd: unitUsd,
                         baseUnitPriceVnd: baseVnd,
@@ -2189,6 +2247,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ defaultCategory = 'all' }) =
                         pricingTiers: isKg ? quickViewProduct.pricing_tiers : undefined,
                       });
                       showToast(t('Đã thêm vào giỏ hàng', 'Added to cart'));
+                      setQvGrind('default');
                       setQuickViewProduct(null);
                     }}
                     className="flex-1 py-2.5 bg-[#00552B] hover:bg-[#003D25] text-white text-xs font-bold rounded-lg cursor-pointer inline-flex items-center justify-center gap-1.5"

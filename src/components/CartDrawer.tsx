@@ -80,6 +80,18 @@ export const CartDrawer: React.FC = () => {
 
   useEffect(() => {
     if (!cartOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setCartOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [cartOpen, setCartOpen]);
+
+  useEffect(() => {
+    if (!cartOpen) return;
     try {
       setUsePointsDiscount(window.sessionStorage.getItem('roar_use_points_discount') === '1');
       setGiftCardNote(window.sessionStorage.getItem('roar_gift_card_note') || '');
@@ -460,6 +472,8 @@ export const CartDrawer: React.FC = () => {
     <div className="fixed inset-0 z-50 flex justify-end">
       <div className="fixed inset-0 bg-black/55" onClick={() => setCartOpen(false)} />
       <aside
+        role="dialog"
+        aria-modal="true"
         aria-label={t('Giỏ hàng', 'Shopping Cart')}
         className="relative w-full max-w-md bg-[#F8F5EF] dark:bg-[#0E1512] h-full flex flex-col shadow-2xl"
       >
@@ -1176,13 +1190,26 @@ export const CartDrawer: React.FC = () => {
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   const url = buildShareCartUrl(cart, localePath('/cart'));
+                  const shareTitle = t('Giỏ hàng ROAR COFFEE®', 'ROAR COFFEE® Shared Cart');
+                  const shareText = t(
+                    `Xem giỏ hàng ${cartCount} sản phẩm ROAR Coffee (${formatPrice(estimatedPayable)}):`,
+                    `Check out my ${cartCount}-item ROAR Coffee cart (${formatPrice(estimatedPayable)}):`
+                  );
+                  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                    try {
+                      await navigator.share({ title: shareTitle, text: shareText, url });
+                      return;
+                    } catch {
+                      // Fall back to clipboard copy if user dismisses or share fails
+                    }
+                  }
                   navigator.clipboard?.writeText(url).catch(() => {});
                   showToast(
                     t(
-                      'Đã sao chép link Giỏ Hàng! Gửi để người nhận nạp nguyên giỏ này.',
-                      'Copied shareable Cart link!'
+                      'Đã sao chép link Giỏ Hàng! Gửi qua Zalo/Messenger để người nhận nạp nguyên giỏ này.',
+                      'Copied shareable Cart link! Send via Zalo or Messenger to restore this exact bag.'
                     )
                   );
                 }}

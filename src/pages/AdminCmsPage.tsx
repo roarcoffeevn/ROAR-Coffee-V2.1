@@ -1,16 +1,11 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AdminWalletPointsPanel } from '../components/AdminWalletPointsPanel';
-import { AdminProductionVaultPanel } from '../components/admin/AdminProductionVaultPanel';
 import { lazyNamedWithRetry } from '../lib/lazyWithRetry';
 import { getProductCategoryLabel, productHasCategory, resolveProductCategories } from '../lib/productCategories';
 import { parsePackaging3DConfig } from '../lib/packaging3dConfig';
 import { downloadSitemapExcel, ROAR_SITEMAP_ROUTES } from '../lib/sitemapRoutesCatalog';
-import { AdminOrderReceiptModal, type PrintableOrder } from '../components/admin/AdminOrderReceiptModal';
-import { AdminPromoImpactSimulator } from '../components/admin/AdminPromoImpactSimulator';
-import { AdminB2bQuoteBuilderPanel } from '../components/admin/AdminB2bQuoteBuilderPanel';
+import type { PrintableOrder } from '../components/admin/AdminOrderReceiptModal';
 import { AdminExecutiveMorningBrief } from '../components/admin/AdminExecutiveMorningBrief';
-import { AdminCustomerRfmPanel } from '../components/admin/AdminCustomerRfmPanel';
 import {
   Archive,
   Bell,
@@ -86,48 +81,18 @@ import {
 } from '../lib/i18nHelpers';
 import { getRolePreset, hasAdminPermission, type AdminPermission } from '../lib/rbac';
 import { DEFAULT_SHIPPING_RULES, parseShippingRules, type ShippingRuleTier } from '../lib/pricing';
-import { MediaLibrarySection } from '../components/admin/MediaLibrarySection';
-import { MediaPickerModal, type MediaAssetRecord } from '../components/admin/MediaPickerModal';
-import { ProductEditorModal } from '../components/admin/ProductEditorModal';
+import type { MediaAssetRecord } from '../components/admin/MediaPickerModal';
 import {
   AdminCatalogExportModal,
   triggerCatalogFileDownload,
 } from '../components/admin/AdminCatalogExportModal';
 import { normalizeCatalogSkuAndBarcodes } from '../lib/catalogSkuBarcode';
-import { JournalManagerSection, type JournalAdminArticle } from '../components/admin/JournalManagerSection';
-import { PagesManagerSection } from '../components/admin/PagesManagerSection';
-import { TeamRbacSection, type AdminTeamMember, type NonAdminCandidate } from '../components/admin/TeamRbacSection';
-import { AdminMenuCategoryManager } from '../components/admin/AdminMenuCategoryManager';
-import { AdminCustomerExportPanel } from '../components/admin/AdminCustomerExportPanel';
-import { AdminHeroBannerManager } from '../components/admin/AdminHeroBannerManager';
-import { AdminGamesManager } from '../components/admin/AdminGamesManager';
-import { AdminCombosManager } from '../components/admin/AdminCombosManager';
+import type { JournalAdminArticle } from '../components/admin/JournalManagerSection';
+import type { AdminTeamMember, NonAdminCandidate } from '../components/admin/TeamRbacSection';
 import { TOTAL_GAMES_COUNT } from '../lib/gamesCatalog';
-import { AdminSlashAuctionManager } from '../components/admin/AdminSlashAuctionManager';
-import { AdminNotificationsCenter } from '../components/admin/AdminNotificationsCenter';
-import { AdminInventoryManager } from '../components/admin/AdminInventoryManager';
-import { AdminCrmAutomationManager } from '../components/admin/AdminCrmAutomationManager';
-import { AdminGrowthToolsManager } from '../components/admin/AdminGrowthToolsManager';
-import { ResetPasswordModal, type ResetPasswordTarget } from '../components/admin/ResetPasswordModal';
+import type { ResetPasswordTarget } from '../components/admin/ResetPasswordModal';
 import { AdminOverviewDashboard } from '../components/admin/AdminOverviewDashboard';
 import { AdminDistributorsManager, isDistributorInquiry } from '../components/admin/AdminDistributorsManager';
-import { AdminNpsDashboard } from '../components/admin/AdminNpsDashboard';
-import { AdminSuppliersPoManager } from '../components/admin/AdminSuppliersPoManager';
-import { AdminBatchLabelPrinter } from '../components/admin/AdminBatchLabelPrinter';
-import { AdminRoasteryPnlForecast } from '../components/admin/AdminRoasteryPnlForecast';
-import { AdminAuditLogPanel } from '../components/admin/AdminAuditLogPanel';
-import { AdminRmaBookingsManager } from '../components/admin/AdminRmaBookingsManager';
-import { DigitalCoaCenter } from '../components/DigitalCoaCenter';
-import { B2BCreditVatPortal } from '../components/B2BCreditVatPortal';
-import { ScaCuppingRoastLab } from '../components/ScaCuppingRoastLab';
-import { AdminFefoWarehouseBoard } from '../components/admin/AdminFefoWarehouseBoard';
-import { B2BSampleKitHub } from '../components/B2BSampleKitHub';
-import { B2BSupplyContractHub } from '../components/B2BSupplyContractHub';
-import { DeliveryPodDispatchHub } from '../components/DeliveryPodDispatchHub';
-import { PartnerMediaKitVault } from '../components/PartnerMediaKitVault';
-import { EsgImpactCertificateHub } from '../components/EsgImpactCertificateHub';
-import { ShortUrlTool } from '../components/ShortUrlTool';
-import { RoarCubeAdminPanel } from '../components/roarcube/RoarCubeAdminPanel';
 import { loginWithBiometricPasskey } from '../lib/webauthn';
 import {
   getFirebaseAuth,
@@ -135,10 +100,53 @@ import {
   signInWithGoogleSmart,
   subscribeFirebaseAuth,
 } from '../lib/firebaseClient';
-
-import { AdminCommandPaletteModal, SocialFlowWarRoomTvModal } from '../components/admin/SocialFlowCommandAndWarRoom';
 import type { SocialFlowLaunchPreset } from '../components/admin/SocialFlowHubPanel';
 import type { SocialFlowOverviewPayload } from '../lib/socialflowShared';
+
+const AdminWalletPointsPanel = lazyNamedWithRetry(() => import('../components/AdminWalletPointsPanel'), 'AdminWalletPointsPanel');
+const AdminProductionVaultPanel = lazyNamedWithRetry(() => import('../components/admin/AdminProductionVaultPanel'), 'AdminProductionVaultPanel');
+const AdminOrderReceiptModal = lazyNamedWithRetry(() => import('../components/admin/AdminOrderReceiptModal'), 'AdminOrderReceiptModal');
+const AdminBulkOrderBar = lazyNamedWithRetry(() => import('../components/admin/AdminBulkOrderBar'), 'AdminBulkOrderBar');
+const AdminPromoImpactSimulator = lazyNamedWithRetry(() => import('../components/admin/AdminPromoImpactSimulator'), 'AdminPromoImpactSimulator');
+const AdminB2bQuoteBuilderPanel = lazyNamedWithRetry(() => import('../components/admin/AdminB2bQuoteBuilderPanel'), 'AdminB2bQuoteBuilderPanel');
+const AdminCustomerRfmPanel = lazyNamedWithRetry(() => import('../components/admin/AdminCustomerRfmPanel'), 'AdminCustomerRfmPanel');
+const AdminCatalogHealthAudit = lazyNamedWithRetry(() => import('../components/admin/AdminCatalogHealthAudit'), 'AdminCatalogHealthAudit');
+const MediaLibrarySection = lazyNamedWithRetry(() => import('../components/admin/MediaLibrarySection'), 'MediaLibrarySection');
+const MediaPickerModal = lazyNamedWithRetry(() => import('../components/admin/MediaPickerModal'), 'MediaPickerModal');
+const ProductEditorModal = lazyNamedWithRetry(() => import('../components/admin/ProductEditorModal'), 'ProductEditorModal');
+const JournalManagerSection = lazyNamedWithRetry(() => import('../components/admin/JournalManagerSection'), 'JournalManagerSection');
+const PagesManagerSection = lazyNamedWithRetry(() => import('../components/admin/PagesManagerSection'), 'PagesManagerSection');
+const TeamRbacSection = lazyNamedWithRetry(() => import('../components/admin/TeamRbacSection'), 'TeamRbacSection');
+const AdminMenuCategoryManager = lazyNamedWithRetry(() => import('../components/admin/AdminMenuCategoryManager'), 'AdminMenuCategoryManager');
+const AdminCustomerExportPanel = lazyNamedWithRetry(() => import('../components/admin/AdminCustomerExportPanel'), 'AdminCustomerExportPanel');
+const AdminHeroBannerManager = lazyNamedWithRetry(() => import('../components/admin/AdminHeroBannerManager'), 'AdminHeroBannerManager');
+const AdminGamesManager = lazyNamedWithRetry(() => import('../components/admin/AdminGamesManager'), 'AdminGamesManager');
+const AdminCombosManager = lazyNamedWithRetry(() => import('../components/admin/AdminCombosManager'), 'AdminCombosManager');
+const AdminSlashAuctionManager = lazyNamedWithRetry(() => import('../components/admin/AdminSlashAuctionManager'), 'AdminSlashAuctionManager');
+const AdminNotificationsCenter = lazyNamedWithRetry(() => import('../components/admin/AdminNotificationsCenter'), 'AdminNotificationsCenter');
+const AdminInventoryManager = lazyNamedWithRetry(() => import('../components/admin/AdminInventoryManager'), 'AdminInventoryManager');
+const AdminCrmAutomationManager = lazyNamedWithRetry(() => import('../components/admin/AdminCrmAutomationManager'), 'AdminCrmAutomationManager');
+const AdminGrowthToolsManager = lazyNamedWithRetry(() => import('../components/admin/AdminGrowthToolsManager'), 'AdminGrowthToolsManager');
+const ResetPasswordModal = lazyNamedWithRetry(() => import('../components/admin/ResetPasswordModal'), 'ResetPasswordModal');
+const AdminNpsDashboard = lazyNamedWithRetry(() => import('../components/admin/AdminNpsDashboard'), 'AdminNpsDashboard');
+const AdminSuppliersPoManager = lazyNamedWithRetry(() => import('../components/admin/AdminSuppliersPoManager'), 'AdminSuppliersPoManager');
+const AdminBatchLabelPrinter = lazyNamedWithRetry(() => import('../components/admin/AdminBatchLabelPrinter'), 'AdminBatchLabelPrinter');
+const AdminRoasteryPnlForecast = lazyNamedWithRetry(() => import('../components/admin/AdminRoasteryPnlForecast'), 'AdminRoasteryPnlForecast');
+const AdminAuditLogPanel = lazyNamedWithRetry(() => import('../components/admin/AdminAuditLogPanel'), 'AdminAuditLogPanel');
+const AdminRmaBookingsManager = lazyNamedWithRetry(() => import('../components/admin/AdminRmaBookingsManager'), 'AdminRmaBookingsManager');
+const DigitalCoaCenter = lazyNamedWithRetry(() => import('../components/DigitalCoaCenter'), 'DigitalCoaCenter');
+const B2BCreditVatPortal = lazyNamedWithRetry(() => import('../components/B2BCreditVatPortal'), 'B2BCreditVatPortal');
+const ScaCuppingRoastLab = lazyNamedWithRetry(() => import('../components/ScaCuppingRoastLab'), 'ScaCuppingRoastLab');
+const AdminFefoWarehouseBoard = lazyNamedWithRetry(() => import('../components/admin/AdminFefoWarehouseBoard'), 'AdminFefoWarehouseBoard');
+const B2BSampleKitHub = lazyNamedWithRetry(() => import('../components/B2BSampleKitHub'), 'B2BSampleKitHub');
+const B2BSupplyContractHub = lazyNamedWithRetry(() => import('../components/B2BSupplyContractHub'), 'B2BSupplyContractHub');
+const DeliveryPodDispatchHub = lazyNamedWithRetry(() => import('../components/DeliveryPodDispatchHub'), 'DeliveryPodDispatchHub');
+const PartnerMediaKitVault = lazyNamedWithRetry(() => import('../components/PartnerMediaKitVault'), 'PartnerMediaKitVault');
+const EsgImpactCertificateHub = lazyNamedWithRetry(() => import('../components/EsgImpactCertificateHub'), 'EsgImpactCertificateHub');
+const ShortUrlTool = lazyNamedWithRetry(() => import('../components/ShortUrlTool'), 'ShortUrlTool');
+const RoarCubeAdminPanel = lazyNamedWithRetry(() => import('../components/roarcube/RoarCubeAdminPanel'), 'RoarCubeAdminPanel');
+const AdminCommandPaletteModal = lazyNamedWithRetry(() => import('../components/admin/SocialFlowCommandAndWarRoom'), 'AdminCommandPaletteModal');
+const SocialFlowWarRoomTvModal = lazyNamedWithRetry(() => import('../components/admin/SocialFlowCommandAndWarRoom'), 'SocialFlowWarRoomTvModal');
 
 const AdminMiniPosPanel = lazyNamedWithRetry(() => import('../components/admin/AdminMiniPosPanel'), 'AdminMiniPosPanel');
 const AdminOpsAutomationPanel = lazyNamedWithRetry(() => import('../components/admin/AdminOpsAutomationPanel'), 'AdminOpsAutomationPanel');
@@ -256,6 +264,7 @@ export const AdminCmsPage: React.FC = () => {
   const [orderStatusFilter, setOrderStatusFilter] = useState('all');
   const [orderSearch, setOrderSearch] = useState('');
   const [orderPaymentFilter, setOrderPaymentFilter] = useState('all');
+  const [selectedOrderIds, setSelectedOrderIds] = useState<Set<number>>(() => new Set());
   const [trackingDrafts, setTrackingDrafts] = useState<Record<number, string>>({});
   const [resolvingOrder, setResolvingOrder] = useState<any | null>(null);
   const [printingOrder, setPrintingOrder] = useState<PrintableOrder | null>(null);
@@ -1872,6 +1881,13 @@ export const AdminCmsPage: React.FC = () => {
 
         {/* Active Section Body */}
         <main className="flex-1 p-3.5 sm:p-6 pb-10 max-w-[1440px] w-full mx-auto space-y-4 sm:space-y-6">
+          <Suspense
+            fallback={
+              <div className="rounded-xl border border-slate-200 dark:border-[#2C4238] bg-white dark:bg-[#16221D] p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                {t('Đang tải phân hệ quản trị...', 'Loading admin module...')}
+              </div>
+            }
+          >
           {/* 1. OVERVIEW DASHBOARD */}
           {resolvedSection === 'overview' && hasAdminPermission(user, 'overview') && (
             <div className="space-y-5">
@@ -1928,6 +1944,15 @@ export const AdminCmsPage: React.FC = () => {
           {/* 4. WOOCOMMERCE PRODUCTS (SẢN PHẨM) */}
           {resolvedSection === 'products' && hasAdminPermission(user, 'products') && (
             <div className="space-y-3 sm:space-y-4">
+              <AdminCatalogHealthAudit
+                products={products}
+                onEditProduct={(prod) => {
+                  setEditingProduct(prod);
+                  setProductModalOpen(true);
+                }}
+                showToast={showToast}
+              />
+
               {/* Filter & Add Product Bar */}
               <div className="bg-white dark:bg-[#16221D] p-3 sm:p-4 rounded-xl border border-slate-200 dark:border-[#2C4238] flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
                 <div className="flex items-center gap-1.5 text-xs overflow-x-auto pb-0.5 sm:pb-0 no-scrollbar">
@@ -2533,6 +2558,18 @@ export const AdminCmsPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Bulk Order Actions, Carrier CSV Export & Batch Packing Slips */}
+              <Suspense fallback={null}>
+                <AdminBulkOrderBar
+                  filteredOrders={filteredOrders}
+                  selectedIds={selectedOrderIds}
+                  onChangeSelectedIds={setSelectedOrderIds}
+                  onReload={loadAll}
+                  apiFetch={apiFetch}
+                  showToast={showToast}
+                />
+              </Suspense>
+
               {/* Order Cards Stream */}
               {filteredOrders.length === 0 ? (
                 <div className="bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] p-10 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -2542,6 +2579,7 @@ export const AdminCmsPage: React.FC = () => {
                 <div className="space-y-3.5">
                   {filteredOrders.map((o) => {
                     const trackingVal = trackingDrafts[o.id] ?? (o.tracking_code || '');
+                    const isOrderSelected = selectedOrderIds.has(o.id);
                     const statusColor =
                       o.order_status === 'Completed'
                         ? 'bg-emerald-100 text-emerald-800'
@@ -2567,10 +2605,31 @@ export const AdminCmsPage: React.FC = () => {
                             : 'bg-rose-50 text-rose-700 border-rose-200';
 
                     return (
-                      <div key={o.id} className="bg-white dark:bg-[#16221D] rounded-xl border border-slate-200 dark:border-[#2C4238] overflow-hidden shadow-xs">
+                      <div
+                        key={o.id}
+                        className={`bg-white dark:bg-[#16221D] rounded-xl border overflow-hidden shadow-xs transition-colors ${
+                          isOrderSelected
+                            ? 'border-[#00552B] ring-1 ring-[#00552B]/30 dark:border-[#6EE7A8]'
+                            : 'border-slate-200 dark:border-[#2C4238]'
+                        }`}
+                      >
                         {/* Shopee Card Header */}
                         <div className="bg-slate-50 dark:bg-[#1D2D26]/90 px-4 py-3 border-b border-slate-200 dark:border-[#2C4238] flex flex-wrap items-center justify-between gap-3 text-xs">
                           <div className="flex flex-wrap items-center gap-3">
+                            <input
+                              type="checkbox"
+                              checked={isOrderSelected}
+                              onChange={() => {
+                                setSelectedOrderIds((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(o.id)) next.delete(o.id);
+                                  else next.add(o.id);
+                                  return next;
+                                });
+                              }}
+                              aria-label={t(`Chọn đơn ${o.order_number}`, `Select order ${o.order_number}`)}
+                              className="w-4 h-4 rounded border-slate-300 text-[#00552B] accent-[#00552B] cursor-pointer"
+                            />
                             <span className="font-bold text-slate-900 dark:text-slate-50">{o.customer_name}</span>
                             <span className="text-slate-500 dark:text-slate-400">{o.customer_phone} · {o.customer_email}</span>
                             <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-[#2A4036]/70 font-mono text-[10px] uppercase font-bold text-slate-700 dark:text-slate-200">
@@ -4422,21 +4481,26 @@ export const AdminCmsPage: React.FC = () => {
               <AdminChainOpsPanel />
             </Suspense>
           )}
+          </Suspense>
         </main>
       </div>
 
+      {/* Lazy Admin Modals wrapped in Suspense */}
+      <Suspense fallback={null}>
       {/* WooCommerce Product Editor Modal */}
-      <ProductEditorModal
-        open={productModalOpen}
-        product={editingProduct}
-        mediaAssets={mediaAssets}
-        onMediaUploaded={loadMedia}
-        onClose={() => {
-          setProductModalOpen(false);
-          setEditingProduct(null);
-        }}
-        onSaved={loadAll}
-      />
+      {productModalOpen && (
+        <ProductEditorModal
+          open={productModalOpen}
+          product={editingProduct}
+          mediaAssets={mediaAssets}
+          onMediaUploaded={loadMedia}
+          onClose={() => {
+            setProductModalOpen(false);
+            setEditingProduct(null);
+          }}
+          onSaved={loadAll}
+        />
+      )}
 
       {/* GS1 SKU & Barcode Selective Excel / CSV Export Modal */}
       <AdminCatalogExportModal
@@ -4450,24 +4514,27 @@ export const AdminCmsPage: React.FC = () => {
       />
 
       {/* Media Picker for Brand Personalities */}
-      <MediaPickerModal
-        open={mascotPickerId !== null}
-        onClose={() => setMascotPickerId(null)}
-        mediaAssets={mediaAssets}
-        onMediaUploaded={loadMedia}
-        title={t('Chọn hình ảnh linh vật từ thư viện', 'Select Mascot Artwork')}
-        onSelect={async (val) => {
-          if (mascotPickerId === null) return;
-          await apiFetch(`/api/admin/personalities/${mascotPickerId}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ customImageUrl: val }),
-          });
-          await refreshBootstrap();
-          showToast(t('Đã cập nhật hình ảnh linh vật', 'Updated mascot artwork'));
-          setMascotPickerId(null);
-        }}
-      />
+      {mascotPickerId !== null && (
+        <MediaPickerModal
+          open={mascotPickerId !== null}
+          onClose={() => setMascotPickerId(null)}
+          mediaAssets={mediaAssets}
+          onMediaUploaded={loadMedia}
+          title={t('Chọn hình ảnh linh vật từ thư viện', 'Select Mascot Artwork')}
+          onSelect={async (val) => {
+            if (mascotPickerId === null) return;
+            await apiFetch(`/api/admin/personalities/${mascotPickerId}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ customImageUrl: val }),
+            });
+            await refreshBootstrap();
+            showToast(t('Đã cập nhật hình ảnh linh vật', 'Updated mascot artwork'));
+            setMascotPickerId(null);
+          }}
+        />
+      )}
+      </Suspense>
 
       {/* Shopee-Style Order Detail & Resolution Modal */}
       {resolvingOrder && (
@@ -4885,38 +4952,46 @@ export const AdminCmsPage: React.FC = () => {
         </div>
       )}
 
-      {printingOrder && (
-        <AdminOrderReceiptModal
-          order={printingOrder}
-          onClose={() => setPrintingOrder(null)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {printingOrder && (
+          <AdminOrderReceiptModal
+            order={printingOrder}
+            onClose={() => setPrintingOrder(null)}
+          />
+        )}
 
-      <ResetPasswordModal
-        target={resetPasswordTarget}
-        onClose={() => setResetPasswordTarget(null)}
-        onSuccess={loadAll}
-      />
+        {resetPasswordTarget && (
+          <ResetPasswordModal
+            target={resetPasswordTarget}
+            onClose={() => setResetPasswordTarget(null)}
+            onSuccess={loadAll}
+          />
+        )}
 
-      <SocialFlowWarRoomTvModal
-        open={warRoomOpen}
-        onClose={() => setWarRoomOpen(false)}
-        orders={orders}
-        inquiries={inquiries}
-        customers={customers}
-        socialData={socialFlowSnapshot}
-      />
+        {warRoomOpen && (
+          <SocialFlowWarRoomTvModal
+            open={warRoomOpen}
+            onClose={() => setWarRoomOpen(false)}
+            orders={orders}
+            inquiries={inquiries}
+            customers={customers}
+            socialData={socialFlowSnapshot}
+          />
+        )}
 
-      <AdminCommandPaletteModal
-        open={cmdPaletteOpen}
-        onClose={() => setCmdPaletteOpen(false)}
-        products={products}
-        promotions={promotions}
-        inquiries={inquiries}
-        onJumpSection={(sec) => setSection(sec as CmsSection)}
-        onLaunchSocialFlow={(opts) => launchSocialFlow(opts)}
-        onOpenWarRoom={() => setWarRoomOpen(true)}
-      />
+        {cmdPaletteOpen && (
+          <AdminCommandPaletteModal
+            open={cmdPaletteOpen}
+            onClose={() => setCmdPaletteOpen(false)}
+            products={products}
+            promotions={promotions}
+            inquiries={inquiries}
+            onJumpSection={(sec) => setSection(sec as CmsSection)}
+            onLaunchSocialFlow={(opts) => launchSocialFlow(opts)}
+            onOpenWarRoom={() => setWarRoomOpen(true)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

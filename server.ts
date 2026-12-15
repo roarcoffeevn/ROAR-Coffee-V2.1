@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import express from 'express';
 import {
   ADMIN_ROLE_PRESETS,
@@ -20,6 +21,11 @@ import {
 import { db, initDatabase, logAudit } from './server/db.ts';
 import { NUTS_SNACKS_PRIORITY_ORDER } from './server/nutsSnacksSeed.ts';
 import { standardizeCoffeeProductName } from './src/lib/coffeeProductNaming.ts';
+import {
+  buildCatalogAiStudioJsonObject,
+  buildCatalogCsvString,
+  buildCatalogExportDataset,
+} from './src/lib/catalogSkuBarcode.ts';
 import { parseRawCategories, resolveProductCategories } from './src/lib/productCategories.ts';
 import { sanitizePackaging3DConfigForDb } from './src/lib/packaging3dConfig.ts';
 import { registerMarketPricesRoutes } from './server/marketPrices.ts';
@@ -690,6 +696,91 @@ function requirePermission(...allowedPerms: string[]) {
     next();
   };
 }
+
+// ---------- SECURITY HEADERS, GZIP COMPRESSION & RATE LIMITING ----------
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
+
+  // Zero-dependency Gzip compression for large JSON/CSV/XML/text responses (> 2 KB)
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  if (acceptEncoding.includes('gzip') && (req.path.startsWith('/api/') || req.path.endsWith('.xml') || req.path.endsWith('.csv') || req.path.endsWith('.txt'))) {
+    const origSend = res.send.bind(res);
+    res.send = ((body?: any) => {
+      try {
+        if (res.headersSent || res.getHeader('Content-Encoding')) {
+          return origSend(body);
+        }
+        const buf =
+          Buffer.isBuffer(body)
+            ? body
+            : typeof body === 'string'
+              ? Buffer.from(body, 'utf8')
+              : body != null && typeof body === 'object'
+                ? Buffer.from(JSON.stringify(body), 'utf8')
+                : null;
+        if (buf && buf.length >= 2048) {
+          if (typeof body === 'object' && !Buffer.isBuffer(body) && !res.getHeader('Content-Type')) {
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          }
+          const gz = zlib.gzipSync(buf, { level: 6 });
+          res.setHeader('Content-Encoding', 'gzip');
+          res.setHeader('Vary', 'Accept-Encoding');
+          res.setHeader('Content-Length', String(gz.length));
+          return origSend(gz);
+        }
+      } catch {
+        // fallback to uncompressed response
+      }
+      return origSend(body);
+    }) as typeof res.send;
+  }
+  next();
+});
+
+const rateLimitStore = new Map<string, number[]>();
+function createSlidingRateLimiter(bucket: string, maxRequests: number, windowMs: number) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction): void => {
+    const ip =
+      String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+        .split(',')[0]
+        .trim()
+        .slice(0, 64);
+    const key = `${bucket}:${ip}`;
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const prev = (rateLimitStore.get(key) || []).filter((ts) => ts > cutoff);
+    if (prev.length >= maxRequests) {
+      const retrySec = Math.max(5, Math.ceil((prev[0] + windowMs - now) / 1000));
+      res.setHeader('Retry-After', String(retrySec));
+      res.status(429).json({
+        error: `Quá nhiều yêu cầu trong thời gian ngắn. Vui lòng thử lại sau ${retrySec} giây.`,
+      });
+      return;
+    }
+    prev.push(now);
+    rateLimitStore.set(key, prev);
+    if (rateLimitStore.size > 4000) {
+      for (const [k, list] of rateLimitStore.entries()) {
+        if (!list.length || list[list.length - 1] < cutoff) rateLimitStore.delete(k);
+      }
+    }
+    next();
+  };
+}
+
+const authRateLimit = createSlidingRateLimiter('auth', 30, 10 * 60 * 1000);
+const otpRateLimit = createSlidingRateLimiter('otp', 15, 10 * 60 * 1000);
+const aiRateLimit = createSlidingRateLimiter('ai', 35, 10 * 60 * 1000);
+app.use('/api/auth/login', authRateLimit);
+app.use('/api/auth/register', authRateLimit);
+app.use('/api/auth/forgot-password', authRateLimit);
+app.use('/api/auth/reset-password', authRateLimit);
+app.use('/api/auth/otp', otpRateLimit);
+app.use('/api/ai/chat', aiRateLimit);
+app.use('/api/barista-vision', aiRateLimit);
+app.use('/api/tts', aiRateLimit);
 
 // ---------- SEO ROUTES ----------
 app.use('/api', (_req, res, next) => {
@@ -3035,6 +3126,202 @@ app.get('/api/products', (req, res) => {
     };
   });
   res.json({ products });
+});
+
+function computeWeakEtag(raw: string): string {
+  return `W/"${crypto.createHash('sha256').update(raw).digest('hex').slice(0, 24)}"`;
+}
+
+function loadPublicCatalogDatasetForQuery(req: express.Request) {
+  const rawDetail = String(req.query.detail || 'compact').toLowerCase();
+  const detailLevel: 'compact' | 'full' = rawDetail === 'full' ? 'full' : 'compact';
+  const rawCategory = String(req.query.category || 'all').trim().toLowerCase().slice(0, 48);
+  const rawSearch = String(req.query.search || '').trim().toLowerCase().slice(0, 80);
+
+  const rows = db
+    .prepare("SELECT * FROM products WHERE status != 'draft' ORDER BY featured DESC, id ASC")
+    .all() as any[];
+
+  const prepared = rows.map((raw) => {
+    const p = standardizeCoffeeProductName(raw);
+    let variants: any[] = [];
+    try {
+      variants = JSON.parse(p.variants_json || '[]');
+    } catch {
+      variants = [];
+    }
+    return {
+      ...p,
+      variants,
+    };
+  });
+
+  // Always normalize across the full catalog first so GS1 EAN-13 barcodes stay 100% canonical
+  const fullDataset = buildCatalogExportDataset(prepared, null);
+  const filteredIds =
+    rawCategory !== 'all' || rawSearch
+      ? fullDataset.normalizedProducts
+          .filter((p) => {
+            if (rawCategory !== 'all' && p.category.toLowerCase() !== rawCategory) return false;
+            if (!rawSearch) return true;
+            return (
+              p.name_vi.toLowerCase().includes(rawSearch) ||
+              p.name_en.toLowerCase().includes(rawSearch) ||
+              p.sku.toLowerCase().includes(rawSearch) ||
+              p.barcode.toLowerCase().includes(rawSearch) ||
+              p.variants.some(
+                (v) =>
+                  v.sku.toLowerCase().includes(rawSearch) ||
+                  v.barcode.toLowerCase().includes(rawSearch)
+              )
+            );
+          })
+          .map((p) => p.id)
+      : null;
+
+  const finalDataset = filteredIds ? buildCatalogExportDataset(prepared, filteredIds) : fullDataset;
+  return { finalDataset, detailLevel, rawCategory, rawSearch };
+}
+
+app.options('/api/public/catalog.json', (_req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match');
+  res.status(204).end();
+});
+
+app.get('/api/public/catalog.json', (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+
+  const { finalDataset, detailLevel, rawCategory, rawSearch } = loadPublicCatalogDatasetForQuery(req);
+  const baseOrigin = resolvePublicBaseUrl(req);
+  const payload = buildCatalogAiStudioJsonObject(finalDataset, {
+    detailLevel,
+    baseOrigin,
+  });
+  const stableBodyForHash = JSON.stringify({
+    categories: payload.categories,
+    products: payload.products,
+    detailLevel,
+    rawCategory,
+    rawSearch,
+  });
+  const etag = computeWeakEtag(stableBodyForHash);
+  res.setHeader('ETag', etag);
+  if (req.headers['if-none-match'] === etag) {
+    res.status(304).end();
+    return;
+  }
+
+  res.json({
+    ...payload,
+    endpoint: `${baseOrigin}/api/public/catalog.json`,
+    csvFeed: `${baseOrigin}/api/public/catalog.csv`,
+    promotionsFeed: `${baseOrigin}/api/public/promotions.json`,
+    filters: {
+      category: rawCategory,
+      detail: detailLevel,
+      search: rawSearch || null,
+    },
+  });
+});
+
+app.options('/api/public/catalog.csv', (_req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match');
+  res.status(204).end();
+});
+
+app.get('/api/public/catalog.csv', (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+
+  const { finalDataset } = loadPublicCatalogDatasetForQuery(req);
+  const csv = buildCatalogCsvString(finalDataset);
+  const etag = computeWeakEtag(csv);
+  res.setHeader('ETag', etag);
+  if (req.headers['if-none-match'] === etag) {
+    res.status(304).end();
+    return;
+  }
+  res.setHeader('Content-Disposition', 'inline; filename="roar-coffee-catalog-gs1.csv"');
+  res.type('text/csv; charset=utf-8').send(csv);
+});
+
+app.options('/api/public/promotions.json', (_req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match');
+  res.status(204).end();
+});
+
+app.get('/api/public/promotions.json', (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+
+  const today = new Date().toISOString().slice(0, 10);
+  const promoRows = db
+    .prepare(
+      'SELECT id, code, title_vi, title_en, discount_type, discount_value, min_order_vnd, start_date, end_date, usage_limit, used_count FROM promotions WHERE active = 1 AND start_date <= ? AND end_date >= ? AND used_count < usage_limit ORDER BY id DESC'
+    )
+    .all(today, today) as any[];
+  const comboRows = db
+    .prepare('SELECT id, slug, title_vi, title_en, subtitle_vi, subtitle_en, discount_percent, product_slugs_json, is_featured FROM combos WHERE active = 1 ORDER BY is_featured DESC, sort_order ASC, id ASC')
+    .all() as any[];
+
+  const combos = comboRows.map((r) => ({
+    id: r.id,
+    slug: r.slug,
+    titleVi: r.title_vi,
+    titleEn: r.title_en,
+    subtitleVi: r.subtitle_vi || '',
+    subtitleEn: r.subtitle_en || '',
+    discountPercent: Number(r.discount_percent || 0),
+    featured: Boolean(r.is_featured),
+    productSlugs: (() => {
+      try {
+        const parsed = JSON.parse(r.product_slugs_json || '[]');
+        return Array.isArray(parsed) ? parsed.map(String) : [];
+      } catch {
+        return [];
+      }
+    })(),
+  }));
+
+  const stableData = {
+    schemaVersion: 'roar-coffee-promotions-v1',
+    brand: 'ROAR Coffee Vietnam',
+    promotions: promoRows.map((p) => ({
+      id: p.id,
+      code: p.code,
+      titleVi: p.title_vi,
+      titleEn: p.title_en,
+      discountType: p.discount_type,
+      discountValue: Number(p.discount_value || 0),
+      minOrderVnd: Number(p.min_order_vnd || 0),
+      startDate: p.start_date,
+      endDate: p.end_date,
+      remainingQuota: Math.max(0, Number(p.usage_limit || 0) - Number(p.used_count || 0)),
+    })),
+    combos,
+  };
+
+  const etag = computeWeakEtag(JSON.stringify(stableData));
+  res.setHeader('ETag', etag);
+  if (req.headers['if-none-match'] === etag) {
+    res.status(304).end();
+    return;
+  }
+
+  res.json({
+    ...stableData,
+    exportedAt: new Date().toISOString(),
+  });
 });
 
 app.get('/api/products/:slug', (req, res) => {
@@ -5977,6 +6264,71 @@ app.get('/api/admin/orders', requirePermission('orders'), (_req, res) => {
       .all(o.id),
   }));
   res.json({ orders: enriched });
+});
+
+app.post('/api/admin/orders/bulk-status', requirePermission('orders'), (req: AuthedRequest, res) => {
+  const ALLOWED_STATUSES = new Set([
+    'Pending',
+    'Confirmed',
+    'Processing',
+    'Shipping',
+    'Completed',
+    'Cancelled',
+    'Returned',
+  ]);
+  const rawIds = Array.isArray(req.body?.orderIds) ? req.body.orderIds : [];
+  const nextStatus = String(req.body?.orderStatus || '').trim();
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 240) : '';
+
+  if (!ALLOWED_STATUSES.has(nextStatus)) {
+    res.status(400).json({ error: 'Invalid order status value' });
+    return;
+  }
+  const cleanIds = Array.from(
+    new Set(
+      rawIds
+        .map((n: any) => Number(n))
+        .filter((n: number) => Number.isInteger(n) && n > 0)
+    )
+  ).slice(0, 100);
+
+  if (cleanIds.length === 0) {
+    res.status(400).json({ error: 'No valid order IDs provided' });
+    return;
+  }
+
+  let updatedCount = 0;
+  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const tx = db.transaction(() => {
+    const getStmt = db.prepare('SELECT id, order_number, payment_status, notes FROM orders WHERE id = ?');
+    const updStmt = db.prepare(
+      "UPDATE orders SET order_status = ?, payment_status = ?, notes = ?, updated_at = datetime('now') WHERE id = ?"
+    );
+    for (const orderId of cleanIds) {
+      const existing = getStmt.get(orderId) as any;
+      if (!existing) continue;
+      const nextPayment =
+        nextStatus === 'Completed' && existing.payment_status !== 'paid' && existing.payment_status !== 'paid_wallet'
+          ? 'paid'
+          : existing.payment_status;
+      const nextNotes = note
+        ? `${existing.notes ? `${existing.notes}\n` : ''}[Cập nhật hàng loạt ${stamp}] ${note}`
+        : existing.notes;
+      updStmt.run(nextStatus, nextPayment, nextNotes, orderId);
+      updatedCount += 1;
+    }
+  });
+  tx();
+
+  logAudit(
+    req.authUser?.userId || null,
+    'bulk_order_status',
+    'orders',
+    cleanIds.join(',').slice(0, 120),
+    `Updated ${updatedCount} orders to ${nextStatus}`
+  );
+  scheduleSnapshotSync(db);
+  res.json({ ok: true, updatedCount, orderStatus: nextStatus });
 });
 
 app.patch('/api/admin/orders/:id', requirePermission('orders'), (req: AuthedRequest, res) => {

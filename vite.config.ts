@@ -55,13 +55,43 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            {
+              name: 'Mua Hạt Rang Mộc',
+              short_name: 'Cửa Hàng',
+              description: 'Khám phá cà phê rang xay, hạt rang S18 & phin giấy',
+              url: '/shop',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Đặt Nhanh 1 Chạm',
+              short_name: 'Đặt Nhanh',
+              description: 'Đặt lại cà phê quen thuộc chỉ trong 15 giây',
+              url: '/quick-order',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Đồng Hồ Pha Chế',
+              short_name: 'Pha Chế',
+              description: 'Hướng dẫn chiết xuất Phin, Pour-over & Espresso từng giây',
+              url: '/dong-ho-pha-che',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Tra Cứu Đơn Hàng',
+              short_name: 'Đơn Hàng',
+              description: 'Kiểm tra trạng thái giao hàng & vận đơn ROAR COFFEE',
+              url: '/track',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
         },
         workbox: {
           skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
+          globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2}'],
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           navigateFallbackDenylist: [
             /^\/api\//,
             /^\/exports\//,
@@ -76,7 +106,7 @@ export default defineConfig(() => {
           ],
           runtimeCaching: [
             {
-              urlPattern: /\/api\/(products|journal|site-config|cms-pages)(\?.*)?$/i,
+              urlPattern: /\/api\/(products|public\/catalog\.(json|csv)|public\/promotions\.json|journal|site-config|cms-pages)(\?.*)?$/i,
               method: 'GET',
               handler: 'StaleWhileRevalidate',
               options: {
@@ -84,6 +114,19 @@ export default defineConfig(() => {
                 expiration: {
                   maxEntries: 60,
                   maxAgeSeconds: 60 * 60 * 24,
+                },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              urlPattern: /\.(?:png|jpg|jpeg|webp|avif)$/i,
+              method: 'GET',
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'roar-media-images-cache',
+                expiration: {
+                  maxEntries: 140,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: { statuses: [0, 200] },
               },

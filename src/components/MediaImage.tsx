@@ -11,6 +11,7 @@ interface MediaImageProps {
   className?: string;
   aspectClass?: string;
   brandMark?: MediaBrandMark;
+  priority?: boolean;
 }
 
 const BRAND_MARK_POSITION_CLASSES: Record<Exclude<MediaBrandMark, 'none'>, string> = {
@@ -26,6 +27,7 @@ export const MediaImage: React.FC<MediaImageProps> = ({
   className = 'w-full h-full object-cover',
   aspectClass = '',
   brandMark = 'none',
+  priority = false,
 }) => {
   const [failed, setFailed] = useState(false);
   const src = resolveMediaUrl(imageKey);
@@ -48,7 +50,9 @@ export const MediaImage: React.FC<MediaImageProps> = ({
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}
-      loading="lazy"
+      loading={priority ? 'eager' : 'lazy'}
+      decoding={priority ? 'sync' : 'async'}
+      fetchPriority={priority ? 'high' : 'auto'}
     />
   );
 

@@ -1620,6 +1620,10 @@ export const CheckoutPage: React.FC = () => {
   const [confirmedSubDiscount, setConfirmedSubDiscount] = useState<number>(0);
   const [hasNeighborPass, setHasNeighborPass] = useState<boolean>(false);
   const [exportingOrderCard, setExportingOrderCard] = useState<boolean>(false);
+  const [enableGiftWrap, setEnableGiftWrap] = useState<boolean>(false);
+  const [hidePriceOnSlip, setHidePriceOnSlip] = useState<boolean>(true);
+  const [giftRecipientName, setGiftRecipientName] = useState<string>('');
+  const [giftGreetingText, setGiftGreetingText] = useState<string>('');
 
   const isDigitalVoucherCartItem = (c: any) => {
     const sku = String(c?.sku || '').toUpperCase();
@@ -1645,14 +1649,12 @@ export const CheckoutPage: React.FC = () => {
     try {
       const savedBoxNote = window.sessionStorage.getItem('roar_gift_box_note');
       const savedCardNote = window.sessionStorage.getItem('roar_gift_card_note');
-      const mergedNote = [
-        savedBoxNote ? savedBoxNote.trim() : '',
-        savedCardNote ? `[Thiệp Quà ROAR]: ${savedCardNote.trim()}` : '',
-      ]
-        .filter(Boolean)
-        .join(' | ');
-      if (mergedNote) {
-        setNotes((prev) => (prev.trim() ? prev : mergedNote));
+      if (savedCardNote && savedCardNote.trim()) {
+        setEnableGiftWrap(true);
+        setGiftGreetingText(savedCardNote.trim());
+      }
+      if (savedBoxNote && savedBoxNote.trim()) {
+        setNotes((prev) => (prev.trim() ? prev : savedBoxNote.trim()));
       }
     } catch {
       // ignore storage access issues
@@ -1916,7 +1918,15 @@ export const CheckoutPage: React.FC = () => {
       ].filter(Boolean);
       const scheduleNote = scheduleParts.length > 0 ? `[Hẹn giao: ${scheduleParts.join(' · ')}]` : '';
       const carrierNote = !isVoucherOnlyCart && activeCarrierQuote ? `[ĐVVC khách chọn: ${activeCarrierQuote.name} · ${activeCarrierQuote.etaDays}]` : '';
-      const submittedNotes = [notes.trim(), carrierNote, scheduleNote, planNote].filter(Boolean).join(' | ');
+      const giftParts = enableGiftWrap
+        ? [
+            hidePriceOnSlip ? 'Ẩn giá trên phiếu' : 'Kèm phiếu tiêu chuẩn',
+            giftRecipientName.trim() ? `Người nhận: ${giftRecipientName.trim()}` : '',
+            giftGreetingText.trim() ? `Lời chúc in thiệp: "${giftGreetingText.trim()}"` : '',
+          ].filter(Boolean)
+        : [];
+      const giftWrapNote = enableGiftWrap ? `[GÓI QUÀ & THIỆP ROAR: ${giftParts.join(' · ')}]` : '';
+      const submittedNotes = [notes.trim(), giftWrapNote, carrierNote, scheduleNote, planNote].filter(Boolean).join(' | ');
       const res = await apiFetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2525,6 +2535,125 @@ export const CheckoutPage: React.FC = () => {
               <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full bg-white dark:bg-[#0E1512] border border-[#202020]/15 dark:border-white/15 rounded px-3 py-2" />
             </div>
           </div>
+
+          {/* Gift Wrap & Printed Greeting Card (Free ROAR Gifting Concierge) */}
+          {!isVoucherOnlyCart && (
+            <div className="bg-white dark:bg-[#16221C] rounded-xl border border-[#C6A667]/40 dark:border-[#C6A667]/30 p-5 sm:p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#C6A667]/15 text-[#8A6D2D] dark:text-[#F3D79B] flex items-center justify-center shrink-0 mt-0.5">
+                    <Gift className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-[#202020] dark:text-[#F1EFEA]">
+                      {t('Gói Quà Cao Cấp & Thiệp In Lời Chúc (Miễn phí)', 'Complimentary Gift Wrap & Printed Card')}
+                    </h2>
+                    <p className="text-xs text-[#202020]/65 dark:text-[#F1EFEA]/65">
+                      {t(
+                        'ROAR Coffee đóng hộp giấy mỹ thuật, thắt ruy-băng vàng đồng & in thiệp lời chúc kèm đơn — tùy chọn ẩn giá tiền trên phiếu giao hàng.',
+                        'Complimentary kraft gift wrap, bronze ribbon & printed greeting card — with optional price-hidden packing slip.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <label className="inline-flex items-center gap-2 cursor-pointer select-none shrink-0 pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={enableGiftWrap}
+                    onChange={(e) => setEnableGiftWrap(e.target.checked)}
+                    className="w-4 h-4 accent-[#00552B] rounded cursor-pointer"
+                  />
+                  <span className="text-xs font-bold text-[#00552B] dark:text-[#C6A667]">
+                    {t('Gói quà', 'Gift Wrap')}
+                  </span>
+                </label>
+              </div>
+
+              {enableGiftWrap && (
+                <div className="space-y-3 pt-3 border-t border-[#202020]/10 dark:border-white/10 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                    <div>
+                      <label className="block text-xs font-medium text-[#202020]/70 dark:text-[#F1EFEA]/70 mb-1">
+                        {t('Tên người nhận trên thiệp (tùy chọn)', 'Recipient Name on Card (optional)')}
+                      </label>
+                      <input
+                        type="text"
+                        value={giftRecipientName}
+                        onChange={(e) => setGiftRecipientName(e.target.value.slice(0, 60))}
+                        placeholder={t('VD: Gửi Anh Minh / Team Marketing...', 'e.g. Dear Alex / Product Team...')}
+                        className="w-full bg-white dark:bg-[#0E1512] border border-[#202020]/15 dark:border-white/15 rounded px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-[#202020]/85 dark:text-[#F1EFEA]/85 cursor-pointer pt-4 sm:pt-5">
+                      <input
+                        type="checkbox"
+                        checked={hidePriceOnSlip}
+                        onChange={(e) => setHidePriceOnSlip(e.target.checked)}
+                        className="w-4 h-4 accent-[#00552B] rounded cursor-pointer"
+                      />
+                      <span>{t('Ẩn giá tiền trên phiếu đóng gói giao hàng', 'Hide prices on delivery packing slip')}</span>
+                    </label>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-xs font-medium text-[#202020]/70 dark:text-[#F1EFEA]/70">
+                        {t('Lời chúc in lên thiệp mỹ thuật ROAR', 'Printed Greeting Message')}
+                      </label>
+                      <span className="text-[10.5px] font-mono text-[#202020]/45 dark:text-[#F1EFEA]/45">
+                        {giftGreetingText.length}/220
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        {
+                          label: t('Sinh nhật', 'Birthday'),
+                          text: t(
+                            'Chúc mừng sinh nhật rực rỡ! Chúc bạn mỗi buổi sáng đều tràn đầy năng lượng cùng hương cà phê rang mộc ROAR.',
+                            'Happy Birthday! Wishing you bright mornings and bold energy with freshly roasted ROAR Coffee.'
+                          ),
+                        },
+                        {
+                          label: t('Tri ân Đối tác', 'Partner Thanks'),
+                          text: t(
+                            'Trân trọng cảm ơn sự đồng hành quý báu của Quý đối tác. Kính chúc hợp tác bền vững và thành công rực rỡ!',
+                            'Thank you for your valued partnership. Wishing you continued success and energizing mornings!'
+                          ),
+                        },
+                        {
+                          label: t('Chúc ngày mới', 'Daily Boost'),
+                          text: t(
+                            'Gửi bạn chút hương cà phê Tây Nguyên đậm vị để ngày mới thêm tỉnh táo và nhiều cảm hứng!',
+                            'Sending you freshly roasted Vietnam Highlands coffee for an inspired and energized day!'
+                          ),
+                        },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setGiftGreetingText(preset.text)}
+                          className="px-2.5 py-1 rounded-md border border-[#C6A667]/45 bg-[#FAF7EF] dark:bg-[#1E2B24] hover:border-[#00552B] text-[11px] font-semibold text-[#00552B] dark:text-[#F3D79B] cursor-pointer transition-colors"
+                        >
+                          + {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                    <textarea
+                      rows={2}
+                      maxLength={220}
+                      value={giftGreetingText}
+                      onChange={(e) => setGiftGreetingText(e.target.value.slice(0, 220))}
+                      placeholder={t(
+                        'Nhập lời chúc bạn muốn ROAR Coffee in sẵn trên thiệp...',
+                        'Write a personal note for ROAR Coffee to print on your gift card...'
+                      )}
+                      className="w-full bg-white dark:bg-[#0E1512] border border-[#202020]/15 dark:border-white/15 rounded px-3 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Company VAT Invoice Card */}
           <div className="bg-white dark:bg-[#16221C] rounded-xl border border-[#202020]/10 dark:border-white/10 p-6 space-y-4">
